@@ -7631,10 +7631,16 @@ async function loadInspectionApprovalQueue() {
                 ? (parseInspectionDateFilter(dateFrom.value) || "") : "",
             dateThru: currentInspectionApprovalTab === "APPROVED" && dateThru
                 ? (parseInspectionDateFilter(dateThru.value) || "") : "",
-            inspectionTypeCode: "",
-            inspectionTypeDetailCode: "",
-            templateId: "",
-            scheduleTime: "",
+            // Push supported grid filters into SQL instead of downloading the
+            // unfiltered queue and discarding rows in the browser.
+            inspectionTypeCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalType") || {}).value || "") : "",
+            inspectionTypeDetailCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalDetail") || {}).value || "") : "",
+            templateId: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalTemplate") || {}).value || "") : "",
+            scheduleTime: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalScheduleTime") || {}).value || "") : "",
             inspectionDateFrom: inspectionDateFrom,
             inspectionDateThru: inspectionDateThru,
             sectionId: (document.getElementById("selApprovalSection") || {}).value || ""
