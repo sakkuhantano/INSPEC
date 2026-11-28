@@ -2379,6 +2379,24 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             }
         }
 
+        private static SqlParameter CreateInspectionTemplateIdParameter(string templateId)
+        {
+            SqlParameter parameter = new SqlParameter("@TemplateId", SqlDbType.Int);
+            if (String.IsNullOrWhiteSpace(templateId))
+            {
+                parameter.Value = DBNull.Value;
+                return parameter;
+            }
+
+            int parsedTemplateId;
+            if (!Int32.TryParse(templateId, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsedTemplateId) ||
+                parsedTemplateId <= 0)
+                throw new HttpException(400, "Template filter is invalid.");
+
+            parameter.Value = parsedTemplateId;
+            return parameter;
+        }
+
         [WebMethod]
         public static object GetInspectionApprovalQueue(string employeeId, string companyId, string locationId,
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
@@ -2604,8 +2622,8 @@ INTO #InspectionApprovalQueue
 " + fromWhere + @"
   AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
-  AND (@TemplateId='' OR CONVERT(VARCHAR(20),I.IDTemplate)=@TemplateId)
-  AND (@ScheduleTime='' OR ISNULL(I.ScheduledTime,'')=@ScheduleTime)
+  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
+  AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
   AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
   AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
@@ -2625,7 +2643,7 @@ DROP TABLE #InspectionApprovalQueue",
                         new SqlParameter("@DateThru", thruDate),
                         new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
                         new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
-                        new SqlParameter("@TemplateId", templateId ?? ""),
+                        CreateInspectionTemplateIdParameter(templateId),
                         new SqlParameter("@ScheduleTime", scheduleTime ?? ""),
                         new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
                         new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
@@ -2912,7 +2930,7 @@ ORDER BY P.SeqNo",
                     new SqlParameter("@DateThru", thruDate),
                     new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
                     new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
-                    new SqlParameter("@TemplateId", templateId ?? ""),
+                    CreateInspectionTemplateIdParameter(templateId),
                     new SqlParameter("@ScheduleTime", includeScheduleTime ? (scheduleTime ?? "") : ""),
                     new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
                     new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
@@ -2972,8 +2990,8 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
  AND EXISTS(SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I' AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%')) AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
  AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
- AND (@TemplateId='' OR CONVERT(VARCHAR(20),I.IDTemplate)=@TemplateId)
- AND (@ScheduleTime='' OR ISNULL(I.ScheduledTime,'')=@ScheduleTime)
+ AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
+ AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)";
