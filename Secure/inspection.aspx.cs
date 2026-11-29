@@ -2398,6 +2398,385 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
         }
 
         [WebMethod]
+        public static object GetInspectionApprovalQueueUnified(string employeeId, string companyId, string locationId,
+            string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
+            string inspectionTypeDetailCode, string templateId, string scheduleTime,
+            string inspectionDateFrom, string inspectionDateThru, string sectionId,
+            int page, int pageSize, string sortColumn, string sortDirection)
+        {
+            employeeId = GFC.CurrentEmployeeID();
+            bool isAdministrator = IsInspectionAdministrator(employeeId);
+            if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            if (String.IsNullOrWhiteSpace(employeeId))
+                throw new HttpException(403, "Supervisor identity is required.");
+
+            approvalTab = String.Equals(approvalTab, "APPROVED", StringComparison.OrdinalIgnoreCase) ? "APPROVED" :
+                (String.Equals(approvalTab, "BATCH_SUBMITTED", StringComparison.OrdinalIgnoreCase) ? "BATCH_SUBMITTED" :
+                (String.Equals(approvalTab, "VOID", StringComparison.OrdinalIgnoreCase) ? "VOID" : "OUTSTANDING"));
+
+            DateTime fromDate;
+            DateTime thruDate;
+            if (!DateTime.TryParseExact(dateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fromDate))
+                fromDate = DateTime.Today;
+            if (!DateTime.TryParseExact(dateThru, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out thruDate))
+                thruDate = fromDate;
+            if (fromDate > thruDate)
+                throw new HttpException(400, "Approved From tidak boleh melewati Approved Thru.");
+
+            page = page < 1 ? 1 : page;
+            pageSize = pageSize <= 0 ? 25 : Math.Min(pageSize, 100);
+            sortColumn = String.IsNullOrWhiteSpace(sortColumn) ? "InspectionDate" : sortColumn;
+            sortDirection = String.Equals(sortDirection, "ASC", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
+
+            string[] allowedSortColumns = new[] { "InspectionDate", "InspectionNo", "InspectionTypeName",
+                "InspectionTypeDetailName", "ScheduledTime", "StartDateTime", "EndDateTime", "TechnicianName", "WorkflowStatus" };
+            if (!allowedSortColumns.Contains(sortColumn))
+                sortColumn = "InspectionDate";
+
+            string sql = @"
+SET NOCOUNT ON;
+
+IF OBJECT_ID('tempdb..#U') IS NOT NULL DROP TABLE #U;
+
+CREATE TABLE #U
+(
+    InspectionID BIGINT NOT NULL,
+    ClientInspectionID VARCHAR(100) NULL,
+    InspectionNo VARCHAR(100) NULL,
+    CompanyID VARCHAR(10) NULL,
+    LocationID VARCHAR(3) NULL,
+    SectionID VARCHAR(10) NULL,
+    InspectionTypeCode VARCHAR(20) NULL,
+    InspectionTypeName VARCHAR(255) NULL,
+    InspectionTypeDetailCode VARCHAR(50) NULL,
+    InspectionTypeDetailName VARCHAR(255) NULL,
+    TenantID VARCHAR(100) NULL,
+    SuiteNo VARCHAR(100) NULL,
+    IDTemplate INT NULL,
+    IDVersion INT NULL,
+    ScheduledTime VARCHAR(5) NULL,
+    TemplateNo VARCHAR(100) NULL,
+    TemplateName VARCHAR(255) NULL,
+    TemplateVersion VARCHAR(100) NULL,
+    InspectionDate DATETIME NULL,
+    StartDateTime DATETIME NULL,
+    EndDateTime DATETIME NULL,
+    Summary VARCHAR(MAX) NULL,
+    OwnerEmployeeID VARCHAR(50) NULL,
+    Status VARCHAR(20) NULL,
+    IsSubmitted BIT NULL,
+    SubmittedBy VARCHAR(50) NULL,
+    SubmittedDate DATETIME NULL,
+    IsApproved BIT NULL,
+    ApprovedBy VARCHAR(50) NULL,
+    ApprovedDate DATETIME NULL,
+    ApprovalBatchID BIGINT NULL,
+    IsApproved1 BIT NULL,
+    Approved1By VARCHAR(50) NULL,
+    Approved1Date DATETIME NULL,
+    IsApproved2 BIT NULL,
+    Approved2By VARCHAR(50) NULL,
+    Approved2Date DATETIME NULL,
+    ApprovalRemark VARCHAR(MAX) NULL,
+    ReasonVoid VARCHAR(MAX) NULL,
+    ReasonVoid1 VARCHAR(MAX) NULL,
+    ReasonVoid2 VARCHAR(MAX) NULL,
+    FollowUp VARCHAR(MAX) NULL,
+    FollowUpSection VARCHAR(50) NULL,
+    FollowUpRemark VARCHAR(MAX) NULL,
+    FollowUpWONo VARCHAR(100) NULL,
+    InspectionMode VARCHAR(20) NULL,
+    ScheduleSelectionMode VARCHAR(20) NULL,
+    InspectionPointMode VARCHAR(20) NULL,
+    WorkflowStatus VARCHAR(50) NULL,
+    CurrentStageCode VARCHAR(30) NULL,
+    BatchStatus VARCHAR(30) NULL
+);
+
+INSERT INTO #U
+(
+    InspectionID,ClientInspectionID,InspectionNo,CompanyID,LocationID,SectionID,
+    InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
+    TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
+    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,Status,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
+    IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
+    ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
+    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
+)
+SELECT
+    I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
+    I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
+    I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
+    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,I.Status,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,I.ApprovalBatchID,
+    I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
+    I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
+    ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
+    ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
+    CASE WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN I.InspectionPointMode
+         WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
+         ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'') END,
+    CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
+         WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=1 THEN 'ACKNOWLEDGED'
+         WHEN ISNULL(I.ApprovalBatchID,0)>0 THEN 'BATCHED'
+         WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved,0)=1 THEN 'VERIFIED'
+         WHEN ISNULL(I.IsApproved,0)=1 THEN 'SPV APPROVED'
+         WHEN ISNULL(I.IsSubmitted,0)=1 THEN 'PENDING SPV' ELSE I.Status END,
+    CASE WHEN ISNULL(I.IsApproved,0)=0 THEN 'SPV'
+         WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0 THEN dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
+         ELSE 'COMPLETED' END,
+    CASE WHEN I.ApprovalBatchID IS NULL THEN NULL ELSE B.BatchStatus END
+FROM dbo.PIP_T_Inspection I
+LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B ON B.ApprovalBatchID=I.ApprovalBatchID
+CROSS APPLY
+(
+    SELECT
+      CASE WHEN EXISTS
+      (
+        SELECT 1 FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+          AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
+          AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+      ) THEN 1 ELSE 0 END IsSPV,
+      CASE WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
+             AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+             AND EXISTS
+      (
+        SELECT 1 FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+          AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
+          AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+      ) THEN 1 ELSE 0 END IsBatchChief
+) R
+WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
+  AND ISNULL(IT.InspectionMode,'STANDARD') IN ('STANDARD','BATCH')
+  AND ISNULL(IT.ScheduleSelectionMode,'PARAM')<>'INSPECT'
+  AND EXISTS
+  (
+    SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
+    WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
+      AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
+      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
+  )
+  AND EXISTS
+  (
+    SELECT 1 FROM dbo.SysWebUser SU
+    WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
+      AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022')
+      )
+      AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
+       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID))
+  )
+  AND
+  (
+    (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+      AND ISNULL(I.IsApproved,0)=0 AND (@IsAdministrator=1 OR R.IsSPV=1))
+    OR
+    (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+      AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+      AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0 AND I.ApprovalBatchID IS NULL
+      AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+      AND (@IsAdministrator=1 OR R.IsSPV=1))
+    OR
+    (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+      AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+      AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
+      AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+      AND (@IsAdministrator=1 OR R.IsSPV=1 OR (R.IsBatchChief=1 AND EXISTS
+        (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
+         AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AND H.ActionCode='APPROVED'
+         AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))))
+    OR
+    (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+      AND NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
+      AND ISNULL(I.IsApproved,0)=1
+      AND (I.ApprovalBatchID IS NULL OR EXISTS
+        (SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch B2 WHERE B2.ApprovalBatchID=I.ApprovalBatchID AND B2.BatchStatus='APPROVED'))
+      AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+      AND (@IsAdministrator=1 OR R.IsSPV=1))
+    OR
+    (@ApprovalTab='BATCH_SUBMITTED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+      AND ((ISNULL(IT.InspectionMode,'STANDARD')='STANDARD')
+        OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
+      AND ISNULL(I.IsApproved,0)=1 AND I.ApprovalBatchID IS NOT NULL
+      AND B.BatchStatus='PENDING' AND (@IsAdministrator=1 OR R.IsSPV=1))
+    OR
+    (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
+      AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
+      AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+      AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
+  )
+  AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
+  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
+  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
+  AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
+  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
+  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
+
+INSERT INTO #U
+(
+    InspectionID,ClientInspectionID,InspectionNo,CompanyID,LocationID,SectionID,
+    InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
+    TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
+    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,Status,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
+    IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
+    ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
+    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
+)
+SELECT
+    I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
+    I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
+    I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
+    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,I.Status,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,
+    CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
+    I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
+    'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
+    ISNULL(NULLIF(I.InspectionPointMode,''),ISNULL(NULLIF(IT.InspectionPointMode,''),'')),
+    CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
+         WHEN I.IsApproved2=1 THEN 'ACKNOWLEDGE 2'
+         WHEN I.IsApproved1=1 THEN 'ACKNOWLEDGE 1'
+         WHEN I.IsApproved=1 THEN 'VERIFIED' ELSE 'CHECKED' END,
+    CASE WHEN I.IsApproved=0 THEN 'SPV' WHEN I.IsApproved1=0 THEN 'CHIEF_SEC'
+         WHEN I.IsApproved2=0 THEN 'CHIEF_ENG' ELSE 'COMPLETED' END,
+    NULL
+FROM dbo.PIP_T_Inspection I
+LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+CROSS APPLY
+(
+    SELECT
+      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
+        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsSPV,
+      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_SEC'
+        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCS,
+      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG'
+        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCE
+) R
+WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
+  AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
+  AND I.InspectionMode='BATCH'
+  AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
+  AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
+      AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022'))
+      AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
+        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID))
+  )
+  AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
+      AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
+      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
+  AND
+  (
+    (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
+      ((@IsAdministrator=1 AND ISNULL(I.IsApproved2,0)=0) OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=0)
+       OR (R.IsCS=1 AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0)
+       OR (R.IsCE=1 AND ISNULL(I.IsApproved1,0)=1 AND ISNULL(I.IsApproved2,0)=0)))
+    OR
+    (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
+      ((@IsAdministrator=1 AND
+        ((ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+         OR (ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
+         OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
+       OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+       OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
+       OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
+    OR
+    (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0
+      AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
+      AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+      AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsCS=1 OR R.IsCE=1))
+  )
+  AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
+  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
+  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
+  AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
+  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
+  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
+
+;WITH Ranked AS
+(
+    SELECT U.*,
+           ROW_NUMBER() OVER
+           (
+             ORDER BY
+               CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='ASC' THEN U.InspectionDate END ASC,
+               CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='DESC' THEN U.InspectionDate END DESC,
+               CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='ASC' THEN U.InspectionNo END ASC,
+               CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='DESC' THEN U.InspectionNo END DESC,
+               CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='ASC' THEN U.InspectionTypeName END ASC,
+               CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='DESC' THEN U.InspectionTypeName END DESC,
+               CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='ASC' THEN U.InspectionTypeDetailName END ASC,
+               CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='DESC' THEN U.InspectionTypeDetailName END DESC,
+               CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='ASC' THEN U.ScheduledTime END ASC,
+               CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='DESC' THEN U.ScheduledTime END DESC,
+               CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='ASC' THEN U.StartDateTime END ASC,
+               CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='DESC' THEN U.StartDateTime END DESC,
+               CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='ASC' THEN U.EndDateTime END ASC,
+               CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='DESC' THEN U.EndDateTime END DESC,
+               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='ASC' THEN U.OwnerEmployeeID END ASC,
+               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='DESC' THEN U.OwnerEmployeeID END DESC,
+               CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='ASC' THEN U.WorkflowStatus END ASC,
+               CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='DESC' THEN U.WorkflowStatus END DESC,
+               U.InspectionID DESC
+           )
+    FROM #U U
+)
+SELECT R.*, COUNT(1) OVER() AS TotalCount
+FROM Ranked R
+WHERE R.RowNumber BETWEEN ((@Page-1)*@PageSize)+1 AND @Page*@PageSize
+ORDER BY R.RowNumber;
+
+DROP TABLE #U;";
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable rows = br.EQueryP(sql, new SqlParameter[] {
+                    new SqlParameter("@EmployeeID", employeeId),
+                    new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0),
+                    new SqlParameter("@ApprovalTab", approvalTab),
+                    new SqlParameter("@CompanyID", companyId),
+                    new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@DateFrom", fromDate),
+                    new SqlParameter("@DateThru", thruDate),
+                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
+                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
+                    CreateInspectionTemplateIdParameter(templateId),
+                    new SqlParameter("@ScheduleTime", scheduleTime ?? ""),
+                    new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
+                    new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
+                    new SqlParameter("@SectionFilter", sectionId ?? ""),
+                    new SqlParameter("@Page", page),
+                    new SqlParameter("@PageSize", pageSize),
+                    new SqlParameter("@SortColumn", sortColumn),
+                    new SqlParameter("@SortDirection", sortDirection)
+                });
+
+                var data = new List<Dictionary<string, object>>();
+                int totalCount = 0;
+                foreach (DataRow row in rows.Rows)
+                {
+                    if (row["TotalCount"] != DBNull.Value) totalCount = Convert.ToInt32(row["TotalCount"]);
+                    var item = new Dictionary<string, object>();
+                    foreach (DataColumn col in rows.Columns)
+                    {
+                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber") continue;
+                        item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
+                    }
+                    data.Add(item);
+                }
+                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize };
+            }
+        }
+
+        [WebMethod]
         public static object GetInspectionApprovalQueue(string employeeId, string companyId, string locationId,
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
             string inspectionTypeDetailCode, string templateId, string scheduleTime,
