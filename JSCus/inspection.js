@@ -7299,7 +7299,7 @@ function wireInspectionApprovalEvents() {
         if (inspectionApprovalSort.key === key) inspectionApprovalSort.direction = inspectionApprovalSort.direction === "asc" ? "desc" : "asc";
         else { inspectionApprovalSort.key = key; inspectionApprovalSort.direction = "asc"; }
         inspectionApprovalPage = 1;
-        renderInspectionApprovalQueue();
+        loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("inspectionApprovalTable", "keydown", function (event) {
         if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-approval-sort]")) {
@@ -7379,20 +7379,20 @@ function wireInspectionApprovalEvents() {
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
         inspectionApprovalPage = 1;
-        renderInspectionApprovalQueue();
+        loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalDetail", "change", function () {
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
         inspectionApprovalPage = 1;
-        renderInspectionApprovalQueue();
+        loadInspectionApprovalQueue();
     });
     ["selApprovalTemplate", "selApprovalScheduleTime"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
             selectedInspectionApprovalIds.clear();
             inspectionApprovalPage = 1;
-            renderInspectionApprovalQueue();
+            loadInspectionApprovalQueue();
         }));
     // Approved Date is a server-side filter, so it reloads the queue.
     ["txtApprovalDateFrom", "txtApprovalDateThru"].forEach(id =>
@@ -7445,7 +7445,7 @@ function wireInspectionApprovalEvents() {
         addInspectionApprovalListener(id, "click", function () {
             if (inspectionApprovalPage > 1) {
                 inspectionApprovalPage--;
-                renderInspectionApprovalQueue();
+                loadInspectionApprovalQueue();
             }
         }));
     ["inspectionApprovalNextPage", "inspectionApprovalNextPageTop"].forEach(id =>
@@ -7453,7 +7453,7 @@ function wireInspectionApprovalEvents() {
             const pageCount = getInspectionApprovalPageCount();
             if (inspectionApprovalPage < pageCount) {
                 inspectionApprovalPage++;
-                renderInspectionApprovalQueue();
+                loadInspectionApprovalQueue();
             }
         }));
     addInspectionApprovalListener("btnBatchApproveInspection", "click", () => openInspectionApprovalAction("APPROVE", true));
@@ -7581,11 +7581,9 @@ async function inspectionApprovalPost(method, args) {
 async function loadInspectionApprovalQueue() {
     showInspectionApprovalQueueView();
     const requestSequence = ++inspectionApprovalLoadSequence;
-    selectedInspectionApprovalIds.clear();
     const host = document.getElementById("inspectionApprovalQueue");
     if (!host) return;
     host.innerHTML = '<tr><td colspan="10" class="text-muted py-2">Memuat dari server...</td></tr>';
-    inspectionApprovalPage = 1;
     selectedInspectionApproval = null;
     if (!navigator.onLine) {
         showToast("Approval Supervisor memerlukan koneksi ke server. Mode approval offline belum didukung.", "warning");
@@ -7603,6 +7601,7 @@ async function loadInspectionApprovalQueue() {
             showToast("Tanggal From/Thru tidak valid. Periksa rentang tanggal yang dipilih.", "warning");
             return;
         }
+
         const inspectionDateFromElement = document.getElementById("txtApprovalInspectionDateFrom");
         const inspectionDateThruElement = document.getElementById("txtApprovalInspectionDateThru");
         const usesInspectionDateFilter = ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab);
@@ -7620,19 +7619,16 @@ async function loadInspectionApprovalQueue() {
             showToast("Inspection Date From tidak boleh melewati Inspection Date Thru.", "warning");
             return;
         }
+
         const queueParameters = {
             employeeId: inspectionLogin.employeeid,
             companyId: inspectionCompanyID,
             locationId: inspectionLocationID,
             approvalTab: currentInspectionApprovalTab,
-            // Date range is relevant only to Approved history. Outstanding is
-            // an action queue and must always return every pending transaction.
             dateFrom: currentInspectionApprovalTab === "APPROVED" && dateFrom
                 ? (parseInspectionDateFilter(dateFrom.value) || "") : "",
             dateThru: currentInspectionApprovalTab === "APPROVED" && dateThru
                 ? (parseInspectionDateFilter(dateThru.value) || "") : "",
-            // Push supported grid filters into SQL instead of downloading the
-            // unfiltered queue and discarding rows in the browser.
             inspectionTypeCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
                 ? ((document.getElementById("selApprovalType") || {}).value || "") : "",
             inspectionTypeDetailCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
@@ -7643,11 +7639,13 @@ async function loadInspectionApprovalQueue() {
                 ? ((document.getElementById("selApprovalScheduleTime") || {}).value || "") : "",
             inspectionDateFrom: inspectionDateFrom,
             inspectionDateThru: inspectionDateThru,
-            sectionId: (document.getElementById("selApprovalSection") || {}).value || ""
+            sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
+            page: inspectionApprovalPage,
+            pageSize: inspectionApprovalPageSize,
+            sortColumn: inspectionApprovalSort.key || "InspectionDate",
+            sortDirection: inspectionApprovalSort.direction || "asc"
         };
-        // Refresh all tab badges independently from the active grid tab.
-        // Counts intentionally ignore Type/Detail/Template/Schedule filters so
-        // they remain total counts for the current employee and location.
+
         const countParameters = {
             employeeId: inspectionLogin.employeeid,
             companyId: inspectionCompanyID,
@@ -7673,25 +7671,21 @@ async function loadInspectionApprovalQueue() {
                     return null;
                 });
         }
-        const queueRequests = Promise.all([
-            inspectionApprovalPost("GetInspectionApprovalQueue", queueParameters),
-            currentInspectionApprovalTab === "BATCH_SUBMITTED"
-                ? Promise.resolve({ data: [], filters: [] })
-                : inspectionApprovalPost("GetLightningInspectionApprovalQueue", queueParameters)
+
+        const [queueResult, countResult] = await Promise.all([
+            inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters),
+            countRequest
         ]);
-        const [queueResults, countResult] = await Promise.all([queueRequests, countRequest]);
         if (requestSequence !== inspectionApprovalLoadSequence) return;
-        const standardResult = queueResults[0] || {};
-        const lightningResult = queueResults[1] || {};
-        inspectionApprovalRows = (standardResult.data || []).concat(lightningResult.data || []);
+
+        inspectionApprovalRows = (queueResult && queueResult.data) || [];
+        const totalCount = Number(queueResult && queueResult.totalCount) || 0;
+        inspectionApprovalPage = Number(queueResult && queueResult.page) || inspectionApprovalPage;
         if (countResult) updateInspectionApprovalCounts(countResult);
-        const filterMap = new Map();
-        (standardResult.filters || []).concat(lightningResult.filters || []).forEach(row => {
-            const key = [row.InspectionTypeCode,row.InspectionTypeDetailCode,row.IDTemplate,row.ScheduledTime].join("|");
-            if (!filterMap.has(key)) filterMap.set(key, row);
-        });
-        populateInspectionApprovalFilters(Array.from(filterMap.values()));
-        renderInspectionApprovalQueue();
+
+        populateInspectionApprovalFilters((queueResult && queueResult.filters) || []);
+        renderInspectionApprovalQueue(totalCount);
+
         if (!approvalInspectionDeepLinkHandled && window.location && window.location.search) {
             const query = new URLSearchParams(window.location.search);
             const requestedId = Number(query.get("inspectionId") || 0);
@@ -7705,7 +7699,6 @@ async function loadInspectionApprovalQueue() {
         host.innerHTML = '<tr><td colspan="9" class="text-danger py-2">' + escInspection(err.message || "Gagal memuat antrean approval.") + '</td></tr>';
     }
 }
-
 function populateInspectionApprovalFilters(filterRows) {
     const specs = [
         { id: "selApprovalType", key: "InspectionTypeCode", label: "InspectionTypeName", all: "All types" },
@@ -7786,15 +7779,9 @@ function matchesInspectionApprovalClientFilters(row) {
 }
 
 function getFilteredInspectionApprovalRows() {
-    return inspectionApprovalRows.filter(row => {
-        if (!matchesInspectionApprovalClientFilters(row)) return false;
-        if (currentInspectionApprovalTab === "BATCH_SUBMITTED")
-            return Number(row.ApprovalBatchID || 0) > 0 && String(row.BatchStatus || "PENDING").toUpperCase() === "PENDING";
-        if (currentInspectionApprovalTab === "APPROVED")
-            return isInspectionApprovalApproved(row) && Number(row.ApprovalBatchID || 0) <= 0;
-        if (currentInspectionApprovalTab === "VOID") return isInspectionApprovalVoided(row);
-        return !isInspectionApprovalApproved(row) && !isInspectionApprovalVoided(row);
-    });
+    // Filtering is now authoritative on SQL Server. Keep this function as the
+    // single client-side source for selection/action compatibility.
+    return inspectionApprovalRows.slice();
 }
 
 let inspectionApprovalSortedRowsCache = { source: null, key: "", rows: [] };
@@ -7851,13 +7838,13 @@ function getSortedInspectionApprovalRows() {
     return rows;
 }
 
-function renderInspectionApprovalQueue() {
+function renderInspectionApprovalQueue(serverTotalCount) {
     const host = document.getElementById("inspectionApprovalQueue");
     if (!host) return;
-    const sortedRows = getSortedInspectionApprovalRows();
-    const rows = sortedRows;
+    const rows = inspectionApprovalRows;
     const hasSelectionColumn = currentInspectionApprovalTab === "OUTSTANDING" || currentInspectionApprovalTab === "APPROVED";
-    const pageCount = Math.max(1, Math.ceil(rows.length / inspectionApprovalPageSize));
+    const totalCount = Number(serverTotalCount == null ? rows.length : serverTotalCount) || 0;
+    const pageCount = Math.max(1, Math.ceil(totalCount / inspectionApprovalPageSize));
     if (inspectionApprovalPage > pageCount) inspectionApprovalPage = pageCount;
     updateInspectionApprovalPager(rows.length, pageCount);
     if (!rows.length) {
@@ -7877,7 +7864,7 @@ function renderInspectionApprovalQueue() {
         th.setAttribute("aria-sort", active ? (inspectionApprovalSort.direction === "asc" ? "ascending" : "descending") : "none");
     });
     const pageStart = (inspectionApprovalPage - 1) * inspectionApprovalPageSize;
-    const pageRows = sortedRows.slice(pageStart, pageStart + inspectionApprovalPageSize);
+    const pageRows = rows;
     host.innerHTML = pageRows.map((row, pageIndex) => {
         const id = Number(row.InspectionID);
         const rowNumber = pageStart + pageIndex + 1;
