@@ -2397,7 +2397,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             return parameter;
         }
 
-        private static void AddUnifiedApprovalFilterValues(Dictionary<string, Dictionary<string, object>> filterMap, string packed)
+        private static void AddUnifiedApprovalFilterValues(List<Dictionary<string, object>> filters, string packed, string kind)
         {
             if (String.IsNullOrEmpty(packed)) return;
             string[] entries = packed.Split(new[] { (char)2 }, StringSplitOptions.RemoveEmptyEntries);
@@ -2405,18 +2405,27 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             {
                 string[] pair = entry.Split(new[] { (char)1 }, 2);
                 if (pair.Length != 2 || String.IsNullOrEmpty(pair[0])) continue;
-                string key = pair[0] + "" + pair[1];
-                if (!filterMap.ContainsKey(key))
-                    filterMap[key] = new Dictionary<string, object>
-                    {
-                        { "InspectionTypeCode", pair[0] },
-                        { "InspectionTypeName", pair[1] },
-                        { "InspectionTypeDetailCode", pair[0] },
-                        { "InspectionTypeDetailName", pair[1] },
-                        { "IDTemplate", pair[0] },
-                        { "TemplateNo", pair[1] },
-                        { "ScheduledTime", pair[0] }
-                    };
+                Dictionary<string, object> item = new Dictionary<string, object>();
+                if (kind == "TYPE")
+                {
+                    item["InspectionTypeCode"] = pair[0];
+                    item["InspectionTypeName"] = pair[1];
+                }
+                else if (kind == "DETAIL")
+                {
+                    item["InspectionTypeDetailCode"] = pair[0];
+                    item["InspectionTypeDetailName"] = pair[1];
+                }
+                else if (kind == "TEMPLATE")
+                {
+                    item["IDTemplate"] = pair[0];
+                    item["TemplateNo"] = pair[1];
+                }
+                else
+                {
+                    item["ScheduledTime"] = pair[0];
+                }
+                filters.Add(item);
             }
         }
 
@@ -2799,7 +2808,7 @@ DROP TABLE #U;";
                 });
 
                 var data = new List<Dictionary<string, object>>();
-                var filterMap = new Dictionary<string, Dictionary<string, object>>();
+                var filters = new List<Dictionary<string, object>>();
                 int totalCount = 0;
                 foreach (DataRow row in rows.Rows)
                 {
@@ -2814,15 +2823,15 @@ DROP TABLE #U;";
                     }
                     data.Add(item);
 
-                    if (filterMap.Count == 0)
+                    if (filters.Count == 0)
                     {
-                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterTypes"]));
-                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterDetails"]));
-                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterTemplates"]));
-                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterSchedules"]));
+                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterTypes"]), "TYPE");
+                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterDetails"]), "DETAIL");
+                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterTemplates"]), "TEMPLATE");
+                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterSchedules"]), "SCHEDULE");
                     }
                 }
-                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filterMap.Values.ToList() };
+                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
             }
         }
 
