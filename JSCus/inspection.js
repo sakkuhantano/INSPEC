@@ -7225,6 +7225,7 @@ let inspectionApprovalRows = [];
 // Selection is keyed by InspectionID so it survives client-side paging.
 let selectedInspectionApprovalIds = new Set();
 let selectedInspectionApprovalRowCache = new Map();
+let inspectionApprovalTotalCount = 0;
 let currentInspectionApprovalTab = "OUTSTANDING";
 let inspectionApprovalLoadSequence = 0;
 let inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
@@ -7705,6 +7706,7 @@ async function loadInspectionApprovalQueue() {
 
         inspectionApprovalRows = (queueResult && queueResult.data) || [];
         const totalCount = Number(queueResult && queueResult.totalCount) || 0;
+        inspectionApprovalTotalCount = totalCount;
         inspectionApprovalPage = Number(queueResult && queueResult.page) || inspectionApprovalPage;
         if (countResult) updateInspectionApprovalCounts(countResult);
 
@@ -7868,7 +7870,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
     if (!host) return;
     const rows = inspectionApprovalRows;
     const hasSelectionColumn = currentInspectionApprovalTab === "OUTSTANDING" || currentInspectionApprovalTab === "APPROVED";
-    const totalCount = Number(serverTotalCount == null ? rows.length : serverTotalCount) || 0;
+    const totalCount = Number(serverTotalCount == null ? inspectionApprovalTotalCount : serverTotalCount) || 0;
     const pageCount = Math.max(1, Math.ceil(totalCount / inspectionApprovalPageSize));
     if (inspectionApprovalPage > pageCount) inspectionApprovalPage = pageCount;
     updateInspectionApprovalPager(totalCount, pageCount);
