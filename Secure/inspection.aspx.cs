@@ -2574,6 +2574,39 @@ CROSS APPLY
           AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
       ) THEN 1 ELSE 0 END IsBatchChief
 ) R
+CROSS APPLY
+(
+    SELECT
+      CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND
+        (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
+         OR EXISTS
+         (
+           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+           WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
+             AND H.StageCode='SPV' AND H.ActionCode='VOIDED'
+             AND NOT EXISTS
+             (
+               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
+               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
+                 AND X.StageCode=H.StageCode
+                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
+             )
+         )) THEN 1 ELSE 0 END VoidSPV,
+      CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
+        EXISTS
+        (
+          SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+          WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
+            AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AND H.ActionCode='VOIDED'
+            AND NOT EXISTS
+            (
+              SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
+              WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
+                AND X.StageCode=H.StageCode
+                AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
+            )
+        ) THEN 1 ELSE 0 END VoidBatchChief
+) V
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
   AND ISNULL(IT.InspectionMode,'STANDARD') IN ('STANDARD','BATCH')
   AND ISNULL(IT.ScheduleSelectionMode,'PARAM')<>'INSPECT'
