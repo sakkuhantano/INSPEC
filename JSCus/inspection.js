@@ -7224,6 +7224,7 @@ let selectedInspectionApproval = null;
 let inspectionApprovalRows = [];
 // Selection is keyed by InspectionID so it survives client-side paging.
 let selectedInspectionApprovalIds = new Set();
+let selectedInspectionApprovalRowCache = new Map();
 let currentInspectionApprovalTab = "OUTSTANDING";
 let inspectionApprovalLoadSequence = 0;
 let inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
@@ -7287,8 +7288,14 @@ function wireInspectionApprovalEvents() {
         if (!event.target.matches("[data-approval-select]")) return;
         const id = Number(event.target.value);
         if (id > 0) {
-            if (event.target.checked) selectedInspectionApprovalIds.add(id);
-            else selectedInspectionApprovalIds.delete(id);
+            if (event.target.checked) {
+                selectedInspectionApprovalIds.add(id);
+                const row = inspectionApprovalRows.find(item => Number(item.InspectionID) === id);
+                if (row) selectedInspectionApprovalRowCache.set(id, row);
+            } else {
+                selectedInspectionApprovalIds.delete(id);
+                selectedInspectionApprovalRowCache.delete(id);
+            }
         }
         updateInspectionApprovalSelectAll();
     });
@@ -7370,6 +7377,7 @@ function wireInspectionApprovalEvents() {
     // Section is a SQL-side filter to avoid transferring other sections' rows.
     addInspectionApprovalListener("selApprovalSection", "change", function () {
         selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         loadInspectionApprovalQueue();
     });
@@ -7378,6 +7386,7 @@ function wireInspectionApprovalEvents() {
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         loadInspectionApprovalQueue();
     });
@@ -7385,12 +7394,14 @@ function wireInspectionApprovalEvents() {
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         loadInspectionApprovalQueue();
     });
     ["selApprovalTemplate", "selApprovalScheduleTime"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
             selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
             loadInspectionApprovalQueue();
         }));
@@ -7403,19 +7414,24 @@ function wireInspectionApprovalEvents() {
     ["txtApprovalInspectionDateFrom", "txtApprovalInspectionDateThru"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
             selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
             loadInspectionApprovalQueue();
         }));
 
     addInspectionApprovalListener("selApprovalBatchStatus", "change", function () {
         selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         renderInspectionApprovalQueue();
     });
     addInspectionApprovalListener("btnApprovalSelectAll", "click", function () {
         getFilteredInspectionApprovalRows().forEach(row => {
             const id = Number(row.InspectionID);
-            if (id > 0 && Number(row.ApprovalBatchID || 0) <= 0) selectedInspectionApprovalIds.add(id);
+            if (id > 0 && Number(row.ApprovalBatchID || 0) <= 0) {
+                selectedInspectionApprovalIds.add(id);
+                selectedInspectionApprovalRowCache.set(id, row);
+            }
         });
         renderInspectionApprovalQueue();
     });
@@ -7424,8 +7440,14 @@ function wireInspectionApprovalEvents() {
         document.querySelectorAll("#inspectionApprovalQueue [data-approval-select]:not(:disabled)").forEach(box => {
             const id = Number(box.value);
             if (id <= 0) return;
-            if (this.checked) selectedInspectionApprovalIds.add(id);
-            else selectedInspectionApprovalIds.delete(id);
+            if (this.checked) {
+                selectedInspectionApprovalIds.add(id);
+                const row = inspectionApprovalRows.find(item => Number(item.InspectionID) === id);
+                if (row) selectedInspectionApprovalRowCache.set(id, row);
+            } else {
+                selectedInspectionApprovalIds.delete(id);
+                selectedInspectionApprovalRowCache.delete(id);
+            }
         });
         renderInspectionApprovalQueue();
     });
@@ -7490,6 +7512,7 @@ function wireInspectionApprovalEvents() {
 function setInspectionApprovalTab(tab, reload) {
     const nextTab = ["APPROVED", "BATCH_SUBMITTED", "VOID"].includes(tab) ? tab : "OUTSTANDING";
     if (nextTab !== currentInspectionApprovalTab) selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
     currentInspectionApprovalTab = nextTab;
     const outstanding = currentInspectionApprovalTab === "OUTSTANDING";
     const approved = currentInspectionApprovalTab === "APPROVED";
@@ -7896,11 +7919,11 @@ function renderInspectionApprovalQueue(serverTotalCount) {
 }
 
 function getSelectedInspectionApprovalRows() {
-    const filteredIds = new Set(getFilteredInspectionApprovalRows().map(row => Number(row.InspectionID)));
-    return inspectionApprovalRows.filter(row => {
-        const id = Number(row.InspectionID);
-        return selectedInspectionApprovalIds.has(id) && filteredIds.has(id);
+    const selectedRows = [];
+    selectedInspectionApprovalRowCache.forEach(function (row, id) {
+        if (selectedInspectionApprovalIds.has(Number(id))) selectedRows.push(row);
     });
+    return selectedRows;
 }
 
 function validateSelectedInspectionApprovalType(rows) {
