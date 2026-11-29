@@ -2397,6 +2397,29 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             return parameter;
         }
 
+        private static void AddUnifiedApprovalFilterValues(Dictionary<string, Dictionary<string, object>> filterMap, string packed)
+        {
+            if (String.IsNullOrEmpty(packed)) return;
+            string[] entries = packed.Split(new[] { (char)2 }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (string entry in entries)
+            {
+                string[] pair = entry.Split(new[] { (char)1 }, 2);
+                if (pair.Length != 2 || String.IsNullOrEmpty(pair[0])) continue;
+                string key = pair[0] + "" + pair[1];
+                if (!filterMap.ContainsKey(key))
+                    filterMap[key] = new Dictionary<string, object>
+                    {
+                        { "InspectionTypeCode", pair[0] },
+                        { "InspectionTypeName", pair[1] },
+                        { "InspectionTypeDetailCode", pair[0] },
+                        { "InspectionTypeDetailName", pair[1] },
+                        { "IDTemplate", pair[0] },
+                        { "TemplateNo", pair[1] },
+                        { "ScheduledTime", pair[0] }
+                    };
+            }
+        }
+
         [WebMethod]
         public static object GetInspectionApprovalQueueUnified(string employeeId, string companyId, string locationId,
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
@@ -2701,6 +2724,18 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
+SELECT
+    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(1)+ISNULL(F.InspectionTypeName,'')
+           FROM #U F ORDER BY ISNULL(F.InspectionTypeCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterTypes,
+    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(1)+ISNULL(F.InspectionTypeDetailName,'')
+           FROM #U F ORDER BY ISNULL(F.InspectionTypeDetailCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterDetails,
+    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(1)+ISNULL(F.TemplateNo,'')
+           FROM #U F ORDER BY ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterTemplates,
+    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(F.ScheduledTime,'')+CHAR(1)+ISNULL(F.ScheduledTime,'')
+           FROM #U F WHERE ISNULL(F.ScheduledTime,'')<>'' ORDER BY ISNULL(F.ScheduledTime,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterSchedules
+INTO #UF
+FROM #U U0;
+
 ;WITH Ranked AS
 (
     SELECT U.*,
@@ -2729,10 +2764,14 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
            )
     FROM #U U
 )
-SELECT R.*, COUNT(1) OVER() AS TotalCount
+SELECT R.*, COUNT(1) OVER() AS TotalCount,
+       F.FilterTypes,F.FilterDetails,F.FilterTemplates,F.FilterSchedules
 FROM Ranked R
+CROSS JOIN #UF F
 WHERE R.RowNumber BETWEEN ((@Page-1)*@PageSize)+1 AND @Page*@PageSize
 ORDER BY R.RowNumber;
+
+DROP TABLE #UF;
 
 DROP TABLE #U;";
 
@@ -2760,6 +2799,7 @@ DROP TABLE #U;";
                 });
 
                 var data = new List<Dictionary<string, object>>();
+                var filterMap = new Dictionary<string, Dictionary<string, object>>();
                 int totalCount = 0;
                 foreach (DataRow row in rows.Rows)
                 {
@@ -2767,12 +2807,22 @@ DROP TABLE #U;";
                     var item = new Dictionary<string, object>();
                     foreach (DataColumn col in rows.Columns)
                     {
-                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber") continue;
+                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" ||
+                            col.ColumnName == "FilterTypes" || col.ColumnName == "FilterDetails" ||
+                            col.ColumnName == "FilterTemplates" || col.ColumnName == "FilterSchedules") continue;
                         item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
                     }
                     data.Add(item);
+
+                    if (filterMap.Count == 0)
+                    {
+                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterTypes"]));
+                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterDetails"]));
+                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterTemplates"]));
+                        AddUnifiedApprovalFilterValues(filterMap, Convert.ToString(row["FilterSchedules"]));
+                    }
                 }
-                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize };
+                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filterMap.Values.ToList() };
             }
         }
 
