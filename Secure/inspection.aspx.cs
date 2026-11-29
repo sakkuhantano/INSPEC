@@ -2730,7 +2730,7 @@ SELECT
              +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(1)+ISNULL(F.InspectionTypeDetailName,'')
              +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(1)+ISNULL(F.TemplateNo,'')
              +CHAR(1)+ISNULL(F.ScheduledTime,'')
-           FROM #U F ORDER BY ISNULL(F.InspectionTypeCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterRows
+           FROM #U F FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterRows
 INTO #UF
 FROM #U U0;
 
