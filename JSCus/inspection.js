@@ -7423,7 +7423,7 @@ function wireInspectionApprovalEvents() {
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
-        renderInspectionApprovalQueue();
+        loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("btnApprovalSelectAll", "click", function () {
         getFilteredInspectionApprovalRows().forEach(row => {
@@ -7663,6 +7663,8 @@ async function loadInspectionApprovalQueue() {
             inspectionDateFrom: inspectionDateFrom,
             inspectionDateThru: inspectionDateThru,
             sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
+            batchStatus: currentInspectionApprovalTab === "APPROVED"
+                ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : "",
             page: inspectionApprovalPage,
             pageSize: inspectionApprovalPageSize,
             sortColumn: inspectionApprovalSort.key || "InspectionDate",
@@ -7869,7 +7871,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
     const totalCount = Number(serverTotalCount == null ? rows.length : serverTotalCount) || 0;
     const pageCount = Math.max(1, Math.ceil(totalCount / inspectionApprovalPageSize));
     if (inspectionApprovalPage > pageCount) inspectionApprovalPage = pageCount;
-    updateInspectionApprovalPager(rows.length, pageCount);
+    updateInspectionApprovalPager(totalCount, pageCount);
     if (!rows.length) {
         host.innerHTML = '<tr><td colspan="' + (hasSelectionColumn ? "10" : "9") + '" class="text-muted py-3 text-center">Tidak ada inspeksi untuk filter ini.</td></tr>';
         const selectAll = document.getElementById("chkAllInspectionApproval");
