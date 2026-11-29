@@ -2397,36 +2397,27 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             return parameter;
         }
 
-        private static void AddUnifiedApprovalFilterValues(List<Dictionary<string, object>> filters, string packed, string kind)
+        private static List<Dictionary<string, object>> ParseUnifiedApprovalFilterRows(string packed)
         {
-            if (String.IsNullOrEmpty(packed)) return;
+            var filters = new List<Dictionary<string, object>>();
+            if (String.IsNullOrEmpty(packed)) return filters;
             string[] entries = packed.Split(new[] { (char)2 }, StringSplitOptions.RemoveEmptyEntries);
             foreach (string entry in entries)
             {
-                string[] pair = entry.Split(new[] { (char)1 }, 2);
-                if (pair.Length != 2 || String.IsNullOrEmpty(pair[0])) continue;
-                Dictionary<string, object> item = new Dictionary<string, object>();
-                if (kind == "TYPE")
+                string[] values = entry.Split(new[] { (char)1 });
+                if (values.Length < 7) continue;
+                filters.Add(new Dictionary<string, object>
                 {
-                    item["InspectionTypeCode"] = pair[0];
-                    item["InspectionTypeName"] = pair[1];
-                }
-                else if (kind == "DETAIL")
-                {
-                    item["InspectionTypeDetailCode"] = pair[0];
-                    item["InspectionTypeDetailName"] = pair[1];
-                }
-                else if (kind == "TEMPLATE")
-                {
-                    item["IDTemplate"] = pair[0];
-                    item["TemplateNo"] = pair[1];
-                }
-                else
-                {
-                    item["ScheduledTime"] = pair[0];
-                }
-                filters.Add(item);
+                    { "InspectionTypeCode", values[0] },
+                    { "InspectionTypeName", values[1] },
+                    { "InspectionTypeDetailCode", values[2] },
+                    { "InspectionTypeDetailName", values[3] },
+                    { "IDTemplate", String.IsNullOrEmpty(values[4]) ? null : (object)values[4] },
+                    { "TemplateNo", values[5] },
+                    { "ScheduledTime", values[6] }
+                });
             }
+            return filters;
         }
 
         [WebMethod]
@@ -2734,14 +2725,12 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
 SELECT
-    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(1)+ISNULL(F.InspectionTypeName,'')
-           FROM #U F ORDER BY ISNULL(F.InspectionTypeCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterTypes,
-    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(1)+ISNULL(F.InspectionTypeDetailName,'')
-           FROM #U F ORDER BY ISNULL(F.InspectionTypeDetailCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterDetails,
-    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(1)+ISNULL(F.TemplateNo,'')
-           FROM #U F ORDER BY ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterTemplates,
-    STUFF((SELECT DISTINCT CHAR(2)+ISNULL(F.ScheduledTime,'')+CHAR(1)+ISNULL(F.ScheduledTime,'')
-           FROM #U F WHERE ISNULL(F.ScheduledTime,'')<>'' ORDER BY ISNULL(F.ScheduledTime,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterSchedules
+    STUFF((SELECT DISTINCT CHAR(2)
+             +ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(1)+ISNULL(F.InspectionTypeName,'')
+             +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(1)+ISNULL(F.InspectionTypeDetailName,'')
+             +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(1)+ISNULL(F.TemplateNo,'')
+             +CHAR(1)+ISNULL(F.ScheduledTime,'')
+           FROM #U F ORDER BY ISNULL(F.InspectionTypeCode,'') FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterRows
 INTO #UF
 FROM #U U0;
 
@@ -2774,7 +2763,7 @@ FROM #U U0;
     FROM #U U
 )
 SELECT R.*, COUNT(1) OVER() AS TotalCount,
-       F.FilterTypes,F.FilterDetails,F.FilterTemplates,F.FilterSchedules
+       F.FilterRows
 FROM Ranked R
 CROSS JOIN #UF F
 WHERE R.RowNumber BETWEEN ((@Page-1)*@PageSize)+1 AND @Page*@PageSize
@@ -2816,20 +2805,12 @@ DROP TABLE #U;";
                     var item = new Dictionary<string, object>();
                     foreach (DataColumn col in rows.Columns)
                     {
-                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" ||
-                            col.ColumnName == "FilterTypes" || col.ColumnName == "FilterDetails" ||
-                            col.ColumnName == "FilterTemplates" || col.ColumnName == "FilterSchedules") continue;
+                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" || col.ColumnName == "FilterRows") continue;
                         item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
                     }
                     data.Add(item);
-
                     if (filters.Count == 0)
-                    {
-                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterTypes"]), "TYPE");
-                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterDetails"]), "DETAIL");
-                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterTemplates"]), "TEMPLATE");
-                        AddUnifiedApprovalFilterValues(filters, Convert.ToString(row["FilterSchedules"]), "SCHEDULE");
-                    }
+                        filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
                 }
                 return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
             }
