@@ -2683,6 +2683,55 @@ CROSS APPLY
         AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG'
         AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCE
 ) R
+CROSS APPLY
+(
+    SELECT
+      CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND
+        (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
+         OR EXISTS
+         (
+           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
+             AND H.StageCode='SPV' AND H.ActionCode='VOIDED'
+             AND NOT EXISTS
+             (
+               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
+               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
+                 AND X.StageCode=H.StageCode
+                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
+             )
+         )) THEN 1 ELSE 0 END VoidSPV,
+      CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
+        (ISNULL(I.Approved1Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
+         OR EXISTS
+         (
+           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
+             AND H.StageCode='CHIEF_SEC' AND H.ActionCode='VOIDED'
+             AND NOT EXISTS
+             (
+               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
+               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
+                 AND X.StageCode=H.StageCode
+                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
+             )
+         )) THEN 1 ELSE 0 END VoidCE,
+      CASE WHEN ISNULL(I.ReasonVoid2,'')<>'' AND
+        (ISNULL(I.Approved2Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
+         OR EXISTS
+         (
+           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
+             AND H.StageCode='CHIEF_ENG' AND H.ActionCode='VOIDED'
+             AND NOT EXISTS
+             (
+               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
+               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
+                 AND X.StageCode=H.StageCode
+                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
+             )
+         )) THEN 1 ELSE 0 END VoidCS
+) V
 WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
   AND I.InspectionMode='BATCH'
@@ -2708,13 +2757,25 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
          OR (ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
          OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
        OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
-       OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
-       OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
+       OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+           AND EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+                       WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC'
+                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+       OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
+           AND EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
+                       WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG'
+                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru))))
     OR
     (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0
       AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
-      AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsCS=1 OR R.IsCE=1))
+      AND
+      (
+        (@IsAdministrator=1 AND (V.VoidSPV=1 OR V.VoidCE=1 OR V.VoidCS=1))
+        OR (R.IsSPV=1 AND V.VoidSPV=1)
+        OR (R.IsCS=1 AND V.VoidCE=1)
+        OR (R.IsCE=1 AND V.VoidCS=1)
+      ))
   )
   AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
