@@ -2424,7 +2424,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
         public static object GetInspectionApprovalQueueUnified(string employeeId, string companyId, string locationId,
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
             string inspectionTypeDetailCode, string templateId, string scheduleTime,
-            string inspectionDateFrom, string inspectionDateThru, string sectionId,
+            string inspectionDateFrom, string inspectionDateThru, string sectionId, string batchStatus,
             int page, int pageSize, string sortColumn, string sortDirection)
         {
             employeeId = GFC.CurrentEmployeeID();
@@ -2671,7 +2671,8 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
   AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
   AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
-  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
+  AND (@BatchStatus='' OR ISNULL(B.BatchStatus,'')=@BatchStatus);
 
 INSERT INTO #U
 (
@@ -2884,6 +2885,7 @@ DROP TABLE #U;";
                     new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
                     new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
                     new SqlParameter("@SectionFilter", sectionId ?? ""),
+                    new SqlParameter("@BatchStatus", batchStatus ?? ""),
                     new SqlParameter("@Page", page),
                     new SqlParameter("@PageSize", pageSize),
                     new SqlParameter("@SortColumn", sortColumn),
