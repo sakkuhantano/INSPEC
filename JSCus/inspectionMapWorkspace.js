@@ -970,7 +970,7 @@
                 if (expanded) {
                     var checklistHtml = typeof window.renderInspectionSections === "function"
                         ? window.renderInspectionSections(template, point.Items || [], readOnly,
-                            "motor_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_"), true)
+                            "motor_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_"), true, true)
                         : '<div class="alert alert-warning small">Checklist template tidak tersedia.</div>';
                     var fallbackNopol = hasTemplatePlate ? "" :
                         '<div class="mb-2"><label class="form-label small fw-semibold mb-1">Nomor Polisi</label>' +
