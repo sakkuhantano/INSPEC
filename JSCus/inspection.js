@@ -939,8 +939,8 @@ async function cacheInspectionMapSetupsForOfflineUse() {
         for (const detail of details) {
             const key = String(detail.InspectionTypeDetailCode || "").toUpperCase();
             if (!key) continue;
-            if (key === "MCDP-CP-MT")
-                continue; // Motor is DYNAMIC/PARAM and must never call/cache a static map.
+            if (isDynamicInspectionType(type, key))
+                continue; // Dynamic point layouts (including Motor) never call/cache a static map.
             try {
                 const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
                     method: "POST",
@@ -1851,7 +1851,7 @@ async function startNewInspection() {
     const isLightning = requestedMode === "BATCH" && scheduleSelectionMode === "INSPECT";
     const inspectionMode = requestedMode === "BATCH" ? "BATCH" : "STANDARD";
     const inspectionPointMode = getEffectiveInspectionPointMode(type, detail && detail.InspectionTypeDetailCode);
-    const isDynamicPoints = inspectionPointMode === "DYNAMIC";
+    const isDynamicPoints = isDynamicInspectionType(type, detail && detail.InspectionTypeDetailCode);
     const inspectionLayoutCode = inspectionMode === "STANDARD" ? "STANDARD" :
         (inspectionPointMode === "DYNAMIC" ? "DYNAMIC_LIST" : "MAP");
 const scheduledTime = isLightning
@@ -3687,6 +3687,7 @@ function getInspectionPointNavigatorDetails(record) {
     // Inspection Type and company/location so its maps can be browsed too.
     return inspectionDetails.filter(detail =>
         String(detail.InspectionTypeCode || "") === String(record.InspectionTypeCode || "") &&
+        !isDynamicInspectionType(record, detail.InspectionTypeDetailCode) &&
         (!detail.CompanyID || String(detail.CompanyID) === String(record.CompanyID || "")) &&
         (!detail.LocationID || String(detail.LocationID) === String(record.LocationID || ""))
     ).sort((a, b) => String(a.InspectionTypeDetailName || a.InspectionTypeDetailCode || "")
@@ -3695,6 +3696,8 @@ function getInspectionPointNavigatorDetails(record) {
 
 async function getInspectionPointNavigatorSetup(record, detail) {
     const key = String(detail.InspectionTypeDetailCode || "").trim().toUpperCase();
+    if (isDynamicInspectionType(record, key))
+        return { success: true, maps: [], points: [] };
     if (String(record.InspectionTypeDetailCode || "").trim().toUpperCase() === key &&
         record.BatchMapSetup && Array.isArray(record.BatchMapSetup.points))
         return record.BatchMapSetup;
