@@ -3080,13 +3080,17 @@ function validateItem(item, container) {
                 break;
             }
 
-            if (item.min != null && num < item.min) {
-                error = `< ${item.min}`;
+            const minValue = item.min == null || String(item.min).trim() === "" ? NaN : Number(item.min);
+            const maxValue = item.max == null || String(item.max).trim() === "" ? NaN : Number(item.max);
+
+            // For INPUT, zero / NULL / empty means the boundary is not configured.
+            if (Number.isFinite(minValue) && minValue !== 0 && num < minValue) {
+                error = `< ${minValue}`;
                 break;
             }
 
-            if (item.max != null && num > item.max) {
-                error = `> ${item.max}`;
+            if (Number.isFinite(maxValue) && maxValue !== 0 && num > maxValue) {
+                error = `> ${maxValue}`;
                 break;
             }
 
