@@ -691,7 +691,8 @@ function wireInspectionEvents() {
     document.getElementById("btnInspectionChecklistTab").addEventListener("click", async () => {
         const isBatch = currentInspectionRecord &&
             isInspectionMapMode(currentInspectionRecord.InspectionMode);
-        if (isBatch && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)) {
+        const isDynamic = currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord);
+        if (isBatch && !isDynamic && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)) {
             updateInspectionParameterTabGate();
             if (typeof showInspectionMapWorkspace === "function")
                 showInspectionMapWorkspace(currentInspectionRecord, true);
@@ -5960,9 +5961,10 @@ function returnFromInspectionPage(){if(!document.getElementById("inspectionInput
 function showInspectionEditorTab(tab) {
     const p = tab === "param";
     const isBatchMode = !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode));
+    const isDynamicMode = !!(currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord));
     const checklistTabButton = document.getElementById("btnInspectionChecklistTab");
     if (checklistTabButton && checklistTabButton.closest("li"))
-        checklistTabButton.closest("li").classList.toggle("d-none", isBatchMode);
+        checklistTabButton.closest("li").classList.toggle("d-none", isBatchMode && !isDynamicMode);
     document.body.classList.toggle("inspection-map-mobile-active", !p && !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode) && !isDynamicInspectionType(currentInspectionRecord) && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)));
     if (p) {
         const mapWorkspace = document.getElementById("inspectionMapWorkspace");
@@ -6025,7 +6027,8 @@ function updateInspectionParameterTabGate() {
     if (!button) return;
     const isBatch = currentInspectionRecord &&
         isInspectionMapMode(currentInspectionRecord.InspectionMode);
-    const hasSelectedPoint = !isBatch || Number(currentInspectionRecord.ActiveInspectionPointID || 0) !== 0;
+    const hasSelectedPoint = !isBatch || isDynamicInspectionType(currentInspectionRecord) ||
+        Number(currentInspectionRecord.ActiveInspectionPointID || 0) !== 0;
     const complete = (currentInspectionReadOnly || isInspectionParameterSelectionComplete()) && hasSelectedPoint;
     button.disabled = !complete;
     button.classList.toggle("disabled", !complete);
