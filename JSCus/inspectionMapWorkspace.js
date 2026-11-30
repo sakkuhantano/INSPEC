@@ -798,23 +798,32 @@
             }
         }
 
-        function renderMotorPhotoBlock(point) {
+        function renderMotorPhotoBlock(point, saveButtonHtml) {
             var pointId = String(point.ClientPointID || "");
             var galleryId = cardId(point) + "_photos";
+            var hasAfterPhoto = photoTypes.some(function (type) {
+                return String(type || "").toUpperCase() === "AFTER";
+            });
             var uploadControls = !readOnly ? photoTypes.map(function (type) {
-                return '<label class="btn btn-outline-primary btn-sm mb-0">' +
+                var control = '<label class="btn btn-outline-primary btn-sm mb-0">' +
                     '<i class="bi bi-camera me-1"></i>Ambil Foto ' + type +
                     '<input type="file" accept="image/*" capture="environment" multiple hidden ' +
                     'data-motor-photo-input data-photo-type="' + type + '">' +
                     '</label>';
+                if (String(type || "").toUpperCase() === "AFTER")
+                    control += saveButtonHtml || "";
+                return control;
             }).join(" ") : "";
+            if (!readOnly && !hasAfterPhoto)
+                uploadControls += saveButtonHtml || "";
             return '<div class="inspection-motor-photo mt-2">' +
                 '<div class="small fw-semibold mb-2"><i class="bi bi-camera-fill me-1"></i>Foto</div>' +
                 '<div class="d-flex flex-wrap gap-2 mb-2" data-motor-photo-gallery id="' + esc(galleryId) +
                     '" data-photo-point-id="' + esc(pointId) + '"></div>' +
-                (photoTypes.length && !readOnly ? '<div class="d-flex flex-wrap gap-2">' + uploadControls + '</div>' :
+                (photoTypes.length && !readOnly ? '<div class="d-flex flex-wrap align-items-center gap-2">' + uploadControls + '</div>' :
                     (photoTypes.length && readOnly ? '<div class="small text-muted">Foto terkunci setelah submit.</div>' :
-                    '<div class="small text-muted">Foto tidak diaktifkan pada Template Version ini.</div>')) +
+                    (!readOnly ? '<div class="d-flex flex-wrap align-items-center gap-2">' + (saveButtonHtml || "") + '</div>' :
+                    '<div class="small text-muted">Foto tidak diaktifkan pada Template Version ini.</div>'))) +
                 '</div>';
         }
 
@@ -989,10 +998,9 @@
                             '<div class="inspection-motor-checklist" data-motor-checklist-host id="' + esc(cardId(point) + "_checklist") + '">' +
                                 checklistHtml +
                             '</div>' +
-                            renderMotorPhotoBlock(point) +
-                            (!readOnly ? '<div class="d-flex justify-content-start mt-2">' +
+                            renderMotorPhotoBlock(point, !readOnly ?
                                 '<button type="button" class="btn btn-primary btn-sm" data-save-motor>' +
-                                    '<i class="bi bi-save me-1"></i>SIMPAN MOTOR</button></div>' : '') +
+                                    '<i class="bi bi-save me-1"></i>SIMPAN MOTOR</button>' : "") +
                         '</div>';
                 }
                 return '<div class="inspection-motor-entry" data-motor-point-id="' + esc(pointId) + '">' +
