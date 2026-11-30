@@ -3135,7 +3135,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
              WHEN ISNULL(I.ApprovalBatchID,0)>0 THEN 'BATCHED'
              WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved,0)=1 THEN 'VERIFIED'
              WHEN ISNULL(I.IsApproved,0)=1 THEN 'SPV APPROVED'
-             WHEN ISNULL(I.IsSubmitted,0)=1 THEN 'PENDING SPV' ELSE I.Status END AS WorkflowStatus"
+             WHEN ISNULL(I.IsSubmitted,0)=1 THEN 'PENDING SPV' ELSE I.Status END AS WorkflowStatus
 INTO #InspectionApprovalQueue
 " + fromWhere + @"
   AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
@@ -3145,7 +3145,6 @@ INTO #InspectionApprovalQueue
   AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
   AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
-";
 UPDATE Q SET Q.TechnicianName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
 UPDATE Q SET Q.ApprovedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
@@ -3540,7 +3539,6 @@ SELECT I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.Location
        CASE WHEN I.IsApproved=0 THEN 'SPV' WHEN I.IsApproved1=0 THEN 'CHIEF_SEC' WHEN I.IsApproved2=0 THEN 'CHIEF_ENG' ELSE 'COMPLETED' END CurrentStageCode
 INTO #LightningApprovalQueue
 " + scope + @"
-";
 UPDATE Q SET Q.TechnicianName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
 UPDATE Q SET Q.ApprovedByName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
