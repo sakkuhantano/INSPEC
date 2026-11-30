@@ -11177,9 +11177,19 @@ async function saveTemplate(runtimeTemplateID, isPublish)
     clearBuilderPanel();
     clearPropertiesPanel();
     if (isPublish) {
+        // Version nodes use VersionInfo as their metadata object. There is no
+        // draft.Info property; touching it throws after the server has published.
+        if (!draft.VersionInfo)
+            draft.VersionInfo = {};
         draft.VersionInfo.Status = 'Active';
-        draft.Info.Status = 'Active';
-        draft.Structure.VersionInfo.Status = 'Active';
+
+        if (draft.Structure) {
+            if (!draft.Structure.VersionInfo)
+                draft.Structure.VersionInfo = draft.VersionInfo;
+            draft.Structure.VersionInfo.Status = 'Active';
+            // Keep both references canonical after identity patching.
+            draft.Structure.VersionInfo = draft.VersionInfo;
+        }
     }
     onTemplateClick(null, templateNode.Template.RuntimeTemplateID, sectionID);
     try {
