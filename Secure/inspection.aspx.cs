@@ -3774,7 +3774,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             using (var br = new WAL.BR.CF())
             {
                 DataTable header = br.EQueryP(@"
-SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID, I.Status, I.InspectionTypeName,
+SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID,
+       ISNULL(S.ProfitCenterNo,'') AS ProfitCenterNo, I.Status, I.InspectionTypeName,
        I.InspectionTypeDetailName, ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
        CASE
             WHEN CASE
@@ -3814,6 +3815,7 @@ SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID, I
        I.TenantID,I.SuiteNo,ISNULL(TG.TenantName,'') AS TenantName,
        I.GPSLatitude,I.GPSLongitude,I.GPSAccuracy,I.GPSCapturedAt
 FROM dbo.PIP_T_Inspection I
+LEFT JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.THD_M_GeneralInformation TG
        ON TG.CompanyID=I.CompanyID AND TG.LocationID=I.LocationID AND TG.TenantID=I.TenantID
