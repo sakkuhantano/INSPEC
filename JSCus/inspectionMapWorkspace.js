@@ -610,10 +610,6 @@
         }
 
         var visiblePoints = masterPoints.map(ensureMotorTransaction);
-        var allRegistered = visiblePoints.length > 0 && visiblePoints.every(function (point) {
-            return !!String(point.PointName || point.Nopol || "").trim();
-        });
-
         function ensurePlateAnswer(point) {
             point.Items = Array.isArray(point.Items) ? point.Items : [];
             var sections = template && Array.isArray(template.sections) ? template.sections : [];
@@ -767,7 +763,7 @@
             (!visiblePoints.length ? '<div class="text-muted small text-center py-4">Belum ada Motor.</div>' : '') +
             '<div class="d-flex justify-content-center mt-2">' +
                 '<button type="button" id="btnAddInspectionDynamicPointInline" class="btn btn-outline-primary btn-sm"' +
-                    (readOnly || !allRegistered ? " disabled" : "") + '>' +
+                    (readOnly ? " disabled" : "") + '>' +
                     '<i class="bi bi-plus-circle me-1"></i>Tambah Motor' +
                 '</button>' +
             '</div>';
@@ -880,7 +876,7 @@
 
         var addButton = document.getElementById("btnAddInspectionDynamicPointInline");
         if (addButton) addButton.addEventListener("click", async function () {
-            if (readOnly || !allRegistered || !record) return;
+            if (readOnly || !record) return;
             var setup = record.BatchMapSetup || (record.BatchMapSetup = { success: true, maps: [], points: [] });
             setup.points = Array.isArray(setup.points) ? setup.points : visiblePoints;
             var sequence = setup.points.reduce(function (max, item) {
