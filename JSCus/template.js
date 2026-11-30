@@ -8087,14 +8087,18 @@ async function bindGroupEquipmentDropdown(selectedValue)
         });
     }
     ddl.dataset.groupEquipmentLoaded = hasSectionCache ? "1" : "0";
+    if (ddl.dataset.groupEquipmentSectionId !== sectionId) {
+        ddl.dataset.groupEquipmentSectionId = sectionId;
+        ddl.dataset.groupEquipmentLoadFailed = "0";
+    }
 
-    // Load lookup choices only when the user opens the field. A Version with no
-    // Group Equipment must not make opening/rendering its checklist depend on
-    // the unrelated Group Equipment master query.
+    // Load lookup choices only when the user opens the field. A failed lookup
+    // is not retried on every focus; this prevents repeated 500 requests/alerts.
     ddl.onfocus = async function() {
         if (this.disabled ||
             this.dataset.groupEquipmentLoaded === "1" ||
-            this.dataset.groupEquipmentLoading === "1")
+            this.dataset.groupEquipmentLoading === "1" ||
+            this.dataset.groupEquipmentLoadFailed === "1")
             return;
 
         this.dataset.groupEquipmentLoading = "1";
@@ -8122,8 +8126,9 @@ async function bindGroupEquipmentDropdown(selectedValue)
             this.value = keepValue;
             this.dataset.groupEquipmentLoaded = "1";
         } catch (ex) {
+            this.dataset.groupEquipmentLoadFailed = "1";
             console.error("loadGroupEquipment error:", ex);
-            alert("Failed load Group Equipment. " + getPageMethodErrorMessage(ex));
+            showToast("Group Equipment gagal dimuat. Periksa koneksi/server, lalu reload halaman setelah perbaikan.", "warning");
         } finally {
             this.dataset.groupEquipmentLoading = "0";
         }
