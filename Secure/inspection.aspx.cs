@@ -3165,7 +3165,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD') AS InspectionMode,
        ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM') AS ScheduleSelectionMode,
        CASE
-           WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(I.InspectionPointMode,''),'')
+           WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')
            WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
            ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'')
        END AS InspectionPointMode,
@@ -3778,19 +3778,19 @@ SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID, I
        I.InspectionTypeDetailName, ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
        CASE
             WHEN CASE
-                  WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(I.InspectionPointMode,''),'')
+                  WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')
                   WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
                   ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'')
               END='DYNAMIC' THEN 'DYNAMIC_LIST'
             WHEN CASE
-                  WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(I.InspectionPointMode,''),'')
+                  WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')
                   WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
                   ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'')
               END='MAP' THEN 'MAP'
             ELSE 'STANDARD'
        END AS InspectionLayoutCode,
        CASE
-           WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(I.InspectionPointMode,''),'')
+           WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')
            WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
            ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'')
        END AS InspectionPointMode,
@@ -4353,7 +4353,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        I.ReasonVoid1, I.ReasonVoid2, I.UpdateDate,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
        CASE
-           WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(I.InspectionPointMode,''),'')
+           WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')
            WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
            ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'')
        END AS InspectionPointMode,
