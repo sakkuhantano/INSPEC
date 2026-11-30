@@ -1601,7 +1601,10 @@ ORDER BY InspectionTypeDetailName, InspectionTypeDetailCode",
             string sessionUserId = SessionValue(inspecUser, "UserID");
             companyId = SessionValue(inspecUser, "CompanyID");
             locationId = SessionValue(inspecUser, "LocationID");
-            RequireTemplateAccess(idTemplate);
+            // A newly inserted Template has not received its initial
+            // CompanyLocationList yet. Do not call RequireTemplateAccess here:
+            // this method performs its own scoped lookup below and explicitly
+            // permits an empty list so it can create the first assignment.
             int id;
             if (!Int32.TryParse(idTemplate, out id) || id <= 0)
                 return new { success = false, message = "Save the template and its first version before saving these settings." };
@@ -1662,6 +1665,10 @@ WHERE T.IDTemplate=@IDTemplate
                     return new { success = false, message = "Template was not found." };
 
                 DataRow row = dt.Rows[0];
+                // The lookup above has already enforced the caller's active
+                // company/location permission and either existing scope access
+                // or the empty-scope first-save case. Still enforce Section access.
+                RequireAllowedSection(GF.GetString(row["SectionID"]));
                 if (templateType == "I" &&
                     (row["InspectionSectionID"] == DBNull.Value ||
                      !String.Equals(GF.GetString(row["SectionID"]), GF.GetString(row["InspectionSectionID"]), StringComparison.OrdinalIgnoreCase)))
