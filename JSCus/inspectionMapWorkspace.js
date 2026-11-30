@@ -20,7 +20,7 @@
     var listKeyword = "";
     var motorListKeyword = "";
     var motorListPage = 1;
-    var motorListPageSize = 20;
+    var motorListPageSize = 5;
     var motorExpandedPointId = "";
     var navigatorFocusDismissedPointId = "";
     var navigatorFocusPendingPointId = "";
@@ -956,6 +956,12 @@
                         '<i class="bi bi-plus-circle me-1"></i>ADD MOTOR</button>' : '') +
                 '</div>' +
             '</div>' +
+            (filteredPoints.length > motorListPageSize ?
+                '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">' +
+                    '<span class="small text-muted">Menampilkan ' + (motorPageStart + 1) + '–' + motorPageLast +
+                    ' dari ' + filteredPoints.length + ' motor</span>' +
+                    '<span class="small text-muted">Halaman ' + motorListPage + ' / ' + motorPageCount + '</span>' +
+                '</div>' + renderMotorPageButtons() : '') +
             '<div class="inspection-motor-compact-list">' +
             motorPageRows.map(function (point, index) {
                 ensurePlateAnswer(point);
