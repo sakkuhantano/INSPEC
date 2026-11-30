@@ -5157,14 +5157,14 @@ function showItemProperties(itemData)
             class="prop-group"
             style="
                 display:
-                ${itemType === 'RANGE'
+                ${(itemType === 'RANGE' || itemType === 'INPUT')
                     ? 'block'
                     : 'none'}
             "
         >
 
             <div class="prop-group-header">
-                Range Configuration
+                Input / Range Limits
             </div>
 
             <div class="prop-group-body">
