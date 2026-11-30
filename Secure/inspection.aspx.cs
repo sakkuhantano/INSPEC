@@ -2826,8 +2826,7 @@ SELECT
              +CHAR(9)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(9)+ISNULL(F.TemplateNo,'')
              +CHAR(9)+ISNULL(F.ScheduledTime,'')
            FROM #U F FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterRows
-INTO #UF
-FROM #U U0;
+INTO #UF;
 
 DELETE FROM #U
 WHERE @BatchStatus<>'' AND ISNULL(BatchStatus,'PENDING')<>@BatchStatus;
