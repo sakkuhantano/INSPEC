@@ -18,6 +18,7 @@
     var listPage = 1;
     var listPageSize = 20;
     var listKeyword = "";
+    var motorListKeyword = "";
     var navigatorFocusDismissedPointId = "";
     var navigatorFocusPendingPointId = "";
     var navigatorFocusRequestSequence = 0;
@@ -782,7 +783,18 @@
                 '</div>';
         }
 
-        host.innerHTML = visiblePoints.map(function (point, index) {
+        host.innerHTML =
+            '<div class="inspection-motor-search d-flex flex-wrap align-items-center gap-2 mb-3">' +
+                '<div class="input-group input-group-sm flex-grow-1" style="max-width:440px">' +
+                    '<span class="input-group-text"><i class="bi bi-search"></i></span>' +
+                    '<input type="search" id="inspectionMotorSearch" class="form-control" ' +
+                        'placeholder="Cari Nomor Polisi / Nopol..." autocomplete="off" value="' + esc(motorListKeyword) + '">' +
+                    '<button type="button" class="btn btn-outline-secondary" id="btnClearInspectionMotorSearch" title="Hapus pencarian">' +
+                        '<i class="bi bi-x-lg"></i></button>' +
+                '</div>' +
+                '<span id="inspectionMotorSearchCount" class="small text-muted"></span>' +
+            '</div>' +
+            visiblePoints.map(function (point, index) {
             ensurePlateAnswer(point);
             var status = getPointVisualStatus(point);
             var pointId = String(point.InspectionPointID);
@@ -823,6 +835,51 @@
                 '<i class="bi bi-plus-circle me-1"></i>ADD MOTOR' +
             '</button>' +
         '</div>';
+
+        function applyMotorListFilter() {
+            var keyword = String(motorListKeyword || "").trim().toUpperCase();
+            var visibleCount = 0;
+            host.querySelectorAll("[data-motor-point-id]").forEach(function (card) {
+                var pointId = Number(card.getAttribute("data-motor-point-id"));
+                var point = visiblePoints.find(function (item) {
+                    return Number(item.InspectionPointID) === pointId;
+                });
+                var searchText = [
+                    point && point.PointCode,
+                    point && point.PointName,
+                    point && point.Nopol
+                ].join(" ").toUpperCase();
+                if (plateTemplate && point) {
+                    var plateControl = card.querySelector(
+                        '.inspection-item[data-item-id="' + Number(plateTemplate.idItem || plateTemplate.IDItem) + '"] [data-role="value"]'
+                    );
+                    if (plateControl) searchText += " " + String(plateControl.value || "").toUpperCase();
+                }
+                var matches = !keyword || searchText.indexOf(keyword) >= 0;
+                card.classList.toggle("d-none", !matches);
+                if (matches) visibleCount++;
+            });
+            var count = document.getElementById("inspectionMotorSearchCount");
+            if (count) count.textContent = keyword
+                ? visibleCount + " dari " + visiblePoints.length + " motor ditemukan"
+                : visiblePoints.length + " motor";
+        }
+
+        var motorSearch = document.getElementById("inspectionMotorSearch");
+        if (motorSearch) motorSearch.addEventListener("input", function () {
+            motorListKeyword = this.value || "";
+            applyMotorListFilter();
+        });
+        var clearMotorSearch = document.getElementById("btnClearInspectionMotorSearch");
+        if (clearMotorSearch) clearMotorSearch.addEventListener("click", function () {
+            motorListKeyword = "";
+            if (motorSearch) {
+                motorSearch.value = "";
+                motorSearch.focus();
+            }
+            applyMotorListFilter();
+        });
+        applyMotorListFilter();
 
         window.saveAllDynamicMotorCards = async function () {
             if (typeof window.waitForInspectionPhotoWrites === "function")
