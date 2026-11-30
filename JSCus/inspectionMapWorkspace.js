@@ -651,7 +651,7 @@
                 }
                 if (!target && issue.target === "abnormal-remark")
                     target = card.querySelector('[data-role="abnormal-remark"], [data-role="remark"]');
-                if (!target && (issue.target === "point-complete" || issue.target === "point-complete"))
+                if (!target && issue.target === "point-complete")
                     target = card.querySelector('[data-motor-nopol], [data-role="value"]');
                 if (!target) target = card.querySelector('[data-motor-nopol], [data-role="value"], [data-motor-photo-input]');
                 if (target) {
