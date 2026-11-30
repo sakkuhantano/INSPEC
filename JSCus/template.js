@@ -2519,15 +2519,16 @@ async function refreshSavedTemplateSection(sectionId)
 {
     if (sectionId == null || sectionId === "")
         return;
+
     const container = document.querySelector(
         '.template-list-container[data-section-id="' + String(sectionId).replace(/"/g, '\\"') + '"]'
     );
     if (!container)
         return;
-    // Fetch persisted template metadata instead of trusting the pre-save client cache.
-    // Re-rendering the section rebuilds every Template node, including its version
-    // container. Restore the selected Template's cached versions immediately so a
-    // successful Save All does not leave the left panel at "Click to load versions...".
+
+    // Keep the editor's active Version identity and structure while the server
+    // refreshes Template metadata. A persisted revision change intentionally
+    // invalidates the old Version metadata cache.
     const selectedTemplate = currentTemplate &&
         String(currentTemplate.SectionID) === String(sectionId)
         ? currentTemplate
@@ -2535,6 +2536,14 @@ async function refreshSavedTemplateSection(sectionId)
     const selectedRuntimeTemplateID = selectedTemplate
         ? selectedTemplate.RuntimeTemplateID
         : null;
+    const activeVersionInfo = currentVersion;
+    const activeVersionStructure = currentVersionData;
+    const activeVersionDbId = activeVersionInfo
+        ? Number(activeVersionInfo.IDVersion || 0)
+        : 0;
+    const activeVersionRuntimeId = activeVersionInfo
+        ? String(activeVersionInfo.RuntimeVersionID || "")
+        : "";
 
     container.dataset.loaded = "0";
     await loadTemplatesBySection(sectionId);
@@ -2542,6 +2551,8 @@ async function refreshSavedTemplateSection(sectionId)
     if (selectedRuntimeTemplateID == null) return;
 
     const selectedNode = getTemplateCache(sectionId, selectedRuntimeTemplateID);
+    if (!selectedNode) return;
+
     const versionContainer = document.querySelector(
         '.template-version-container[data-section-id="' +
         String(sectionId).replace(/"/g, '\\"') +
@@ -2550,11 +2561,55 @@ async function refreshSavedTemplateSection(sectionId)
         '"]'
     );
 
-    if (selectedNode && versionContainer) {
-        renderTemplateVersions(
-            Object.values(selectedNode.Versions || {}),
-            versionContainer
+    // Revision refresh clears the Version list. Reload it from the database
+    // instead of rendering an empty cache (which produces "No versions").
+    try {
+        const loadedVersions = await ensureTemplateVersionMetadata(
+            selectedNode,
+            selectedNode.Template.IDTemplate
         );
+        const versionNodes = sortTemplateVersionNodes(loadedVersions);
+
+        let activeNode = null;
+        if (activeVersionDbId > 0) {
+            activeNode = versionNodes.find(function(node) {
+                return Number(node && node.VersionInfo && node.VersionInfo.IDVersion || 0) === activeVersionDbId;
+            }) || null;
+        }
+        if (!activeNode && activeVersionRuntimeId) {
+            activeNode = versionNodes.find(function(node) {
+                return String(node && node.VersionInfo && node.VersionInfo.RuntimeVersionID || "") === activeVersionRuntimeId;
+            }) || null;
+        }
+
+        // Reattach the structure that was just saved to the freshly loaded
+        // VersionInfo object. This keeps the editor and Explorer on one canonical
+        // cache node and prevents later edits from being marked on a stale object.
+        if (activeNode && activeVersionStructure) {
+            activeNode.Structure = activeVersionStructure;
+            activeNode.Structure.VersionInfo = activeNode.VersionInfo;
+            currentTemplate = selectedNode.Template;
+            currentVersions = versionNodes;
+            currentVersion = activeNode.VersionInfo;
+            currentVersionData = activeNode.Structure;
+            isReadonlyMode = String(currentVersion.Status || "").toLowerCase() !== "draft";
+        }
+
+        if (versionContainer) {
+            renderTemplateVersions(versionNodes, versionContainer);
+            versionContainer.dataset.loaded = "1";
+        }
+
+        if (activeNode && currentTemplate === selectedNode.Template && currentVersionData) {
+            renderVersionStructure(currentVersionData);
+        }
+    } catch (versionRefreshError) {
+        console.warn("Template saved, but Version list refresh failed:", versionRefreshError);
+        if (versionContainer) {
+            versionContainer.innerHTML =
+                '<div class="text-danger text-xs p-2">Failed to reload versions. Reopen this Template to retry.</div>';
+            versionContainer.dataset.loaded = "0";
+        }
     }
 }
 function renderTemplates(data, container, sectionId)
