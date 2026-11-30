@@ -838,6 +838,8 @@
             if (!confirmed) return;
 
             try {
+                if (typeof window.waitForInspectionPhotoWrites === "function")
+                    await window.waitForInspectionPhotoWrites();
                 var clientPointId = String(point.ClientPointID || "");
                 if (clientPointId && typeof db !== "undefined" && db &&
                     db.objectStoreNames.contains("inspection_photos")) {
@@ -944,7 +946,7 @@
                         '</button>' +
                         (!readOnly ? '<button type="button" class="btn btn-outline-danger btn-sm inspection-motor-delete" ' +
                             'data-delete-motor title="Delete Motor" aria-label="Delete Motor ' + (index + 1) + '">' +
-                            '<i class="bi bi-trash"></i></button>' : '') +
+                            '<i class="bi bi-trash"></i><span class="d-none d-md-inline ms-1">Delete Motor</span></button>' : '') +
                     '</div>' +
                     detailHtml +
                 '</div>';
@@ -2698,7 +2700,8 @@
         } else currentScheduleTime = "";
         renderLightningScheduleTabs();
         currentPoints = Array.isArray(setup.points) ? setup.points : [];
-        if (!currentPoints.length && Array.isArray(record.PointMaster)) currentPoints = record.PointMaster;
+        if (!currentPoints.length && record.MotorListExplicitlyCleared !== true &&
+            Array.isArray(record.PointMaster)) currentPoints = record.PointMaster;
 
         // Backward-compatible recovery for a saved Motor draft created before
         // the first M001 seed was persisted. Always expose one editable vehicle.
