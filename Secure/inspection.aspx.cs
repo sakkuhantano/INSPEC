@@ -2945,8 +2945,7 @@ DROP TABLE #U;";
                     if (filters.Count == 0)
                         filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
                 }
-                return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
-            }
+            return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
         }
 
         [WebMethod]
