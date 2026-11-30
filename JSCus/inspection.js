@@ -2638,6 +2638,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     document.getElementById("btnDeleteInspectionDraft").classList.toggle("d-none", !canDeleteDraft);
     const canDeleteBatchDraft = isInspectionMapMode(record.InspectionMode) &&
         !currentInspectionReadOnly && record.Status === "DRAFT" &&
+        !isInspectionFlagEnabled(record.IsSubmitted, false) &&
         record.SyncStatus !== "SYNCED" && record.SyncStatus !== "CONFLICT" &&
         record.SyncStatus !== "DELETE_PENDING" &&
         !!record.LocalInspectionID;
