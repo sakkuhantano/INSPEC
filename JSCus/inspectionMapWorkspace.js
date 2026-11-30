@@ -649,7 +649,7 @@
             return "motorPoint_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_");
         }
 
-        async function saveMotorPoint(point, card, silent, skipRender) {
+        async function saveMotorPoint(point, card, silent, skipRender, skipPersist) {
             if (!record || readOnly) return false;
             var plateInput = card.querySelector("[data-motor-nopol]");
             var plate = String(plateInput && plateInput.value || "").trim().toUpperCase();
@@ -716,7 +716,7 @@
             record.SyncStatus = "PENDING";
             record.UpdatedAt = new Date().toISOString();
             try {
-                await persistInspectionRecord(record);
+                if (!skipPersist) await persistInspectionRecord(record);
                 if (!silent) showToast(point.PointCode + " · " + plate + " tersimpan.", "success");
                 if (!skipRender) {
                     renderList();
@@ -771,6 +771,26 @@
                     '<i class="bi bi-plus-circle me-1"></i>Tambah Motor' +
                 '</button>' +
             '</div>';
+
+        window.saveAllDynamicMotorCards = async function () {
+            var cards = Array.prototype.slice.call(host.querySelectorAll("[data-motor-point-id]"));
+            for (var cardIndex = 0; cardIndex < cards.length; cardIndex++) {
+                var card = cards[cardIndex];
+                var point = visiblePoints.find(function (item) {
+                    return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
+                });
+                if (!point || !await saveMotorPoint(point, card, true, true, true)) return false;
+            }
+            try {
+                await persistInspectionRecord(record);
+                updateSummary();
+                return true;
+            } catch (error) {
+                console.error("Unable to save all Motor cards before submit:", error);
+                showToast(error.message || "Gagal menyimpan checklist seluruh motor.", "warning");
+                return false;
+            }
+        };
 
         if (!host.dataset.motorChecklistEventsWired) {
             host.dataset.motorChecklistEventsWired = "1";
@@ -2823,10 +2843,16 @@
                 showToast("Submit batch belum tersedia.", "warning");
         });
         var motorSubmit = document.getElementById("btnSubmitInspectionMotorBatch");
-        if (motorSubmit) motorSubmit.addEventListener("click", function () {
-            if (typeof window.submitInspectionBatch === "function") window.submitInspectionBatch();
-            else if (typeof showToast === "function")
-                showToast("Submit Motor belum tersedia.", "warning");
+        if (motorSubmit) motorSubmit.addEventListener("click", async function () {
+            if (typeof window.submitInspectionBatch !== "function") {
+                if (typeof showToast === "function") showToast("Submit Motor belum tersedia.", "warning");
+                return;
+            }
+            if (typeof window.saveAllDynamicMotorCards === "function") {
+                var saved = await window.saveAllDynamicMotorCards();
+                if (!saved) return;
+            }
+            await window.submitInspectionBatch();
         });
     };
 
