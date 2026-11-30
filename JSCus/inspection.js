@@ -2143,16 +2143,15 @@ const scheduledTime = isLightning
         await window.resetInspectionMapWorkspace();
     await renderInspectionForm(currentInspectionRecord, false, "checklist");
     const mapWorkspace = document.getElementById("inspectionMapWorkspace");
-    if (isInspectionMapMode(inspectionMode) && typeof showInspectionMapWorkspace === "function") {
-        // BATCH starts directly in the MAP workspace so the denah and point list
-        // are immediately visible after the parameters are applied.
+    if (isInspectionMapMode(inspectionMode) && !isDynamicPoints && typeof showInspectionMapWorkspace === "function") {
+        // Static Batch/Lightning inspections use the MAP workspace. Dynamic Motor has no map.
         showInspectionMapWorkspace(currentInspectionRecord, true);
-        // For Dynamic Motor, immediately mount the first point's full checklist.
-        if (isDynamicPoints && batchMapSetup && batchMapSetup.points.length) {
-            await openBatchInspectionPointChecklist(batchMapSetup.points[0]);
-        }
     } else if (mapWorkspace) {
         mapWorkspace.classList.add("d-none");
+    }
+    // Motor opens its first dynamic vehicle directly in the checklist, without map sheet/navigation.
+    if (isDynamicPoints && batchMapSetup && batchMapSetup.points.length) {
+        await openBatchInspectionPointChecklist(batchMapSetup.points[0]);
     }
     // A newly created inspection should open at FIELD DOCUMENTATION BEFORE,
     // not at a leftover scroll position from the previous screen.
@@ -2550,7 +2549,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     document.getElementById("inspectionEditorTabs").classList.remove("d-none");
     const mapTabButton = document.getElementById("btnInspectionMapTab");
     if (mapTabButton && mapTabButton.closest("li"))
-        mapTabButton.closest("li").classList.toggle("d-none", !isInspectionMapMode(record.InspectionMode));
+        mapTabButton.closest("li").classList.toggle("d-none", !isInspectionMapMode(record.InspectionMode) || isDynamicInspectionType(record));
     document.getElementById("inspectionStartButtonRow").classList.add("d-none");
     document.getElementById("inspectionStartPanel").classList.remove("d-none");
     document.getElementById("inspectionFormPanel").classList.remove("d-none");
@@ -3637,17 +3636,26 @@ async function openBatchInspectionPointChecklist(masterPoint, validationError) {
     document.getElementById("inspectionFormPanel").classList.remove("d-none");
     await renderInspectionPhotos();
     await updateInspectionChecklistGate();
-    mountBatchValidationNavigator();
-    // Batch/Lightning point selection is map-first on every viewport size.
+    const dynamicMotor = isDynamicInspectionType(currentInspectionRecord);
+    if (!dynamicMotor) mountBatchValidationNavigator();
+    // Batch/Lightning point selection is map-first on every viewport size; Motor is list/checklist-only.
     // Keep the map visible behind the checklist dialog instead of forcing a
     // desktop tab switch; this also makes a PATH click behave the same as a
     // Point List click and a mobile map click.
-    if (typeof window.showInspectionMapPointChecklistSheet === "function") {
+    if (!dynamicMotor && typeof window.showInspectionMapPointChecklistSheet === "function") {
         window.showInspectionMapPointChecklistSheet(point);
         if (validationError) window.setTimeout(() => focusBatchValidationTarget(validationError), 180);
         return;
     }
     const mapWorkspace = document.getElementById("inspectionMapWorkspace");
+    if (dynamicMotor) {
+        if (mapWorkspace) mapWorkspace.classList.add("d-none");
+        const mapTab = document.getElementById("btnInspectionMapTab");
+        if (mapTab) mapTab.classList.remove("active");
+        showInspectionEditorTab("checklist");
+        if (validationError) window.setTimeout(() => focusBatchValidationTarget(validationError), 180);
+        return;
+    }
     if (mapWorkspace) mapWorkspace.classList.add("d-none");
     const mapTab = document.getElementById("btnInspectionMapTab");
     const checklistTab = document.getElementById("btnInspectionChecklistTab");
@@ -5948,14 +5956,14 @@ function showInspectionEditorTab(tab) {
     const checklistTabButton = document.getElementById("btnInspectionChecklistTab");
     if (checklistTabButton && checklistTabButton.closest("li"))
         checklistTabButton.closest("li").classList.toggle("d-none", isBatchMode);
-    document.body.classList.toggle("inspection-map-mobile-active", !p && !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode) && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)));
+    document.body.classList.toggle("inspection-map-mobile-active", !p && !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode) && !isDynamicInspectionType(currentInspectionRecord) && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)));
     if (p) {
         const mapWorkspace = document.getElementById("inspectionMapWorkspace");
         if (mapWorkspace) mapWorkspace.classList.add("d-none");
     }
     const isBatch = currentInspectionRecord &&
         isInspectionMapMode(currentInspectionRecord.InspectionMode);
-    if (!p && isBatch && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)) {
+    if (!p && isBatch && !isDynamicInspectionType(currentInspectionRecord) && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)) {
         document.getElementById("inspectionParamsPane").classList.add("d-none");
         document.getElementById("inspectionChecklistPane").classList.add("d-none");
         const workspace = document.getElementById("inspectionMapWorkspace");
