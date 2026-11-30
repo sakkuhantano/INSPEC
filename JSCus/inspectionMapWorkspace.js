@@ -997,7 +997,7 @@
                             '<span class="inspection-motor-entry-plate' + (plate ? "" : " text-muted") + '">' +
                                 esc(plate || "Nomor Polisi belum diisi") + '</span>' +
                             '<span class="badge ' + statusClass + '">' + esc(statusLabel(status, point)) + '</span>' +
-                            '<i class="bi ' + (expanded ? "bi-chevron-up" : "bi-chevron-down") + " inspection-motor-entry-chevron"></i>" +
+                            '<i class="bi ' + (expanded ? "bi-chevron-up" : "bi-chevron-down") + ' inspection-motor-entry-chevron"></i>' +
                         '</button>' +
                         (!readOnly ? '<button type="button" class="btn btn-outline-danger btn-sm inspection-motor-delete" ' +
                             'data-delete-motor title="Delete Motor" aria-label="Delete Motor ' + (motorPageStart + index + 1) + '">' +
