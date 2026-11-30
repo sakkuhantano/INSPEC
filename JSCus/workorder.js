@@ -2686,12 +2686,14 @@ function collectData(template, wo) {
                                 }
                             }
                             else if (item.type === "INPUT") {
-                                // INPUT:
-                                // tolerance menjadi batas langsung
-                                lowerLimit =
-                                    minTolerance;
-                                upperLimit =
-                                    maxTolerance;
+                                // INPUT: non-zero Min/Max are the configured normal limits.
+                                // Non-zero tolerance expands the corresponding configured limit.
+                                let minValue = parseFloat(item.min);
+                                let maxValue = parseFloat(item.max);
+                                if (!isNaN(minValue) && minValue !== 0)
+                                    lowerLimit = minValue - (!isNaN(minTolerance) && minTolerance !== 0 ? minTolerance : 0);
+                                if (!isNaN(maxValue) && maxValue !== 0)
+                                    upperLimit = maxValue + (!isNaN(maxTolerance) && maxTolerance !== 0 ? maxTolerance : 0);
                             }
                             if (
                                 lowerLimit !== undefined &&
