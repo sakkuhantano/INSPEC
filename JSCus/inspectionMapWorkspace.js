@@ -703,7 +703,7 @@
             if (plateAnswer) plateAnswer.Value = plate;
 
             var previousStatus = String(point.Status || "PENDING").toUpperCase();
-            var previousPlate = String(point.PointName || point.Nopol || "").trim().toUpperCase();
+            var previousPlate = getMotorPlate(point);
             var previousItemsJson = JSON.stringify(point.Items || []);
             var currentItemsJson = JSON.stringify(items);
             var errors = typeof window.validateInspectionItemsAll === "function"
