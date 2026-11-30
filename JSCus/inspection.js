@@ -2311,6 +2311,7 @@ function getInspectionPhotoRequirement(source) {
                 ? template.PhotoRequirement : record.PhotoRequirement));
     return normalizeInspectionPhotoRequirement(value);
 }
+window.getInspectionPhotoRequirement = getInspectionPhotoRequirement;
 
 function isInspectionFlagEnabled(value, defaultValue) {
     if (value === undefined || value === null || value === "") return defaultValue === true;
@@ -6605,6 +6606,65 @@ async function deleteLocalInspectionDraft(localId) {
 }
 
 async function getInspectionPhotos(localId, pointId){return new Promise((resolve,reject)=>{const tx=db.transaction("inspection_photos","readonly"),req=tx.objectStore("inspection_photos").index("LocalInspectionID").getAll(IDBKeyRange.only(localId));req.onsuccess=()=>resolve((req.result||[]).filter(photo=>pointId==null||String(photo.PointID||"")===String(pointId)).sort((a,b)=>String(a.Type).localeCompare(String(b.Type))||Number(a.SeqNo||a.OrderNo||0)-Number(b.SeqNo||b.OrderNo||0)));req.onerror=()=>reject(req.error);});}
+
+async function getDynamicMotorPhotos(pointId) {
+    if (!currentInspectionRecord) return [];
+    return getInspectionPhotos(currentInspectionRecord.LocalInspectionID, String(pointId || ""));
+}
+window.getDynamicMotorPhotos = getDynamicMotorPhotos;
+
+async function renderDynamicMotorPhotoGallery(pointId, host, readOnly) {
+    if (!host || !currentInspectionRecord) return [];
+    const photos = await getDynamicMotorPhotos(pointId);
+    host.innerHTML = photos.length
+        ? photos.map(function (photo) {
+            const type = String(photo.Type || "AFTER").toUpperCase();
+            return '<div class="inspection-photo-item" data-motor-photo-id="' + Number(photo.ID) +
+                '" data-photo-type="' + type + '" role="button" tabindex="0" aria-label="Lihat foto ' + type + '">' +
+                '<img src="' + URL.createObjectURL(photo.Blob) + '" alt="Foto ' + type + '" loading="lazy">' +
+                (readOnly ? '' : '<button type="button" class="btn btn-sm btn-danger inspection-photo-delete" data-delete-motor-photo="' +
+                    Number(photo.ID) + '" aria-label="Hapus foto">×</button>') +
+                '</div>';
+        }).join("")
+        : '<div class="small text-muted py-2">Belum ada foto.</div>';
+    host.dataset.photoCount = String(photos.length);
+    if (!host.dataset.motorPhotoEventsWired) {
+        host.dataset.motorPhotoEventsWired = "1";
+        host.addEventListener("click", async function (event) {
+            const deleteButton = event.target.closest("[data-delete-motor-photo]");
+            if (deleteButton) {
+                event.preventDefault();
+                event.stopPropagation();
+                if (currentInspectionReadOnly) return;
+                const confirmed = await showConfirmation({
+                    title: "Hapus Foto", message: "Hapus foto motor ini?", yesText: "Hapus"
+                });
+                if (!confirmed) return;
+                const tx = db.transaction("inspection_photos", "readwrite");
+                tx.objectStore("inspection_photos").delete(Number(deleteButton.dataset.deleteMotorPhoto));
+                await new Promise((resolve, reject) => {
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error || new Error("Hapus foto gagal."));
+                });
+                currentInspectionRecord.SyncStatus = "PENDING";
+                currentInspectionRecord.UpdatedAt = new Date().toISOString();
+                await renderDynamicMotorPhotoGallery(pointId, host, readOnly);
+                scheduleInspectionAutosave();
+                return;
+            }
+            const photoItem = event.target.closest("[data-motor-photo-id]");
+            if (!photoItem) return;
+            const type = String(photoItem.dataset.photoType || "AFTER").toUpperCase();
+            const photos = (await getDynamicMotorPhotos(pointId)).filter(photo =>
+                String(photo.Type || "").toUpperCase() === type);
+            const index = photos.findIndex(photo => String(photo.ID) === String(photoItem.dataset.motorPhotoId));
+            if (index >= 0) openInspectionPhotoViewerFromData(type, photos, index);
+        });
+    }
+    return photos;
+}
+window.renderDynamicMotorPhotoGallery = renderDynamicMotorPhotoGallery;
 async function renderInspectionPhotos() {
     if (!currentInspectionRecord) return;
     const photos = await getCurrentInspectionPhotos();
@@ -6872,7 +6932,8 @@ async function stampInspectionPhotoTimestamp(sourceBlob, capturedAt) {
     }
 }
 
-async function handleInspectionPhotoInput(event, type) {
+async function handleInspectionPhotoInput(event, type, pointIdOverride, photoGalleryHost) {
+    const targetPointId = pointIdOverride == null ? String(getActiveInspectionPointPhotoID() || "") : String(pointIdOverride || "");
     const input = event.target;
     const files = Array.from(input.files || []);
     input.value = "";
@@ -6898,7 +6959,7 @@ async function handleInspectionPhotoInput(event, type) {
                 return;
             }
 
-            const existing = await getCurrentInspectionPhotos();
+            const existing = await getInspectionPhotos(currentInspectionRecord.LocalInspectionID, targetPointId);
             const hasBeforePhoto = existing.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
             if (type === "AFTER" && beforeRequired && !hasBeforePhoto) {
                 showToast("Ambil minimal satu foto BEFORE terlebih dahulu.", "warning");
@@ -6936,7 +6997,7 @@ async function handleInspectionPhotoInput(event, type) {
                         const tx = db.transaction("inspection_photos", "readwrite");
                         tx.objectStore("inspection_photos").add({
                             LocalInspectionID: currentInspectionRecord.LocalInspectionID,
-                            PointID: getActiveInspectionPointPhotoID(),
+                            PointID: targetPointId,
                             Type: type,
                             FileName: baseName + ".jpg",
                             Blob: blob,
@@ -6961,9 +7022,14 @@ async function handleInspectionPhotoInput(event, type) {
                 currentInspectionRecord.SyncStatus = "PENDING";
                 currentInspectionRecord.UpdatedAt = new Date().toISOString();
             }
-            await renderInspectionPhotos();
-            await updateInspectionChecklistGate();
-            scheduleInspectionAutosave();
+            if (photoGalleryHost) {
+                await renderDynamicMotorPhotoGallery(targetPointId, photoGalleryHost, currentInspectionReadOnly);
+                scheduleInspectionAutosave();
+            } else {
+                await renderInspectionPhotos();
+                await updateInspectionChecklistGate();
+                scheduleInspectionAutosave();
+            }
         } finally {
             if (saveButton) saveButton.disabled = previousSaveDisabled;
             if (completeButton) completeButton.disabled = previousCompleteDisabled;
@@ -6978,6 +7044,11 @@ async function handleInspectionPhotoInput(event, type) {
             inspectionPhotoWritePromise = null;
     }
 }
+
+
+window.handleDynamicMotorPhotoInput = function (event, pointId, type, galleryHost) {
+    return handleInspectionPhotoInput(event, type || "AFTER", pointId, galleryHost);
+};
 
 
 async function handleInspectionPhotoDelete(event){const b=event.target.closest("[data-delete-inspection-photo]");if(!b||!currentInspectionRecord||currentInspectionReadOnly)return;const confirmed=await showConfirmation({title:"Hapus Foto",message:"Hapus foto ini?",yesText:"Hapus"});if(!confirmed)return;const existing=await getCurrentInspectionPhotos();const nextSeq=Math.max(Number(currentInspectionRecord.NextPhotoSeqNo||1),existing.reduce((max,p)=>Math.max(max,Number(p.SeqNo||p.OrderNo||0)),0)+1);currentInspectionRecord.NextPhotoSeqNo=nextSeq;currentInspectionRecord.SyncStatus="PENDING";currentInspectionRecord.UpdatedAt=new Date().toISOString();await new Promise((resolve,reject)=>{const tx=db.transaction("inspection_photos","readwrite");tx.objectStore("inspection_photos").delete(Number(b.dataset.deleteInspectionPhoto));tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Hapus foto gagal."));});await renderInspectionPhotos();await updateInspectionChecklistGate();scheduleInspectionAutosave();}
