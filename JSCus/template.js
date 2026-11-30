@@ -5065,7 +5065,7 @@ function showItemProperties(itemData)
                         class="form-check-input"
                         type="checkbox"
                         ${itemData.IsValueRequired ? 'checked' : ''}
-                        ${(isReadonlyMode || itemType === 'OPTION') ? 'disabled' : ''}
+                        ${isReadonlyMode ? 'disabled' : ''}
                     >
 
                     <label class="form-check-label text-xs">
