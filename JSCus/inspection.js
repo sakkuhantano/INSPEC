@@ -6688,6 +6688,10 @@ window.getDynamicMotorPhotos = getDynamicMotorPhotos;
 async function renderDynamicMotorPhotoGallery(pointId, host, readOnly) {
     if (!host || !currentInspectionRecord) return [];
     const photos = await getDynamicMotorPhotos(pointId);
+    host.querySelectorAll("img").forEach(function (image) {
+        const oldUrl = String(image.src || "");
+        if (oldUrl.indexOf("blob:") === 0) URL.revokeObjectURL(oldUrl);
+    });
     host.innerHTML = photos.length
         ? photos.map(function (photo) {
             const type = String(photo.Type || "AFTER").toUpperCase();
