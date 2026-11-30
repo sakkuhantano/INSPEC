@@ -40,6 +40,12 @@
             String(value == null ? "" : value).toLowerCase() === "true";
     }
 
+    function isDynamicMotorRecord(record) {
+        return !!record &&
+            String(record.InspectionMode || "").trim().toUpperCase() === "BATCH" &&
+            String(record.InspectionPointMode || "").trim().toUpperCase() === "DYNAMIC";
+    }
+
     function normalizedStatus(status) {
         status = String(status || "PENDING").toUpperCase();
         if (status === "DONE" || status === "INSPECTED" || status === "ABNORMAL") return "DONE";
@@ -249,7 +255,7 @@
     }
 
     function getVisiblePoints() {
-        if (currentMapRecord && String(currentMapRecord.InspectionLayoutCode || '').toUpperCase() === 'DYNAMIC_LIST' && String(currentMapRecord.InspectionPointMode || '').toUpperCase() === 'DYNAMIC') return currentPoints.slice();
+        if (isDynamicMotorRecord(currentMapRecord)) return currentPoints.slice();
         if (!currentMapId) return [];
         return currentPoints.filter(function (point) { return Number(point.MapID || 0) === Number(currentMapId); });
     }
@@ -563,7 +569,47 @@
         var record = currentMapRecord;
         var readOnly = !!currentInspectionReadOnly || String(record && record.Status || "").toUpperCase() === "DONE";
         var template = record && record.TemplateSnapshot;
-        var visiblePoints = Array.isArray(points) ? points : [];
+        var masterPoints = Array.isArray(points) ? points : [];
+        record.Points = Array.isArray(record.Points) ? record.Points : [];
+
+        // The list is built from master points, but all editable answers/status/photos
+        // must belong to transaction rows. Create/reconcile one transaction per motor.
+        function ensureMotorTransaction(masterPoint) {
+            var pointId = Number(masterPoint.InspectionPointID);
+            var point = record.Points.find(function (item) {
+                return Number(item.InspectionPointID) === pointId &&
+                    String(item.ScheduleTime || "") === "";
+            });
+            if (!point) {
+                point = {
+                    ClientPointID: String(masterPoint.ClientPointID || newInspectionId()),
+                    InspectionPointID: pointId,
+                    PointCode: String(masterPoint.PointCode || ""),
+                    PointName: String(masterPoint.PointName || masterPoint.Nopol || ""),
+                    Nopol: String(masterPoint.Nopol || masterPoint.PointName || ""),
+                    ScheduleTime: "",
+                    InspectionDateTime: new Date().toISOString(),
+                    Status: String(masterPoint.Status || "PENDING"),
+                    PointCondition: "",
+                    AbnormalRemark: "",
+                    Items: Array.isArray(masterPoint.Items) ? masterPoint.Items.slice() : [],
+                    NextPhotoSeqNo: 1
+                };
+                record.Points.push(point);
+            }
+            if (!point.PointCode) point.PointCode = String(masterPoint.PointCode || "");
+            if (!point.PointName) point.PointName = String(masterPoint.PointName || masterPoint.Nopol || "");
+            if (!point.Nopol) point.Nopol = String(point.PointName || masterPoint.Nopol || "");
+            if (!Array.isArray(point.Items)) point.Items = [];
+            masterPoint.ClientPointID = point.ClientPointID;
+            masterPoint.PointName = point.PointName || "";
+            masterPoint.Nopol = point.Nopol || point.PointName || "";
+            masterPoint.Items = point.Items;
+            masterPoint.Status = point.Status;
+            return point;
+        }
+
+        var visiblePoints = masterPoints.map(ensureMotorTransaction);
         var allRegistered = visiblePoints.length > 0 && visiblePoints.every(function (point) {
             return !!String(point.PointName || point.Nopol || "").trim();
         });
@@ -641,8 +687,25 @@
             point.Items = items;
             point.ValidationIssueCount = errors.length;
             if (["DONE", "ABNORMAL"].indexOf(String(point.Status || "").toUpperCase()) < 0)
-                point.Status = "INCOMPLETE";
+                point.Status = items.some(function (item) {
+                    return String(item.Value || "").trim() ||
+                        Object.keys(item.Values || {}).some(function (key) { return String(item.Values[key] == null ? "" : item.Values[key]).trim(); }) ||
+                        (Array.isArray(item.RepeatValues) && item.RepeatValues.some(function (row) {
+                            return Object.keys((row && row.Values) || {}).some(function (key) {
+                                return String(row.Values[key] == null ? "" : row.Values[key]).trim();
+                            });
+                        }));
+                }) ? "INCOMPLETE" : "PENDING";
             point.UpdatedAt = new Date().toISOString();
+            var masterPoint = masterPoints.find(function (item) {
+                return Number(item.InspectionPointID) === Number(point.InspectionPointID);
+            });
+            if (masterPoint) {
+                masterPoint.PointName = plate;
+                masterPoint.Nopol = plate;
+                masterPoint.Items = point.Items;
+                masterPoint.Status = point.Status;
+            }
             record.SyncStatus = "PENDING";
             record.UpdatedAt = new Date().toISOString();
             persistInspectionRecord(record).then(function () {
@@ -696,6 +759,44 @@
                     '<i class="bi bi-plus-circle me-1"></i>Tambah Motor' +
                 '</button>' +
             '</div>';
+
+        if (!host.dataset.motorChecklistEventsWired) {
+            host.dataset.motorChecklistEventsWired = "1";
+            host.addEventListener("click", function (event) {
+                var label = event.target && event.target.closest
+                    ? event.target.closest(".inspection-option-choice") : null;
+                if (!label || readOnly) return;
+                var card = label.closest("[data-motor-point-id]");
+                var input = document.getElementById(label.getAttribute("for"));
+                if (!card || !input || input.disabled || !input.matches('input[type="radio"][data-role="value"]')) return;
+                event.preventDefault();
+                event.stopPropagation();
+                var wasChecked = input.checked;
+                card.querySelectorAll('input[type="radio"][data-role="value"]').forEach(function (option) {
+                    if (option.name === input.name) option.checked = false;
+                });
+                input.checked = !wasChecked;
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+            }, true);
+            host.addEventListener("change", function (event) {
+                var card = event.target && event.target.closest
+                    ? event.target.closest("[data-motor-point-id]") : null;
+                if (!card) return;
+                if (typeof window.updateInspectionRemarkPanels === "function") {
+                    var checklist = card.querySelector("[data-motor-checklist-host]");
+                    if (checklist) window.updateInspectionRemarkPanels(checklist);
+                }
+                var item = event.target.closest(".inspection-item");
+                if (item) item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2");
+                event.target.classList.remove("is-invalid", "border-danger", "text-danger");
+            });
+            host.addEventListener("input", function (event) {
+                var item = event.target && event.target.closest
+                    ? event.target.closest(".inspection-item") : null;
+                if (item) item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2");
+                if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger");
+            });
+        }
 
         if (typeof window.updateInspectionRemarkPanels === "function")
             host.querySelectorAll("[data-motor-checklist-host]").forEach(function (checklist) {
@@ -785,7 +886,21 @@
                 Items: []
             };
             setup.points.push(point);
-            record.Points = record.Points || [];
+            record.Points = Array.isArray(record.Points) ? record.Points : [];
+            record.Points.push({
+                ClientPointID: point.ClientPointID,
+                InspectionPointID: point.InspectionPointID,
+                PointCode: point.PointCode,
+                PointName: "",
+                Nopol: "",
+                ScheduleTime: "",
+                InspectionDateTime: new Date().toISOString(),
+                Status: "PENDING",
+                PointCondition: "",
+                AbnormalRemark: "",
+                Items: [],
+                NextPhotoSeqNo: 1
+            });
             await persistInspectionRecord(record);
             renderList();
             updateSummary();
@@ -798,13 +913,12 @@
     }
 
     function renderList() {
-        var host = document.getElementById("inspectionPointList");
+        var dynamicMotor = isDynamicMotorRecord(currentMapRecord);
+        var host = document.getElementById(dynamicMotor ? "inspectionMotorPointList" : "inspectionPointList");
         if (!host) return;
 
         var all = getVisiblePoints();
-        if (currentMapRecord &&
-            String(currentMapRecord.InspectionLayoutCode || "").toUpperCase() === "DYNAMIC_LIST" &&
-            String(currentMapRecord.InspectionPointMode || "").toUpperCase() === "DYNAMIC") {
+        if (dynamicMotor) {
             renderDynamicMotorList(host, all);
             return;
         }
