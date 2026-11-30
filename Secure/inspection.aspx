@@ -2,6 +2,10 @@
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
 <style>
+    .inspection-motor-workspace{min-height:0;overflow:visible}
+    #inspectionMotorPointList{min-width:0;padding:0;background:transparent}
+    #inspectionMotorPointList .inspection-motor-card{width:100%}
+    #inspectionMotorPointList .inspection-motor-checklist{min-width:0}
     .inspection-motor-list-intro{padding:.2rem .1rem}
     .inspection-motor-card{background:var(--bs-body-bg);border-color:var(--bs-border-color)!important;box-shadow:0 2px 10px rgba(0,0,0,.05)}
     .inspection-motor-card .inspection-motor-checklist{border-top:1px solid var(--bs-border-color);padding-top:.75rem}
@@ -3023,6 +3027,20 @@
             </div>
         </div>
     </div>
+    <section id="inspectionMotorWorkspace" class="inspection-motor-workspace inspection-card p-3 mb-3 d-none" aria-label="Motor inspection checklist">
+        <div id="inspectionMotorApprovalWorkflowHost"></div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+                <div class="fw-bold"><i class="bi bi-bicycle text-primary me-2"></i>DAFTAR MOTOR</div>
+                <div class="small text-muted">Isi Nopol dan checklist untuk setiap kendaraan. Checklist tersimpan per motor.</div>
+            </div>
+            <button type="button" id="btnSubmitInspectionMotorBatch" class="btn btn-primary btn-sm">
+                <i class="bi bi-send-check me-1"></i>Submit Semua Motor
+            </button>
+        </div>
+        <div id="inspectionMotorSummaryHost" class="mb-2"></div>
+        <div id="inspectionMotorPointList"></div>
+    </section>
     <div class="modal fade" id="inspectionPointListModal" tabindex="-1" aria-labelledby="inspectionPointListTitle" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-md-down">
             <div class="modal-content">
