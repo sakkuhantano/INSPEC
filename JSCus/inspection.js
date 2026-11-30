@@ -4918,7 +4918,12 @@ function showInspectionBatchValidationReport(errors) {
             if (masterPoint) window.setTimeout(() => {
                 if (typeof window.showInspectionMapWorkspace === "function")
                     window.showInspectionMapWorkspace(currentInspectionRecord, true);
-                openBatchInspectionPointChecklist(masterPoint, error);
+                if (isDynamicInspectionType(currentInspectionRecord) &&
+                    typeof window.openDynamicMotorValidationIssue === "function") {
+                    window.openDynamicMotorValidationIssue(error.pointId, error);
+                } else {
+                    openBatchInspectionPointChecklist(masterPoint, error);
+                }
             }, 180);
         } else {
             window.setTimeout(() => {
