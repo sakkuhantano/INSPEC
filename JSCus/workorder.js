@@ -739,6 +739,15 @@ function renderHeaderWO(wo) {
     }
     // document.getElementById("woEmployeeModal").innerHTML = currentWO.EmployeeHTML;
 }
+function isWOItemValueRequired(item) {
+    if (!item) return false;
+    const value = item.isValueRequired !== undefined && item.isValueRequired !== null
+        ? item.isValueRequired
+        : item.IsValueRequired;
+    if (value === true || value === 1) return true;
+    const normalized = String(value == null ? "" : value).trim().toUpperCase();
+    return normalized === "1" || normalized === "TRUE" || normalized === "Y" || normalized === "YES";
+}
 function isWorkOrderVersionRemarkEnabled(item, remarkNumber, templateOverride) {
     const itemKey = remarkNumber === 1 ? "versionIsRemark1Required" : "versionIsRemark2Required";
     if (item && item[itemKey] != null) return !!item[itemKey];
@@ -1064,7 +1073,7 @@ async function renderChecklist(template, isEntryMode) {
                         <div class="col-md-6">
                             <div class="input-group input-group-sm" style="width:30%;">
                                 <input type="number" data-role="value" class="form-control form-control-sm" 
-                                ${item.isValueRequired ? "required" : ""} value="${V_Value}"
+                                ${isWOItemValueRequired(item) ? "required" : ""} value="${V_Value}"
                                 ${!isEntryMode ? "disabled" : ""}/>
                                 ${item.unit ? `<span class="input-group-text">${item.unit}</span>` : ""}
                             </div>
@@ -2998,7 +3007,7 @@ function validateItem(item, container) {
                     "input[type=radio]:checked"
                 );
 
-            if (!checked && item.isValueRequired && isSaveDone) {
+            if (!checked && isWOItemValueRequired(item) && isSaveDone) {
                 error = "Required";
             }
 
@@ -3016,7 +3025,7 @@ function validateItem(item, container) {
 
             val = valueEl?.value?.trim();
 
-            if (item.isValueRequired && isSaveDone) {
+            if (isWOItemValueRequired(item) && isSaveDone) {
 
                 if (!checked) {
                     error = "Range required";
@@ -3065,7 +3074,7 @@ function validateItem(item, container) {
             if (val === "") {
 
                 // kalau required
-                if (item.isValueRequired && isSaveDone) {
+                if (isWOItemValueRequired(item) && isSaveDone) {
                     error = "Required";
                 }
 
@@ -3131,7 +3140,7 @@ function validateItem(item, container) {
         case "GROUP": {
 
             const groupSets = Array.from(container.querySelectorAll(".group-value-set"));
-            if (item.isValueRequired && isSaveDone) {
+            if (isWOItemValueRequired(item) && isSaveDone) {
                 for (const groupSet of groupSets) {
                     const inputs = Array.from(groupSet.querySelectorAll("input[data-role='value']"));
                     const filledCount = inputs.filter(input => input.value.trim() !== "").length;
@@ -3152,7 +3161,7 @@ function validateItem(item, container) {
             break;
         }
         case "REPEAT": {
-            if (item.isValueRequired && isSaveDone) {
+            if (isWOItemValueRequired(item) && isSaveDone) {
                 const hasRepeatValue = Array.from(container.querySelectorAll(".repeat-object")).some(objectEl =>
                     Array.from(objectEl.querySelectorAll("[data-role='repeat-value']")).some(input => String(input.value || "").trim() !== ""));
                 if (!hasRepeatValue) error = "Minimal satu nilai pada REPEAT wajib diisi";
