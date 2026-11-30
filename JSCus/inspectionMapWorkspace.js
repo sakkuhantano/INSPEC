@@ -1092,7 +1092,7 @@
                 var targetId = card && String(card.getAttribute("data-motor-point-id") || "");
                 if (!targetId) return;
                 var oldId = String(motorExpandedPointId || "");
-                if (oldId && oldId !== targetId && !readOnly) {
+                if (oldId && !readOnly) {
                     var oldCard = host.querySelector('[data-motor-point-id="' + oldId.replace(/"/g, '\\"') + '"]');
                     var oldPoint = visiblePoints.find(function (item) {
                         return String(item.InspectionPointID) === oldId;
