@@ -28,7 +28,7 @@
         background:var(--bs-body-bg);overflow:hidden
     }
     #inspectionMotorPointList .inspection-motor-entry-header{
-        display:flex;align-items:center;gap:.35rem;min-width:0;padding:.2rem .3rem
+        display:flex;align-items:center;gap:.35rem;min-width:0;padding:.2rem .55rem .2rem .3rem
     }
     #inspectionMotorPointList .inspection-motor-entry-toggle{
         display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
@@ -51,7 +51,8 @@
     }
     #inspectionMotorPointList .inspection-motor-delete{
         display:inline-flex;align-items:center;justify-content:center;
-        flex:0 0 31px;width:31px;height:31px;padding:0
+        flex:0 0 auto;min-width:31px;width:auto;height:31px;padding:0 .45rem;
+        margin-right:.05rem;white-space:nowrap
     }
     #inspectionMotorPointList .inspection-motor-detail{
         min-width:0;padding:.55rem .65rem .7rem;
