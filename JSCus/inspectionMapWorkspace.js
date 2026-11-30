@@ -613,7 +613,7 @@
             (template && Array.isArray(template.sections) ? template.sections : []).some(function (section) {
                 return (section.items || []).some(function (item) {
                     if (String(item.type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                        /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(
+                        /(nopol|no[ .-]*pol|polisi|plat|nomor polisi|license)/i.test(
                             String(item.label || item.ItemLabel || item.name || ""))) {
                         found = item;
                         return true;
@@ -671,7 +671,7 @@
                 ? window.collectInspectionItems(checklistHost) : [];
             var plateAnswer = items.find(function (item) {
                 return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                    /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(
+                    /(nopol|no[ .-]*pol|polisi|plat|nomor polisi|license)/i.test(
                         String(item.ItemLabel || item.label || ""));
             });
             var plateInput = card.querySelector("[data-motor-nopol]");
