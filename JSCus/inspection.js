@@ -2416,6 +2416,52 @@ function getInspectionLightningWorkflowStatus(record) {
     return "DRAFT";
 }
 
+async function ensureInspectionProfitCenterNo(record) {
+    if (!record || String(record.InspectionMode || "").toUpperCase() !== "BATCH" ||
+        String(record.ScheduleSelectionMode || "PARAM").toUpperCase() !== "PARAM") return;
+
+    const typeMaster = inspectionTypes.find(type =>
+        String(type.InspectionTypeCode || "") === String(record.InspectionTypeCode || "") &&
+        String(type.SectionID || "") === String(record.SectionID || ""));
+    const cachedValue = String(record.ProfitCenterNo ||
+        (typeMaster && (typeMaster.ProfitCenterNo || typeMaster.SectionProfitCenterNo)) || "").trim();
+    if (cachedValue) {
+        record.ProfitCenterNo = cachedValue;
+        return;
+    }
+    if (!navigator.onLine || !record.SectionID) return;
+
+    try {
+        const response = await fetch("inspection.aspx/GetInspectionSectionProfitCenter", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                employeeId: inspectionLogin.employeeid,
+                companyId: record.CompanyID || inspectionCompanyID,
+                locationId: record.LocationID || inspectionLocationID,
+                sectionId: record.SectionID
+            })
+        });
+        const payload = await response.json();
+        if (!response.ok)
+            throw new Error((payload && (payload.Message || payload.ExceptionMessage)) ||
+                "Gagal membaca Profit Center section.");
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d")
+            ? payload.d : payload;
+        const profitCenterNo = String(result && result.ProfitCenterNo || "").trim();
+        if (!result || result.success !== true || !profitCenterNo) return;
+
+        record.ProfitCenterNo = profitCenterNo;
+        if (typeMaster) typeMaster.ProfitCenterNo = profitCenterNo;
+        if (record.LocalInspectionID && !record.ServerOnly)
+            await persistInspectionRecord(record);
+    } catch (error) {
+        // Keep the form usable offline; the workflow renderer has a guarded
+        // SectionID fallback for known legacy section/Profit Center codes.
+        console.warn("Unable to resolve Inspection ProfitCenterNo:", error);
+    }
+}
+
 function renderInspectionApprovalWorkflowCards(record, modeOverride) {
     const panel = document.getElementById("inspectionApprovalWorkflowPanel");
     const host = document.getElementById("inspectionApprovalWorkflowCards");
@@ -2621,6 +2667,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
         startTime + " - " + endTime,
         "Status: " + getInspectionRecordGridStatus(record, record.Status === "DONE").label
     ]);
+    await ensureInspectionProfitCenterNo(record);
     renderInspectionApprovalWorkflowCards(record);
     const summaryInput = document.getElementById("txtInspectionSummary");
     if (summaryInput) {
