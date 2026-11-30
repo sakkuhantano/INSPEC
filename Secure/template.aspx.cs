@@ -759,6 +759,17 @@ WHERE a.SectionID = @SectionID
                     foreach (Dictionary<string, object> item in items)
                     {
                         string itemType = Convert.ToString(item["ItemType"]);
+                        if (itemType == "REPEAT")
+                        {
+                            ArrayList repeatFieldsForValidation = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
+                            if (repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2 || repeatFieldsForValidation.Count > 3)
+                            {
+                                errorDetails.Add("type", "ITEM");
+                                errorDetails.Add("field", "RepeatFields");
+                                _errMsg = "REPEAT must contain between 2 and 3 child fields.";
+                                errorDetails.Add("message", _errMsg);
+                            }
+                        }
                         bool useTolerance =
                             (itemType == "INPUT" || itemType == "RANGE")
                             &&
@@ -1325,8 +1336,10 @@ WHERE T.IDTemplate=@IDTemplate",
                                             {
                                                 Dictionary<string, object> repeat = item.ContainsKey("Repeat") ? item["Repeat"] as Dictionary<string, object> : null;
                                                 ArrayList repeatFields = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
-                                                if (repeat == null || repeatFields == null || repeatFields.Count == 0)
-                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have configuration and at least one child field.");
+                                                if (repeat == null || repeatFields == null)
+                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have configuration and child fields.");
+                                                if (repeatFields.Count < 2 || repeatFields.Count > 3)
+                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have between 2 and 3 child fields.");
 
                                                 string repeatMode = Convert.ToString(repeat.ContainsKey("RepeatMode") ? repeat["RepeatMode"] : "FIELDS").ToUpperInvariant();
                                                 string countMode = Convert.ToString(repeat.ContainsKey("CountMode") ? repeat["CountMode"] : "FLEX").ToUpperInvariant();
