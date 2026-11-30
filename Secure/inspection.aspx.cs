@@ -2799,7 +2799,7 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
        OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
            AND EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
                        WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG'
-                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru))))
+                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))))
     OR
     (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0
       AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
