@@ -2372,16 +2372,22 @@
 
         var setup = record.BatchMapSetup || {};
         if (String(record.InspectionPointMode || "").toUpperCase() === "DYNAMIC" &&
-            (!Array.isArray(setup.points) || !setup.points.length) && Array.isArray(record.Points)) {
+            (!Array.isArray(setup.points) || !setup.points.length) &&
+            Array.isArray(record.Points) && record.Points.length) {
+            // Rebuild a dynamic master list from persisted transaction rows only
+            // when transaction rows actually exist. An empty Points array must
+            // never erase the M001 seed created by startNewInspection().
             setup.points = record.Points.map(function (transaction, index) {
                 return {
                     InspectionPointID: Number(transaction.InspectionPointID),
                     ClientPointID: transaction.ClientPointID,
                     PointCode: transaction.PointCode || ("M" + String(index + 1).padStart(3, "0")),
-                    PointName: transaction.PointName || "",
-                    Nopol: transaction.PointName || "",
+                    PointName: transaction.PointName || transaction.Nopol || "",
+                    Nopol: transaction.Nopol || transaction.PointName || "",
                     MapID: 0,
                     DisplayOrder: index + 1,
+                    Status: transaction.Status || "PENDING",
+                    Items: Array.isArray(transaction.Items) ? transaction.Items : [],
                     IsNormalAbnormalRequired: false
                 };
             });
@@ -2406,6 +2412,55 @@
         renderLightningScheduleTabs();
         currentPoints = Array.isArray(setup.points) ? setup.points : [];
         if (!currentPoints.length && Array.isArray(record.PointMaster)) currentPoints = record.PointMaster;
+
+        // Backward-compatible recovery for a saved Motor draft created before
+        // the first M001 seed was persisted. Always expose one editable vehicle.
+        if (isDynamicMotorRecord(record) && !currentPoints.length) {
+            var firstMotorId = -1;
+            var firstMotor = {
+                InspectionPointID: firstMotorId,
+                ClientPointID: String(newInspectionId()),
+                PointCode: "M001",
+                PointName: "",
+                Nopol: "",
+                DisplayOrder: 1,
+                MapID: 0,
+                Status: "PENDING",
+                Items: [],
+                IsNormalAbnormalRequired: false
+            };
+            currentPoints = [firstMotor];
+            setup.points = currentPoints;
+            setup.maps = [];
+            record.BatchMapSetup = setup;
+            record.Points = Array.isArray(record.Points) ? record.Points : [];
+            if (!record.Points.some(function (point) {
+                return Number(point.InspectionPointID) === firstMotorId && !String(point.ScheduleTime || "");
+            })) {
+                record.Points.push({
+                    ClientPointID: firstMotor.ClientPointID,
+                    InspectionPointID: firstMotor.InspectionPointID,
+                    PointCode: firstMotor.PointCode,
+                    PointName: "",
+                    Nopol: "",
+                    ScheduleTime: "",
+                    InspectionDateTime: new Date().toISOString(),
+                    Status: "PENDING",
+                    PointCondition: "",
+                    AbnormalRemark: "",
+                    Items: [],
+                    NextPhotoSeqNo: 1
+                });
+            }
+            record.SyncStatus = "PENDING";
+            record.UpdatedAt = new Date().toISOString();
+            if (typeof persistInspectionRecord === "function") {
+                persistInspectionRecord(record).catch(function (error) {
+                    console.error("Unable to persist initial Motor point:", error);
+                });
+            }
+        }
+
         if (!currentMaps.some(function (map) { return Number(map.MapID) === Number(currentMapId); }))
             currentMapId = "";
 
