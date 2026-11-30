@@ -861,6 +861,9 @@
                     );
                     if (plateControl) searchText += " " + String(plateControl.value || "").toUpperCase();
                 }
+                var fallbackPlateControl = card.querySelector("[data-motor-nopol]");
+                if (fallbackPlateControl)
+                    searchText += " " + String(fallbackPlateControl.value || "").toUpperCase();
                 var matches = !keyword || searchText.indexOf(keyword) >= 0;
                 card.classList.toggle("d-none", !matches);
                 if (matches) visibleCount++;
