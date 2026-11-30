@@ -2847,7 +2847,7 @@ function updateInspectionRemarkPanels(rootElement) {
 }
 window.updateInspectionRemarkPanels = updateInspectionRemarkPanels;
 
-function renderInspectionSections(template, savedItems, readOnly, idPrefix, suppressSectionNav) {
+function renderInspectionSections(template, savedItems, readOnly, idPrefix, suppressSectionNav, suppressSectionHeading) {
     if (!template || !Array.isArray(template.sections) || !template.sections.length) {
         return '<div class="alert alert-warning small">Struktur checklist template tidak tersedia pada record ini.</div>';
     }
@@ -2916,6 +2916,10 @@ function renderInspectionSections(template, savedItems, readOnly, idPrefix, supp
             return renderInspectionItem(element.item, savedItems, readOnly, prefix === "inspectionApprovalSection" ? "approval" : "inspection");
         }).join("");
         const sectionTargetId = navPrefix + "_" + sectionIndex;
+        if (suppressSectionHeading) {
+            return '<section id="' + sectionTargetId + '" class="inspection-checklist-section" style="scroll-margin-top:120px">' +
+                '<div id="' + sectionCollapseId + '" class="show">' + contentHtml + '</div></section>';
+        }
         return '<section id="' + sectionTargetId + '" class="inspection-checklist-section mb-4 border rounded p-2" style="scroll-margin-top:120px">' +
             '<button type="button" class="btn btn-light text-start w-100 fw-bold mb-2" data-bs-toggle="collapse" data-bs-target="#' + sectionCollapseId + '" aria-expanded="true" aria-controls="' + sectionCollapseId + '">' +
             (sectionIndex + 1) + '. ' + escInspection(section.sectionName || section.SectionName || "Checklist") + '<i class="bi bi-chevron-down float-end"></i></button>' +
