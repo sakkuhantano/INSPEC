@@ -828,7 +828,12 @@ async function onTemplateClick(event,idTemplate, sectionId)
     try {
         // In-flight requests are shared per Template. Even when selection changes,
         // a successful response is merged and rendered into its own hidden container.
-        const loadedVersions = await ensureTemplateVersionMetadata(templateNode, idTemplate);
+        // idTemplate is the client-side RuntimeTemplateID used by the explorer/cache.
+        // GetTemplateVersions queries the database primary key, so always send IDTemplate.
+        const persistedTemplateId = Number(template.IDTemplate || 0);
+        if (persistedTemplateId <= 0)
+            throw new Error("Saved Template ID is missing. Save the Template before loading Versions.");
+        const loadedVersions = await ensureTemplateVersionMetadata(templateNode, String(persistedTemplateId));
         const sortedVersions = sortTemplateVersionNodes(loadedVersions);
 
         if (document.documentElement.contains(container)) {
