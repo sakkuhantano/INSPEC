@@ -19,6 +19,75 @@
         .inspection-motor-card .inspection-section-nav-tabs{overflow-x:auto}
         .inspection-motor-card .inspection-section-nav-tabs .d-inline-flex{min-width:max-content}
     }
+    /* Compact, lazy-rendered Motor list: hundreds of records stay as one-line rows. */
+    #inspectionMotorPointList .inspection-motor-compact-list{
+        display:flex;flex-direction:column;gap:.32rem;min-width:0
+    }
+    #inspectionMotorPointList .inspection-motor-entry{
+        min-width:0;border:1px solid var(--bs-border-color);border-radius:.55rem;
+        background:var(--bs-body-bg);overflow:hidden
+    }
+    #inspectionMotorPointList .inspection-motor-entry-header{
+        display:flex;align-items:center;gap:.35rem;min-width:0;padding:.2rem .3rem
+    }
+    #inspectionMotorPointList .inspection-motor-entry-toggle{
+        display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;
+        gap:.55rem;flex:1 1 auto;min-width:0;padding:.34rem .4rem;border:0;
+        background:transparent;color:var(--bs-body-color);text-align:left
+    }
+    #inspectionMotorPointList .inspection-motor-entry-index{
+        color:var(--bs-secondary-color);font-size:.67rem;font-weight:800;
+        letter-spacing:.025em;white-space:nowrap
+    }
+    #inspectionMotorPointList .inspection-motor-entry-plate{
+        min-width:0;overflow:hidden;font-size:.8rem;font-weight:650;
+        text-overflow:ellipsis;white-space:nowrap
+    }
+    #inspectionMotorPointList .inspection-motor-entry-toggle .badge{
+        font-size:.59rem;font-weight:650;white-space:nowrap
+    }
+    #inspectionMotorPointList .inspection-motor-entry-chevron{
+        color:var(--bs-secondary-color);font-size:.72rem
+    }
+    #inspectionMotorPointList .inspection-motor-delete{
+        display:inline-flex;align-items:center;justify-content:center;
+        flex:0 0 31px;width:31px;height:31px;padding:0
+    }
+    #inspectionMotorPointList .inspection-motor-detail{
+        min-width:0;padding:.55rem .65rem .7rem;
+        border-top:1px solid var(--bs-border-color);
+        background:var(--bs-tertiary-bg)
+    }
+    #inspectionMotorPointList .inspection-motor-detail .inspection-section-nav{
+        position:sticky;top:0;z-index:2
+    }
+    #inspectionMotorPointList .inspection-motor-detail .inspection-checklist-section{
+        margin-bottom:.45rem!important;padding:.45rem!important
+    }
+    #inspectionMotorPointList .inspection-motor-detail .inspection-item{
+        padding:.45rem!important;margin-bottom:.35rem!important
+    }
+    #inspectionMotorPointList .inspection-motor-detail .inspection-option-choice{
+        min-height:32px;padding:.28rem .55rem;font-size:.72rem
+    }
+    #inspectionMotorPointList .inspection-motor-detail .inspection-item-label{
+        font-size:.75rem
+    }
+    #inspectionMotorPointList .inspection-motor-search{width:min(100%,420px);flex:1 1 240px}
+    #inspectionMotorPointList .inspection-motor-toolbar{min-width:0}
+    #inspectionMotorPointList .inspection-motor-photo .inspection-photo-item img{
+        width:68px;height:68px;object-fit:cover
+    }
+    @media(max-width:575.98px){
+        #inspectionMotorPointList .inspection-motor-entry-toggle{
+            grid-template-columns:auto minmax(0,1fr) auto;gap:.35rem;padding:.3rem .25rem
+        }
+        #inspectionMotorPointList .inspection-motor-entry-toggle .badge{grid-column:2;justify-self:start}
+        #inspectionMotorPointList .inspection-motor-entry-chevron{grid-column:3;grid-row:1}
+        #inspectionMotorPointList .inspection-motor-detail{padding:.45rem}
+        #inspectionMotorPointList .inspection-motor-detail .inspection-section-nav-tabs{overflow-x:auto}
+        #inspectionMotorPointList .inspection-motor-detail .inspection-section-nav-tabs .d-inline-flex{min-width:max-content}
+    }
     .inspection-map-choice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:.55rem}
     .inspection-map-choice-card{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;width:100%;min-width:0;padding:.7rem .8rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-body-bg);color:var(--bs-body-color);text-align:left}
     .inspection-map-choice-card.active{border-color:var(--bs-primary);box-shadow:0 0 0 .15rem rgba(var(--bs-primary-rgb),.12);background:var(--bs-primary-bg-subtle)}
