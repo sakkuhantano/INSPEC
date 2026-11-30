@@ -2401,10 +2401,10 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
         {
             var filters = new List<Dictionary<string, object>>();
             if (String.IsNullOrEmpty(packed)) return filters;
-            string[] entries = packed.Split(new[] { (char)2 }, StringSplitOptions.RemoveEmptyEntries);
+            string[] entries = packed.Split(new[] { (char)10 }, StringSplitOptions.RemoveEmptyEntries);
             foreach (string entry in entries)
             {
-                string[] values = entry.Split(new[] { (char)1 });
+                string[] values = entry.Split(new[] { (char)9 });
                 if (values.Length < 7) continue;
                 filters.Add(new Dictionary<string, object>
                 {
@@ -2820,11 +2820,11 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
 SELECT
-    STUFF((SELECT DISTINCT CHAR(2)
-             +ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(1)+ISNULL(F.InspectionTypeName,'')
-             +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(1)+ISNULL(F.InspectionTypeDetailName,'')
-             +CHAR(1)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(1)+ISNULL(F.TemplateNo,'')
-             +CHAR(1)+ISNULL(F.ScheduledTime,'')
+    STUFF((SELECT DISTINCT CHAR(10)
+             +ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(9)+ISNULL(F.InspectionTypeName,'')
+             +CHAR(9)+ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeDetailCode),'')+CHAR(9)+ISNULL(F.InspectionTypeDetailName,'')
+             +CHAR(9)+ISNULL(CONVERT(VARCHAR(50),F.IDTemplate),'')+CHAR(9)+ISNULL(F.TemplateNo,'')
+             +CHAR(9)+ISNULL(F.ScheduledTime,'')
            FROM #U F FOR XML PATH(''), TYPE).value('.','VARCHAR(MAX)'),1,1,'') AS FilterRows
 INTO #UF
 FROM #U U0;
