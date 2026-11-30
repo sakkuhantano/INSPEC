@@ -572,13 +572,10 @@
         var masterPoints = Array.isArray(points) ? points : [];
         record.Points = Array.isArray(record.Points) ? record.Points : [];
 
-        // The list is built from master points, but all editable answers/status/photos
-        // must belong to transaction rows. Create/reconcile one transaction per motor.
         function ensureMotorTransaction(masterPoint) {
             var pointId = Number(masterPoint.InspectionPointID);
             var point = record.Points.find(function (item) {
-                return Number(item.InspectionPointID) === pointId &&
-                    String(item.ScheduleTime || "") === "";
+                return Number(item.InspectionPointID) === pointId && String(item.ScheduleTime || "") === "";
             });
             if (!point) {
                 point = {
@@ -597,6 +594,7 @@
                 };
                 record.Points.push(point);
             }
+            if (!point.ClientPointID) point.ClientPointID = String(masterPoint.ClientPointID || newInspectionId());
             if (!point.PointCode) point.PointCode = String(masterPoint.PointCode || "");
             if (!point.PointName) point.PointName = String(masterPoint.PointName || masterPoint.Nopol || "");
             if (!point.Nopol) point.Nopol = String(point.PointName || masterPoint.Nopol || "");
@@ -610,26 +608,33 @@
         }
 
         var visiblePoints = masterPoints.map(ensureMotorTransaction);
-        function ensurePlateAnswer(point) {
-            point.Items = Array.isArray(point.Items) ? point.Items : [];
-            var sections = template && Array.isArray(template.sections) ? template.sections : [];
-            var plateTemplate = null;
-            sections.forEach(function (section) {
-                (section.items || []).forEach(function (item) {
-                    if (!plateTemplate &&
-                        String(item.type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                        /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.label || item.ItemLabel || item.name || ""))) {
-                        plateTemplate = item;
+        function findPlateTemplateItem() {
+            var found = null;
+            (template && Array.isArray(template.sections) ? template.sections : []).some(function (section) {
+                return (section.items || []).some(function (item) {
+                    if (String(item.type || item.ItemType || "").toUpperCase() === "TEXT" &&
+                        /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(
+                            String(item.label || item.ItemLabel || item.name || ""))) {
+                        found = item;
+                        return true;
                     }
+                    return false;
                 });
             });
-            if (!plateTemplate) return;
+            return found;
+        }
+        var plateTemplate = findPlateTemplateItem();
+        var hasTemplatePlate = !!plateTemplate;
+
+        function ensurePlateAnswer(point) {
+            if (!hasTemplatePlate) return;
+            point.Items = Array.isArray(point.Items) ? point.Items : [];
             var plateId = Number(plateTemplate.idItem || plateTemplate.IDItem);
             var answer = point.Items.find(function (item) { return Number(item.IDItem) === plateId; });
             if (!answer) {
                 point.Items.unshift({
                     IDItem: plateId,
-                    ItemLabel: String(plateTemplate.label || plateTemplate.ItemLabel || "Nopol"),
+                    ItemLabel: String(plateTemplate.label || plateTemplate.ItemLabel || "Nomor Polisi"),
                     Type: "TEXT",
                     Value: String(point.PointName || point.Nopol || ""),
                     Remark1: "",
@@ -645,13 +650,36 @@
             return "motorPoint_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_");
         }
 
+        function getMotorPhotoRequirement() {
+            if (typeof window.getInspectionPhotoRequirement === "function")
+                return window.getInspectionPhotoRequirement(record);
+            var info = template && (template.VersionInfo || template.versionInfo || template);
+            return String((info && (info.PhotoRequirement || info.photoRequirement)) ||
+                (template && template.PhotoRequirement) || record.PhotoRequirement || "NONE").toUpperCase();
+        }
+        var photoRequirement = getMotorPhotoRequirement();
+        var photoTypes = photoRequirement === "BOTH" ? ["BEFORE", "AFTER"] :
+            photoRequirement === "BEFORE" ? ["BEFORE"] :
+            photoRequirement === "AFTER" ? ["AFTER"] : [];
+
         async function saveMotorPoint(point, card, silent, skipRender, skipPersist) {
             if (!record || readOnly) return false;
+            var checklistHost = card.querySelector("[data-motor-checklist-host]");
+            var items = typeof window.collectInspectionItems === "function"
+                ? window.collectInspectionItems(checklistHost) : [];
+            var plateAnswer = items.find(function (item) {
+                return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
+                    /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(
+                        String(item.ItemLabel || item.label || ""));
+            });
             var plateInput = card.querySelector("[data-motor-nopol]");
-            var plate = String(plateInput && plateInput.value || "").trim().toUpperCase();
+            var plate = String(plateAnswer ? plateAnswer.Value : (plateInput && plateInput.value) || "")
+                .trim().toUpperCase();
             if (!plate) {
-                showToast("Nopol wajib diisi untuk " + point.PointCode + ".", "warning");
-                if (plateInput) plateInput.focus();
+                showToast("Nomor Polisi wajib diisi untuk " + point.PointCode + ".", "warning");
+                var focusTarget = plateInput || (checklistHost && checklistHost.querySelector(
+                    '.inspection-item[data-item-type="TEXT"] input[data-role="value"]'));
+                if (focusTarget) focusTarget.focus();
                 return false;
             }
             var duplicate = visiblePoints.some(function (other) {
@@ -663,57 +691,61 @@
                 if (plateInput) plateInput.focus();
                 return false;
             }
-
-            ensurePlateAnswer(point);
-            var plateAnswer = point.Items.find(function (item) {
-                return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                    /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.ItemLabel || item.label || ""));
-            });
             if (plateAnswer) plateAnswer.Value = plate;
 
-            var checklistHost = card.querySelector("[data-motor-checklist-host]");
-            var items = typeof window.collectInspectionItems === "function"
-                ? window.collectInspectionItems(checklistHost)
-                : [];
-            // The dedicated Nopol field is authoritative for the vehicle identity.
-            // Mirror it into the template Nopol item before running required-field validation.
-            var checklistPlate = items.find(function (item) {
-                return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                    /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.ItemLabel || item.label || ""));
-            });
-            if (checklistPlate) checklistPlate.Value = plate;
             var errors = typeof window.validateInspectionItemsAll === "function"
                 ? window.validateInspectionItemsAll(items) : [];
+            var photos = typeof window.getDynamicMotorPhotos === "function"
+                ? await window.getDynamicMotorPhotos(point.ClientPointID) : [];
+            var hasBefore = photos.some(function (photo) { return String(photo.Type || "").toUpperCase() === "BEFORE"; });
+            var hasAfter = photos.some(function (photo) { return String(photo.Type || "").toUpperCase() === "AFTER"; });
+            if ((photoRequirement === "BEFORE" || photoRequirement === "BOTH") && !hasBefore)
+                errors.push({ message: "Foto BEFORE wajib diambil." });
+            if ((photoRequirement === "AFTER" || photoRequirement === "BOTH") && !hasAfter)
+                errors.push({ message: "Foto AFTER wajib diambil." });
+
+            var isAbnormalValue = function (value) {
+                return /^(OFF|MATI|NO|RUSAK|ABNORMAL|TIDAK|NOT OK)$/.test(
+                    String(value == null ? "" : value).trim().toUpperCase());
+            };
+            var hasAbnormalValue = items.some(function (item) {
+                if (item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1")
+                    return true;
+                if (isAbnormalValue(item.Value)) return true;
+                var repeatRows = Array.isArray(item.RepeatValues) ? item.RepeatValues : [];
+                return repeatRows.some(function (row) {
+                    var values = row && row.Values ? row.Values : {};
+                    return Object.keys(values).some(function (key) { return isAbnormalValue(values[key]); });
+                });
+            });
 
             point.PointName = plate;
             point.Nopol = plate;
             point.Items = items;
             point.ValidationIssueCount = errors.length;
-            if (["DONE", "ABNORMAL"].indexOf(String(point.Status || "").toUpperCase()) < 0)
-                point.Status = items.some(function (item) {
-                    return String(item.Value || "").trim() ||
-                        Object.keys(item.Values || {}).some(function (key) { return String(item.Values[key] == null ? "" : item.Values[key]).trim(); }) ||
-                        (Array.isArray(item.RepeatValues) && item.RepeatValues.some(function (row) {
-                            return Object.keys((row && row.Values) || {}).some(function (key) {
-                                return String(row.Values[key] == null ? "" : row.Values[key]).trim();
-                            });
-                        }));
-                }) ? "INCOMPLETE" : "PENDING";
+            point.Status = errors.length ? "INCOMPLETE" : (hasAbnormalValue ? "ABNORMAL" : "DONE");
             point.UpdatedAt = new Date().toISOString();
+
             var masterPoint = masterPoints.find(function (item) {
                 return Number(item.InspectionPointID) === Number(point.InspectionPointID);
             });
             if (masterPoint) {
                 masterPoint.PointName = plate;
                 masterPoint.Nopol = plate;
-                masterPoint.Items = point.Items;
+                masterPoint.Items = items;
                 masterPoint.Status = point.Status;
             }
             record.SyncStatus = "PENDING";
             record.UpdatedAt = new Date().toISOString();
             try {
                 if (!skipPersist) await persistInspectionRecord(record);
-                if (!silent) showToast(point.PointCode + " · " + plate + " tersimpan.", "success");
+                if (!silent) {
+                    if (errors.length)
+                        showToast(point.PointCode + " tersimpan, tetapi belum lengkap: " +
+                            errors.slice(0, 3).map(function (error) { return error.message; }).join(" · "), "warning");
+                    else
+                        showToast(point.PointCode + " · " + plate + " selesai disimpan.", "success");
+                }
                 if (!skipRender) {
                     renderList();
                     updateSummary();
@@ -726,47 +758,66 @@
             }
         }
 
-        host.innerHTML =
-            '<div class="inspection-motor-list-intro small text-muted mb-2">' +
-                '<i class="bi bi-info-circle me-1"></i>' +
-                'Motor pertama sudah tersedia. Isi Nopol dan checklist pada barisnya. ' +
-                'Motor berikutnya ditambahkan dengan tombol <strong>Tambah Motor</strong>.' +
-            '</div>' +
-            visiblePoints.map(function (point, index) {
-                ensurePlateAnswer(point);
-                var status = getPointVisualStatus(point);
-                var pointId = String(point.InspectionPointID);
-                var checklistHostId = cardId(point) + "_checklist";
-                var checklistHtml = typeof window.renderInspectionSections === "function"
-                    ? window.renderInspectionSections(template, point.Items || [], readOnly, "motor_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_"))
-                    : '<div class="alert alert-warning small">Checklist template tidak tersedia.</div>';
-                return '<div class="inspection-motor-card border rounded-3 p-3 mb-3" data-motor-point-id="' + esc(pointId) + '">' +
-                    '<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">' +
-                        '<div><div class="small text-primary fw-bold">' + esc(point.PointCode || ("M" + String(index + 1).padStart(3, "0"))) + '</div>' +
-                        '<div class="fw-bold">Motor ' + (index + 1) + '</div></div>' +
-                        '<span class="badge ' + (status === "DONE" ? "text-bg-success" : status === "ABNORMAL" ? "text-bg-danger" : status === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary") + '">' +
-                            esc(statusLabel(status, point)) + '</span>' +
-                    '</div>' +
-                    '<div class="row g-2 align-items-end mb-3">' +
-                        '<div class="col-12 col-md-5"><label class="form-label small fw-semibold mb-1">Nomor Polisi / Nopol</label>' +
-                            '<input type="text" class="form-control text-uppercase" maxlength="30" autocomplete="off" placeholder="Contoh: B 1234 XYZ" data-motor-nopol value="' + esc(point.PointName || point.Nopol || "") + '"' + (readOnly ? " disabled" : "") + '></div>' +
-                        '<div class="col-12 col-md-auto d-flex flex-wrap gap-2">' +
-                            '<button type="button" class="btn btn-primary btn-sm" data-save-motor' + (readOnly ? " disabled" : "") + '><i class="bi bi-save me-1"></i>Simpan Motor</button>' +
-                            '<button type="button" class="btn btn-outline-secondary btn-sm" data-open-motor-detail><i class="bi bi-camera me-1"></i>Checklist & Foto</button>' +
-                        '</div>' +
-                    '</div>' +
-                    '<div class="inspection-motor-checklist" data-motor-checklist-host id="' + esc(checklistHostId) + '">' +
-                        checklistHtml +
-                    '</div>' +
+        function renderMotorPhotoBlock(point) {
+            var pointId = String(point.ClientPointID || "");
+            var galleryId = cardId(point) + "_photos";
+            var uploadControls = photoTypes.map(function (type) {
+                return '<label class="btn btn-outline-primary btn-sm mb-0">' +
+                    '<i class="bi bi-camera me-1"></i>Ambil Foto ' + type +
+                    '<input type="file" accept="image/*" capture="environment" multiple hidden ' +
+                    'data-motor-photo-input data-photo-type="' + type + '">' +
+                    '</label>';
+            }).join(" ");
+            return '<div class="inspection-motor-photo mt-3">' +
+                '<div class="small fw-semibold mb-2"><i class="bi bi-camera-fill me-1"></i>Foto</div>' +
+                '<div class="d-flex flex-wrap gap-2 mb-2" data-motor-photo-gallery id="' + esc(galleryId) +
+                    '" data-photo-point-id="' + esc(pointId) + '"></div>' +
+                (photoTypes.length ? '<div class="d-flex flex-wrap gap-2">' + uploadControls + '</div>' :
+                    '<div class="small text-muted">Foto tidak diaktifkan pada Template Version ini.</div>') +
                 '</div>';
-            }).join("") +
-            (!visiblePoints.length ? '<div class="text-muted small text-center py-4">Belum ada Motor.</div>' : '') +
-            '<div class="d-flex justify-content-center mt-2">' +
-                '<button type="button" id="btnAddInspectionDynamicPointInline" class="btn btn-outline-primary btn-sm"' +
-                    (readOnly ? " disabled" : "") + '>' +
-                    '<i class="bi bi-plus-circle me-1"></i>Tambah Motor' +
-                '</button>' +
+        }
+
+        host.innerHTML = visiblePoints.map(function (point, index) {
+            ensurePlateAnswer(point);
+            var status = getPointVisualStatus(point);
+            var pointId = String(point.InspectionPointID);
+            var checklistHostId = cardId(point) + "_checklist";
+            var checklistHtml = typeof window.renderInspectionSections === "function"
+                ? window.renderInspectionSections(template, point.Items || [], readOnly,
+                    "motor_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_"))
+                : '<div class="alert alert-warning small">Checklist template tidak tersedia.</div>';
+            var fallbackNopol = hasTemplatePlate ? "" :
+                '<div class="mb-3"><label class="form-label small fw-semibold mb-1">Nomor Polisi</label>' +
+                '<input type="text" class="form-control text-uppercase" maxlength="30" autocomplete="off" ' +
+                'placeholder="Contoh: B 1234 XYZ" data-motor-nopol value="' +
+                esc(point.PointName || point.Nopol || "") + '"' + (readOnly ? " disabled" : "") + '></div>';
+            return '<div class="inspection-motor-card border rounded-3 p-3 mb-3" data-motor-point-id="' + esc(pointId) + '">' +
+                '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">' +
+                    '<div><div class="fw-bold text-uppercase">MOTOR ' + (index + 1) + '</div>' +
+                    '<div class="small text-muted">' + esc(point.PointCode || ("M" + String(index + 1))) + '</div></div>' +
+                    '<span class="badge ' + (status === "DONE" ? "text-bg-success" :
+                        status === "ABNORMAL" ? "text-bg-danger" :
+                        status === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary") + '">' +
+                        esc(statusLabel(status, point)) + '</span>' +
+                '</div>' +
+                fallbackNopol +
+                '<div class="inspection-motor-checklist" data-motor-checklist-host id="' + esc(checklistHostId) + '">' +
+                    checklistHtml +
+                '</div>' +
+                renderMotorPhotoBlock(point) +
+                '<div class="d-flex justify-content-end mt-3">' +
+                    '<button type="button" class="btn btn-primary btn-sm" data-save-motor' +
+                        (readOnly ? " disabled" : "") + '><i class="bi bi-save me-1"></i>SIMPAN MOTOR</button>' +
+                '</div>' +
             '</div>';
+        }).join("") +
+        (!visiblePoints.length ? '<div class="text-muted small text-center py-4">Belum ada Motor.</div>' : '') +
+        '<div class="d-flex justify-content-end mt-2">' +
+            '<button type="button" id="btnAddInspectionDynamicPointInline" class="btn btn-outline-primary btn-sm"' +
+                (readOnly ? " disabled" : "") + '>' +
+                '<i class="bi bi-plus-circle me-1"></i>ADD MOTOR' +
+            '</button>' +
+        '</div>';
 
         window.saveAllDynamicMotorCards = async function () {
             var cards = Array.prototype.slice.call(host.querySelectorAll("[data-motor-point-id]"));
@@ -796,7 +847,8 @@
                 if (!label || readOnly) return;
                 var card = label.closest("[data-motor-point-id]");
                 var input = document.getElementById(label.getAttribute("for"));
-                if (!card || !input || input.disabled || !input.matches('input[type="radio"][data-role="value"]')) return;
+                if (!card || !input || input.disabled ||
+                    !input.matches('input[type="radio"][data-role="value"]')) return;
                 event.preventDefault();
                 event.stopPropagation();
                 var wasChecked = input.checked;
@@ -831,9 +883,26 @@
                 window.updateInspectionRemarkPanels(checklist);
             });
 
-        host.querySelectorAll("[data-motor-nopol]").forEach(function (input) {
-            input.addEventListener("input", function () {
-                this.value = String(this.value || "").toUpperCase();
+        host.querySelectorAll("[data-motor-photo-gallery]").forEach(function (gallery) {
+            if (typeof window.renderDynamicMotorPhotoGallery === "function") {
+                window.renderDynamicMotorPhotoGallery(
+                    gallery.getAttribute("data-photo-point-id"), gallery, readOnly
+                ).catch(function (error) { console.error("Unable to render Motor photos:", error); });
+            }
+        });
+
+        host.querySelectorAll("[data-motor-photo-input]").forEach(function (input) {
+            input.addEventListener("change", async function (event) {
+                var card = input.closest("[data-motor-point-id]");
+                var point = visiblePoints.find(function (item) {
+                    return card && String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
+                });
+                var gallery = card && card.querySelector("[data-motor-photo-gallery]");
+                if (!point || !gallery || typeof window.handleDynamicMotorPhotoInput !== "function") return;
+                await window.handleDynamicMotorPhotoInput(
+                    event, point.ClientPointID, input.getAttribute("data-photo-type"), gallery
+                );
+                updateSummary();
             });
         });
 
@@ -845,32 +914,7 @@
                 var point = visiblePoints.find(function (item) {
                     return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
                 });
-                if (point) saveMotorPoint(point, card, false, false);
-            });
-        });
-
-        host.querySelectorAll("[data-open-motor-detail]").forEach(function (button) {
-            button.addEventListener("click", async function () {
-                var card = button.closest("[data-motor-point-id]");
-                if (!card) return;
-                var point = visiblePoints.find(function (item) {
-                    return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
-                });
-                if (!point) return;
-                // Save every visible field before leaving the inline card for
-                // the per-motor photo/detail editor. This prevents checklist values
-                // typed moments earlier from being replaced by an older transaction snapshot.
-                var saved = await saveMotorPoint(point, card, true, true);
-                if (!saved) return;
-                renderList();
-                await openPoint(point.InspectionPointID);
-            });
-        });
-
-        host.querySelectorAll("[data-motor-checklist-host]").forEach(function (checklist) {
-            checklist.addEventListener("change", function () {
-                if (typeof window.updateInspectionRemarkPanels === "function")
-                    window.updateInspectionRemarkPanels(checklist);
+                if (point) saveMotorPoint(point, card, false, false, false);
             });
         });
 
