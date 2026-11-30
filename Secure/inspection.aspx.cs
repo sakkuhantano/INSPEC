@@ -2460,6 +2460,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             string sql = @"
 SET NOCOUNT ON;
 
+IF OBJECT_ID('tempdb..#Ranked') IS NOT NULL DROP TABLE #Ranked;
 IF OBJECT_ID('tempdb..#U') IS NOT NULL DROP TABLE #U;
 
 CREATE TABLE #U
@@ -2831,9 +2832,7 @@ INTO #UF;
 DELETE FROM #U
 WHERE @BatchStatus<>'' AND ISNULL(BatchStatus,'PENDING')<>@BatchStatus;
 
-WITH Ranked AS
-(
-    SELECT U.*,
+SELECT U.*,
            ROW_NUMBER() OVER
            (
              ORDER BY
@@ -2856,15 +2855,18 @@ WITH Ranked AS
                CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='ASC' THEN U.WorkflowStatus END ASC,
                CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='DESC' THEN U.WorkflowStatus END DESC,
                U.InspectionID DESC
-           )
-    FROM #U U
-)
-SELECT R.*, COUNT(1) OVER() AS TotalCount,
+           ) AS RowNumber
+INTO #Ranked
+FROM #U U;
+
+SELECT R.*, (SELECT COUNT(1) FROM #Ranked) AS TotalCount,
        F.FilterRows
-FROM Ranked R
+FROM #Ranked R
 CROSS JOIN #UF F
 WHERE R.RowNumber BETWEEN ((@Page-1)*@PageSize)+1 AND @Page*@PageSize
 ORDER BY R.RowNumber;
+
+DROP TABLE #Ranked;
 
 DROP TABLE #UF;
 
