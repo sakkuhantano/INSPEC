@@ -8,6 +8,7 @@ using System.Linq;
 using System.IO;
 using System.Net.Mail;
 using System.Text;
+using System.Security.Cryptography;
 using System.Web;
 using System.Web.Services;
 using Newtonsoft.Json.Linq;
@@ -2872,31 +2873,63 @@ DROP TABLE #UF;
 
 DROP TABLE #U;";
 
-            using (var br = new WAL.BR.CF())
-            {
-                DataTable rows = br.EQueryP(sql, new SqlParameter[] {
-                    new SqlParameter("@EmployeeID", employeeId),
-                    new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0),
-                    new SqlParameter("@ApprovalTab", approvalTab),
-                    new SqlParameter("@CompanyID", companyId),
-                    new SqlParameter("@LocationID", locationId),
-                    new SqlParameter("@DateFrom", fromDate),
-                    new SqlParameter("@DateThru", thruDate),
-                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
-                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
-                    CreateInspectionTemplateIdParameter(templateId),
-                    new SqlParameter("@ScheduleTime", scheduleTime ?? ""),
-                    new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
-                    new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
-                    new SqlParameter("@SectionFilter", sectionId ?? ""),
-                    new SqlParameter("@BatchStatus", batchStatus ?? ""),
-                    new SqlParameter("@Page", page),
-                    new SqlParameter("@PageSize", pageSize),
-                    new SqlParameter("@SortColumn", sortColumn),
-                    new SqlParameter("@SortDirection", sortDirection)
-                });
+            SqlParameter[] queueParameters = new SqlParameter[] {
+                new SqlParameter("@EmployeeID", employeeId),
+                new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0),
+                new SqlParameter("@ApprovalTab", approvalTab),
+                new SqlParameter("@CompanyID", companyId),
+                new SqlParameter("@LocationID", locationId),
+                new SqlParameter("@DateFrom", fromDate),
+                new SqlParameter("@DateThru", thruDate),
+                new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
+                new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
+                CreateInspectionTemplateIdParameter(templateId),
+                new SqlParameter("@ScheduleTime", scheduleTime ?? ""),
+                new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
+                new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
+                new SqlParameter("@SectionFilter", sectionId ?? ""),
+                new SqlParameter("@BatchStatus", batchStatus ?? ""),
+                new SqlParameter("@Page", page),
+                new SqlParameter("@PageSize", pageSize),
+                new SqlParameter("@SortColumn", sortColumn),
+                new SqlParameter("@SortDirection", sortDirection)
+            };
 
-                var data = new List<Dictionary<string, object>>();
+            DataTable rows;
+            try
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    rows = br.EQueryP(sql, queueParameters);
+                }
+            }
+            catch (Exception ex)
+            {
+                string sqlFingerprint;
+                using (SHA256 sha = SHA256.Create())
+                {
+                    byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(sql ?? ""));
+                    sqlFingerprint = BitConverter.ToString(hash).Replace("-", "");
+                }
+
+                const string buildTag = "INSPEC_APPROVAL_QUEUE_AUDIT_20261130_01";
+                WriteInspectionSyncError(
+                    "GetInspectionApprovalQueueUnified SQL execution [" + buildTag + "; SQL_SHA256=" + sqlFingerprint + "]",
+                    "",
+                    employeeId,
+                    null,
+                    ex,
+                    "GetInspectionApprovalQueueUnified",
+                    queueParameters,
+                    "NOT_STARTED");
+
+                throw new Exception(
+                    buildTag + "; SQL_SHA256=" + sqlFingerprint + "; " +
+                    (ex.Message ?? "Approval queue SQL execution failed."),
+                    ex);
+            }
+
+            var data = new List<Dictionary<string, object>>();
                 var filters = new List<Dictionary<string, object>>();
                 int totalCount = 0;
                 foreach (DataRow row in rows.Rows)
