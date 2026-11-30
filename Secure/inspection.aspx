@@ -414,6 +414,16 @@
     #inspectionApprovalTable { width: calc(100% - 4px); max-width: calc(100% - 4px); font-size: .78rem; box-sizing: border-box; }
     #inspectionApprovalTable > :not(caption) > * > * { padding: .35rem .45rem; }
     #inspectionApprovalTable thead th { font-size: .75rem; }
+    #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
+    #inspectionApprovalTable td[data-label="Status"] .badge {
+        display: inline-block;
+        max-width: 100%;
+        padding: .35em .55em;
+        line-height: 1.2;
+        white-space: normal;
+        text-align: center;
+        vertical-align: middle;
+    }
     @media (min-width: 576px) {
         #inspectionApprovalListView > .table-responsive { width: 100%; max-width: 100%; overflow-x: auto; }
         #inspectionApprovalTable { table-layout: fixed; white-space: normal; }
@@ -424,9 +434,9 @@
         #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 17%; }
         #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 10%; }
         #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 8%; }
-        #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 11%; }
-        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 14%; }
-        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 8%; }
+        #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 10%; }
+        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 13%; }
+        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 10%; }
         #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4),
         #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5),
         #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) {
@@ -434,8 +444,9 @@
             word-break: normal;
         }
         #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) {
-            min-width: 76px;
-            white-space: nowrap;
+            min-width: 92px;
+            white-space: normal;
+            text-align: center;
         }
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
@@ -2556,8 +2567,8 @@
                 <thead><tr>
                     <th class="text-center text-nowrap">No.</th>
                     <th id="thInspectionApprovalSelectAll"><input type="checkbox" id="chkAllInspectionApproval" class="form-check-input" aria-label="Select all filtered inspections"></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">Transaction No. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Inspection Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Inspection Type Detail <span class="approval-sort-indicator"></span></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Scheduled <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th>Status</th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">Transaction No. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Detail Type <span class="approval-sort-indicator"></span></th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th>Status</th>
                 </tr></thead>
                 <tbody id="inspectionApprovalQueue"><tr><td colspan="9" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
             </table>
