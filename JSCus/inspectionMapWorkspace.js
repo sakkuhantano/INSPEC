@@ -679,6 +679,13 @@
             var items = typeof window.collectInspectionItems === "function"
                 ? window.collectInspectionItems(checklistHost)
                 : [];
+            // The dedicated Nopol field is authoritative for the vehicle identity.
+            // Mirror it into the template Nopol item before running required-field validation.
+            var checklistPlate = items.find(function (item) {
+                return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
+                    /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.ItemLabel || item.label || ""));
+            });
+            if (checklistPlate) checklistPlate.Value = plate;
             var errors = typeof window.validateInspectionItemsAll === "function"
                 ? window.validateInspectionItemsAll(items) : [];
 
@@ -843,6 +850,14 @@
                     ensurePlateAnswer(point);
                     point.PointName = nopol;
                     point.Nopol = nopol;
+                    var masterPoint = masterPoints.find(function (item) {
+                        return Number(item.InspectionPointID) === Number(point.InspectionPointID);
+                    });
+                    if (masterPoint) {
+                        masterPoint.PointName = nopol;
+                        masterPoint.Nopol = nopol;
+                        masterPoint.Items = point.Items;
+                    }
                     var plateAnswer = point.Items.find(function (item) {
                         return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
                             /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.ItemLabel || item.label || ""));
@@ -2311,6 +2326,7 @@
         var points = document.getElementById("inspectionMapPoints");
         if (points) points.innerHTML = "";
         var summary = document.getElementById("inspectionMapSummaryHost");
+        var motorSummary = document.getElementById("inspectionMotorSummaryHost");
         var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
         var motorList = document.getElementById("inspectionMotorPointList");
         var workflowPanel = document.getElementById("inspectionApprovalWorkflowPanel");
@@ -2323,6 +2339,7 @@
             });
         }
         if (summary) summary.innerHTML = "";
+        if (motorSummary) motorSummary.innerHTML = "";
         if (motorWorkspace) motorWorkspace.classList.add("d-none");
         if (motorList) motorList.innerHTML = "";
         if (workflowPanel && mapWorkspace && workflowPanel.parentNode !== mapWorkspace)
