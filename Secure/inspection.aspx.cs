@@ -933,13 +933,20 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                         bool hasUpper = false;
                                         decimal lowerLimit = 0;
                                         decimal upperLimit = 0;
-                                        if (itemType == "INPUT" &&
-                                            templateItem["MinTolerance"] != DBNull.Value &&
-                                            templateItem["MaxTolerance"] != DBNull.Value)
+                                        if (itemType == "INPUT")
                                         {
-                                            lowerLimit = Convert.ToDecimal(templateItem["MinTolerance"]);
-                                            upperLimit = Convert.ToDecimal(templateItem["MaxTolerance"]);
-                                            hasLower = hasUpper = true;
+                                            decimal inputMin = templateItem["MinValue"] == DBNull.Value ? 0m : Convert.ToDecimal(templateItem["MinValue"]);
+                                            decimal inputMax = templateItem["MaxValue"] == DBNull.Value ? 0m : Convert.ToDecimal(templateItem["MaxValue"]);
+                                            decimal inputMinTolerance = templateItem["MinTolerance"] == DBNull.Value ? 0m : Convert.ToDecimal(templateItem["MinTolerance"]);
+                                            decimal inputMaxTolerance = templateItem["MaxTolerance"] == DBNull.Value ? 0m : Convert.ToDecimal(templateItem["MaxTolerance"]);
+                                            bool hasInputRange = inputMin != 0m || inputMax != 0m ||
+                                                inputMinTolerance != 0m || inputMaxTolerance != 0m;
+                                            if (hasInputRange)
+                                            {
+                                                lowerLimit = inputMin - inputMinTolerance;
+                                                upperLimit = inputMax + inputMaxTolerance;
+                                                hasLower = hasUpper = true;
+                                            }
                                         }
                                         else if (itemType == "RANGE" &&
                                             templateItem["MinValue"] != DBNull.Value &&
