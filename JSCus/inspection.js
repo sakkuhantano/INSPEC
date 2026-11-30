@@ -5007,7 +5007,12 @@ window.submitInspectionBatch = async function () {
                 if (condition === "ABNORMAL" && !String(point.AbnormalRemark || "").trim())
                     errors.push(Object.assign({}, errorBase, { message: "Abnormal Remark belum diisi.", target: "abnormal-remark" }));
             }
-            if (!["DONE", "ABNORMAL"].includes(String(point.Status || "").toUpperCase()))
+            // Motor checklist is finalized as part of Submit Batch. Requiring the
+            // user to click "Save Motor" for every vehicle is redundant: all
+            // checklist/photo/Nopol validations are performed above against the
+            // persisted point data before the batch can be submitted.
+            if (!isDynamicInspectionType(record) &&
+                !["DONE", "ABNORMAL"].includes(String(point.Status || "").toUpperCase()))
                 errors.push(Object.assign({}, errorBase, { message: "Point belum diselesaikan melalui Complete Point.", target: "point-complete" }));
         }
     }
@@ -5059,6 +5064,39 @@ window.submitInspectionBatch = async function () {
 
     await ensureInspectionGpsBeforeSubmit(record);
     applyLatestInspectionGps(record);
+
+    // Finalize every Motor from the already validated IndexedDB point data.
+    // This deliberately covers all pages, not only the currently rendered card.
+    if (isDynamicInspectionType(record)) {
+        points.forEach(function (point) {
+            const items = Array.isArray(point.Items) ? point.Items : [];
+            const isAbnormalValue = function (value) {
+                return /^(OFF|MATI|NO|RUSAK|ABNORMAL|TIDAK|NOT OK)$/.test(
+                    String(value == null ? "" : value).trim().toUpperCase());
+            };
+            const hasAbnormalValue = items.some(function (item) {
+                if (item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1")
+                    return true;
+                if (isAbnormalValue(item.Value)) return true;
+                const repeatRows = Array.isArray(item.RepeatValues) ? item.RepeatValues : [];
+                return repeatRows.some(function (row) {
+                    const values = row && row.Values ? row.Values : {};
+                    return Object.keys(values).some(function (key) { return isAbnormalValue(values[key]); });
+                });
+            });
+            point.Status = hasAbnormalValue ? "ABNORMAL" : "DONE";
+            point.ValidationIssueCount = 0;
+            const masterPoint = masterPoints.find(function (item) {
+                return Number(item.InspectionPointID) === Number(point.InspectionPointID);
+            });
+            if (masterPoint) {
+                masterPoint.Status = point.Status;
+                masterPoint.PointName = point.PointName || point.Nopol || "";
+                masterPoint.Nopol = point.Nopol || point.PointName || "";
+            }
+        });
+    }
+
     record.Items = [];
     record.Summary = summary;
     Object.assign(record, followUp);
