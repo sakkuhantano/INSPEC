@@ -3101,7 +3101,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
             <div>
                 <div class="fw-bold"><i class="bi bi-bicycle text-primary me-2"></i>DAFTAR MOTOR</div>
-                <div class="small text-muted">Isi Nopol dan checklist untuk setiap kendaraan. Checklist tersimpan per motor.</div>
+                <div class="small text-muted">Pilih baris motor untuk membuka checklist dan foto. Daftar tetap ringkas untuk area parkir dengan banyak kendaraan.</div>
             </div>
             <div class="d-flex flex-wrap gap-2 align-items-center">
                 <button type="button" id="btnDeleteInspectionMotorDraft" class="btn btn-outline-danger btn-sm d-none" title="Hapus draft Motor dari perangkat">
