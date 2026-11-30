@@ -3245,24 +3245,29 @@ function collectInspectionItems(hostElement) {
                 ? NaN : Number(templateItem.maxtol);
             let lowerLimit;
             let upperLimit;
-            if (Number.isFinite(minTolerance) && Number.isFinite(maxTolerance)) {
-                if (type === "RANGE") {
-                    const min = templateItem.min == null || String(templateItem.min).trim() === ""
-                        ? NaN : Number(templateItem.min);
-                    const max = templateItem.max == null || String(templateItem.max).trim() === ""
-                        ? NaN : Number(templateItem.max);
-                    if (Number.isFinite(min) && Number.isFinite(max)) {
-                        lowerLimit = min - minTolerance;
-                        upperLimit = max + maxTolerance;
-                    }
-                } else if (type === "INPUT") {
-                    lowerLimit = minTolerance;
-                    upperLimit = maxTolerance;
-                }
+            const baseMin = templateItem.min == null || String(templateItem.min).trim() === ""
+                ? NaN : Number(templateItem.min);
+            const baseMax = templateItem.max == null || String(templateItem.max).trim() === ""
+                ? NaN : Number(templateItem.max);
+
+            // INPUT and RANGE use MinValue/MaxValue as the normal operating range.
+            // Optional tolerance expands that range: MinValue - MinTolerance and
+            // MaxValue + MaxTolerance. With no tolerance, the configured Min/Max
+            // boundaries themselves determine anomaly.
+            if (Number.isFinite(baseMin)) {
+                lowerLimit = baseMin;
+                if (useTolerance && Number.isFinite(minTolerance))
+                    lowerLimit = baseMin - minTolerance;
             }
-            if (lowerLimit !== undefined && upperLimit !== undefined) {
-                isAnomali = numericValue <= lowerLimit || numericValue >= upperLimit;
+            if (Number.isFinite(baseMax)) {
+                upperLimit = baseMax;
+                if (useTolerance && Number.isFinite(maxTolerance))
+                    upperLimit = baseMax + maxTolerance;
             }
+            if (lowerLimit !== undefined && numericValue < lowerLimit)
+                isAnomali = true;
+            if (upperLimit !== undefined && numericValue > upperLimit)
+                isAnomali = true;
         }
         result.push({
             IDItem: itemId,
@@ -3333,6 +3338,26 @@ function validateInspectionItemsAll(items) {
         const itemType = String(templateItem.type || answer.Type || "").toUpperCase();
         const label = answer.ItemLabel || templateItem.label || ("Item " + itemId);
         const invalid = (message, role) => errors.push({ message, itemId, role: role || "value" });
+        if (itemType === "INPUT" || itemType === "RANGE") {
+            const rawValue = answer.Value == null ? "" : String(answer.Value).trim();
+            if (rawValue !== "") {
+                const numberValue = Number(rawValue);
+                if (!Number.isFinite(numberValue)) {
+                    invalid("Nilai " + label + " harus berupa angka.", "value");
+                } else {
+                    const minValue = templateItem.min != null && String(templateItem.min).trim() !== "" ? Number(templateItem.min) : NaN;
+                    const maxValue = templateItem.max != null && String(templateItem.max).trim() !== "" ? Number(templateItem.max) : NaN;
+                    if (Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue)
+                        invalid("Konfigurasi batas minimum/maksimum tidak valid: " + label, "value");
+                    else {
+                        if (Number.isFinite(minValue) && numberValue < minValue)
+                            invalid("Nilai " + label + " di bawah batas minimum (" + minValue + ").", "value");
+                        if (Number.isFinite(maxValue) && numberValue > maxValue)
+                            invalid("Nilai " + label + " melebihi batas maksimum (" + maxValue + ").", "value");
+                    }
+                }
+            }
+        }
         if (itemType === "REPEAT") {
             const cfg=templateItem.repeat||{};
             const fields=Array.isArray(templateItem.repeatFields)?templateItem.repeatFields:[];
