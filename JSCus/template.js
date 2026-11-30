@@ -11924,7 +11924,8 @@ async function loadModel(groupEquipment, forceReload)
             await promisifyPageMethod(
                 PageMethods
                 .GetModelByGroupEquipment,
-                companyId, locationId, groupEquipment
+                companyId, locationId, groupEquipment,
+                currentTemplate ? currentTemplate.SectionID : ""
             );
         modelCache =
             JSON.parse(result || "[]");
