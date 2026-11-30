@@ -2831,7 +2831,7 @@ INTO #UF;
 DELETE FROM #U
 WHERE @BatchStatus<>'' AND ISNULL(BatchStatus,'PENDING')<>@BatchStatus;
 
-;WITH Ranked AS
+WITH Ranked AS
 (
     SELECT U.*,
            ROW_NUMBER() OVER
