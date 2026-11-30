@@ -664,6 +664,8 @@
 
         async function saveMotorPoint(point, card, silent, skipRender, skipPersist) {
             if (!record || readOnly) return false;
+            if (typeof window.waitForInspectionPhotoWrites === "function")
+                await window.waitForInspectionPhotoWrites();
             var checklistHost = card.querySelector("[data-motor-checklist-host]");
             var items = typeof window.collectInspectionItems === "function"
                 ? window.collectInspectionItems(checklistHost) : [];
@@ -820,6 +822,8 @@
         '</div>';
 
         window.saveAllDynamicMotorCards = async function () {
+            if (typeof window.waitForInspectionPhotoWrites === "function")
+                await window.waitForInspectionPhotoWrites();
             var cards = Array.prototype.slice.call(host.querySelectorAll("[data-motor-point-id]"));
             for (var cardIndex = 0; cardIndex < cards.length; cardIndex++) {
                 var card = cards[cardIndex];
