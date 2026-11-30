@@ -2538,9 +2538,9 @@ SELECT
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
     ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
-    CASE WHEN ISNULL(NULLIF(I.InspectionPointMode,''),'')<>'' THEN I.InspectionPointMode
+    CASE WHEN ISNULL(NULLIF(IT.InspectionPointMode,''),'')<>'' THEN IT.InspectionPointMode
          WHEN I.InspectionTypeCode='CP' AND I.InspectionTypeDetailCode='MCDP-CP-MT' THEN 'DYNAMIC'
-         ELSE ISNULL(NULLIF(IT.InspectionPointMode,''),'') END,
+         ELSE '' END,
     CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
          WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=1 THEN 'ACKNOWLEDGED'
          WHEN ISNULL(I.ApprovalBatchID,0)>0 THEN 'BATCHED'
@@ -2694,7 +2694,7 @@ SELECT
     CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
-    ISNULL(NULLIF(I.InspectionPointMode,''),ISNULL(NULLIF(IT.InspectionPointMode,''),'')),
+    ISNULL(NULLIF(IT.InspectionPointMode,''),''),
     CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
          WHEN I.IsApproved2=1 THEN 'ACKNOWLEDGE 2'
          WHEN I.IsApproved1=1 THEN 'ACKNOWLEDGE 1'
