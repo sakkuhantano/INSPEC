@@ -1263,7 +1263,21 @@
                 host.querySelectorAll("[data-motor-point-id]"),
                 function (card) { return String(card.getAttribute("data-motor-point-id")) === String(point.InspectionPointID); }
             );
-            if (nextCard) nextCard.scrollIntoView({ behavior: "smooth", block: "center" });
+            if (nextCard) {
+                nextCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                // After adding a motor, place the cursor in the first checklist
+                // field (normally Nomor Polisi) so the operator can type immediately.
+                window.requestAnimationFrame(function () {
+                    var checklist = nextCard.querySelector("[data-motor-checklist-host]");
+                    var firstField = checklist && checklist.querySelector(
+                        'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([disabled]), textarea:not([disabled]), select:not([disabled])'
+                    );
+                    if (firstField) {
+                        try { firstField.focus({ preventScroll: true }); }
+                        catch (_) { firstField.focus(); }
+                    }
+                });
+            }
         });
     }
 
