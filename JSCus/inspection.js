@@ -102,7 +102,11 @@ function getEffectiveInspectionPointMode(typeOrRecord, detailCode) {
     // PIP_M_InspectionType is header-level, while CP has both MAP car details
     // and the dynamic Motor detail. Keep the master column unchanged and derive
     // the effective layout for this one detail at runtime.
-    if (typeCode === "CP" && effectiveDetailCode === "MCDP-CP-MT")
+    // The Motor detail has its own dynamic layout even though the parent
+    // Inspection Type is shared with Car Park Map details. Resolve by the
+    // detail key itself so an incomplete/legacy type payload cannot fall back
+    // to MAP and accidentally call GetBatchInspectionMap.
+    if (effectiveDetailCode === "MCDP-CP-MT")
         return "DYNAMIC";
     return storedMode;
 }
@@ -935,8 +939,8 @@ async function cacheInspectionMapSetupsForOfflineUse() {
         for (const detail of details) {
             const key = String(detail.InspectionTypeDetailCode || "").toUpperCase();
             if (!key) continue;
-            if (String(type.InspectionTypeCode || "").toUpperCase() === "CP" && key === "MCDP-CP-MT")
-                continue; // Motor is DYNAMIC/PARAM and must never be cached as a static map.
+            if (key === "MCDP-CP-MT")
+                continue; // Motor is DYNAMIC/PARAM and must never call/cache a static map.
             try {
                 const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
                     method: "POST",
