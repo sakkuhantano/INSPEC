@@ -3244,34 +3244,24 @@ function collectInspectionItems(hostElement) {
         ));
         if (useTolerance && numericValue !== null && !Number.isNaN(numericValue)) {
             const minTolerance = templateItem.mintol == null || String(templateItem.mintol).trim() === ""
-                ? NaN : Number(templateItem.mintol);
+                ? 0 : Number(templateItem.mintol);
             const maxTolerance = templateItem.maxtol == null || String(templateItem.maxtol).trim() === ""
-                ? NaN : Number(templateItem.maxtol);
-            let lowerLimit;
-            let upperLimit;
+                ? 0 : Number(templateItem.maxtol);
             const baseMin = templateItem.min == null || String(templateItem.min).trim() === ""
-                ? NaN : Number(templateItem.min);
+                ? 0 : Number(templateItem.min);
             const baseMax = templateItem.max == null || String(templateItem.max).trim() === ""
-                ? NaN : Number(templateItem.max);
-
-            // INPUT and RANGE use MinValue/MaxValue as the normal operating range.
-            // Optional tolerance expands that range: MinValue - MinTolerance and
-            // MaxValue + MaxTolerance. With no tolerance, the configured Min/Max
-            // boundaries themselves determine anomaly.
-            if (Number.isFinite(baseMin)) {
-                lowerLimit = baseMin;
-                if (useTolerance && Number.isFinite(minTolerance))
-                    lowerLimit = baseMin - minTolerance;
+                ? 0 : Number(templateItem.max);
+            const hasInputRange = type !== "INPUT" ||
+                [baseMin, baseMax, minTolerance, maxTolerance].some(v => Number.isFinite(v) && v !== 0);
+            if (hasInputRange) {
+                let lowerLimit;
+                let upperLimit;
+                // Min/Max define the normal range; tolerance extends its boundaries.
+                if (Number.isFinite(baseMin)) lowerLimit = baseMin - (Number.isFinite(minTolerance) ? minTolerance : 0);
+                if (Number.isFinite(baseMax)) upperLimit = baseMax + (Number.isFinite(maxTolerance) ? maxTolerance : 0);
+                if (lowerLimit !== undefined && numericValue < lowerLimit) isAnomali = true;
+                if (upperLimit !== undefined && numericValue > upperLimit) isAnomali = true;
             }
-            if (Number.isFinite(baseMax)) {
-                upperLimit = baseMax;
-                if (useTolerance && Number.isFinite(maxTolerance))
-                    upperLimit = baseMax + maxTolerance;
-            }
-            if (lowerLimit !== undefined && numericValue < lowerLimit)
-                isAnomali = true;
-            if (upperLimit !== undefined && numericValue > upperLimit)
-                isAnomali = true;
         }
         result.push({
             IDItem: itemId,
@@ -3351,13 +3341,19 @@ function validateInspectionItemsAll(items) {
                 } else {
                     const minValue = templateItem.min != null && String(templateItem.min).trim() !== "" ? Number(templateItem.min) : NaN;
                     const maxValue = templateItem.max != null && String(templateItem.max).trim() !== "" ? Number(templateItem.max) : NaN;
-                    if (Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue)
-                        invalid("Konfigurasi batas minimum/maksimum tidak valid: " + label, "value");
-                    else {
-                        if (Number.isFinite(minValue) && numberValue < minValue)
-                            invalid("Nilai " + label + " di bawah batas minimum (" + minValue + ").", "value");
-                        if (Number.isFinite(maxValue) && numberValue > maxValue)
-                            invalid("Nilai " + label + " melebihi batas maksimum (" + maxValue + ").", "value");
+                    const minTolerance = templateItem.mintol != null && String(templateItem.mintol).trim() !== "" ? Number(templateItem.mintol) : 0;
+                    const maxTolerance = templateItem.maxtol != null && String(templateItem.maxtol).trim() !== "" ? Number(templateItem.maxtol) : 0;
+                    const isInputWithoutRange = itemType === "INPUT" &&
+                        [minValue, maxValue, minTolerance, maxTolerance].every(v => !Number.isFinite(v) || v === 0);
+                    if (!isInputWithoutRange) {
+                        if (Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue)
+                            invalid("Konfigurasi batas minimum/maksimum tidak valid: " + label, "value");
+                        else {
+                            if (Number.isFinite(minValue) && numberValue < minValue)
+                                invalid("Nilai " + label + " di bawah batas minimum (" + minValue + ").", "value");
+                            if (Number.isFinite(maxValue) && numberValue > maxValue)
+                                invalid("Nilai " + label + " melebihi batas maksimum (" + maxValue + ").", "value");
+                        }
                     }
                 }
             }
