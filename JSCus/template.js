@@ -2424,7 +2424,11 @@ async function refreshTemplateSectionFromServer(sectionId)
 
 async function syncTemplateCacheOnce()
 {
-    if (templateCacheSyncBusy || document.hidden) return;
+    // Do not compare server revisions while this browser is saving. A newly
+    // inserted Template becomes visible to the server before Save All has patched
+    // its database identity and refreshed the local revision baseline. Polling in
+    // that window falsely classifies our own save as another user's change.
+    if (templateCacheSyncBusy || document.hidden || saveAllTemplate._busy) return;
     templateCacheSyncBusy = true;
 
     try {
@@ -2451,6 +2455,10 @@ async function syncTemplateCacheOnce()
                     getLoginData().employeeid,
                     getLoginData().userid
                 );
+
+                // The revision request may have started just before Save All.
+                // Recheck after the await so its response cannot race the save.
+                if (saveAllTemplate._busy) continue;
 
                 const data = typeof result === 'string'
                     ? JSON.parse(result || '{}')
