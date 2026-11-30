@@ -649,14 +649,14 @@
             return "motorPoint_" + String(point.InspectionPointID).replace(/[^0-9A-Za-z_-]/g, "_");
         }
 
-        function saveMotorPoint(point, card) {
-            if (!record || readOnly) return;
+        async function saveMotorPoint(point, card, silent, skipRender) {
+            if (!record || readOnly) return false;
             var plateInput = card.querySelector("[data-motor-nopol]");
             var plate = String(plateInput && plateInput.value || "").trim().toUpperCase();
             if (!plate) {
                 showToast("Nopol wajib diisi untuk " + point.PointCode + ".", "warning");
                 if (plateInput) plateInput.focus();
-                return;
+                return false;
             }
             var duplicate = visiblePoints.some(function (other) {
                 return Number(other.InspectionPointID) !== Number(point.InspectionPointID) &&
@@ -665,7 +665,7 @@
             if (duplicate) {
                 showToast("Nopol " + plate + " sudah ada di daftar inspeksi ini.", "warning");
                 if (plateInput) plateInput.focus();
-                return;
+                return false;
             }
 
             ensurePlateAnswer(point);
@@ -715,14 +715,19 @@
             }
             record.SyncStatus = "PENDING";
             record.UpdatedAt = new Date().toISOString();
-            persistInspectionRecord(record).then(function () {
-                showToast(point.PointCode + " · " + plate + " tersimpan.", "success");
-                renderList();
-                updateSummary();
-            }).catch(function (error) {
+            try {
+                await persistInspectionRecord(record);
+                if (!silent) showToast(point.PointCode + " · " + plate + " tersimpan.", "success");
+                if (!skipRender) {
+                    renderList();
+                    updateSummary();
+                }
+                return true;
+            } catch (error) {
                 console.error("Unable to save Motor point:", error);
                 showToast(error.message || "Gagal menyimpan Motor.", "warning");
-            });
+                return false;
+            }
         }
 
         host.innerHTML =
@@ -824,7 +829,7 @@
                 var point = visiblePoints.find(function (item) {
                     return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
                 });
-                if (point) saveMotorPoint(point, card);
+                if (point) saveMotorPoint(point, card, false, false);
             });
         });
 
@@ -836,39 +841,12 @@
                     return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
                 });
                 if (!point) return;
-                var nopol = String(card.querySelector("[data-motor-nopol]") && card.querySelector("[data-motor-nopol]").value || "").trim().toUpperCase();
-                var currentNopol = String(point.PointName || point.Nopol || "").trim().toUpperCase();
-                if (nopol && nopol !== currentNopol) {
-                    var duplicate = visiblePoints.some(function (other) {
-                        return Number(other.InspectionPointID) !== Number(point.InspectionPointID) &&
-                            String(other.PointName || other.Nopol || "").trim().toUpperCase() === nopol;
-                    });
-                    if (duplicate) {
-                        showToast("Nopol " + nopol + " sudah ada di daftar inspeksi ini.", "warning");
-                        return;
-                    }
-                    ensurePlateAnswer(point);
-                    point.PointName = nopol;
-                    point.Nopol = nopol;
-                    var masterPoint = masterPoints.find(function (item) {
-                        return Number(item.InspectionPointID) === Number(point.InspectionPointID);
-                    });
-                    if (masterPoint) {
-                        masterPoint.PointName = nopol;
-                        masterPoint.Nopol = nopol;
-                        masterPoint.Items = point.Items;
-                    }
-                    var plateAnswer = point.Items.find(function (item) {
-                        return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
-                            /(nopol|no\\s*pol|polisi|plat|nomor polisi|license)/i.test(String(item.ItemLabel || item.label || ""));
-                    });
-                    if (plateAnswer) plateAnswer.Value = nopol;
-                    point.UpdatedAt = new Date().toISOString();
-                    record.SyncStatus = "PENDING";
-                    record.UpdatedAt = new Date().toISOString();
-                    await persistInspectionRecord(record);
-                    renderList();
-                }
+                // Save every visible field before leaving the inline card for
+                // the per-motor photo/detail editor. This prevents checklist values
+                // typed moments earlier from being replaced by an older transaction snapshot.
+                var saved = await saveMotorPoint(point, card, true, true);
+                if (!saved) return;
+                renderList();
                 await openPoint(point.InspectionPointID);
             });
         });
