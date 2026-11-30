@@ -2662,8 +2662,8 @@ function collectData(template, wo) {
                         let maxTolerance =
                             parseFloat(item.maxtol);
                         if (
-                            !isNaN(minTolerance) &&
-                            !isNaN(maxTolerance)
+                            item.type === "INPUT" ||
+                            (!isNaN(minTolerance) && !isNaN(maxTolerance))
                         ) {
                             let lowerLimit;
                             let upperLimit;
