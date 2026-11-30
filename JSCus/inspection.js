@@ -3393,7 +3393,14 @@ function validateInspectionItemsAll(items) {
                 });
             });
         }
-        if (isInspectionFlagEnabled(templateItem.isValueRequired, false)) {
+        // Required flags may arrive from different server/template serializers.
+        // Resolve both camelCase and PascalCase before validating each point's answer.
+        const valueRequired = templateItem.isValueRequired !== undefined
+            ? templateItem.isValueRequired
+            : (templateItem.IsValueRequired !== undefined
+                ? templateItem.IsValueRequired
+                : (answer.isValueRequired !== undefined ? answer.isValueRequired : answer.IsValueRequired));
+        if (isInspectionFlagEnabled(valueRequired, false)) {
             if (itemType === "GROUP") {
                 const groups = templateItem.groups || [];
                 if (!groups.length) invalid("GROUP tidak memiliki kolom input: " + label, "group-value");
