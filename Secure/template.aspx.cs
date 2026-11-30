@@ -776,25 +776,8 @@ WHERE a.SectionID = @SectionID
                             item.ContainsKey("UseTolerance")
                             &&
                             Convert.ToBoolean(item["UseTolerance"]);
-                        if (useTolerance)
-                        {
-                            string minTol = GF.GetString(item["MinTolerance"]);
-                            string maxTol = GF.GetString(item["MaxTolerance"]);
-                            if (String.IsNullOrWhiteSpace(minTol) && _errMsg == "")
-                            {
-                                errorDetails.Add("type", "ITEM");
-                                errorDetails.Add("field", "MinTolerance");
-                                _errMsg = "Min Tolerance must be filled.";
-                                errorDetails.Add("message", _errMsg);
-                            }
-                            if (String.IsNullOrWhiteSpace(maxTol) && _errMsg == "")
-                            {
-                                errorDetails.Add("type", "ITEM");
-                                errorDetails.Add("field", "MaxTolerance");
-                                _errMsg = "Max Tolerance must be filled.";
-                                errorDetails.Add("message", _errMsg);
-                            }
-                        }
+                        // Min/Max and tolerance are optional for INPUT/RANGE.
+                        // NULL, empty and zero mean that the corresponding boundary is not configured.
 
                         bool useDefault =
                             item.ContainsKey("UseDefaultOption")
