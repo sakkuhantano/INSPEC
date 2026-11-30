@@ -693,7 +693,7 @@
             }
             var duplicate = !!plate && visiblePoints.some(function (other) {
                 return Number(other.InspectionPointID) !== Number(point.InspectionPointID) &&
-                    String(other.PointName || other.Nopol || "").trim().toUpperCase() === plate;
+                    getMotorPlate(other) === plate;
             });
             if (duplicate && markComplete) {
                 showToast("Nopol " + plate + " sudah ada di daftar inspeksi ini.", "warning");
