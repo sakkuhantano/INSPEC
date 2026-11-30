@@ -2846,7 +2846,7 @@ function updateInspectionRemarkPanels(rootElement) {
 }
 window.updateInspectionRemarkPanels = updateInspectionRemarkPanels;
 
-function renderInspectionSections(template, savedItems, readOnly, idPrefix) {
+function renderInspectionSections(template, savedItems, readOnly, idPrefix, suppressSectionNav) {
     if (!template || !Array.isArray(template.sections) || !template.sections.length) {
         return '<div class="alert alert-warning small">Struktur checklist template tidak tersedia pada record ini.</div>';
     }
@@ -2925,15 +2925,20 @@ function renderInspectionSections(template, savedItems, readOnly, idPrefix) {
         const navHostId = isApproval ? "inspectionApprovalSectionNavHost" : "inspectionSectionNavHost";
         const navHost = document.getElementById(navHostId);
         if (navHost) {
-            navHost.innerHTML = navHtml;
-            navHost.classList.toggle("d-none", isApproval
-                ? !document.getElementById("inspectionApprovalChecklistTab").classList.contains("active")
-                : (document.getElementById("btnInspectionMapTab").classList.contains("active") ||
-                   document.getElementById("btnInspectionParamTab").classList.contains("active")));
+            if (suppressSectionNav) {
+                navHost.innerHTML = "";
+                navHost.classList.add("d-none");
+            } else {
+                navHost.innerHTML = navHtml;
+                navHost.classList.toggle("d-none", isApproval
+                    ? !document.getElementById("inspectionApprovalChecklistTab").classList.contains("active")
+                    : (document.getElementById("btnInspectionMapTab").classList.contains("active") ||
+                       document.getElementById("btnInspectionParamTab").classList.contains("active")));
+            }
         }
         return sectionsHtml;
     }
-    return navHtml + sectionsHtml;
+    return suppressSectionNav ? sectionsHtml : navHtml + sectionsHtml;
 }
 window.renderInspectionSections = renderInspectionSections;
 
@@ -3663,7 +3668,8 @@ async function openBatchInspectionPointChecklist(masterPoint, validationError) {
             currentInspectionRecord.TemplateSnapshot,
             point.Items || [],
             pointReadOnly,
-            "inspectionSection"
+            "inspectionSection",
+            String(currentInspectionRecord.InspectionMode || "").trim().toUpperCase() === "BATCH"
         );
         renderBatchPointCondition(masterPoint, point, pointReadOnly);
     }
@@ -6070,7 +6076,9 @@ function showInspectionEditorTab(tab) {
             if (motorWorkspace) motorWorkspace.classList.add("d-none");
             if (checklistPane) checklistPane.classList.remove("d-none");
             const sectionNavHost = document.getElementById("inspectionSectionNavHost");
-            if (sectionNavHost) sectionNavHost.classList.remove("d-none");
+            // Batch checklist does not use template section navigation.
+            // The motor/map batch UI has its own navigator.
+            if (sectionNavHost) sectionNavHost.classList.add("d-none");
         } else {
             if (checklistPane) checklistPane.classList.add("d-none");
             if (motorWorkspace) motorWorkspace.classList.remove("d-none");
