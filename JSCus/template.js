@@ -856,7 +856,8 @@ async function onTemplateClick(event,idTemplate, sectionId)
     catch(ex) {
         console.error("Template Version metadata load error:", {
             sectionId: sectionId,
-            templateId: idTemplate,
+            templateId: template && template.IDTemplate,
+            runtimeTemplateId: idTemplate,
             error: ex
         });
 
