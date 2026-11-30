@@ -2489,6 +2489,29 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             if (fromDate > thruDate)
                 throw new HttpException(400, "Approved From tidak boleh melewati Approved Thru.");
 
+            // Parse optional inspection dates in .NET and pass typed SQL dates.
+            DateTime parsedInspectionDateFrom;
+            DateTime parsedInspectionDateThru;
+            DateTime? inspectionDateFromValue = null;
+            DateTime? inspectionDateThruValue = null;
+            if (!String.IsNullOrWhiteSpace(inspectionDateFrom))
+            {
+                if (!DateTime.TryParseExact(inspectionDateFrom.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedInspectionDateFrom))
+                    throw new HttpException(400, "Inspection Date From tidak valid. Gunakan format yyyy-MM-dd.");
+                inspectionDateFromValue = parsedInspectionDateFrom;
+            }
+            if (!String.IsNullOrWhiteSpace(inspectionDateThru))
+            {
+                if (!DateTime.TryParseExact(inspectionDateThru.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedInspectionDateThru))
+                    throw new HttpException(400, "Inspection Date Thru tidak valid. Gunakan format yyyy-MM-dd.");
+                inspectionDateThruValue = parsedInspectionDateThru;
+            }
+            if (inspectionDateFromValue.HasValue && inspectionDateThruValue.HasValue &&
+                inspectionDateFromValue.Value > inspectionDateThruValue.Value)
+                throw new HttpException(400, "Inspection Date From tidak boleh melewati Inspection Date Thru.");
+
             page = page < 1 ? 1 : page;
             pageSize = pageSize <= 0 ? 25 : Math.Min(pageSize, 100);
             sortColumn = String.IsNullOrWhiteSpace(sortColumn) ? "InspectionDate" : sortColumn;
@@ -2714,8 +2737,8 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
   AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
-  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
-  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+  AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
+  AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
 INSERT INTO #U
@@ -2860,8 +2883,8 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
   AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
-  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
-  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+  AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
+  AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
 SELECT
@@ -2932,8 +2955,12 @@ DROP TABLE #U;";
                 new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode ?? ""),
                 CreateInspectionTemplateIdParameter(templateId),
                 new SqlParameter("@ScheduleTime", scheduleTime ?? ""),
-                new SqlParameter("@InspectionDateFrom", inspectionDateFrom ?? ""),
-                new SqlParameter("@InspectionDateThru", inspectionDateThru ?? ""),
+                new SqlParameter("@InspectionDateFrom", SqlDbType.DateTime) {
+                    Value = inspectionDateFromValue.HasValue ? (object)inspectionDateFromValue.Value : DBNull.Value
+                },
+                new SqlParameter("@InspectionDateThru", SqlDbType.DateTime) {
+                    Value = inspectionDateThruValue.HasValue ? (object)inspectionDateThruValue.Value : DBNull.Value
+                },
                 new SqlParameter("@SectionFilter", sectionId ?? ""),
                 new SqlParameter("@BatchStatus", batchStatus ?? ""),
                 new SqlParameter("@Page", page),
@@ -3222,8 +3249,8 @@ INTO #InspectionApprovalQueue
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
   AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
-  AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
-  AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+  AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
+  AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
 UPDATE Q SET Q.TechnicianName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
@@ -3589,8 +3616,8 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
  AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
- AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
- AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
+ AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
+ AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)";
 
                 if (countOnly)
