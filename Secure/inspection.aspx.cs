@@ -2673,8 +2673,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
   AND (@InspectionDateFrom='' OR I.InspectionDate>=CONVERT(DATETIME,@InspectionDateFrom,23))
   AND (@InspectionDateThru='' OR I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,@InspectionDateThru,23)))
-  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
-  AND (@BatchStatus='' OR ISNULL(B.BatchStatus,'')=@BatchStatus);
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
 INSERT INTO #U
 (
@@ -2831,7 +2830,11 @@ SELECT
 INTO #UF;
 
 DELETE FROM #U
-WHERE @BatchStatus<>'' AND ISNULL(BatchStatus,'PENDING')<>@BatchStatus;
+WHERE
+    (@BatchStatus='NOT_SENT' AND ApprovalBatchID IS NOT NULL)
+ OR (@BatchStatus='SENT' AND ApprovalBatchID IS NULL)
+ OR (@BatchStatus NOT IN ('','NOT_SENT','SENT')
+     AND ISNULL(BatchStatus,'')<>@BatchStatus);
 
 SELECT U.*,
            ROW_NUMBER() OVER
