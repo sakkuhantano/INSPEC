@@ -2695,16 +2695,17 @@ function collectData(template, wo) {
                                 if (!isNaN(maxValue) && maxValue !== 0)
                                     upperLimit = maxValue + (!isNaN(maxTolerance) && maxTolerance !== 0 ? maxTolerance : 0);
                             }
-                            if (
-                                lowerLimit !== undefined &&
-                                upperLimit !== undefined
-                            ) {
-                                if (
-                                    obj.Value <= lowerLimit ||
-                                    obj.Value >= upperLimit
-                                ) {
+                            if (item.type === "INPUT") {
+                                if ((lowerLimit !== undefined && obj.Value < lowerLimit) ||
+                                    (upperLimit !== undefined && obj.Value > upperLimit)) {
                                     obj.IsAnomali = true;
                                 }
+                            } else if (
+                                lowerLimit !== undefined &&
+                                upperLimit !== undefined &&
+                                (obj.Value <= lowerLimit || obj.Value >= upperLimit)
+                            ) {
+                                obj.IsAnomali = true;
                             }
                         }
                     }
