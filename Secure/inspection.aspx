@@ -3149,8 +3149,8 @@
             </div>
         </div>
     </div>
-<script type="text/javascript" src="../JSCus/inspection.js"></script>
-<script type="text/javascript" src="../JSCus/inspectionApprovalOffline.js"></script>
+<script type="text/javascript" src="../JSCus/inspection.js?v=20261130-approval-unified-1"></script>
+<script type="text/javascript" src="../JSCus/inspectionApprovalOffline.js?v=20261130-approval-unified-1"></script>
 <script type="text/javascript" src="../JSCus/pdf.min.js"></script>
 <script type="text/javascript" src="../JSCus/inspectionMapWorkspace.js"></script>
 </asp:Content>
