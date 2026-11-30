@@ -53,13 +53,20 @@ window.syncInspectionApprovalOffline=async function(){
  const q=await post("GetInspectionApprovalQueue",{employeeId:s.e,companyId:s.c,locationId:s.l,approvalTab:"OUTSTANDING",dateFrom:date,dateThru:date,inspectionTypeCode:"",inspectionTypeDetailCode:"",templateId:"",scheduleTime:"",inspectionDateFrom:"",inspectionDateThru:"",sectionId:""});
  await putCache({CacheKey:key(s,"QUEUE","","OUTSTANDING"),CacheType:"QUEUE",EmployeeID:s.e,CompanyID:s.c,LocationID:s.l,ApprovalTab:"OUTSTANDING",Data:q.data||[],Filters:q.filters||[],CachedAt:new Date().toISOString()});
  const queueRows=Array.isArray(q.data)?q.data:[],currentIds=new Set(queueRows.map(row=>Number(row.InspectionID)));
- let cached=0,nextIndex=0;const failures=[];
- // Detail endpoint reads header, results, points, template rules and photos.
- // A small worker pool overlaps network/SQL latency without flooding IIS/SQL.
- const workerCount=Math.min(3,queueRows.length);
+ // Submitted inspection details are immutable while they remain in Outstanding.
+ // Reuse a complete local detail/photo partition instead of downloading and
+ // decoding the same detail again on every Sync All Data run.
+ const existingDetails=(await all(C)).filter(row=>
+  row.EmployeeID===s.e&&row.CompanyID===s.c&&row.LocationID===s.l&&
+  row.CacheType==="DETAIL"&&row.Data&&row.Data.header);
+ const existingIds=new Set(existingDetails.map(row=>Number(row.InspectionID)));
+ const pendingRows=queueRows.filter(row=>!existingIds.has(Number(row.InspectionID)));
+ let cached=queueRows.length-pendingRows.length,nextIndex=0;const failures=[];
+ // Keep concurrency bounded: each detail still reads multiple SQL result sets and photos.
+ const workerCount=Math.min(3,pendingRows.length);
  const workers=Array.from({length:workerCount},async function(){
-  while(nextIndex<queueRows.length){
-   const row=queueRows[nextIndex++];
+  while(nextIndex<pendingRows.length){
+   const row=pendingRows[nextIndex++];
    if(!navigator.onLine){failures.push({id:row.InspectionID,message:"Koneksi terputus."});continue;}
    try{
     const d=await post("GetInspectionApprovalDetail",{inspectionId:row.InspectionID,employeeId:s.e});
@@ -71,7 +78,7 @@ window.syncInspectionApprovalOffline=async function(){
   }
  });
  await Promise.all(workers);
- if(failures.length)throw new Error(failures.length+" dari "+queueRows.length+" detail approval gagal di-cache. Contoh inspeksi #"+failures[0].id+": "+failures[0].message);
+ if(failures.length)throw new Error(failures.length+" dari "+pendingRows.length+" detail approval baru gagal di-cache. Contoh inspeksi #"+failures[0].id+": "+failures[0].message);
  await cleanupStaleCache(s,currentIds);
  return{synced,cached,conflicts};
 };
