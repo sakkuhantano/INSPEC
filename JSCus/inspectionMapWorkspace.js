@@ -613,6 +613,56 @@
         }
 
         var visiblePoints = masterPoints.map(ensureMotorTransaction);
+
+        // Validation-report navigation for Motor must stay inside the compact
+        // Motor workspace; never route a dynamic Motor to the standard point sheet.
+        window.openDynamicMotorValidationIssue = function (pointId, issue) {
+            var targetPoint = visiblePoints.find(function (point) {
+                return String(point.InspectionPointID) === String(pointId);
+            });
+            if (!targetPoint) return false;
+
+            motorListKeyword = "";
+            var targetIndex = visiblePoints.findIndex(function (point) {
+                return String(point.InspectionPointID) === String(pointId);
+            });
+            motorListPage = Math.max(1, Math.floor(targetIndex / motorListPageSize) + 1);
+            motorExpandedPointId = String(pointId);
+            renderList();
+
+            window.setTimeout(function () {
+                var motorHost = document.getElementById("inspectionMotorPointList");
+                if (!motorHost) return;
+                var card = motorHost.querySelector('[data-motor-point-id="' +
+                    String(pointId).replace(/"/g, '\\"') + '"]');
+                if (!card) return;
+                card.scrollIntoView({ behavior: "smooth", block: "center" });
+
+                var target = null;
+                issue = issue || {};
+                if (issue.target === "photo-before" || issue.target === "photo-after") {
+                    var photoType = issue.target === "photo-before" ? "BEFORE" : "AFTER";
+                    target = card.querySelector('[data-motor-photo-input][data-photo-type="' + photoType + '"]');
+                    if (!target) target = card.querySelector('[data-motor-photo-gallery]');
+                } else if (issue.itemId) {
+                    var itemId = String(issue.itemId).replace(/[^0-9A-Za-z_-]/g, "");
+                    target = card.querySelector('[data-item-id="' + itemId + '"] input, [data-item-id="' +
+                        itemId + '"] select, [data-item-id="' + itemId + '"] textarea');
+                }
+                if (!target && issue.target === "abnormal-remark")
+                    target = card.querySelector('[data-role="abnormal-remark"], [data-role="remark"]');
+                if (!target && (issue.target === "point-complete" || issue.target === "point-complete"))
+                    target = card.querySelector('[data-motor-nopol], [data-role="value"]');
+                if (!target) target = card.querySelector('[data-motor-nopol], [data-role="value"], [data-motor-photo-input]');
+                if (target) {
+                    target.scrollIntoView({ behavior: "smooth", block: "center" });
+                    try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
+                    if (target.classList) target.classList.add("is-invalid");
+                }
+            }, 80);
+            return true;
+        };
+
         function findPlateTemplateItem() {
             var found = null;
             (template && Array.isArray(template.sections) ? template.sections : []).some(function (section) {
