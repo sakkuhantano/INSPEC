@@ -3243,25 +3243,23 @@ function collectInspectionItems(hostElement) {
             templateItem.isToleranceRequired === "true"
         ));
         if (useTolerance && numericValue !== null && !Number.isNaN(numericValue)) {
-            const minTolerance = templateItem.mintol == null || String(templateItem.mintol).trim() === ""
-                ? 0 : Number(templateItem.mintol);
-            const maxTolerance = templateItem.maxtol == null || String(templateItem.maxtol).trim() === ""
-                ? 0 : Number(templateItem.maxtol);
-            const baseMin = templateItem.min == null || String(templateItem.min).trim() === ""
-                ? 0 : Number(templateItem.min);
-            const baseMax = templateItem.max == null || String(templateItem.max).trim() === ""
-                ? 0 : Number(templateItem.max);
-            const hasInputRange = type !== "INPUT" ||
-                [baseMin, baseMax, minTolerance, maxTolerance].some(v => Number.isFinite(v) && v !== 0);
-            if (hasInputRange) {
-                let lowerLimit;
-                let upperLimit;
-                // Min/Max define the normal range; tolerance extends its boundaries.
-                if (Number.isFinite(baseMin)) lowerLimit = baseMin - (Number.isFinite(minTolerance) ? minTolerance : 0);
-                if (Number.isFinite(baseMax)) upperLimit = baseMax + (Number.isFinite(maxTolerance) ? maxTolerance : 0);
-                if (lowerLimit !== undefined && numericValue < lowerLimit) isAnomali = true;
-                if (upperLimit !== undefined && numericValue > upperLimit) isAnomali = true;
-            }
+            const readConfiguredNumber = value => {
+                if (value == null || String(value).trim() === "") return null;
+                const number = Number(value);
+                return Number.isFinite(number) && number !== 0 ? number : null;
+            };
+            const minTolerance = readConfiguredNumber(templateItem.mintol);
+            const maxTolerance = readConfiguredNumber(templateItem.maxtol);
+            const baseMin = readConfiguredNumber(templateItem.min);
+            const baseMax = readConfiguredNumber(templateItem.max);
+            let lowerLimit;
+            let upperLimit;
+            if (baseMin !== null)
+                lowerLimit = baseMin - (minTolerance === null ? 0 : minTolerance);
+            if (baseMax !== null)
+                upperLimit = baseMax + (maxTolerance === null ? 0 : maxTolerance);
+            if (lowerLimit !== undefined && numericValue < lowerLimit) isAnomali = true;
+            if (upperLimit !== undefined && numericValue > upperLimit) isAnomali = true;
         }
         result.push({
             IDItem: itemId,
@@ -3339,13 +3337,11 @@ function validateInspectionItemsAll(items) {
                 if (!Number.isFinite(numberValue)) {
                     invalid("Nilai " + label + " harus berupa angka.", "value");
                 } else {
-                    const minValue = templateItem.min != null && String(templateItem.min).trim() !== "" ? Number(templateItem.min) : NaN;
-                    const maxValue = templateItem.max != null && String(templateItem.max).trim() !== "" ? Number(templateItem.max) : NaN;
-                    const minTolerance = templateItem.mintol != null && String(templateItem.mintol).trim() !== "" ? Number(templateItem.mintol) : 0;
-                    const maxTolerance = templateItem.maxtol != null && String(templateItem.maxtol).trim() !== "" ? Number(templateItem.maxtol) : 0;
-                    const isInputWithoutRange = itemType === "INPUT" &&
-                        [minValue, maxValue, minTolerance, maxTolerance].every(v => !Number.isFinite(v) || v === 0);
-                    if (!isInputWithoutRange) {
+                    const rawMin = templateItem.min == null || String(templateItem.min).trim() === "" ? NaN : Number(templateItem.min);
+                    const rawMax = templateItem.max == null || String(templateItem.max).trim() === "" ? NaN : Number(templateItem.max);
+                    const minValue = Number.isFinite(rawMin) && rawMin !== 0 ? rawMin : NaN;
+                    const maxValue = Number.isFinite(rawMax) && rawMax !== 0 ? rawMax : NaN;
+                    if (itemType === "INPUT") {
                         if (Number.isFinite(minValue) && Number.isFinite(maxValue) && minValue > maxValue)
                             invalid("Konfigurasi batas minimum/maksimum tidak valid: " + label, "value");
                         else {
