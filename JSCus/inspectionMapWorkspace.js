@@ -2311,6 +2311,10 @@
         var points = document.getElementById("inspectionMapPoints");
         if (points) points.innerHTML = "";
         var summary = document.getElementById("inspectionMapSummaryHost");
+        var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
+        var motorList = document.getElementById("inspectionMotorPointList");
+        var workflowPanel = document.getElementById("inspectionApprovalWorkflowPanel");
+        var mapWorkspace = document.getElementById("inspectionMapWorkspace");
         var checklistPane = document.getElementById("inspectionChecklistPane");
         if (checklistPane) {
             ["inspectionFollowUpPanel", "inspectionSummaryPanel", "inspectionReasonVoidPanel"].forEach(function (id) {
@@ -2319,6 +2323,10 @@
             });
         }
         if (summary) summary.innerHTML = "";
+        if (motorWorkspace) motorWorkspace.classList.add("d-none");
+        if (motorList) motorList.innerHTML = "";
+        if (workflowPanel && mapWorkspace && workflowPanel.parentNode !== mapWorkspace)
+            mapWorkspace.insertBefore(workflowPanel, mapWorkspace.firstChild);
         var title = document.getElementById("inspectionMapTitle");
         var subtitle = document.getElementById("inspectionMapSubtitle");
         if (title) title.textContent = "Inspection Map";
@@ -2405,55 +2413,57 @@
             return Number(map.MapID) === Number(currentMapId);
         }) || null;
 
-        var dynamicListMode = String(record.InspectionLayoutCode || "").toUpperCase() === "DYNAMIC_LIST" &&
-            String(record.InspectionPointMode || "").toUpperCase() === "DYNAMIC";
+        var dynamicListMode = isDynamicMotorRecord(record);
         if (activate && dynamicListMode) {
-            workspace.classList.add("inspection-dynamic-list-mode");
-            document.body.classList.add("inspection-map-tab-active");
+            // Dynamic Motor is a checklist workflow, not a map workflow.
+            // Keep it in its own container so map chrome cannot leak into the UI.
+            workspace.classList.remove("inspection-dynamic-list-mode");
+            workspace.classList.add("d-none");
+            document.body.classList.remove("inspection-map-tab-active");
             document.body.classList.remove("inspection-map-mobile-active");
-            workspace.classList.remove("d-none");
+
+            var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
+            var motorList = document.getElementById("inspectionMotorPointList");
+            var motorSubmit = document.getElementById("btnSubmitInspectionMotorBatch");
+            var workflowPanel = document.getElementById("inspectionApprovalWorkflowPanel");
+            var workflowHost = document.getElementById("inspectionMotorApprovalWorkflowHost");
             var paramPane = document.getElementById("inspectionParamsPane");
             var checklistPane = document.getElementById("inspectionChecklistPane");
-            if (paramPane) paramPane.classList.add("d-none");
-            if (checklistPane) checklistPane.classList.add("d-none");
-            var picker = document.getElementById("inspectionMapPicker");
-            var content = document.getElementById("inspectionMapContent");
-            var mapPanel = workspace.querySelector(".inspection-map-panel");
-            var list = document.getElementById("inspectionPointList");
-            var entry = document.getElementById("inspectionDynamicPointEntry");
-            var submitBar = document.getElementById("inspectionMapSubmitBar");
-            var summary = document.getElementById("inspectionMapSummaryHost");
-            var toolbar = workspace.querySelector(".inspection-map-toolbar");
-            if (picker) picker.classList.add("d-none");
-            if (content) { content.classList.remove("d-none"); content.classList.add("no-map"); }
-            if (mapPanel) mapPanel.classList.add("d-none");
-            if (list) { list.classList.remove("d-none"); list.style.display = "block"; }
-            if (entry) {
-                var dynamicReadOnly = !!currentInspectionReadOnly || String(record.Status || "").toUpperCase() === "DONE";
-                // Do not ask for another motor before the automatically-created
-                // first motor has a Nopol. Its Nopol is entered in the checklist.
-                var hasRegisteredMotor = currentPoints.some(function (point) {
-                    return !!String(point.PointName || point.Nopol || "").trim();
-                });
-                entry.classList.toggle("d-none", dynamicReadOnly || !hasRegisteredMotor);
-            }
-            if (submitBar) submitBar.classList.toggle("d-none", String(record.Status || "").toUpperCase() === "DONE");
-            if (summary) summary.classList.remove("d-none");
-            if (toolbar) toolbar.classList.remove("d-none");
             var mapTab = document.getElementById("btnInspectionMapTab");
             var paramTab = document.getElementById("btnInspectionParamTab");
             var checklistTab = document.getElementById("btnInspectionChecklistTab");
-            if (mapTab) mapTab.classList.add("active");
+            var sectionNavHost = document.getElementById("inspectionSectionNavHost");
+
+            if (paramPane) paramPane.classList.add("d-none");
+            if (checklistPane) checklistPane.classList.add("d-none");
+            if (motorWorkspace) motorWorkspace.classList.remove("d-none");
+            if (workflowPanel && workflowHost && workflowPanel.parentNode !== workflowHost)
+                workflowHost.appendChild(workflowPanel);
+            if (motorList) {
+                motorList.classList.remove("d-none");
+                motorList.style.removeProperty("display");
+            }
+            if (motorSubmit)
+                motorSubmit.classList.toggle("d-none", String(record.Status || "").toUpperCase() === "DONE");
+            if (mapTab) {
+                mapTab.classList.remove("active");
+                if (mapTab.closest("li")) mapTab.closest("li").classList.add("d-none");
+            }
             if (paramTab) paramTab.classList.remove("active");
-            if (checklistTab) checklistTab.classList.remove("active");
-            setInspectionSectionNavForTab("map");
+            if (checklistTab) checklistTab.classList.add("active");
+            if (sectionNavHost) sectionNavHost.classList.add("d-none");
+
             currentMapId = "";
             selectedPoint = null;
             renderList();
-            updateSummary();
             if (typeof window.updateInspectionParameterTabGate === "function")
                 window.updateInspectionParameterTabGate();
         } else if (activate) {
+            var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
+            var workflowPanel = document.getElementById("inspectionApprovalWorkflowPanel");
+            if (motorWorkspace) motorWorkspace.classList.add("d-none");
+            if (workflowPanel && workflowPanel.parentNode !== workspace)
+                workspace.insertBefore(workflowPanel, workspace.firstChild);
             workspace.classList.remove("inspection-dynamic-list-mode");
             // Apply the mobile full-height layout before revealing the map so PDF.js measures a real viewport.
             document.body.classList.add("inspection-map-tab-active");
@@ -2723,6 +2733,7 @@
         if (checklistTab) checklistTab.addEventListener("click", function () {
             document.body.classList.remove("inspection-map-tab-active");
             if (currentMapRecord && String(currentMapRecord.InspectionMode || "").toUpperCase() === "BATCH" &&
+                String(currentMapRecord.InspectionPointMode || "").toUpperCase() !== "DYNAMIC" &&
                 !Number(currentMapRecord.ActiveInspectionPointID || 0)) {
                 if (typeof showToast === "function")
                     showToast("Pilih Inspection Point dari denah atau daftar terlebih dahulu.", "info");
@@ -2738,7 +2749,9 @@
             setInspectionSectionNavForTab("param");
             document.body.classList.remove("inspection-map-tab-active");
             var workspace = document.getElementById("inspectionMapWorkspace");
+            var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
             if (workspace) workspace.classList.add("d-none");
+            if (motorWorkspace) motorWorkspace.classList.add("d-none");
         });
 
         var close = document.getElementById("btnCloseInspectionMapPoint");
@@ -2813,6 +2826,12 @@
             if (typeof window.submitInspectionBatch === "function") window.submitInspectionBatch();
             else if (typeof showToast === "function")
                 showToast("Submit batch belum tersedia.", "warning");
+        });
+        var motorSubmit = document.getElementById("btnSubmitInspectionMotorBatch");
+        if (motorSubmit) motorSubmit.addEventListener("click", function () {
+            if (typeof window.submitInspectionBatch === "function") window.submitInspectionBatch();
+            else if (typeof showToast === "function")
+                showToast("Submit Motor belum tersedia.", "warning");
         });
     };
 
