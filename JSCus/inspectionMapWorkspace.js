@@ -1151,18 +1151,6 @@
             });
         });
 
-        host.querySelectorAll("[data-save-motor]").forEach(function (button) {
-            button.addEventListener("click", function (event) {
-                event.preventDefault();
-                var card = button.closest("[data-motor-point-id]");
-                if (!card) return;
-                var point = visiblePoints.find(function (item) {
-                    return String(item.InspectionPointID) === String(card.getAttribute("data-motor-point-id"));
-                });
-                if (point) saveMotorPoint(point, card, false, false, false);
-            });
-        });
-
         var addButton = document.getElementById("btnAddInspectionDynamicPointInline");
         if (addButton) addButton.addEventListener("click", async function () {
             if (readOnly || !record || String(record.Status || "").toUpperCase() !== "DRAFT" ||
