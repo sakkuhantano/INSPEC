@@ -1702,6 +1702,40 @@ new SqlParameter("@CompanyID", companyId),
         }
 
         [WebMethod]
+        public static object GetInspectionSectionProfitCenter(string employeeId, string companyId,
+            string locationId, string sectionId)
+        {
+            employeeId = GFC.RequireMenuEmployee("20021");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            sectionId = Limit(sectionId, 10).Trim().ToUpperInvariant();
+            if (String.IsNullOrWhiteSpace(sectionId))
+                throw new HttpException(400, "Inspection Section is required.");
+
+            string sectionList = GFC.GetEmployeeSection(employeeId);
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable rows = br.EQueryP(@"
+SELECT TOP 1 S.SectionID, ISNULL(S.ProfitCenterNo,'') AS ProfitCenterNo
+FROM dbo.PIP_M_Section S
+WHERE S.SectionID=@SectionID
+  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') A
+              WHERE UPPER(LTRIM(RTRIM(A.val)))=UPPER(S.SectionID))",
+                    new SqlParameter[] {
+                        new SqlParameter("@SectionID", sectionId),
+                        new SqlParameter("@SectionList", sectionList)
+                    });
+                if (rows == null || rows.Rows.Count == 0)
+                    throw new HttpException(403, "Inspection Section is not assigned to this employee.");
+
+                return new {
+                    success = true,
+                    SectionID = Convert.ToString(rows.Rows[0]["SectionID"]),
+                    ProfitCenterNo = Convert.ToString(rows.Rows[0]["ProfitCenterNo"])
+                };
+            }
+        }
+
+        [WebMethod]
         public static object GetInspectionTenantList(string employeeId, string companyId, string locationId)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
