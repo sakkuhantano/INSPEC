@@ -3034,9 +3034,14 @@
                 <div class="fw-bold"><i class="bi bi-bicycle text-primary me-2"></i>DAFTAR MOTOR</div>
                 <div class="small text-muted">Isi Nopol dan checklist untuk setiap kendaraan. Checklist tersimpan per motor.</div>
             </div>
-            <button type="button" id="btnSubmitInspectionMotorBatch" class="btn btn-primary btn-sm">
-                <i class="bi bi-send-check me-1"></i>Submit Semua Motor
-            </button>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button type="button" id="btnDeleteInspectionMotorDraft" class="btn btn-outline-danger btn-sm d-none" title="Hapus draft Motor dari perangkat">
+                    <i class="bi bi-trash me-1"></i>Delete Draft
+                </button>
+                <button type="button" id="btnSubmitInspectionMotorBatch" class="btn btn-primary btn-sm">
+                    <i class="bi bi-send-check me-1"></i>Submit Semua Motor
+                </button>
+            </div>
         </div>
         <div id="inspectionMotorSummaryHost" class="mb-2"></div>
         <div id="inspectionMotorPointList"></div>
