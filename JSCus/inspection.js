@@ -2148,15 +2148,13 @@ const scheduledTime = isLightning
         await window.resetInspectionMapWorkspace();
     await renderInspectionForm(currentInspectionRecord, false, "checklist");
     const mapWorkspace = document.getElementById("inspectionMapWorkspace");
-    if (isInspectionMapMode(inspectionMode) && !isDynamicPoints && typeof showInspectionMapWorkspace === "function") {
-        // Static Batch/Lightning inspections use the MAP workspace. Dynamic Motor has no map.
+    if (isInspectionMapMode(inspectionMode) && typeof showInspectionMapWorkspace === "function") {
+        // Both static BATCH and DYNAMIC_LIST inspections use the workspace.
+        // The workspace selects the correct renderer: floor plan for MAP,
+        // per-vehicle cards with embedded checklist for dynamic Motor.
         showInspectionMapWorkspace(currentInspectionRecord, true);
     } else if (mapWorkspace) {
         mapWorkspace.classList.add("d-none");
-    }
-    // Motor opens its first dynamic vehicle directly in the checklist, without map sheet/navigation.
-    if (isDynamicPoints && batchMapSetup && batchMapSetup.points.length) {
-        await openBatchInspectionPointChecklist(batchMapSetup.points[0]);
     }
     // A newly created inspection should open at FIELD DOCUMENTATION BEFORE,
     // not at a leftover scroll position from the previous screen.
