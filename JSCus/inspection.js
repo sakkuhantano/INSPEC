@@ -7946,12 +7946,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             '<td data-label="No." class="text-center text-muted fw-semibold">' + rowNumber + '</td>' +
             selectCell +
             '<td data-label="Transaction No."><button type="button" class="btn btn-link p-0 text-wrap fw-semibold" data-approval-id="' + id + '">' + escInspection(row.InspectionNo || ("Inspection #" + id)) + '</button></td>' +
-            '<td data-label="Inspection Type">' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
-            '<td data-label="Inspection Detail">' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") +
+            '<td data-label="Type">' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
+            '<td data-label="Detail Type">' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") +
                 (row.TenantID && row.SuiteNo ? '<div class="small text-muted">Tenant: ' + escInspection(row.TenantID) +
                     ' / Suite ' + escInspection(row.SuiteNo) + '</div>' : '') + '</td>' +
             '<td data-label="Date">' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "") + '</td>' +
-            '<td data-label="Scheduled">' + escInspection(row.ScheduledTime || "-") + '</td>' +
+            '<td data-label="Time">' + escInspection(row.ScheduledTime || "-") + '</td>' +
             '<td data-label="Start – End">' + escInspection(range) + '</td>' +
             '<td data-label="Technician">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName || row.OwnerEmployeeName, row.OwnerEmployeeID)) + '</td>' +
             '<td data-label="Status">' + statusHtml + '</td>' +
