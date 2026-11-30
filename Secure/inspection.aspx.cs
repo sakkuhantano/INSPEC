@@ -2489,6 +2489,7 @@ CREATE TABLE #U
     EndDateTime DATETIME NULL,
     Summary VARCHAR(MAX) NULL,
     OwnerEmployeeID VARCHAR(50) NULL,
+    TechnicianName VARCHAR(255) NULL,
     Status VARCHAR(20) NULL,
     IsSubmitted BIT NULL,
     SubmittedBy VARCHAR(50) NULL,
@@ -2524,7 +2525,7 @@ INSERT INTO #U
     InspectionID,ClientInspectionID,InspectionNo,CompanyID,LocationID,SectionID,
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
-    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,Status,
+    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
     IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
@@ -2534,7 +2535,7 @@ SELECT
     I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
-    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,I.Status,
+    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
     I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,I.ApprovalBatchID,
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
@@ -2555,6 +2556,7 @@ SELECT
     CASE WHEN I.ApprovalBatchID IS NULL THEN NULL ELSE B.BatchStatus END
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
 LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B ON B.ApprovalBatchID=I.ApprovalBatchID
 CROSS APPLY
 (
@@ -2680,7 +2682,7 @@ INSERT INTO #U
     InspectionID,ClientInspectionID,InspectionNo,CompanyID,LocationID,SectionID,
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
-    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,Status,
+    InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
     IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
@@ -2690,7 +2692,7 @@ SELECT
     I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
-    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,I.Status,
+    I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
     I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,
     CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
@@ -2705,6 +2707,7 @@ SELECT
     NULL
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
 CROSS APPLY
 (
     SELECT
@@ -2854,8 +2857,8 @@ SELECT U.*,
                CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='DESC' THEN U.StartDateTime END DESC,
                CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='ASC' THEN U.EndDateTime END ASC,
                CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='DESC' THEN U.EndDateTime END DESC,
-               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='ASC' THEN U.OwnerEmployeeID END ASC,
-               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='DESC' THEN U.OwnerEmployeeID END DESC,
+               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='ASC' THEN U.TechnicianName END ASC,
+               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='DESC' THEN U.TechnicianName END DESC,
                CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='ASC' THEN U.WorkflowStatus END ASC,
                CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='DESC' THEN U.WorkflowStatus END DESC,
                U.InspectionID DESC
