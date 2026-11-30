@@ -2771,6 +2771,7 @@ function updateInspectionRemarkPanels(rootElement) {
         if (input2) input2.required = showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires);
     });
 }
+window.updateInspectionRemarkPanels = updateInspectionRemarkPanels;
 
 function renderInspectionSections(template, savedItems, readOnly, idPrefix) {
     if (!template || !Array.isArray(template.sections) || !template.sections.length) {
@@ -2861,6 +2862,7 @@ function renderInspectionSections(template, savedItems, readOnly, idPrefix) {
     }
     return navHtml + sectionsHtml;
 }
+window.renderInspectionSections = renderInspectionSections;
 
 function wireInspectionSectionNavigation() {
     if (document.documentElement.dataset.inspectionSectionNavWired) return;
@@ -3198,6 +3200,7 @@ function collectInspectionItems(hostElement) {
     });
     return result;
 }
+window.collectInspectionItems = collectInspectionItems;
 
 function findInspectionTemplateItem(itemId) {
     const template = currentInspectionRecord && currentInspectionRecord.TemplateSnapshot;
@@ -3357,6 +3360,8 @@ function validateInspectionItemsAll(items) {
     });
     return errors;
 }
+window.validateInspectionItemsAll = validateInspectionItemsAll;
+
 function validateInspectionItems(items) {
     const errors = validateInspectionItemsAll(items);
     return errors.length ? errors[0] : null;
