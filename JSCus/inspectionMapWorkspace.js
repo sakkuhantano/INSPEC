@@ -829,6 +829,7 @@
             '</div>';
         }).join("") +
         (!visiblePoints.length ? '<div class="text-muted small text-center py-4">Belum ada Motor.</div>' : '') +
+        '<div id="inspectionMotorSearchEmpty" class="text-muted small text-center py-3 d-none">Nomor Polisi tidak ditemukan.</div>' +
         '<div class="d-flex justify-content-end mt-2">' +
             '<button type="button" id="btnAddInspectionDynamicPointInline" class="btn btn-outline-primary btn-sm"' +
                 (readOnly ? " disabled" : "") + '>' +
@@ -872,6 +873,8 @@
             if (count) count.textContent = keyword
                 ? visibleCount + " dari " + visiblePoints.length + " motor ditemukan"
                 : visiblePoints.length + " motor";
+            var emptyMessage = document.getElementById("inspectionMotorSearchEmpty");
+            if (emptyMessage) emptyMessage.classList.toggle("d-none", !keyword || visibleCount > 0);
         }
 
         var motorSearch = document.getElementById("inspectionMotorSearch");
