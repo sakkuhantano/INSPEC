@@ -2317,18 +2317,17 @@ COMMIT TRANSACTION;",
         public static object GetGroupEquipment(string companyId, string locationId, string sectionId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
-            companyId = SessionValue(inspecUser, "CompanyID");
-            locationId = SessionValue(inspecUser, "LocationID");
+            // Group Equipment master is section-scoped. PIP_M_GroupEquipment
+            // does not contain CompanyID / LocationID columns; authorization is
+            // enforced against the caller's session and allowed SectionID.
             RequireAllowedSection(sectionId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
 SELECT GroupEquipment, Description
-FROM PIP_M_GroupEquipment B 
-WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.SectionID=@SectionID",
-"@SectionID=" + sectionId + GF.Str2 +
-"@CompanyID=" + companyId + GF.Str2 +
-"@LocationID=" + locationId);
+FROM dbo.PIP_M_GroupEquipment
+WHERE SectionID=@SectionID",
+"@SectionID=" + sectionId);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
                     GroupEquipment = row.Field<string>("GroupEquipment"),
@@ -2343,23 +2342,27 @@ WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.SectionID=@Secti
         public static object GetModelByGroupEquipment(string companyId, string locationId, string groupEqp)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
-            companyId = SessionValue(inspecUser, "CompanyID");
-            locationId = SessionValue(inspecUser, "LocationID");
+            string allowedSectionId = "";
             using (var accessBr = new WAL.BR.CF())
             {
-                DataTable accessDt = accessBr.EQuery("SELECT TOP 1 SectionID FROM dbo.PIP_M_GroupEquipment WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND GroupEquipment=@GroupEquipment", "@CompanyID=" + companyId + GF.Str2 + "@LocationID=" + locationId + GF.Str2 + "@GroupEquipment=" + groupEqp);
-                if (accessDt.Rows.Count == 0) return new JavaScriptSerializer().Serialize(new object[0]);
-                RequireAllowedSection(GF.GetString(accessDt.Rows[0]["SectionID"]));
+                DataTable accessDt = accessBr.EQuery(
+                    "SELECT TOP 1 SectionID FROM dbo.PIP_M_GroupEquipment WHERE GroupEquipment=@GroupEquipment",
+                    "@GroupEquipment=" + groupEqp);
+                if (accessDt.Rows.Count == 0)
+                    return new JavaScriptSerializer().Serialize(new object[0]);
+
+                allowedSectionId = GF.GetString(accessDt.Rows[0]["SectionID"]);
+                RequireAllowedSection(allowedSectionId);
             }
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
 SELECT a.ModelCode, a.Remark
-FROM PIP_M_GroupEquipment_Model a JOIN PIP_M_GroupEquipment B on A.ID=B.ID 
-WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.GroupEquipment=@GroupEquipment",
+FROM dbo.PIP_M_GroupEquipment_Model a
+INNER JOIN dbo.PIP_M_GroupEquipment B ON A.ID=B.ID
+WHERE B.SectionID=@SectionID AND B.GroupEquipment=@GroupEquipment",
 "@GroupEquipment=" + groupEqp + GF.Str2 +
-"@CompanyID=" + companyId + GF.Str2 +
-"@LocationID=" + locationId);
+"@SectionID=" + allowedSectionId);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
                     ModelCode = row.Field<string>("ModelCode"),
