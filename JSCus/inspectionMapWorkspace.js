@@ -849,6 +849,12 @@
                     point && point.PointName,
                     point && point.Nopol
                 ].join(" ").toUpperCase();
+                if (plateTemplate && point && Array.isArray(point.Items)) {
+                    var savedPlate = point.Items.find(function (item) {
+                        return Number(item.IDItem) === Number(plateTemplate.idItem || plateTemplate.IDItem);
+                    });
+                    if (savedPlate) searchText += " " + String(savedPlate.Value || "").toUpperCase();
+                }
                 if (plateTemplate && point) {
                     var plateControl = card.querySelector(
                         '.inspection-item[data-item-id="' + Number(plateTemplate.idItem || plateTemplate.IDItem) + '"] [data-role="value"]'
@@ -2464,6 +2470,7 @@
             selectedPoint = null;
             listPage = 1;
             listKeyword = "";
+            motorListKeyword = "";
             resetMapView();
             closePoint();
         }
