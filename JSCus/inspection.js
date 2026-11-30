@@ -2496,7 +2496,9 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride) {
 window.renderInspectionApprovalWorkflowCards = renderInspectionApprovalWorkflowCards;
 
 window.mountInspectionBatchSummary = function (record) {
-    const host = document.getElementById("inspectionMapSummaryHost");
+    const host = record && isDynamicInspectionType(record)
+        ? document.getElementById("inspectionMotorSummaryHost")
+        : document.getElementById("inspectionMapSummaryHost");
     const checklistPane = document.getElementById("inspectionChecklistPane");
     const followUp = document.getElementById("inspectionFollowUpPanel");
     const summary = document.getElementById("inspectionSummaryPanel");
@@ -5950,7 +5952,9 @@ async function closeInspectionForm() {
     inspectionLatestGps = null;
     currentInspectionRecord=null; currentInspectionReadOnly=false;
     const mapWorkspace = document.getElementById("inspectionMapWorkspace");
+    const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
     if (mapWorkspace) mapWorkspace.classList.add("d-none");
+    if (motorWorkspace) motorWorkspace.classList.add("d-none");
     document.getElementById("inspectionEditorTabs").classList.add("d-none"); document.getElementById("inspectionFormPanel").classList.add("d-none");
     document.getElementById("inspectionStartPanel").classList.remove("d-none"); document.getElementById("inspectionStartButtonRow").classList.remove("d-none");
     showInspectionRecordsScreen(); await refreshSavedInspectionList();
@@ -5960,6 +5964,9 @@ function showInspectionEditorTab(tab) {
     const p = tab === "param";
     const isBatchMode = !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode));
     const isDynamicMode = !!(currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord));
+    const isDynamicPointEditor = isDynamicMode &&
+        Number(currentInspectionRecord.ActiveInspectionPointID || 0) !== 0;
+    const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
     const checklistTabButton = document.getElementById("btnInspectionChecklistTab");
     if (checklistTabButton && checklistTabButton.closest("li"))
         checklistTabButton.closest("li").classList.toggle("d-none", isBatchMode && !isDynamicMode);
@@ -5967,6 +5974,34 @@ function showInspectionEditorTab(tab) {
     if (p) {
         const mapWorkspace = document.getElementById("inspectionMapWorkspace");
         if (mapWorkspace) mapWorkspace.classList.add("d-none");
+        if (motorWorkspace) motorWorkspace.classList.add("d-none");
+    }
+    if (!p && isDynamicMode) {
+        const mapWorkspace = document.getElementById("inspectionMapWorkspace");
+        const paramPane = document.getElementById("inspectionParamsPane");
+        const checklistPane = document.getElementById("inspectionChecklistPane");
+        const mapTab = document.getElementById("btnInspectionMapTab");
+        const paramTab = document.getElementById("btnInspectionParamTab");
+        const checklistTab = document.getElementById("btnInspectionChecklistTab");
+        if (mapWorkspace) mapWorkspace.classList.add("d-none");
+        if (paramPane) paramPane.classList.add("d-none");
+        if (mapTab) mapTab.classList.remove("active");
+        if (paramTab) paramTab.classList.remove("active");
+        if (checklistTab) checklistTab.classList.add("active");
+        if (isDynamicPointEditor) {
+            if (motorWorkspace) motorWorkspace.classList.add("d-none");
+            if (checklistPane) checklistPane.classList.remove("d-none");
+            const sectionNavHost = document.getElementById("inspectionSectionNavHost");
+            if (sectionNavHost) sectionNavHost.classList.remove("d-none");
+        } else {
+            if (checklistPane) checklistPane.classList.add("d-none");
+            if (motorWorkspace) motorWorkspace.classList.remove("d-none");
+            const sectionNavHost = document.getElementById("inspectionSectionNavHost");
+            if (sectionNavHost) sectionNavHost.classList.add("d-none");
+        }
+        document.body.classList.remove("inspection-map-tab-active", "inspection-map-mobile-active");
+        updateInspectionParameterTabGate();
+        return;
     }
     const isBatch = currentInspectionRecord &&
         isInspectionMapMode(currentInspectionRecord.InspectionMode);
@@ -5997,6 +6032,7 @@ function showInspectionEditorTab(tab) {
     }
     document.getElementById("inspectionParamsPane").classList.toggle("d-none", !p);
     document.getElementById("inspectionChecklistPane").classList.toggle("d-none", p);
+    if (motorWorkspace) motorWorkspace.classList.add("d-none");
     document.getElementById("btnInspectionParamTab").classList.toggle("active", p);
     document.getElementById("btnInspectionChecklistTab").classList.toggle("active", !p);
     const sectionNavHost = document.getElementById("inspectionSectionNavHost");
