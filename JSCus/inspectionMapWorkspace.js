@@ -670,6 +670,9 @@
             var items = typeof window.collectInspectionItems === "function"
                 ? window.collectInspectionItems(checklistHost) : [];
             var plateAnswer = items.find(function (item) {
+                return hasTemplatePlate &&
+                    Number(item.IDItem) === Number(plateTemplate.idItem || plateTemplate.IDItem);
+            }) || items.find(function (item) {
                 return String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
                     /(nopol|no[ .-]*pol|polisi|plat|nomor polisi|license)/i.test(
                         String(item.ItemLabel || item.label || ""));
