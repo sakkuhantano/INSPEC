@@ -2339,21 +2339,12 @@ WHERE SectionID=@SectionID",
             }
         }
         [WebMethod(EnableSession = true)]
-        public static object GetModelByGroupEquipment(string companyId, string locationId, string groupEqp)
+        public static object GetModelByGroupEquipment(string companyId, string locationId, string groupEqp, string sectionId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
-            string allowedSectionId = "";
-            using (var accessBr = new WAL.BR.CF())
-            {
-                DataTable accessDt = accessBr.EQuery(
-                    "SELECT TOP 1 SectionID FROM dbo.PIP_M_GroupEquipment WHERE GroupEquipment=@GroupEquipment",
-                    "@GroupEquipment=" + groupEqp);
-                if (accessDt.Rows.Count == 0)
-                    return new JavaScriptSerializer().Serialize(new object[0]);
-
-                allowedSectionId = GF.GetString(accessDt.Rows[0]["SectionID"]);
-                RequireAllowedSection(allowedSectionId);
-            }
+            // Use the selected Template's SectionID explicitly; GroupEquipment
+            // codes may be repeated in other Sections.
+            RequireAllowedSection(sectionId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
@@ -2362,7 +2353,7 @@ FROM dbo.PIP_M_GroupEquipment_Model a
 INNER JOIN dbo.PIP_M_GroupEquipment B ON A.ID=B.ID
 WHERE B.SectionID=@SectionID AND B.GroupEquipment=@GroupEquipment",
 "@GroupEquipment=" + groupEqp + GF.Str2 +
-"@SectionID=" + allowedSectionId);
+"@SectionID=" + sectionId);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
                     ModelCode = row.Field<string>("ModelCode"),
