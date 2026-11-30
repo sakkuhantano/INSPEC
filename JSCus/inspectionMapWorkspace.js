@@ -810,7 +810,7 @@
                     checklistHtml +
                 '</div>' +
                 renderMotorPhotoBlock(point) +
-                '<div class="d-flex justify-content-end mt-3">' +
+                '<div class="d-flex justify-content-start mt-3">' +
                     '<button type="button" class="btn btn-primary btn-sm" data-save-motor' +
                         (readOnly ? " disabled" : "") + '><i class="bi bi-save me-1"></i>SIMPAN MOTOR</button>' +
                 '</div>' +
