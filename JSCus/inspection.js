@@ -720,6 +720,12 @@ function wireInspectionEvents() {
             !isInspectionMapMode(currentInspectionRecord.InspectionMode)) return;
         await deleteLocalInspectionDraft(currentInspectionRecord.LocalInspectionID);
     });
+    const motorDeleteDraftButton = document.getElementById("btnDeleteInspectionMotorDraft");
+    if (motorDeleteDraftButton) motorDeleteDraftButton.addEventListener("click", async () => {
+        if (!currentInspectionRecord ||
+            !isDynamicInspectionType(currentInspectionRecord)) return;
+        await deleteLocalInspectionDraft(currentInspectionRecord.LocalInspectionID);
+    });
     document.getElementById("btnCompleteInspection").addEventListener("click", () => saveInspection("DONE"));
     document.getElementById("inspectionPhotoBeforeInput").addEventListener("change", e => handleInspectionPhotoInput(e, "BEFORE"));
     document.getElementById("inspectionPhotoAfterInput").addEventListener("change", e => handleInspectionPhotoInput(e, "AFTER"));
@@ -2105,6 +2111,7 @@ const scheduledTime = isLightning
         CompanyID: inspectionCompanyID,
         LocationID: inspectionLocationID,
         SectionID: type.SectionID,
+        ProfitCenterNo: String(type.ProfitCenterNo || type.SectionProfitCenterNo || ""),
         OwnerEmployeeID: inspectionLogin.employeeid,
         TechnicianName: inspectionTechnicianName || inspectionLogin.employeeid,
         InspectionTypeCode: type.InspectionTypeCode,
@@ -2419,6 +2426,21 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride) {
         String(type.InspectionTypeCode || "") === String(record.InspectionTypeCode || "")
     );
     const inspectionMode = recordMode || String(typeMaster && typeMaster.InspectionMode || "").trim().toUpperCase();
+    const profitCenterNo = String(
+        (record && (record.ProfitCenterNo || record.SectionProfitCenterNo)) ||
+        (typeMaster && (typeMaster.ProfitCenterNo || typeMaster.SectionProfitCenterNo)) || ""
+    ).trim().toUpperCase();
+    const sectionCode = String(record && record.SectionID || "").trim().toUpperCase();
+    const effectiveProfitCenter = profitCenterNo ||
+        (["PENG", "PSEC", "PHKP"].indexOf(sectionCode) >= 0 ? sectionCode : "");
+    const chiefRoleByProfitCenter = {
+        PENG: "Chief Engineering",
+        PSEC: "Chief Security",
+        PHKP: "Chief HK"
+    };
+    const chiefRole = chiefRoleByProfitCenter[effectiveProfitCenter] ||
+        (effectiveProfitCenter ? "Chief (" + effectiveProfitCenter + ")" : "Chief Approval");
+
 
     const isBatchTwoStage = !!record && inspectionMode === "BATCH" &&
         !isLightningInspectionRecord(record) &&
@@ -2448,7 +2470,7 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride) {
           date: record.SubmittedDate, color: "primary" },
         { label: "VERIFIED BY", role: "Supervisor (SPV)", flag: "IsApproved",
           by: record.ApprovedByName || record.ApprovedBy, date: record.ApprovedDate, color: "warning" },
-        { label: "ACKNOWLEDGED BY", role: "Chief Engineering", flag: "IsApproved1",
+        { label: "ACKNOWLEDGED BY", role: chiefRole, flag: "IsApproved1",
           by: record.Approved1ByName || record.Approved1By, date: record.Approved1Date, color: "success" }
     ] : [
         { label: "CHECKED BY", role: "Technician / Submit", flag: "IsSubmitted",
@@ -2575,6 +2597,9 @@ async function renderInspectionForm(record, readOnly, initialTab) {
         !!record.LocalInspectionID;
     const batchDeleteButton = document.getElementById("btnDeleteInspectionBatchDraft");
     if (batchDeleteButton) batchDeleteButton.classList.toggle("d-none", !canDeleteBatchDraft);
+    const motorDeleteButton = document.getElementById("btnDeleteInspectionMotorDraft");
+    if (motorDeleteButton) motorDeleteButton.classList.toggle("d-none",
+        !(canDeleteBatchDraft && isDynamicInspectionType(record)));
     document.getElementById("btnSaveInspectionDraft").classList.toggle("d-none", currentInspectionReadOnly);
     document.getElementById("btnCompleteInspection").classList.toggle("d-none", currentInspectionReadOnly);
     const transactionNo = record.InspectionNo
