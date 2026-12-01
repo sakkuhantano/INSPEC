@@ -5089,12 +5089,14 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                 message.From = new MailAddress(fromAddress, fromName);
                 foreach (DataRow recipient in recipientRows.Rows)
                     message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
-                message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch #" +
-                    approvalBatchId.ToString(CultureInfo.InvariantCulture);
+                string batchNo = Convert.ToString(batch["BatchNo"]);
+                if (String.IsNullOrWhiteSpace(batchNo))
+                    batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
+                message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch " + batchNo;
                 var body = new StringBuilder();
                 body.Append("<p>Dear CHIEF,</p>")
                     .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
-                    .Append("<p><b>Batch:</b> ").Append(approvalBatchId)
+                    .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
                     .Append("<br/><b>Section:</b> ").Append(HttpUtility.HtmlEncode(sectionId))
                     .Append("<br/><b>Inspection Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
                     .Append("<br/><b>Total report:</b> ").Append(reports.Count).Append("</p>")
