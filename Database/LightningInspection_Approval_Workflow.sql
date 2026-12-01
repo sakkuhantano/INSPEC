@@ -86,12 +86,23 @@ BEGIN
             SELECT 1 FROM dbo.M_HRD_Employee E
             WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
               AND ISNULL(E.TerminationDate,'')=''
-              AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-                AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-              AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID=E.EmployeeID
-                    AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
-                   OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
-                    WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID))
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.SysWebUser SU
+                  WHERE SU.EmployeeID=E.EmployeeID
+                    AND SU.IsActive=1
+                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+                    AND
+                    (
+                        /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
+                        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                                WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
+                                  AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
+                        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                                   WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
+                    )
+              )
         )
     )
     BEGIN RAISERROR('One or more SPV approvers are inactive or lack Inspection approval access for this Section and location.',16,1); RETURN; END;
@@ -104,12 +115,23 @@ BEGIN
             SELECT 1 FROM dbo.M_HRD_Employee E
             WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
               AND ISNULL(E.TerminationDate,'')='' AND E.ProfitCenterNo='PSEC'
-              AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-                AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-              AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID=E.EmployeeID
-                    AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
-                   OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
-                    WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID))
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.SysWebUser SU
+                  WHERE SU.EmployeeID=E.EmployeeID
+                    AND SU.IsActive=1
+                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+                    AND
+                    (
+                        /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
+                        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                                WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
+                                  AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
+                        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                                   WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
+                    )
+              )
         )
     )
     BEGIN RAISERROR('One or more configured Chief Security approvers are inactive or lack PSEC approval access for this location.',16,1); RETURN; END;
@@ -122,12 +144,23 @@ BEGIN
             SELECT 1 FROM dbo.M_HRD_Employee E
             WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
               AND ISNULL(E.TerminationDate,'')='' AND E.ProfitCenterNo='PENG'
-              AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-                AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-              AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID=E.EmployeeID
-                    AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
-                   OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
-                    WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID))
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.SysWebUser SU
+                  WHERE SU.EmployeeID=E.EmployeeID
+                    AND SU.IsActive=1
+                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+                    AND
+                    (
+                        /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
+                        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                                WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
+                                  AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
+                        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                                   WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
+                    )
+              )
         )
     )
     BEGIN RAISERROR('One or more configured Chief Engineering approvers are inactive or lack PENG approval access for this location.',16,1); RETURN; END;
@@ -332,7 +365,7 @@ BEGIN
               EXISTS
               (
                   SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
-                  WHERE CL.UserID=SU.EmployeeID AND CL.AppID='pip'
+                  WHERE CL.UserID IN (SU.UserID,SU.EmployeeID) AND CL.AppID='pip'
                     AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID
               )
               OR EXISTS
