@@ -89,7 +89,7 @@ BEGIN
                   (
                       SELECT 1
                       FROM dbo.SysWebUserUserGroup UG
-                      WHERE UG.UserID=SU.UserID
+                      WHERE UG.UserID=SU.employeeid
                         AND UG.UserGroupID='administrator'
                   )
                   OR
