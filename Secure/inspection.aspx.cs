@@ -595,7 +595,15 @@ WHERE T.IDTemplate=@IDTemplate
                                 new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
                             });
                         if (templateDetailCheck == null || templateDetailCheck.Rows.Count == 0)
-                            throw new Exception("Inspection Detail tidak sesuai dengan batasan Inspection Detail pada Master Template.");
+                            throw new Exception(
+                                "TEMPLATE_DETAIL_MISMATCH: Inspection Detail tidak sesuai dengan batasan Inspection Detail pada Master Template. " +
+                                "IDTemplate=" + TokenString(record, "IDTemplate") +
+                                "; IDVersion=" + TokenString(record, "IDVersion") +
+                                "; TemplateVersion=" + TokenString(record, "TemplateVersion") +
+                                "; SectionID=" + sectionId +
+                                "; InspectionTypeCode=" + inspectionTypeCode +
+                                "; InspectionTypeDetailCode=" + inspectionTypeDetailCode +
+                                ". Master Template/Inspection Type kemungkinan berubah; transaksi dikembalikan ke Draft untuk diperiksa.");
 
                         DataTable tenantDetail = br.EQueryP(@"
 SELECT DB_NAME() AS ServerDatabaseName, ISNULL(IsTenantInspection,0) IsTenantInspection
