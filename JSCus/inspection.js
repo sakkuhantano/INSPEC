@@ -2464,9 +2464,9 @@ async function ensureInspectionProfitCenterNo(record) {
     }
 }
 
-function renderInspectionApprovalWorkflowCards(record, modeOverride) {
-    const panel = document.getElementById("inspectionApprovalWorkflowPanel");
-    const host = document.getElementById("inspectionApprovalWorkflowCards");
+function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, cardsId) {
+    const panel = document.getElementById(panelId || "inspectionApprovalWorkflowPanel");
+    const host = document.getElementById(cardsId || "inspectionApprovalWorkflowCards");
     if (!panel || !host) return;
 
     const recordMode = String(modeOverride || (record && record.InspectionMode) || "").trim().toUpperCase();
@@ -9813,6 +9813,14 @@ async function loadInspectionApprovalDetail(inspectionId) {
             (String(h.InspectionPointMode || "").toUpperCase() === "DYNAMIC" ||
              String(h.InspectionLayoutCode || "").toUpperCase() === "DYNAMIC_LIST");
         const isBatchMapApproval = isBatchApproval && !isDynamicMotorApproval;
+        // Motor SPV approval uses its own workflow strip in the detail view.
+        // Keep the existing inspection-workspace workflow panel independent.
+        renderInspectionApprovalWorkflowCards(
+            isDynamicMotorApproval ? h : null,
+            null,
+            "inspectionApprovalWorkflowPanelDetail",
+            "inspectionApprovalWorkflowCardsDetail"
+        );
         const approvalTabButton = document.getElementById(isBatchApproval
             ? "inspectionApprovalChecklistTab" : "inspectionApprovalParamTab");
         if (approvalTabButton && window.bootstrap && bootstrap.Tab)
