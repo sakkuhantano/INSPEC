@@ -17,7 +17,7 @@ SET @Command = N'powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPol
 IF EXISTS (SELECT 1 FROM dbo.sysjobs WHERE name=@JobName)
     EXEC dbo.sp_delete_job @job_name=@JobName, @delete_unused_schedule=1;
 EXEC dbo.sp_add_job @job_name=@JobName,@enabled=1,
-    @description=N'Runs INSPEC scheduled STANDARD inspection batch submission to Chief.',
+    @description=N'Runs INSPEC scheduled STANDARD and BATCH/PARAM inspection batch submission to Chief.',
     @start_step_id=1,@owner_login_name=N'sa',@job_id=@JobId OUTPUT;
 EXEC dbo.sp_add_jobstep @job_id=@JobId,@step_id=1,
     @step_name=N'Call INSPEC scheduled batch gateway',@subsystem=N'CmdExec',
