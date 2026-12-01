@@ -17,6 +17,20 @@ BEGIN TRY
        OR OBJECT_ID('dbo.PIP_T_InspectionResultValue','U') IS NULL
         RAISERROR('Inspection result tables are missing. Deploy the inspection transaction schema first.',16,1);
 
+    IF COL_LENGTH('dbo.PIP_T_InspectionResult','InspectionPointTransactionID') IS NULL
+        ALTER TABLE dbo.PIP_T_InspectionResult ADD InspectionPointTransactionID BIGINT NULL;
+
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM sys.foreign_keys
+        WHERE name='FK_PIP_T_InspectionResult_Point'
+          AND parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult')
+    )
+        ALTER TABLE dbo.PIP_T_InspectionResult WITH CHECK
+            ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
+            FOREIGN KEY (InspectionPointTransactionID)
+            REFERENCES dbo.PIP_T_InspectionPoint(InspectionPointTransactionID);
+
     IF COL_LENGTH('dbo.PIP_T_InspectionResult','SeqNo') IS NULL
         ALTER TABLE dbo.PIP_T_InspectionResult ADD SeqNo INT NULL;
 
@@ -156,6 +170,24 @@ BEGIN TRY
                  AND name='UQ_PIP_T_InspectionResult_Inspection_Item')
         ALTER TABLE dbo.PIP_T_InspectionResult
             DROP CONSTRAINT UQ_PIP_T_InspectionResult_Inspection_Item;
+
+    IF EXISTS
+    (
+        SELECT 1 FROM dbo.PIP_T_InspectionResult
+        GROUP BY InspectionID,InspectionPointTransactionID,IDItem
+        HAVING COUNT(*)>1
+    )
+        RAISERROR('Duplicate (InspectionID, InspectionPointTransactionID, IDItem) rows were detected.',16,1);
+
+    IF EXISTS (SELECT 1 FROM sys.key_constraints
+               WHERE parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult')
+                 AND name='UQ_PIP_T_InspectionResult_Point_Item')
+        ALTER TABLE dbo.PIP_T_InspectionResult
+            DROP CONSTRAINT UQ_PIP_T_InspectionResult_Point_Item;
+
+    ALTER TABLE dbo.PIP_T_InspectionResult
+        ADD CONSTRAINT UQ_PIP_T_InspectionResult_Point_Item
+        UNIQUE (InspectionID,InspectionPointTransactionID,IDItem);
 
     /* Drop any remaining non-constraint indexes that depend on the old IDs. */
     DECLARE @IndexName SYSNAME,@TableName SYSNAME;
