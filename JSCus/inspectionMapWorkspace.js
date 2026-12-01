@@ -998,6 +998,26 @@
             return html;
         }
 
+        function renderMotorPageControls() {
+            var html = '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 my-2">' +
+                '<span class="small text-muted">Menampilkan ' + (filteredPoints.length ? motorPageStart + 1 : 0) +
+                '–' + motorPageLast + ' dari ' + filteredPoints.length + ' motor</span>' +
+                '<div class="d-flex flex-wrap align-items-center gap-2">' +
+                '<label class="small text-muted" for="inspectionMotorPageSize">Per halaman</label>' +
+                '<select id="inspectionMotorPageSize" class="form-select form-select-sm" style="width:82px">' +
+                [5, 10, 20, 50, 100].map(function (size) {
+                    return '<option value="' + size + '"' + (size === motorListPageSize ? ' selected' : '') + '>' + size + '</option>';
+                }).join("") + '</select>';
+            if (motorPageCount > 1) {
+                html += '<label class="small text-muted" for="inspectionMotorPageJump">Ke halaman</label>' +
+                    '<input id="inspectionMotorPageJump" type="number" class="form-control form-control-sm" min="1" max="' +
+                    motorPageCount + '" value="' + motorListPage + '" style="width:76px" aria-label="Nomor halaman Motor">' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary" data-motor-page-jump>Go</button>';
+            }
+            html += '</div></div>';
+            return html;
+        }
+
         host.innerHTML =
             '<div class="inspection-motor-toolbar d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">' +
                 '<div class="input-group input-group-sm inspection-motor-search">' +
@@ -1015,12 +1035,8 @@
                         '<i class="bi bi-plus-circle me-1"></i>ADD MOTOR</button>' : '') +
                 '</div>' +
             '</div>' +
-            (filteredPoints.length > motorListPageSize ?
-                '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">' +
-                    '<span class="small text-muted">Menampilkan ' + (motorPageStart + 1) + '–' + motorPageLast +
-                    ' dari ' + filteredPoints.length + ' motor</span>' +
-                    '<span class="small text-muted">Halaman ' + motorListPage + ' / ' + motorPageCount + '</span>' +
-                '</div>' + renderMotorPageButtons() : '') +
+            renderMotorPageControls() +
+            (motorPageCount > 1 ? renderMotorPageButtons() : '') +
             '<div class="inspection-motor-compact-list">' +
             motorPageRows.map(function (point, index) {
                 ensurePlateAnswer(point);
@@ -1117,23 +1133,64 @@
             var nextSearch = document.getElementById("inspectionMotorSearch");
             if (nextSearch) nextSearch.focus();
         });
+        async function saveExpandedMotorBeforePageChange() {
+            if (!motorExpandedPointId || readOnly) return true;
+            var activeCard = host.querySelector('[data-motor-point-id="' + String(motorExpandedPointId).replace(/"/g, '\\\"') + '"]');
+            var activePoint = visiblePoints.find(function (item) {
+                return String(item.InspectionPointID) === String(motorExpandedPointId);
+            });
+            if (activeCard && activePoint)
+                return await saveMotorPoint(activePoint, activeCard, true, true, false, false);
+            return true;
+        }
+
+        async function changeMotorPage(nextPage, nextPageSize) {
+            var requestedSize = nextPageSize == null ? motorListPageSize : Number(nextPageSize);
+            if ([5, 10, 20, 50, 100].indexOf(requestedSize) < 0) return;
+            var requestedPage = Number(nextPage);
+            var nextPageCount = Math.max(1, Math.ceil(filteredPoints.length / requestedSize));
+            if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > nextPageCount) {
+                showToast("Nomor halaman Motor harus antara 1 sampai " + nextPageCount + ".", "warning");
+                return;
+            }
+            if (requestedSize === motorListPageSize && requestedPage === motorListPage) return;
+            if (!await saveExpandedMotorBeforePageChange()) return;
+            motorListPageSize = requestedSize;
+            motorListPage = requestedPage;
+            renderList();
+            var motorHost = document.getElementById("inspectionMotorPointList");
+            if (motorHost) motorHost.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
         host.querySelectorAll("[data-motor-page]").forEach(function (button) {
             button.addEventListener("click", async function () {
-                var nextPage = Number(button.getAttribute("data-motor-page") || 0);
-                if (!nextPage || nextPage < 1 || nextPage > motorPageCount || nextPage === motorListPage) return;
-                if (motorExpandedPointId && !readOnly) {
-                    var activeCard = host.querySelector('[data-motor-point-id="' + String(motorExpandedPointId).replace(/"/g, '\\\"') + '"]');
-                    var activePoint = visiblePoints.find(function (item) {
-                        return String(item.InspectionPointID) === String(motorExpandedPointId);
-                    });
-                    if (activeCard && activePoint)
-                        await saveMotorPoint(activePoint, activeCard, true, true, false, false);
-                }
-                motorListPage = nextPage;
-                renderList();
-                var motorHost = document.getElementById("inspectionMotorPointList");
-                if (motorHost) motorHost.scrollIntoView({ behavior: "smooth", block: "start" });
+                await changeMotorPage(Number(button.getAttribute("data-motor-page") || 0));
             });
+        });
+        var motorPageSizeSelect = document.getElementById("inspectionMotorPageSize");
+        if (motorPageSizeSelect) motorPageSizeSelect.addEventListener("change", async function () {
+            var nextSize = Number(this.value || 5);
+            var nextPage = 1;
+            if (motorExpandedPointId) {
+                var activeIndex = filteredPoints.findIndex(function (item) {
+                    return String(item.InspectionPointID) === String(motorExpandedPointId);
+                });
+                if (activeIndex >= 0) nextPage = Math.floor(activeIndex / nextSize) + 1;
+            }
+            await changeMotorPage(nextPage, nextSize);
+        });
+        var motorPageJump = document.getElementById("inspectionMotorPageJump");
+        var motorPageJumpButton = host.querySelector("[data-motor-page-jump]");
+        var submitMotorPageJump = async function () {
+            if (!motorPageJump) return;
+            await changeMotorPage(Number(motorPageJump.value || 0));
+        };
+        if (motorPageJumpButton) motorPageJumpButton.addEventListener("click", submitMotorPageJump);
+        if (motorPageJump) motorPageJump.addEventListener("keydown", function (event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                submitMotorPageJump();
+            }
         });
 
         window.saveAllDynamicMotorCards = async function () {
