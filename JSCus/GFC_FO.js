@@ -1911,7 +1911,7 @@ async function uploadPendingInspections() {
     // An OPTION answer that no longer exists in the current master must be
     // cleared so the reopened DRAFT visibly requires the user to choose again.
     const getInvalidOptionItemId = message => {
-        const match = String(message || "").match(/Pilihan\\s+'[^']*'\\s+pada\\s+.+?\\(IDItem\\s+(\\d+)\\)\\s+tidak tersedia pada Master Checklist Version\\./i);
+        const match = String(message || "").match(/Pilihan\s+'[^']*'\s+pada\s+.+?\(IDItem\s+(\d+)\)\s+tidak tersedia pada Master Checklist Version\./i);
         return match ? Number(match[1]) : 0;
     };
     const clearInvalidOptionAnswer = (items, invalidItemId) => {
