@@ -1079,16 +1079,18 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
                             // server master, not only the possibly stale offline TemplateSnapshot.
                             // This preflight runs before SyncInspection writes any physical photos.
                             syncStage = "validate standard required OPTION checklist items";
-                            DataTable requiredOptionItems = br.EQueryP(@"
-SELECT I.IDItem, I.ItemLabel
+                            DataTable versionOptionItems = br.EQueryP(@"
+SELECT I.IDItem, I.ItemLabel, ISNULL(I.IsValueRequired,0) IsValueRequired,
+       ISNULL(NULLIF(LTRIM(RTRIM(I.OptionList)),''),ISNULL(V.StatusOption,'')) OptionList
 FROM dbo.PIP_M_CheckListWOPM_Item I
 INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
-WHERE S.IDVersion=@IDVersion
+INNER JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDVersion=S.IDVersion
+WHERE S.IDVersion=@IDVersion AND V.IDTemplate=@IDTemplate
   AND I.ItemType='OPTION'
-  AND ISNULL(I.IsValueRequired,0)=1
 ORDER BY S.DisplayOrder,I.DisplayOrder",
                                 new SqlParameter[] {
-                                    new SqlParameter("@IDVersion", TokenInt(record, "IDVersion"))
+                                    new SqlParameter("@IDVersion", TokenInt(record, "IDVersion")),
+                                    new SqlParameter("@IDTemplate", TokenInt(record, "IDTemplate"))
                                 });
 
                             JArray standardItems = record["Items"] as JArray ?? new JArray();
@@ -1101,16 +1103,26 @@ ORDER BY S.DisplayOrder,I.DisplayOrder",
                                 standardItemsById.Add(submittedItemId, submittedItem);
                             }
 
-                            foreach (DataRow requiredItem in requiredOptionItems.Rows)
+                            foreach (DataRow versionItem in versionOptionItems.Rows)
                             {
-                                int requiredItemId = Convert.ToInt32(requiredItem["IDItem"]);
-                                JObject requiredAnswer;
-                                string requiredValue = standardItemsById.TryGetValue(requiredItemId, out requiredAnswer)
-                                    ? TokenString(requiredAnswer, "Value").Trim() : "";
-                                if (requiredValue.Length == 0)
-                                    throw new Exception("Checklist " + Convert.ToString(requiredItem["ItemLabel"]) +
-                                        " (IDItem " + requiredItemId.ToString(CultureInfo.InvariantCulture) +
+                                int itemId = Convert.ToInt32(versionItem["IDItem"]);
+                                string itemLabel = Convert.ToString(versionItem["ItemLabel"]);
+                                JObject submittedAnswer;
+                                string selectedValue = standardItemsById.TryGetValue(itemId, out submittedAnswer)
+                                    ? TokenString(submittedAnswer, "Value").Trim() : "";
+
+                                if (Convert.ToBoolean(versionItem["IsValueRequired"]) && selectedValue.Length == 0)
+                                    throw new Exception("Checklist " + itemLabel +
+                                        " (IDItem " + itemId.ToString(CultureInfo.InvariantCulture) +
                                         ") wajib dipilih sebelum Inspection sync.");
+
+                                string optionList = Convert.ToString(versionItem["OptionList"]);
+                                if (selectedValue.Length > 0 && !String.IsNullOrWhiteSpace(optionList) &&
+                                    !optionList.Split(';').Any(option =>
+                                        String.Equals(option.Trim(), selectedValue, StringComparison.OrdinalIgnoreCase)))
+                                    throw new Exception("Pilihan '" + selectedValue + "' pada " + itemLabel +
+                                        " (IDItem " + itemId.ToString(CultureInfo.InvariantCulture) +
+                                        ") tidak tersedia pada Master Checklist Version.");
                             }
                         }
 
