@@ -305,11 +305,21 @@
         btnSaveSetting.addEventListener("click", async function () {
             var newpass = document.getElementById('txtPassNew').value;
             var oldpass = document.getElementById('txtPass').value;
-            var userid =  document.getElementById('lblUserID').innerText;
-            if (newpass != document.getElementById('txtPassNew1').value)
-            {
-                showToast('Retype new password is different...');
+            var loginData = getLoginData();
+            var employeeID = loginData && loginData.employeeid
+                ? String(loginData.employeeid).trim()
+                : "";
+
+            if (!employeeID) {
+                showToast('Login employee ID could not be resolved.', 'error');
+                return;
             }
+
+            if (newpass != document.getElementById('txtPassNew1').value) {
+                showToast('Retype new password is different...', 'error');
+                return;
+            }
+
             var theme = (btnLight.classList.contains("active") ? "L" : "D");
             let response =
                 await fetch(
@@ -318,7 +328,7 @@
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({ 
-                            p_userid: userid,
+                            p_employeeid: employeeID,
                             p_oldpassword: oldpass,
                             p_newpassword: newpass,
                             p_theme: theme
