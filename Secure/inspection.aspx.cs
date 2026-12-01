@@ -50,7 +50,7 @@ WHERE SU.EmployeeID=@UserID
             return isAdministrator;
         }
 
-            private const string InspectionSyncUploadEnabledSetting = "InspectionSyncUploadEnabled";
+        private const string InspectionSyncUploadEnabledSetting = "InspectionSyncUploadEnabled";
 
         private static bool IsInspectionSyncUploadEnabled()
         {
