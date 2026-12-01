@@ -111,14 +111,51 @@ BEGIN
 
     /* Server-side REPEAT validation for STANDARD sync. BATCH validates each point in its
        canonical C# validation path and persists the same ObjectIndex shape below. */
-    IF EXISTS
-    (
-        SELECT 1 FROM @tbl_Items I
-        WHERE I.ItemType='REPEAT'
-          AND (NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=I.IDItem)
-               OR NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F WHERE F.IDItem=I.IDItem))
-    )
-    BEGIN RAISERROR('REPEAT checklist item has no valid master configuration.',16,1); RETURN; END;
+    DECLARE
+        @V_BadRepeatID INT,
+        @V_BadRepeatLabel VARCHAR(500),
+        @V_BadRepeatReason VARCHAR(100),
+        @V_BadMasterType VARCHAR(20),
+        @V_BadMasterExists INT,
+        @V_BadParentExists INT,
+        @V_BadFieldCount INT,
+        @V_RepeatDiagnostic VARCHAR(2047);
+
+    SELECT TOP 1
+        @V_BadRepeatID=I.IDItem,
+        @V_BadRepeatLabel=I.ItemLabel,
+        @V_BadRepeatReason=CASE
+            WHEN NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=I.IDItem)
+                THEN 'MISSING_PARENT_CONFIG'
+            ELSE 'MISSING_CHILD_FIELDS'
+        END,
+        @V_BadMasterType=(SELECT TOP 1 M.ItemType FROM dbo.PIP_M_CheckListWOPM_Item M WHERE M.IDItem=I.IDItem),
+        @V_BadMasterExists=CASE WHEN EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Item M WHERE M.IDItem=I.IDItem) THEN 1 ELSE 0 END,
+        @V_BadParentExists=CASE WHEN EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=I.IDItem) THEN 1 ELSE 0 END,
+        @V_BadFieldCount=(SELECT COUNT(1) FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F WHERE F.IDItem=I.IDItem)
+    FROM @tbl_Items I
+    WHERE I.ItemType='REPEAT'
+      AND
+      (
+          NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=I.IDItem)
+          OR NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F WHERE F.IDItem=I.IDItem)
+      );
+
+    IF @V_BadRepeatID IS NOT NULL
+    BEGIN
+        SET @V_RepeatDiagnostic =
+            'REPEAT checklist item has no valid master configuration.'
+            + ' [IDItem=' + CONVERT(VARCHAR(20),@V_BadRepeatID)
+            + '; ItemLabel=' + ISNULL(@V_BadRepeatLabel,'')
+            + '; Reason=' + ISNULL(@V_BadRepeatReason,'')
+            + '; MasterItemExists=' + ISNULL(CONVERT(VARCHAR(1),@V_BadMasterExists),'0')
+            + '; MasterItemType=' + ISNULL(@V_BadMasterType,'<NULL>')
+            + '; HasParentConfig=' + ISNULL(CONVERT(VARCHAR(1),@V_BadParentExists),'0')
+            + '; ChildFieldCount=' + ISNULL(CONVERT(VARCHAR(10),@V_BadFieldCount),'0') + ']';
+
+        RAISERROR('%s',16,1,@V_RepeatDiagnostic);
+        RETURN;
+    END;
 
     IF EXISTS
     (
