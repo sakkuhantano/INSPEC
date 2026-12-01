@@ -1884,24 +1884,119 @@ async function uploadPendingInspections() {
 
         return value || genericConflictMessage;
     };
+    // Template/master validation failures are recoverable locally. Preserve the
+    // complete local transaction (answers, points and photos) and reopen it as DRAFT.
+    const getTemplateRecoveryReason = message => {
+        const value = String(message || "").trim();
+        const lower = value.toLowerCase();
+        const markers = [
+            "required option checklist item must be selected",
+            "template_detail_mismatch:",
+            "inspection detail tidak sesuai dengan batasan inspection detail pada master template",
+            "inspection type detail tidak ditemukan atau sudah tidak aktif",
+            "inspection mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+            "inspection point mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+            "schedule selection pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+            "konfigurasi standard tidak boleh memiliki inspectionpointmode",
+            "konfigurasi batch harus memiliki inspectionpointmode",
+            "dynamic motor harus menggunakan batch / dynamic / param",
+            "lightning daily harus menggunakan batch / map / inspect"
+        ];
+        return markers.some(marker => lower.includes(marker)) ? value : "";
+    };
+    const templateRecoveryOutcomes = failed.filter(x => !!getTemplateRecoveryReason(x.message));
+    const templateRecoveryIds = new Set(templateRecoveryOutcomes.map(x => String(x.ClientInspectionID || "")));
+    let recoveredTemplateCount = 0;
+    if (templateRecoveryOutcomes.length) {
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readwrite");
+            const store = tx.objectStore("inspection_records");
+            templateRecoveryOutcomes.forEach(outcome => {
+                const clientId = String(outcome.ClientInspectionID || "");
+                if (!clientId) return;
+                const req = store.get(clientId);
+                req.onsuccess = () => {
+                    const record = req.result;
+                    if (!record || record.OwnerEmployeeID !== login.employeeid ||
+                        record.CompanyID !== companyId || record.LocationID !== locationId ||
+                        record.SyncStatus === "SYNCED" || record.Status !== "DONE") return;
+                    record.Status = "DRAFT";
+                    record.SyncStatus = "PENDING";
+                    record.TemplateRecoveryReason = getTemplateRecoveryReason(outcome.message);
+                    record.TemplateRecoveryAt = new Date().toISOString();
+                    record.TemplateRecoveryNeedsMasterRefresh = true;
+                    delete record.ConflictReason;
+                    delete record.ConflictTechnicalReason;
+                    record.LastSyncAt = new Date().toISOString();
+                    store.put(record);
+                    recoveredTemplateCount++;
+                };
+                req.onerror = () => { try { tx.abort(); } catch (_) {} };
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error || new Error("Template validation recovery failed"));
+            tx.onabort = () => reject(tx.error || new Error("Template validation recovery aborted"));
+        });
+
+        // The local DRAFT is committed first. A failed master refresh never discards it.
+        try {
+            await getInspectionData();
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction("inspection_records", "readwrite");
+                const store = tx.objectStore("inspection_records");
+                templateRecoveryOutcomes.forEach(outcome => {
+                    const req = store.get(String(outcome.ClientInspectionID || ""));
+                    req.onsuccess = () => {
+                        const record = req.result;
+                        if (!record || record.Status !== "DRAFT" ||
+                            record.OwnerEmployeeID !== login.employeeid ||
+                            record.CompanyID !== companyId || record.LocationID !== locationId) return;
+                        record.TemplateRecoveryNeedsMasterRefresh = false;
+                        store.put(record);
+                    };
+                });
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error || new Error("Template recovery state update failed"));
+                tx.onabort = () => reject(tx.error || new Error("Template recovery state update aborted"));
+            });
+        } catch (refreshError) {
+            console.warn("Inspection template refresh after recovery failed; local drafts are retained:", refreshError);
+        }
+        if (recoveredTemplateCount > 0) {
+            showToast(
+                recoveredTemplateCount + " inspeksi dikembalikan ke Draft karena konfigurasi Master berubah. Master diperbarui; buka Draft, periksa checklist, lalu submit ulang.",
+                "warning"
+            );
+            window.dispatchEvent(new CustomEvent("inspectionTemplateRecovery", {
+                detail: { count: recoveredTemplateCount }
+            }));
+        }
+    }
+
     const isValidationConflict = message => {
         const text = String(message || "").toLowerCase();
         return /already exists|duplicate|invalid|required|not authorized|unauthorized|inactive|missing|not configured|belongs to another|locked|unavailable|another inspection|konflik data|sudah lebih dulu disimpan|sudah memiliki data di server|sudah tercatat di server|sudah ada di server|jadwal inspeksi ini sudah|inspeksi .* sudah tercatat/.test(text);
     };
-    const conflicts = failed.filter(x => isValidationConflict(x.message));
+    const remainingFailed = failed.filter(x => !templateRecoveryIds.has(String(x.ClientInspectionID || "")));
+    const conflicts = remainingFailed.filter(x => isValidationConflict(x.message));
     if (conflicts.length) {
         await new Promise((resolve, reject) => {
             const tx = db.transaction("inspection_records", "readwrite");
             const store = tx.objectStore("inspection_records");
-            ownedRecords.filter(record => conflicts.some(x => x.ClientInspectionID === record.LocalInspectionID)).forEach(record => {
-                const outcome = conflicts.find(x => x.ClientInspectionID === record.LocalInspectionID);
-                const technicalReason = outcome ? (outcome.message || "Server menolak transaksi ini.") : "Server menolak transaksi ini.";
-                record.SyncStatus = "CONFLICT";
-                // Keep raw diagnostics separate for support; never show them to the technician.
-                record.ConflictTechnicalReason = technicalReason;
-                record.ConflictReason = getInspectionConflictDisplayMessage(technicalReason, record);
-                record.LastSyncAt = new Date().toISOString();
-                store.put(record);
+            conflicts.forEach(outcome => {
+                const req = store.get(String(outcome.ClientInspectionID || ""));
+                req.onsuccess = () => {
+                    const record = req.result;
+                    if (!record || record.OwnerEmployeeID !== login.employeeid ||
+                        record.CompanyID !== companyId || record.LocationID !== locationId ||
+                        record.SyncStatus === "SYNCED") return;
+                    const technicalReason = outcome.message || "Server menolak transaksi ini.";
+                    record.SyncStatus = "CONFLICT";
+                    record.ConflictTechnicalReason = technicalReason;
+                    record.ConflictReason = getInspectionConflictDisplayMessage(technicalReason, record);
+                    record.LastSyncAt = new Date().toISOString();
+                    store.put(record);
+                };
             });
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
@@ -1913,7 +2008,7 @@ async function uploadPendingInspections() {
         );
         window.dispatchEvent(new CustomEvent("inspectionConflict", { detail: { count: conflicts.length } }));
     }
-    const retryableOutcomes = failed.filter(x => !isValidationConflict(x.message));
+    const retryableOutcomes = remainingFailed.filter(x => !isValidationConflict(x.message));
     const retryableFailures = retryableOutcomes.length;
     if (retryableFailures > 0) {
         console.error("Inspection sync failed; records remain PENDING:", retryableOutcomes);
