@@ -109,8 +109,9 @@ IF OBJECT_ID('dbo.PIP_T_InspectionResult', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PIP_T_InspectionResult
     (
-        InspectionResultID BIGINT NOT NULL,
         InspectionID BIGINT NOT NULL,
+        SeqNo INT NOT NULL,
+        InspectionPointTransactionID BIGINT NULL,
         IDItem INT NOT NULL,
         ItemLabel VARCHAR(500) NOT NULL,
         ItemType VARCHAR(20) NOT NULL,
@@ -123,10 +124,11 @@ BEGIN
         EntryDate DATETIME NOT NULL CONSTRAINT DF_PIP_T_InspectionResult_EntryDate DEFAULT (GETDATE()),
         UpdateUser VARCHAR(50) NOT NULL,
         UpdateDate DATETIME NOT NULL CONSTRAINT DF_PIP_T_InspectionResult_UpdateDate DEFAULT (GETDATE()),
-        CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionResultID),
-        CONSTRAINT UQ_PIP_T_InspectionResult_Inspection_Item UNIQUE (InspectionID, IDItem),
+        CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionID,SeqNo),
         CONSTRAINT FK_PIP_T_InspectionResult_Header FOREIGN KEY (InspectionID)
-            REFERENCES dbo.PIP_T_Inspection (InspectionID)
+            REFERENCES dbo.PIP_T_Inspection (InspectionID),
+        CONSTRAINT FK_PIP_T_InspectionResult_Point FOREIGN KEY (InspectionPointTransactionID)
+            REFERENCES dbo.PIP_T_InspectionPoint (InspectionPointTransactionID)
     );
 END;
 GO
@@ -143,7 +145,8 @@ IF OBJECT_ID('dbo.PIP_T_InspectionResultValue', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PIP_T_InspectionResultValue
     (
-        InspectionResultID BIGINT NOT NULL,
+        InspectionID BIGINT NOT NULL,
+        SeqNo INT NOT NULL,
         FieldName VARCHAR(100) NOT NULL,
         ObjectIndex INT NOT NULL CONSTRAINT DF_PIP_T_InspectionResultValue_ObjectIndex DEFAULT (0),
         Value VARCHAR(500) NOT NULL CONSTRAINT DF_PIP_T_InspectionResultValue_Value DEFAULT (''),
@@ -151,9 +154,9 @@ BEGIN
         EntryDate DATETIME NOT NULL CONSTRAINT DF_PIP_T_InspectionResultValue_EntryDate DEFAULT (GETDATE()),
         UpdateUser VARCHAR(50) NOT NULL,
         UpdateDate DATETIME NOT NULL CONSTRAINT DF_PIP_T_InspectionResultValue_UpdateDate DEFAULT (GETDATE()),
-        CONSTRAINT PK_PIP_T_InspectionResultValue PRIMARY KEY CLUSTERED (InspectionResultID, ObjectIndex, FieldName),
-        CONSTRAINT FK_PIP_T_InspectionResultValue_Result FOREIGN KEY (InspectionResultID)
-            REFERENCES dbo.PIP_T_InspectionResult (InspectionResultID)
+        CONSTRAINT PK_PIP_T_InspectionResultValue PRIMARY KEY CLUSTERED (InspectionID,SeqNo,ObjectIndex,FieldName),
+        CONSTRAINT FK_PIP_T_InspectionResultValue_Result FOREIGN KEY (InspectionID,SeqNo)
+            REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo)
     );
 END;
 GO
