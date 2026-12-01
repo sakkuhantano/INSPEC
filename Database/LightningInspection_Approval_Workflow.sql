@@ -130,6 +130,12 @@ BEGIN
         WHERE LTRIM(RTRIM(ISNULL(X.val,'')))<>''
           AND NOT EXISTS
           (
+              SELECT 1 FROM dbo.M_HRD_Employee T
+              WHERE T.EmployeeID=LTRIM(RTRIM(X.val))
+                AND ISNULL(T.TerminationDate,'')<>''
+          )
+          AND NOT EXISTS
+          (
               SELECT 1 FROM dbo.M_HRD_Employee E
               WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
                 AND ISNULL(E.TerminationDate,'')=''
@@ -233,19 +239,30 @@ BEGIN
     FROM dbo.M_HRD_Employee WHERE EmployeeID=@p_ActorEmployeeID;
     SELECT @V_SPVName=ISNULL(STUFF((SELECT '; '+ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),LTRIM(RTRIM(X.val)))
          FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
-         LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
-         ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,2,''),@V_SPVID),
+         JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+         WHERE E.CompanyID=@V_CompanyID AND ISNULL(E.TerminationDate,'')=''
+         ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,2,''),N'(tidak ada SPV aktif)'),
            @V_SPVEmail=ISNULL(STUFF((SELECT ';'+LTRIM(RTRIM(E.emailaddress))
          FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
          JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
-         WHERE ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
+         WHERE E.CompanyID=@V_CompanyID AND ISNULL(E.TerminationDate,'')=''
+           AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
          ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,1,''),'');
 
     IF @V_EmailSPV=1 AND
        (ISNULL(@V_TechnicianEmail,'')='' OR EXISTS
         (SELECT 1 FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
-         WHERE NOT EXISTS (SELECT 1 FROM dbo.M_HRD_Employee E
-                           WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'')))
+         WHERE NOT EXISTS
+         (
+             SELECT 1 FROM dbo.M_HRD_Employee E
+             WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+               AND ISNULL(E.TerminationDate,'')='' AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
+         )
+         AND NOT EXISTS
+         (
+             SELECT 1 FROM dbo.M_HRD_Employee T
+             WHERE T.EmployeeID=LTRIM(RTRIM(X.val)) AND ISNULL(T.TerminationDate,'')<>''
+         )))
     BEGIN RAISERROR('Technician and configured SPV recipients need email addresses while SPV email is enabled.',16,1); RETURN; END;
 
     SELECT TOP 1 @V_LastActionCode=ActionCode
@@ -287,7 +304,8 @@ BEGIN
                        ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),LTRIM(RTRIM(S.val))) EmployeeName
                 FROM dbo.SplitStringConvertToTable(@V_SPVID,';') S
                 JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(S.val))
-                WHERE ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
+                WHERE E.CompanyID=@V_CompanyID AND ISNULL(E.TerminationDate,'')=''
+                  AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
             ) X
             CROSS APPLY (SELECT NEWID() ApprovalToken) T;
 
