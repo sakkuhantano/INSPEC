@@ -402,7 +402,7 @@ BEGIN
           AND SU.IsActive=1
           AND
           (
-              EXISTS (SELECT 1 FROM dbo.SysWebUserUserGroup UG WHERE UG.UserID=SU.UserID AND UG.UserGroupID='administrator')
+              EXISTS (SELECT 1 FROM dbo.SysWebUserUserGroup UG WHERE UG.UserID=SU.employeeid AND UG.UserGroupID='administrator')
               OR EXISTS
               (
                   SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM
@@ -433,7 +433,7 @@ BEGIN
         IF NOT EXISTS
         (
             SELECT 1 FROM dbo.SysWebUser SU
-            JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+            JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.employeeid
             WHERE SU.EmployeeID=@p_ActorEmployeeID AND SU.IsActive=1
               AND UG.UserGroupID='administrator'
         )
