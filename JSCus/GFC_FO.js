@@ -860,8 +860,12 @@ async function getInspectionData() {
         // Cache BATCH and LIGHTNING map metadata during Sync All.
         // PDF/image files are loaded lazily when the user opens the map workspace;
         // downloading every floor plan here makes mobile master sync unnecessarily slow.
+        // Only static MAP inspections need GetBatchInspectionMap metadata.
+        // DYNAMIC Motor inspections use the compact vehicle list and must never
+        // call the static map endpoint (which correctly rejects non-MAP types).
         const batchTypes = (masters.types || []).filter(type =>
-            ["BATCH", "LIGHTNING"].includes(String(type.InspectionMode || "STANDARD").toUpperCase()));
+            ["BATCH", "LIGHTNING"].includes(String(type.InspectionMode || "STANDARD").trim().toUpperCase()) &&
+            String(type.InspectionPointMode || "").trim().toUpperCase() === "MAP");
         const mapTasks = [];
         const runInspectionTasks = async (items, concurrency, worker) => {
             let nextIndex = 0;
@@ -1735,6 +1739,9 @@ async function uploadPendingInspections() {
             FollowUpSection: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpSection || "") : "",
             FollowUpRemark: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpRemark || "") : "",
             InspectionMode: String(record.InspectionMode || "STANDARD").toUpperCase(),
+            // Server SyncInspections requires this explicit discriminator for BATCH:
+            // MAP for static floor plans, DYNAMIC for Motor/vehicle lists.
+            InspectionPointMode: String(record.InspectionPointMode || "").trim().toUpperCase(),
             InspectionLayoutCode: String(record.InspectionLayoutCode || "STANDARD").toUpperCase(),
             PointSource: String(record.PointSource || "MASTER").toUpperCase(),
             ScheduleSelectionMode: String(record.ScheduleSelectionMode || "PARAM").toUpperCase(),
