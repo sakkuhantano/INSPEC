@@ -303,10 +303,7 @@ BEGIN
             RAISERROR('BATCH header was not saved by the canonical Inspection sync procedure.',16,1);
 
         /* Remove old child results/photos before rebuilding the submitted local snapshot. */
-        DELETE V
-        FROM dbo.PIP_T_InspectionResultValue V
-        JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=V.InspectionResultID
-        WHERE R.InspectionID=@V_InspectionID;
+        DELETE FROM dbo.PIP_T_InspectionResultValue WHERE InspectionID=@V_InspectionID;
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
         DELETE FROM dbo.PIP_T_InspectionPhoto WHERE InspectionID=@V_InspectionID;
@@ -373,12 +370,9 @@ BEGIN
         (
             InspectionPointTransactionID BIGINT NOT NULL,
             IDItem INT NOT NULL,
-            InspectionResultID BIGINT NOT NULL,
+            SeqNo INT NOT NULL,
             PRIMARY KEY(InspectionPointTransactionID,IDItem)
         );
-        DECLARE @V_NextResultID BIGINT;
-        SELECT @V_NextResultID=ISNULL(MAX(InspectionResultID),0)
-        FROM dbo.PIP_T_InspectionResult WITH (UPDLOCK,HOLDLOCK);
 
         ;WITH ResultRows AS
         (
@@ -388,17 +382,17 @@ BEGIN
                    CASE WHEN ISNULL(I.C7,'0') IN ('1','True','true') THEN 1 ELSE 0 END IsAnomali,
                    ISNULL(CAST(NULLIF(I.C8,'') AS INT),0) DisplayOrder,
                    ISNULL(I.C9,'') Remark2,
-                   @V_NextResultID+ROW_NUMBER() OVER (ORDER BY I.C1,CAST(I.C2 AS INT)) NewID
+                   ROW_NUMBER() OVER (ORDER BY I.C1,CAST(I.C2 AS INT)) SeqNo
             FROM @p_Items I
         )
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionResultID,InspectionID,InspectionPointTransactionID,IDItem,ItemLabel,ItemType,
+            InspectionID,SeqNo,InspectionPointTransactionID,IDItem,ItemLabel,ItemType,
             Value,Remark1,Remark2,IsAnomali,DisplayOrder,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        OUTPUT inserted.InspectionPointTransactionID, inserted.IDItem, inserted.InspectionResultID
-            INTO @V_ResultMap(InspectionPointTransactionID,IDItem,InspectionResultID)
-        SELECT R.NewID,@V_InspectionID,PM.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,
+        OUTPUT inserted.InspectionPointTransactionID, inserted.IDItem, inserted.SeqNo
+            INTO @V_ResultMap(InspectionPointTransactionID,IDItem,SeqNo)
+        SELECT @V_InspectionID,R.SeqNo,PM.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,
                R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,
                @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
         FROM ResultRows R
@@ -406,9 +400,9 @@ BEGIN
 
         INSERT dbo.PIP_T_InspectionResultValue
         (
-            InspectionResultID,FieldName,ObjectIndex,Value,EntryUser,EntryDate,UpdateUser,UpdateDate
+            InspectionID,SeqNo,FieldName,ObjectIndex,Value,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        SELECT RM.InspectionResultID,V.C3,
+        SELECT @V_InspectionID,RM.SeqNo,V.C3,
                CAST(ISNULL(NULLIF(V.C5,''),'0') AS INT),ISNULL(V.C4,''),
                @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
         FROM @p_ItemValues V
