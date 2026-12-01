@@ -6001,6 +6001,117 @@ async function openServerSubmittedInspection(inspectionId) {
         document.getElementById("inspectionFollowUpSection").disabled = true;
         document.getElementById("txtInspectionFollowUpRemark").value = h.FollowUpRemark || "";
         document.getElementById("txtInspectionFollowUpRemark").readOnly = true;
+        const isDynamicMotorInspection =
+            String(h.InspectionMode || "").trim().toUpperCase() === "BATCH" &&
+            String(h.InspectionPointMode || h.InspectionLayoutCode || "").trim().toUpperCase() === "DYNAMIC" ||
+            (String(h.InspectionMode || "").trim().toUpperCase() === "BATCH" &&
+             String(h.InspectionLayoutCode || "").trim().toUpperCase() === "DYNAMIC_LIST");
+
+        if (isDynamicMotorInspection) {
+            const serverPointRows = Array.isArray(result.points) ? result.points : [];
+            if (!serverPointRows.length)
+                throw new Error("Transaksi Motor BATCH tidak memiliki data kendaraan.");
+
+            const clientPointByTransactionId = new Map();
+            const motorPoints = serverPointRows.map((source, index) => {
+                const transactionId = Number(source.InspectionPointTransactionID || 0);
+                const clientPointId = String(source.ClientPointID || ("SERVER-MOTOR-" + transactionId));
+                const inspectionPointId = Number(source.InspectionPointID || 0) || -(index + 1);
+                const pointName = String(source.PointName || source.Nopol || "").trim();
+                clientPointByTransactionId.set(String(transactionId), clientPointId);
+                return Object.assign({}, source, {
+                    InspectionPointID: inspectionPointId,
+                    InspectionPointTransactionID: transactionId,
+                    ClientPointID: clientPointId,
+                    PointCode: String(source.PointCode || ("M" + String(index + 1).padStart(3, "0"))),
+                    PointName: pointName,
+                    Nopol: pointName,
+                    ScheduleTime: "",
+                    DisplayOrder: index + 1,
+                    MapID: 0,
+                    Status: String(source.Status || "PENDING"),
+                    Items: Array.isArray(source.Items) ? source.Items : [],
+                    NextPhotoSeqNo: 1
+                });
+            });
+            // Server stores photo ownership by InspectionPointTransactionID.
+            // The Motor workspace addresses each gallery by ClientPointID.
+            // Translate once here; never fall back to a global photo panel.
+            const serverPhotos = (Array.isArray(result.photos) ? result.photos : [])
+                .map(photo => Object.assign({}, photo, {
+                    PointID: clientPointByTransactionId.get(String(photo.PointID || "")) || ""
+                }))
+                .filter(photo => !!photo.PointID);
+
+            const motorMasterPoints = motorPoints.map(point => ({
+                InspectionPointID: point.InspectionPointID,
+                InspectionPointTransactionID: point.InspectionPointTransactionID,
+                ClientPointID: point.ClientPointID,
+                PointCode: point.PointCode,
+                PointName: point.PointName,
+                Nopol: point.Nopol,
+                DisplayOrder: point.DisplayOrder,
+                MapID: 0,
+                Status: point.Status,
+                Items: point.Items,
+                IsNormalAbnormalRequired: !!point.IsNormalAbnormalRequired
+            }));
+
+            currentInspectionRecord = {
+                LocalInspectionID: "SERVER-INSPECTION-" + String(h.InspectionID || inspectionId),
+                ServerInspectionID: Number(h.InspectionID || inspectionId),
+                ServerOnlyInspectionDetail: true,
+                ServerPhotos: serverPhotos,
+                InspectionNo: String(h.InspectionNo || ""),
+                InspectionID: Number(h.InspectionID || inspectionId),
+                CompanyID: String(h.CompanyID || ""),
+                LocationID: String(h.LocationID || ""),
+                SectionID: String(h.SectionID || ""),
+                InspectionTypeCode: String(h.InspectionTypeCode || ""),
+                InspectionTypeName: String(h.InspectionTypeName || ""),
+                InspectionTypeDetailCode: String(h.InspectionTypeDetailCode || ""),
+                InspectionTypeDetailName: String(h.InspectionTypeDetailName || ""),
+                InspectionDate: h.InspectionDate || "",
+                StartDateTime: h.StartDateTime || "",
+                EndDateTime: h.EndDateTime || "",
+                OwnerEmployeeID: String(h.OwnerEmployeeID || ""),
+                TechnicianName: String(h.TechnicianName || ""),
+                InspectionMode: "BATCH",
+                InspectionPointMode: "DYNAMIC",
+                InspectionLayoutCode: "DYNAMIC_LIST",
+                ScheduleSelectionMode: String(h.ScheduleSelectionMode || "PARAM").toUpperCase(),
+                Status: String(h.Status || "DONE").toUpperCase(),
+                IsSubmitted: h.IsSubmitted == null ? true : h.IsSubmitted,
+                IsApproved: h.IsApproved,
+                IsApproved1: h.IsApproved1,
+                SyncStatus: "SYNCED",
+                Summary: h.Summary || "",
+                FollowUp: h.FollowUp || "No Follow Up",
+                FollowUpSection: h.FollowUpSection || "",
+                FollowUpRemark: h.FollowUpRemark || "",
+                PhotoRequirement: String(template.PhotoRequirement || "NONE").toUpperCase(),
+                TemplateSnapshot: template,
+                Points: motorPoints,
+                BatchMapSetup: {
+                    success: true,
+                    maps: [],
+                    points: motorMasterPoints
+                }
+            };
+            currentInspectionReadOnly = true;
+            serverInspectionPhotoPreview = serverPhotos;
+            host.innerHTML = "";
+            document.getElementById("inspectionPhotoBeforeList").innerHTML = "";
+            document.getElementById("inspectionPhotoAfterList").innerHTML = "";
+            if (typeof window.showInspectionMapWorkspace !== "function")
+                throw new Error("Workspace Motor tidak tersedia pada halaman ini.");
+
+            window.showInspectionMapWorkspace(currentInspectionRecord, true);
+            showInspectionEditorTab("checklist");
+            showToast("Detail inspeksi Motor berhasil dimuat per kendaraan (read-only).", "success");
+            return;
+        }
+
         const items = result.items || [];
         host.innerHTML = renderInspectionSections(template, items, true, "serverSubmittedInspectionSection");
         const renderPhotos = type => {
