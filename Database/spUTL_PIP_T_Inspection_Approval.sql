@@ -109,7 +109,7 @@ BEGIN
               AND
               (
                   EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-                          WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                          WHERE C.UserID IN (SU.UserID,SU.EmployeeID) AND C.AppID='pip'
                             AND C.CompanyID=@p_CompanyID AND C.LocationID=@p_LocationID)
                   OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
                              WHERE L.CompanyID=@p_CompanyID AND L.LocationID=@p_LocationID)
