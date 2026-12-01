@@ -741,12 +741,14 @@ function renderHeaderWO(wo) {
 }
 function isWOItemValueRequired(item) {
     if (!item) return false;
-    const value = item.isValueRequired !== undefined && item.isValueRequired !== null
-        ? item.isValueRequired
-        : item.IsValueRequired;
-    if (value === true || value === 1) return true;
-    const normalized = String(value == null ? "" : value).trim().toUpperCase();
-    return normalized === "1" || normalized === "TRUE" || normalized === "Y" || normalized === "YES";
+    const isEnabled = value => {
+        if (value === true || value === 1) return true;
+        const normalized = String(value == null ? "" : value).trim().toUpperCase();
+        return normalized === "1" || normalized === "TRUE" || normalized === "Y" || normalized === "YES";
+    };
+    // Treat either serializer casing as authoritative. A stale false in one
+    // property must not mask a true Required flag in the other property.
+    return isEnabled(item.isValueRequired) || isEnabled(item.IsValueRequired);
 }
 function isWorkOrderVersionRemarkEnabled(item, remarkNumber, templateOverride) {
     const itemKey = remarkNumber === 1 ? "versionIsRemark1Required" : "versionIsRemark2Required";
@@ -992,6 +994,7 @@ async function renderChecklist(template, isEntryMode) {
                            id="opt_${item.idItem}_${i}" value="${opt.trim()}"
                            ${opt.trim() === V_Value ? "checked" : ""}
                            ${!isEntryMode ? "disabled" : ""}
+                           ${isWOItemValueRequired(item) ? 'required aria-required="true"' : ""}
                            type="radio">
                     <label class="btn btn-outline-primary wo-option-choice" 
                            for="opt_${item.idItem}_${i}">
