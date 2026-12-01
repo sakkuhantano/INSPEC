@@ -3306,9 +3306,12 @@ function isInspectionVersionRemarkEnabled(item, remarkNumber) {
         ? versionInfo[snapshotKey] : versionInfo[camelKey]), false);
 }
 
-function validateInspectionItemsAll(items) {
+function validateInspectionItemsAll(items, templateSnapshot) {
     const sourceItems = Array.isArray(items) ? items : [];
-    const template = currentInspectionRecord && currentInspectionRecord.TemplateSnapshot;
+    // Batch validation must use the exact snapshot belonging to the record being submitted.
+    // Do not depend solely on currentInspectionRecord: the active UI can be stale while
+    // Submit is validating the persisted batch record.
+    const template = templateSnapshot || (currentInspectionRecord && currentInspectionRecord.TemplateSnapshot);
     const templateItems = [];
     (template && Array.isArray(template.sections) ? template.sections : []).forEach(section =>
         (section.items || []).forEach(item => templateItems.push(item)));
@@ -5003,7 +5006,7 @@ window.submitInspectionBatch = async function () {
                 !["", "PENDING"].includes(String(point.Status || "").toUpperCase());
             if (!requireAll && !touched) continue;
 
-            validateInspectionItemsAll(items).forEach(error => errors.push(Object.assign({}, errorBase, {
+            validateInspectionItemsAll(items, record.TemplateSnapshot).forEach(error => errors.push(Object.assign({}, errorBase, {
                 message: error.message, itemId: error.itemId, role: error.role
             })));
             const hasBefore = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
