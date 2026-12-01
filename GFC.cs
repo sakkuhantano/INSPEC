@@ -21,7 +21,7 @@ using WAL.BR;
 using System.Data.SqlClient;
 using CrystalDecisions.CrystalReports.Engine;
 using CrystalDecisions.Shared;
-using Newtonsoft.Json.Linq;
+using INSPEC.Json;
 
 namespace WAL
 {
