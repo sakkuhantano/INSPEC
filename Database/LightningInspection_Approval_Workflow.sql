@@ -78,34 +78,83 @@ BEGIN
     IF ISNULL(@V_SPVID,'')=''
     BEGIN RAISERROR('SPV mapping is required for this Company, Location, and Section. Email flags do not disable approval.',16,1); RETURN; END;
 
-    IF EXISTS
-    (
-        SELECT 1 FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
-        WHERE NOT EXISTS
-        (
-            SELECT 1 FROM dbo.M_HRD_Employee E
-            WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
-              AND ISNULL(E.TerminationDate,'')=''
-              AND EXISTS
-              (
-                  SELECT 1
-                  FROM dbo.SysWebUser SU
-                  WHERE SU.EmployeeID=E.EmployeeID
-                    AND SU.IsActive=1
-                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
-                    AND
-                    (
-                        /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
-                        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
-                                WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
-                                  AND CL.AppID='pip' AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
-                        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
-                                   WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
-                    )
-              )
-        )
-    )
-    BEGIN RAISERROR('One or more SPV approvers are inactive or lack Inspection approval access for this Section and location.',16,1); RETURN; END;
+
+    DECLARE @@V_SPVValidationDetail VARCHAR(1800);
+    SELECT @@V_SPVValidationDetail=STUFF((
+        SELECT '; '+LTRIM(RTRIM(X.val))+': '+
+            CASE
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)))
+                    THEN 'EMPLOYEE_NOT_FOUND'
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID)
+                    THEN 'COMPANY_MISMATCH'
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+                       AND ISNULL(E.TerminationDate,'')='')
+                    THEN 'EMPLOYEE_TERMINATED'
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     JOIN dbo.SysWebUser SU ON SU.EmployeeID=E.EmployeeID
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+                       AND ISNULL(E.TerminationDate,'')='' AND SU.IsActive=1)
+                    THEN 'SYSWEBUSER_MISSING_OR_INACTIVE'
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     JOIN dbo.SysWebUser SU ON SU.EmployeeID=E.EmployeeID
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+                       AND ISNULL(E.TerminationDate,'')='' AND SU.IsActive=1
+                       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
+                    THEN 'MENU_20022_NOT_GRANTED'
+                WHEN NOT EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     JOIN dbo.SysWebUser SU ON SU.EmployeeID=E.EmployeeID
+                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+                       AND ISNULL(E.TerminationDate,'')='' AND SU.IsActive=1
+                       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+                       AND
+                       (
+                           EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                                   WHERE CL.UserID=SU.EmployeeID AND CL.AppID='pip'
+                                     AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
+                           OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                                      WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
+                       ))
+                    THEN 'COMPANY_LOCATION_ACCESS_MISSING'
+                ELSE 'APPROVER_VALIDATION_FAILED'
+            END
+        FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
+        WHERE LTRIM(RTRIM(ISNULL(X.val,'')))<>''
+          AND NOT EXISTS
+          (
+              SELECT 1 FROM dbo.M_HRD_Employee E
+              WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
+                AND ISNULL(E.TerminationDate,'')=''
+                AND EXISTS
+                (
+                    SELECT 1 FROM dbo.SysWebUser SU
+                    WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
+                      AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+                      AND
+                      (
+                          EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                                  WHERE CL.UserID=SU.EmployeeID AND CL.AppID='pip'
+                                    AND CL.CompanyID=@V_CompanyID AND CL.LocationID=@V_LocationID)
+                          OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                                     WHERE L.CompanyID=@V_CompanyID AND L.LocationID=@V_LocationID)
+                      )
+                )
+          )
+        FOR XML PATH(''),TYPE
+    ).value('.','VARCHAR(1800)'),1,2,'');
+    IF ISNULL(@@V_SPVValidationDetail,'')<>''
+    BEGIN
+        RAISERROR('SPV approver validation failed: %s',16,1,@@V_SPVValidationDetail);
+        RETURN;
+    END;
 
     IF EXISTS
     (
