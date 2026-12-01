@@ -8066,6 +8066,9 @@ function wireInspectionApprovalEvents() {
     });
     wireInspectionDatePicker("txtApprovalDateFrom", "pickerApprovalDateFrom");
     wireInspectionDatePicker("txtApprovalDateThru", "pickerApprovalDateThru");
+    // Inspection Date filters intentionally start empty; when entered they use dd-MMM-yyyy.
+    wireInspectionDatePicker("txtApprovalInspectionDateFrom", "pickerApprovalInspectionDateFrom");
+    wireInspectionDatePicker("txtApprovalInspectionDateThru", "pickerApprovalInspectionDateThru");
     setInspectionApprovalTab(currentInspectionApprovalTab, false);
 }
 
