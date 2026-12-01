@@ -4132,7 +4132,7 @@ SELECT TP.InspectionPointTransactionID, TP.ClientPointID, TP.InspectionPointID,
        P.PointObjectType,P.PointDescription,P.MapID,P.MapX,P.MapY,
        P.ShapeType,P.SvgPathData,P.ShapeAttributes,P.StrokeWidth,
        M.MapCode,M.MapName,M.ImagePath AS MapUrl,M.MapVersion,M.MapGroupID,
-       MG.GroupCode,MG.GroupName,MG.Sequence MapGroupSequence
+       MG.GroupCode,MG.GroupName,MG.DisplayOrder MapGroupSequence
 FROM dbo.PIP_T_InspectionPoint TP
 LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.InspectionPointID=TP.InspectionPointID
 LEFT JOIN dbo.PIP_M_InspectionMap M ON M.MapID=P.MapID
@@ -6060,13 +6060,13 @@ SELECT TP.ScheduleTime,TP.InspectionPointTransactionID,TP.Status,TP.AbnormalRema
        ISNULL(NULLIF(TP.PointCode,''),P.PointCode) PointCode,
        ISNULL(NULLIF(TP.PointName,''),P.PointName) PointName,
        P.MapID,P.MapX,P.MapY,P.DisplayOrder,
-       M.MapCode,M.MapName,M.ImagePath,M.MapGroupID,G.GroupName,G.Sequence GroupSequence
+       M.MapCode,M.MapName,M.ImagePath,M.MapGroupID,G.GroupName,G.DisplayOrder GroupSequence
 FROM dbo.PIP_T_InspectionPoint TP
 LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.InspectionPointID=TP.InspectionPointID
 LEFT JOIN dbo.PIP_M_InspectionMap M ON M.MapID=P.MapID
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID
 WHERE TP.InspectionID=@InspectionID
-ORDER BY TP.ScheduleTime,ISNULL(G.Sequence,0),M.MapGroupID,M.MapID,ISNULL(P.DisplayOrder,0),TP.PointCode",
+ORDER BY TP.ScheduleTime,ISNULL(G.DisplayOrder,0),M.MapGroupID,M.MapID,ISNULL(P.DisplayOrder,0),TP.PointCode",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable results = br.EQueryP(@"
 SELECT R.InspectionResultID,R.InspectionPointTransactionID,R.ItemLabel,R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder
