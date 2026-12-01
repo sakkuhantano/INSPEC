@@ -2180,6 +2180,44 @@
         font-weight: 600;
         letter-spacing: .02em;
     }
+    #inspectionApprovalWorkflowPanelDetail {
+        position: relative;
+        min-width: 0;
+        background: var(--bs-body-bg);
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .6rem;
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card .card-body {
+        padding: .7rem .8rem !important;
+        min-height: 92px;
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-title {
+        font-size: .72rem;
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-role {
+        font-size: .68rem;
+        white-space: normal;
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-person {
+        font-size: .72rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-date {
+        font-size: .62rem;
+        white-space: normal;
+    }
+    @media (max-width: 767.98px) {
+        #inspectionApprovalWorkflowPanelDetail { padding: .7rem !important; }
+        #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-strip {
+            grid-template-columns: 1fr;
+        }
+        #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card .card-body {
+            min-height: 0;
+        }
+    }
     .inspection-approval-workflow-strip {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2726,6 +2764,14 @@
             </ul>
             <div id="inspectionApprovalSectionNavHost" class="inspection-section-nav-host d-none"></div>
         </div>
+        <section id="inspectionApprovalWorkflowPanelDetail" class="inspection-card border rounded-3 p-3 mb-3 d-none" aria-label="Approval Workflow">
+            <div class="inspection-approval-workflow-heading">
+                <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
+                <span>APPROVAL WORKFLOW</span>
+                <span class="inspection-approval-workflow-mode">BATCH INSPECTION</span>
+            </div>
+            <div id="inspectionApprovalWorkflowCardsDetail"></div>
+        </section>
         <div class="tab-content">
             <div class="tab-pane fade show active" id="inspectionApprovalParamPane"><div id="inspectionApprovalParameters"></div></div>
             <div class="tab-pane fade" id="inspectionApprovalChecklistPane"><div id="inspectionApprovalDetail" class="small"></div></div>
