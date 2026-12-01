@@ -1,4 +1,4 @@
-/* Daily 23:00 server-local schedule. Edit deployment values before execution. */
+/* Daily 06:00 server-local schedule. Processes inspections approved on the previous calendar day. Edit deployment values before execution. */
 USE msdb;
 GO
 DECLARE @JobName SYSNAME = N'INSPEC - Scheduled Chief Batch';
@@ -22,8 +22,8 @@ EXEC dbo.sp_add_job @job_name=@JobName,@enabled=1,
 EXEC dbo.sp_add_jobstep @job_id=@JobId,@step_id=1,
     @step_name=N'Call INSPEC scheduled batch gateway',@subsystem=N'CmdExec',
     @command=@Command,@on_success_action=1,@on_fail_action=2,@retry_attempts=0;
-EXEC dbo.sp_add_jobschedule @job_id=@JobId,@name=N'Daily at 23:00 WIB',@enabled=1,
+EXEC dbo.sp_add_jobschedule @job_id=@JobId,@name=N'Daily at 06:00 WIB',@enabled=1,
     @freq_type=4,@freq_interval=1,@freq_subday_type=1,@freq_subday_interval=0,
-    @freq_relative_interval=0,@freq_recurrence_factor=1,@active_start_time=230000;
+    @freq_relative_interval=0,@freq_recurrence_factor=1,@active_start_time=060000;
 EXEC dbo.sp_add_jobserver @job_id=@JobId;
 GO
