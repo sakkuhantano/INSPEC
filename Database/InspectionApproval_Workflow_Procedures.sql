@@ -56,7 +56,7 @@ BEGIN
    AND C.ID=@ConfigScope+';SPV;'+@S;
  IF ISNULL(@SPV,'')=''
  BEGIN RAISERROR('SPV approver mapping is required for this Company, Location, and Section, regardless of email settings.',16,1); RETURN; END;
- IF @Mode='STANDARD' AND EXISTS
+ IF (@Mode='STANDARD' OR (@Mode='BATCH' AND @ScheduleMode='PARAM')) AND EXISTS
  (
      SELECT 1 FROM dbo.SplitStringConvertToTable(@SPV,';') X
      WHERE LTRIM(RTRIM(X.val))=@Owner
