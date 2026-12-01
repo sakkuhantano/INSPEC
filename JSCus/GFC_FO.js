@@ -1893,6 +1893,8 @@ async function uploadPendingInspections() {
             "required option checklist item must be selected",
             "wajib dipilih sebelum inspection sync",
             "wajib diisi sebelum inspection sync",
+            "tidak tersedia pada master checklist version",
+            "tidak tersedia di master version",
             "template_detail_mismatch:",
             "inspection detail tidak sesuai dengan batasan inspection detail pada master template",
             "inspection type detail tidak ditemukan atau sudah tidak aktif",
