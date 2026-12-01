@@ -1073,6 +1073,46 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
                                         " tidak termasuk master point aktif untuk Inspection Type dan Detail ini.");
                             }
                         }
+                        else if (String.Equals(inspectionMode, "STANDARD", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // STANDARD must validate mandatory checklist items against the CURRENT
+                            // server master, not only the possibly stale offline TemplateSnapshot.
+                            // This preflight runs before SyncInspection writes any physical photos.
+                            syncStage = "validate standard required OPTION checklist items";
+                            DataTable requiredOptionItems = br.EQueryP(@"
+SELECT I.IDItem, I.ItemLabel
+FROM dbo.PIP_M_CheckListWOPM_Item I
+INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+WHERE S.IDVersion=@IDVersion
+  AND I.ItemType='OPTION'
+  AND ISNULL(I.IsValueRequired,0)=1
+ORDER BY S.DisplayOrder,I.DisplayOrder",
+                                new SqlParameter[] {
+                                    new SqlParameter("@IDVersion", TokenInt(record, "IDVersion"))
+                                });
+
+                            JArray standardItems = record["Items"] as JArray ?? new JArray();
+                            var standardItemsById = new Dictionary<int, JObject>();
+                            foreach (JObject submittedItem in standardItems.OfType<JObject>())
+                            {
+                                int submittedItemId = TokenInt(submittedItem, "IDItem");
+                                if (submittedItemId <= 0 || standardItemsById.ContainsKey(submittedItemId))
+                                    throw new Exception("STANDARD checklist item identity is invalid or duplicated.");
+                                standardItemsById.Add(submittedItemId, submittedItem);
+                            }
+
+                            foreach (DataRow requiredItem in requiredOptionItems.Rows)
+                            {
+                                int requiredItemId = Convert.ToInt32(requiredItem["IDItem"]);
+                                JObject requiredAnswer;
+                                string requiredValue = standardItemsById.TryGetValue(requiredItemId, out requiredAnswer)
+                                    ? TokenString(requiredAnswer, "Value").Trim() : "";
+                                if (requiredValue.Length == 0)
+                                    throw new Exception("Checklist " + Convert.ToString(requiredItem["ItemLabel"]) +
+                                        " (IDItem " + requiredItemId.ToString(CultureInfo.InvariantCulture) +
+                                        ") wajib dipilih sebelum Inspection sync.");
+                            }
+                        }
 
                         syncStage = "preflight existing inspection";
                         DataTable existingRows = br.EQueryP(@"
