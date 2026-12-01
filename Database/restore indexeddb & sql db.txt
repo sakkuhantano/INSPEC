@@ -1,0 +1,846 @@
+=================================================================
+RESTORE indexeddb store inspection_records status -> DRAFT
+=================================================================
+(async function () {
+    var dbRequest = indexedDB.open("OfflineAppDB");
+
+    dbRequest.onerror = function () {
+        console.error("Gagal membuka database:", dbRequest.error);
+    };
+
+    dbRequest.onsuccess = function () {
+        var db = dbRequest.result;
+        var tx = db.transaction("inspection_records", "readwrite");
+        var store = tx.objectStore("inspection_records");
+        var get = store.getAll();
+
+        get.onsuccess = function () {
+            var matches = get.result.filter(function (r) {
+                return r.LocalInspectionID ===
+                    "7cb8b0dc-3dbd-49c3-9a9a-aff27cc1b0fe"
+                    && r.InspectionTypeCode === "SEC.MTR"
+                    && r.Status === "DONE"
+                    && r.SyncStatus === "PENDING";
+            });
+
+            if (matches.length !== 1) {
+                console.error(
+                    "Dibatalkan. Target harus tepat 1 record, ditemukan:",
+                    matches.length
+                );
+                tx.abort();
+                return;
+            }
+
+            var record = matches[0];
+
+            record.Status = "DRAFT";
+            record.EndDateTime = "";
+            record.SyncStatus = "PENDING";
+            record.UpdatedAt = new Date().toISOString();
+
+            // Pertahankan seluruh Points, Items, foto, dan jawaban checklist.
+            store.put(record);
+
+            console.log("Target Motor berhasil diproses:", {
+                LocalInspectionID: record.LocalInspectionID,
+                InspectionTypeCode: record.InspectionTypeCode,
+                Status: record.Status,
+                SyncStatus: record.SyncStatus,
+                JumlahMotor: (record.Points || []).length
+            });
+        };
+
+        tx.oncomplete = function () {
+            console.log("Reset status lokal selesai. Silakan reload halaman.");
+            db.close();
+        };
+
+        tx.onerror = function () {
+            console.error("Transaksi gagal:", tx.error);
+            db.close();
+        };
+
+        tx.onabort = function () {
+            console.error("Reset dibatalkan; tidak ada perubahan tersimpan.");
+            db.close();
+        };
+    };
+})();
+
+
+=================================================================
+RESTORE indexeddb store inspection_records status -> PENDING
+=================================================================
+1. cek db sql utk InspectionID
+=================================================================
+SELECT
+    I.InspectionID,
+    I.ClientInspectionID,
+    I.InspectionNo,
+    I.OwnerEmployeeID,
+    I.CompanyID,
+    I.LocationID,
+    I.SectionID,
+    I.InspectionDate,
+    I.InspectionTypeCode,
+    I.InspectionTypeDetailCode,
+    I.IsApproved,
+    I.ApprovedBy,
+    I.ApprovedDate,
+    I.ApprovalBatchID,
+    (
+        SELECT COUNT(*)
+        FROM dbo.PIP_T_InspectionPoint P
+        WHERE P.InspectionID = I.InspectionID
+    ) AS MotorCount,
+    (
+        SELECT COUNT(*)
+        FROM dbo.PIP_T_InspectionPhoto P
+        WHERE P.InspectionID = I.InspectionID
+    ) AS PhotoCount
+FROM dbo.PIP_T_Inspection I
+JOIN dbo.PIP_M_InspectionType IT
+    ON IT.InspectionTypeCode = I.InspectionTypeCode
+WHERE I.Status = 'DONE'
+  AND ISNULL(I.IsSubmitted, 0) = 1
+  AND ISNULL(NULLIF(IT.InspectionMode, ''), 'STANDARD') = 'BATCH'
+  AND ISNULL(NULLIF(IT.InspectionPointMode, ''), '') = 'DYNAMIC'
+  AND ISNULL(NULLIF(IT.ScheduleSelectionMode, ''), 'PARAM') = 'PARAM'
+ORDER BY I.InspectionDate DESC, I.InspectionID DESC;
+
+=================================================================
+2. RESTORE indexeddb store inspection_records status -> PENDING
+=================================================================
+(async function restoreMotorInspectionAsPending() {
+    "use strict";
+
+    const INSPECTION_ID = 123456; // GANTI DENGAN InspectionID TARGET
+
+    if (!Number.isSafeInteger(Number(INSPECTION_ID)) || Number(INSPECTION_ID) <= 0)
+        throw new Error("InspectionID tidak valid.");
+
+    if (!/\/inspection\.aspx$/i.test(location.pathname))
+        throw new Error("Jalankan script di halaman Secure/inspection.aspx.");
+
+    function uuid() {
+        if (crypto.randomUUID) return crypto.randomUUID();
+
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        bytes[6] = (bytes[6] & 15) | 64;
+        bytes[8] = (bytes[8] & 63) | 128;
+
+        return Array.from(bytes, (b, i) =>
+            ([4, 6, 8, 10].includes(i) ? "-" : "") +
+            b.toString(16).padStart(2, "0")
+        ).join("");
+    }
+
+    function dateOnly(value) {
+        if (!value) return "";
+
+        const text = String(value);
+        const asp = text.match(/\/Date\((-?\d+)/);
+
+        if (asp) {
+            const d = new Date(Number(asp[1]));
+            return [
+                d.getFullYear(),
+                String(d.getMonth() + 1).padStart(2, "0"),
+                String(d.getDate()).padStart(2, "0")
+            ].join("-");
+        }
+
+        if (/^\d{4}-\d{2}-\d{2}/.test(text))
+            return text.substring(0, 10);
+
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime()))
+            throw new Error("Tanggal inspeksi tidak valid: " + text);
+
+        return [
+            d.getFullYear(),
+            String(d.getMonth() + 1).padStart(2, "0"),
+            String(d.getDate()).padStart(2, "0")
+        ].join("-");
+    }
+
+    async function callDetail(method) {
+        const response = await fetch(
+            location.pathname + "/" + method,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json; charset=utf-8"
+                },
+                body: JSON.stringify({
+                    inspectionId: Number(INSPECTION_ID),
+                    employeeId: ""
+                })
+            }
+        );
+
+        const payload = await response.json();
+        let data = payload && Object.prototype.hasOwnProperty.call(payload, "d")
+            ? payload.d : payload;
+
+        if (typeof data === "string")
+            data = JSON.parse(data);
+
+        if (!response.ok || !data || data.success !== true) {
+            throw new Error(
+                (payload && (payload.ExceptionMessage || payload.Message)) ||
+                (data && data.message) ||
+                method + " gagal."
+            );
+        }
+
+        return data;
+    }
+
+    function openDatabase() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open("OfflineAppDB");
+
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+            request.onblocked = () => reject(
+                new Error("IndexedDB sedang dikunci tab browser lain.")
+            );
+        });
+    }
+
+    function readAllRecords(db) {
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readonly");
+            const request = tx.objectStore("inspection_records").getAll();
+
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    function decodePhoto(photo, localId, pointMap, clientPointIDs) {
+        const serverPointID = String(photo.PointID || "");
+
+        const clientPointID =
+            pointMap.get(serverPointID) ||
+            (clientPointIDs.has(serverPointID) ? serverPointID : "");
+
+        if (!clientPointID)
+            throw new Error(
+                "Foto tidak dapat dipasangkan ke Motor. PointID: " + serverPointID
+            );
+
+        const dataUrl = String(photo.Data || "");
+        const match = dataUrl.match(
+            /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i
+        );
+
+        if (!match)
+            throw new Error("Data foto tidak valid: " + (photo.FileName || ""));
+
+        const binary = atob(match[2]);
+        const bytes = new Uint8Array(binary.length);
+
+        for (let i = 0; i < binary.length; i++)
+            bytes[i] = binary.charCodeAt(i);
+
+        if (!bytes.length || bytes.length > 1024 * 1024)
+            throw new Error(
+                "Ukuran foto tidak valid (maksimum 1 MB): " +
+                (photo.FileName || "")
+            );
+
+        const type = String(photo.Type || "").toUpperCase();
+        if (!["BEFORE", "AFTER"].includes(type))
+            throw new Error("Jenis foto tidak valid.");
+
+        return {
+            LocalInspectionID: localId,
+            PointID: clientPointID,
+            Type: type,
+            FileName: photo.FileName || "",
+            SeqNo: Number(photo.SeqNo || 0),
+            Blob: new Blob([bytes], { type: match[1] }),
+            DownloadedAt: new Date().toISOString()
+        };
+    }
+
+    let detail;
+    let detailMethod = "";
+
+    try {
+        detail = await callDetail("GetInspectionApprovalDetail");
+        detailMethod = "GetInspectionApprovalDetail";
+    } catch (approvalError) {
+        console.warn("Approval detail tidak tersedia:", approvalError.message);
+        detail = await callDetail("GetTechnicianSubmittedInspectionDetail");
+        detailMethod = "GetTechnicianSubmittedInspectionDetail";
+    }
+
+    const h = detail.header || {};
+    const template = detail.template || detail.TemplateSnapshot;
+
+    if (
+        String(h.InspectionMode || "").toUpperCase() !== "BATCH" ||
+        String(h.InspectionPointMode || "").toUpperCase() !== "DYNAMIC" ||
+        String(h.ScheduleSelectionMode || "").toUpperCase() !== "PARAM"
+    ) {
+        throw new Error("Transaksi ini bukan Motor BATCH / DYNAMIC / PARAM.");
+    }
+
+    if (!template || !Array.isArray(template.sections))
+        throw new Error("Template snapshot tidak tersedia.");
+
+    const sourcePoints = Array.isArray(detail.points) ? detail.points : [];
+
+    if (!sourcePoints.length)
+        throw new Error("Data Motor tidak ditemukan.");
+
+    const db = await openDatabase();
+
+    try {
+        if (
+            !db.objectStoreNames.contains("inspection_records") ||
+            !db.objectStoreNames.contains("inspection_photos")
+        ) {
+            throw new Error("ObjectStore IndexedDB INSPEC tidak lengkap.");
+        }
+
+        const existingRecords = await readAllRecords(db);
+
+        const linkedRecords = existingRecords.filter(record =>
+            Number(record.ServerInspectionID || record.InspectionID || 0) ===
+            Number(INSPECTION_ID)
+        );
+
+        if (linkedRecords.length > 1)
+            throw new Error("Ada lebih dari satu record lokal untuk InspectionID ini.");
+
+        const oldRecord = linkedRecords[0] || null;
+
+        if (
+            oldRecord &&
+            !oldRecord.ServerOnly &&
+            oldRecord.SyncStatus !== "SYNCED"
+        ) {
+            throw new Error(
+                "Sudah ada record lokal PENDING/CONFLICT. Script tidak akan menimpa data tersebut."
+            );
+        }
+
+        // Reuse ClientInspectionID lama bila masih ada cache metadata.
+        // Jika sudah dibersihkan oleh proses sync, buat ID baru.
+        const localId = oldRecord
+            ? String(oldRecord.LocalInspectionID)
+            : uuid();
+
+        const transactionPointMap = new Map();
+        const clientPointIDs = new Set();
+
+        const points = sourcePoints.map((source, index) => {
+            const clientPointID = String(
+                source.ClientPointID || uuid()
+            );
+
+            if (clientPointID.length > 36)
+                throw new Error("ClientPointID terlalu panjang.");
+
+            if (clientPointIDs.has(clientPointID))
+                throw new Error("ClientPointID duplikat.");
+
+            clientPointIDs.add(clientPointID);
+
+            const transactionID = String(
+                source.InspectionPointTransactionID || ""
+            );
+
+            if (transactionID)
+                transactionPointMap.set(transactionID, clientPointID);
+
+            const status = String(source.Status || "").toUpperCase();
+
+            if (!["DONE", "ABNORMAL"].includes(status))
+                throw new Error("Status Motor belum selesai: " + (source.PointName || index + 1));
+
+            const pointName = String(
+                source.PointName || source.Nopol || ""
+            ).trim();
+
+            if (!pointName)
+                throw new Error("Nopol Motor tidak tersedia.");
+
+            const items = (source.Items || []).map(item => ({
+                ...item,
+                Type: item.Type || item.ItemType || "",
+                Values: item.Values && typeof item.Values === "object"
+                    ? item.Values : {},
+                RepeatValues: Array.isArray(item.RepeatValues)
+                    ? item.RepeatValues : []
+            }));
+
+            return {
+                ClientPointID: clientPointID,
+                InspectionPointID: null,
+                PointCode: String(source.PointCode || ("M" + String(index + 1).padStart(3, "0"))),
+                PointName: pointName,
+                Nopol: pointName,
+                DisplayOrder: index + 1,
+                MapID: 0,
+                ScheduleTime: "",
+                InspectionDateTime: source.InspectionDateTime || "",
+                Status: status,
+                PointCondition: source.PointCondition ||
+                    (status === "ABNORMAL" ? "ABNORMAL" : "NORMAL"),
+                AbnormalRemark: source.AbnormalRemark || "",
+                IsNormalAbnormalRequired: !!source.IsNormalAbnormalRequired,
+                Items: items
+            };
+        });
+
+        const photoRows = (detail.photos || []).map(photo =>
+            decodePhoto(photo, localId, transactionPointMap, clientPointIDs)
+        );
+
+        // Verifikasi urutan foto tidak bentrok untuk setiap Motor.
+        const usedPhotoSequences = new Set();
+
+        photoRows.forEach(photo => {
+            if (photo.SeqNo <= 0)
+                throw new Error("SeqNo foto tidak valid.");
+
+            const key = photo.PointID + "|" + photo.SeqNo;
+
+            if (usedPhotoSequences.has(key))
+                throw new Error("Ada SeqNo foto duplikat pada Motor yang sama: " + key);
+
+            usedPhotoSequences.add(key);
+        });
+
+        const photoRequirement = String(
+            template.PhotoRequirement || "NONE"
+        ).toUpperCase();
+
+        const requiredTypes =
+            photoRequirement === "BOTH" ? ["BEFORE", "AFTER"] :
+            photoRequirement === "BEFORE" ? ["BEFORE"] :
+            photoRequirement === "AFTER" ? ["AFTER"] : [];
+
+        for (const point of points) {
+            const pointPhotos = photoRows.filter(
+                photo => photo.PointID === point.ClientPointID
+            );
+
+            for (const type of requiredTypes) {
+                if (!pointPhotos.some(photo => photo.Type === type))
+                    throw new Error(
+                        "Foto " + type + " belum tersedia untuk Motor " + point.PointName
+                    );
+            }
+        }
+
+        const masterPoints = points.map(point => ({
+            ClientPointID: point.ClientPointID,
+            InspectionPointID: null,
+            PointCode: point.PointCode,
+            PointName: point.PointName,
+            Nopol: point.Nopol,
+            DisplayOrder: point.DisplayOrder,
+            MapID: 0,
+            Status: point.Status,
+            Items: point.Items,
+            IsNormalAbnormalRequired: point.IsNormalAbnormalRequired
+        }));
+
+        const record = {
+            LocalInspectionID: localId,
+            ServerInspectionID: 0,
+            ServerOnly: false,
+            InspectionNo: h.InspectionNo || "",
+            CompanyID: String(h.CompanyID || ""),
+            LocationID: String(h.LocationID || ""),
+            SectionID: String(h.SectionID || ""),
+            ProfitCenterNo: String(h.ProfitCenterNo || ""),
+            OwnerEmployeeID: String(h.OwnerEmployeeID || ""),
+            TechnicianName: String(h.TechnicianName || h.OwnerEmployeeID || ""),
+            InspectionTypeCode: String(h.InspectionTypeCode || ""),
+            InspectionTypeName: String(h.InspectionTypeName || ""),
+            InspectionTypeDetailCode: String(h.InspectionTypeDetailCode || ""),
+            InspectionTypeDetailName: String(h.InspectionTypeDetailName || ""),
+            TenantID: String(h.TenantID || ""),
+            TenantName: String(h.TenantName || ""),
+            SuiteNo: String(h.SuiteNo || ""),
+            ScheduledTime: String(h.ScheduledTime || ""),
+            IDTemplate: Number(h.IDTemplate),
+            IDVersion: Number(h.IDVersion),
+            TemplateNo: String(h.TemplateNo || ""),
+            TemplateName: String(template.TemplateName || ""),
+            TemplateVersion: String(h.TemplateVersion || template.Version || ""),
+            TemplateSnapshot: template,
+            PhotoRequirement: photoRequirement,
+            InspectionDate: dateOnly(h.InspectionDate),
+            StartDateTime: h.StartDateTime || "",
+            EndDateTime: h.EndDateTime || "",
+            InspectionMode: "BATCH",
+            InspectionPointMode: "DYNAMIC",
+            InspectionLayoutCode: "DYNAMIC_LIST",
+            ScheduleSelectionMode: "PARAM",
+            Status: "DONE",
+            SyncStatus: "PENDING",
+            IsSubmitted: true,
+            SubmittedBy: String(h.SubmittedBy || h.OwnerEmployeeID || ""),
+            SubmittedByName: String(h.SubmittedByName || h.TechnicianName || ""),
+            SubmittedDate: h.SubmittedDate || "",
+            IsApproved: false,
+            ApprovedBy: "",
+            ApprovedByName: "",
+            ApprovedDate: "",
+            IsApproved1: false,
+            Approved1By: "",
+            Approved1ByName: "",
+            Approved1Date: "",
+            IsApproved2: false,
+            Approved2By: "",
+            Approved2ByName: "",
+            Approved2Date: "",
+            Summary: h.Summary || "",
+            FollowUp: h.FollowUp || "No Follow Up",
+            FollowUpSection: h.FollowUpSection || "",
+            FollowUpRemark: h.FollowUpRemark || "",
+            FollowUpWONo: h.FollowUpWONo || "",
+            Points: points,
+            BatchMapSetup: {
+                success: true,
+                maps: [],
+                points: masterPoints
+            },
+            ActiveInspectionPointID: 0,
+            Items: [],
+            UpdatedAt: new Date().toISOString()
+        };
+
+        // Simpan record dan foto dalam satu transaksi IndexedDB.
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction(
+                ["inspection_records", "inspection_photos"],
+                "readwrite"
+            );
+
+            const recordStore = tx.objectStore("inspection_records");
+            const photoStore = tx.objectStore("inspection_photos");
+
+            recordStore.put(record);
+
+            const cursorRequest = photoStore.index("LocalInspectionID")
+                .openCursor(IDBKeyRange.only(localId));
+
+            cursorRequest.onsuccess = () => {
+                const cursor = cursorRequest.result;
+                if (!cursor) return;
+                cursor.delete();
+                cursor.continue();
+            };
+
+            cursorRequest.onerror = () => tx.abort();
+
+            photoRows.forEach(photo => photoStore.add(photo));
+
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error || new Error("Penyimpanan gagal."));
+            tx.onabort = () => reject(tx.error || new Error("Transaksi IndexedDB dibatalkan."));
+        });
+
+        console.log("RESTORE BERHASIL", {
+            InspectionID: INSPECTION_ID,
+            LocalInspectionID: localId,
+            InspectionNoAsal: h.InspectionNo,
+            DetailSource: detailMethod,
+            OwnerEmployeeID: record.OwnerEmployeeID,
+            MotorCount: points.length,
+            PhotoCount: photoRows.length,
+            SyncStatus: "PENDING"
+        });
+
+        console.info(
+            "Refresh halaman. Record sudah berada di IndexedDB sebagai PENDING."
+        );
+
+        console.warn(
+            "Untuk menjalankan Sync, login harus menggunakan OwnerEmployeeID:",
+            record.OwnerEmployeeID
+        );
+
+    } finally {
+        db.close();
+    }
+})();
+
+=================================================================
+3. DELETE db SQL based on InspectionID
+=================================================================
+DECLARE @InspectionID BIGINT = 123456; -- GANTI DENGAN ID TARGET
+
+DECLARE
+    @OwnerEmployeeID VARCHAR(50),
+    @ApprovalBatchID BIGINT,
+    @InspectionMode VARCHAR(20),
+    @InspectionPointMode VARCHAR(20),
+    @ScheduleSelectionMode VARCHAR(20),
+    @InspectionStatus VARCHAR(20),
+    @IsSubmitted BIT;
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    SELECT
+        @OwnerEmployeeID = I.OwnerEmployeeID,
+        @ApprovalBatchID = I.ApprovalBatchID,
+        @InspectionMode = ISNULL(
+            NULLIF(I.InspectionMode, ''),
+            ISNULL(NULLIF(IT.InspectionMode, ''), 'STANDARD')
+        ),
+        @InspectionPointMode =
+            CASE
+                WHEN ISNULL(NULLIF(IT.InspectionPointMode, ''), '') <> ''
+                    THEN IT.InspectionPointMode
+                WHEN I.InspectionTypeCode = 'CP'
+                     AND I.InspectionTypeDetailCode = 'MCDP-CP-MT'
+                    THEN 'DYNAMIC'
+                ELSE ISNULL(IT.InspectionPointMode, '')
+            END,
+        @ScheduleSelectionMode =
+            ISNULL(NULLIF(IT.ScheduleSelectionMode, ''), 'PARAM'),
+        @InspectionStatus = I.Status,
+        @IsSubmitted = I.IsSubmitted
+    FROM dbo.PIP_T_Inspection I WITH (UPDLOCK, HOLDLOCK)
+    JOIN dbo.PIP_M_InspectionType IT
+        ON IT.InspectionTypeCode = I.InspectionTypeCode
+    WHERE I.InspectionID = @InspectionID;
+
+    IF @OwnerEmployeeID IS NULL
+        RAISERROR('InspectionID tidak ditemukan.', 16, 1);
+
+    IF @InspectionMode <> 'BATCH'
+       OR @InspectionPointMode <> 'DYNAMIC'
+       OR @ScheduleSelectionMode <> 'PARAM'
+       OR @InspectionStatus <> 'DONE'
+       OR ISNULL(@IsSubmitted, 0) <> 1
+        RAISERROR('Target bukan transaksi Motor BATCH/DYNAMIC/PARAM yang sudah disubmit.', 16, 1);
+
+    /*
+      Pastikan tidak ada FK child tambahan yang belum ditangani.
+      Script menangani tiga child utama: Photo, Result, dan InspectionPoint.
+    */
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.foreign_keys FK
+        WHERE FK.referenced_object_id = OBJECT_ID('dbo.PIP_T_Inspection')
+          AND OBJECT_NAME(FK.parent_object_id) NOT IN
+              (
+                  'PIP_T_InspectionPhoto',
+                  'PIP_T_InspectionResult',
+                  'PIP_T_InspectionPoint'
+              )
+    )
+        RAISERROR('Ditemukan FK child tambahan. Periksa sys.foreign_keys sebelum delete.', 16, 1);
+
+    /*
+      1. Hapus email yang terkait dengan inspection dan approval history.
+         Harus dilakukan sebelum menghapus ApprovalHistory karena FK.
+    */
+    DELETE O
+    FROM dbo.PIP_T_InspectionEmailOutbox O
+    WHERE
+        (O.EntityType = 'INSPECTION' AND O.EntityID = @InspectionID)
+        OR EXISTS
+        (
+            SELECT 1
+            FROM dbo.PIP_T_InspectionApprovalHistory H
+            WHERE H.ApprovalEventID = O.ApprovalEventID
+              AND H.EntityType = 'INSPECTION'
+              AND H.EntityID = @InspectionID
+        );
+
+    /*
+      2. Hapus riwayat approval transaksi ini.
+    */
+    DELETE FROM dbo.PIP_T_InspectionApprovalHistory
+    WHERE EntityType = 'INSPECTION'
+      AND EntityID = @InspectionID;
+
+    /*
+      3. Hapus foto transaksi.
+    */
+    DELETE FROM dbo.PIP_T_InspectionPhoto
+    WHERE InspectionID = @InspectionID;
+
+    /*
+      4. Hapus nilai field checklist.
+    */
+    DELETE V
+    FROM dbo.PIP_T_InspectionResultValue V
+    JOIN dbo.PIP_T_InspectionResult R
+        ON R.InspectionResultID = V.InspectionResultID
+    WHERE R.InspectionID = @InspectionID;
+
+    /*
+      5. Hapus hasil checklist.
+    */
+    DELETE FROM dbo.PIP_T_InspectionResult
+    WHERE InspectionID = @InspectionID;
+
+    /*
+      6. Hapus seluruh Motor / Inspection Point.
+    */
+    DELETE FROM dbo.PIP_T_InspectionPoint
+    WHERE InspectionID = @InspectionID;
+
+    /*
+      7. Hapus header transaksi.
+    */
+    DELETE FROM dbo.PIP_T_Inspection
+    WHERE InspectionID = @InspectionID;
+
+    IF @@ROWCOUNT <> 1
+        RAISERROR('Header Inspection gagal dihapus.', 16, 1);
+
+    /*
+      8. Hapus ApprovalBatch header hanya jika sudah tidak memiliki anggota.
+         Batch yang masih dipakai transaksi lain tetap dipertahankan.
+    */
+    IF @ApprovalBatchID IS NOT NULL
+       AND NOT EXISTS
+       (
+           SELECT 1
+           FROM dbo.PIP_T_Inspection
+           WHERE ApprovalBatchID = @ApprovalBatchID
+       )
+    BEGIN
+        DELETE FROM dbo.PIP_T_Inspection_ApprovalBatch
+        WHERE ApprovalBatchID = @ApprovalBatchID;
+    END;
+
+    COMMIT TRANSACTION;
+
+    SELECT
+        'DELETED' AS Result,
+        @InspectionID AS InspectionID,
+        @OwnerEmployeeID AS OriginalOwnerEmployeeID,
+        @ApprovalBatchID AS OriginalApprovalBatchID;
+
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+
+    DECLARE
+        @ErrorMessage NVARCHAR(4000),
+        @ErrorSeverity INT,
+        @ErrorState INT;
+
+    SELECT
+        @ErrorMessage = ERROR_MESSAGE(),
+        @ErrorSeverity = ERROR_SEVERITY(),
+        @ErrorState = ERROR_STATE();
+
+    RAISERROR(@ErrorMessage, @ErrorSeverity, @ErrorState);
+END CATCH;
+
+=================================================================
+4. RESTORE indexeddb store inspection_records status -> DRAFT
+=================================================================
+(async function resetInspectionToDraft() {
+    "use strict";
+
+    const LOCAL_INSPECTION_ID = "GANTI_DENGAN_LOCAL_INSPECTION_ID";
+
+    const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open("OfflineAppDB");
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+    });
+
+    try {
+        const tx = db.transaction("inspection_records", "readwrite");
+        const store = tx.objectStore("inspection_records");
+        const request = store.get(LOCAL_INSPECTION_ID);
+
+        await new Promise((resolve, reject) => {
+            request.onsuccess = () => {
+                const record = request.result;
+
+                if (!record) {
+                    reject(new Error("LocalInspectionID tidak ditemukan."));
+                    return;
+                }
+
+                if (record.ServerOnly || Number(record.ServerInspectionID || 0) > 0) {
+                    reject(new Error(
+                        "Record masih memiliki referensi transaksi server. Pastikan SQL sudah dihapus."
+                    ));
+                    return;
+                }
+
+                if (record.SyncStatus !== "PENDING") {
+                    reject(new Error(
+                        "SyncStatus bukan PENDING. Script tidak mengubah record ini."
+                    ));
+                    return;
+                }
+
+                // Kembalikan status transaksi menjadi draft.
+                record.Status = "DRAFT";
+                record.SyncStatus = "PENDING";
+                record.IsSubmitted = false;
+
+                // Reset metadata submission.
+                record.SubmittedBy = "";
+                record.SubmittedByName = "";
+                record.SubmittedDate = "";
+                record.EndDateTime = "";
+
+                // Reset seluruh metadata approval.
+                record.IsApproved = false;
+                record.ApprovedBy = "";
+                record.ApprovedByName = "";
+                record.ApprovedDate = "";
+
+                record.IsApproved1 = false;
+                record.Approved1By = "";
+                record.Approved1ByName = "";
+                record.Approved1Date = "";
+
+                record.IsApproved2 = false;
+                record.Approved2By = "";
+                record.Approved2ByName = "";
+                record.Approved2Date = "";
+
+                record.UpdatedAt = new Date().toISOString();
+
+                store.put(record);
+            };
+
+            request.onerror = () => reject(request.error);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+            tx.onabort = () => reject(tx.error || new Error("Update dibatalkan."));
+        });
+
+        console.log("RESET BERHASIL", {
+            LocalInspectionID: LOCAL_INSPECTION_ID,
+            Status: "DRAFT",
+            SyncStatus: "PENDING"
+        });
+
+        console.info("Refresh halaman untuk membuka kembali draft.");
+
+    } finally {
+        db.close();
+    }
+})();
