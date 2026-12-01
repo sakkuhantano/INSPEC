@@ -2118,47 +2118,51 @@ function removeWOFromList(keyHD) {
     }, 300);
 }
 async function confirmSaveDone(t) {
-    let ok = await showConfirmation({
-        title: "Konfirmasi",
-        message: (t === 1 ? "Save" : "Done") + " Work Order ini?"
-    });
-
-    if (!ok) return;
-
+    const previousSaveDone = isSaveDone;
     isSaveDone = (t === 2);
+
+    // Validate before opening the confirmation dialog. A required OPTION left
+    // unanswered must stop Done immediately, just like Inspection Submit.
     const result = validateChecklist();
     if (!result.valid) {
         showToast('Masih ada data yang belum valid / belum diisi.');
-        let target = result.firstErrorElement;
-
-        target.scrollIntoView({
-            behavior: "smooth",
-            block: "center"
-        });
-
-        setTimeout(() => {
-            target.querySelector(".is-invalid")?.focus();
-        }, 350);
-
+        const target = result.firstErrorElement;
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            setTimeout(() => {
+                const invalidControl = target.querySelector(".is-invalid") ||
+                    target.querySelector('input[type="radio"][data-role="option"]');
+                if (invalidControl) invalidControl.focus();
+            }, 350);
+        }
         return;
     }
 
-    let buttons = document.querySelectorAll(".wo-action-btn");
+    const ok = await showConfirmation({
+        title: "Konfirmasi",
+        message: (t === 1 ? "Save" : "Done") + " Work Order ini?"
+    });
+    if (!ok) {
+        isSaveDone = previousSaveDone;
+        clearValidationUI();
+        return;
+    }
+
+    const buttons = document.querySelectorAll(".wo-action-btn");
     buttons.forEach(btn => btn.disabled = true);
 
     try {
         if (t === 1) {
             await onSaveDraft();
-        }
-        else {
+        } else {
             await onDone();
-            //backToList();
         }
     } finally {
         buttons.forEach(btn => btn.disabled = false);
         clearValidationUI();
+        isSaveDone = previousSaveDone;
         initWorkOrderPage();
-   }
+    }
 }
 function getHeaderOffset() {
 
