@@ -115,12 +115,23 @@ BEGIN
     JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=CL.IDItem AND I.ItemType='REPEAT'
     JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=I.IDItem AND F.FieldKey=SV.FieldName;
 
-    UPDATE IV
-       SET IV.FieldName=CONVERT(VARCHAR(100),F.IDRepeat)
-    FROM dbo.PIP_T_InspectionResultValue IV
-    JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=IV.InspectionResultID
-    JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType='REPEAT'
-    JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=I.IDItem AND F.FieldKey=IV.FieldName;
+    IF COL_LENGTH('dbo.PIP_T_InspectionResult','InspectionResultID') IS NOT NULL
+        EXEC sp_executesql N'
+            UPDATE IV
+               SET IV.FieldName=CONVERT(VARCHAR(100),F.IDRepeat)
+            FROM dbo.PIP_T_InspectionResultValue IV
+            JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=IV.InspectionResultID
+            JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType=''REPEAT''
+            JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=I.IDItem AND F.FieldKey=IV.FieldName;';
+    ELSE
+        EXEC sp_executesql N'
+            UPDATE IV
+               SET IV.FieldName=CONVERT(VARCHAR(100),F.IDRepeat)
+            FROM dbo.PIP_T_InspectionResultValue IV
+            JOIN dbo.PIP_T_InspectionResult R
+              ON R.InspectionID=IV.InspectionID AND R.SeqNo=IV.SeqNo
+            JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType=''REPEAT''
+            JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=I.IDItem AND F.FieldKey=IV.FieldName;
 
     ALTER TABLE dbo.PIP_M_CheckListWOPM_ItemRepeatField DROP COLUMN FieldKey;
 END;
@@ -291,7 +302,14 @@ IF NOT EXISTS
     WHERE parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResultValue')
       AND name='PK_PIP_T_InspectionResultValue'
 )
-    ALTER TABLE dbo.PIP_T_InspectionResultValue
-        ADD CONSTRAINT PK_PIP_T_InspectionResultValue
-        PRIMARY KEY CLUSTERED (InspectionResultID,ObjectIndex,FieldName);
+BEGIN
+    IF COL_LENGTH('dbo.PIP_T_InspectionResultValue','InspectionResultID') IS NOT NULL
+        ALTER TABLE dbo.PIP_T_InspectionResultValue
+            ADD CONSTRAINT PK_PIP_T_InspectionResultValue
+            PRIMARY KEY CLUSTERED (InspectionResultID,ObjectIndex,FieldName);
+    ELSE
+        ALTER TABLE dbo.PIP_T_InspectionResultValue
+            ADD CONSTRAINT PK_PIP_T_InspectionResultValue
+            PRIMARY KEY CLUSTERED (InspectionID,SeqNo,ObjectIndex,FieldName);
+END;
 GO
