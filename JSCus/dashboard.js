@@ -14,7 +14,10 @@ async function initializeDashboardPage() {
     // renderCards() creates the WO counters with a temporary zero.
     // Populate them immediately after IndexedDB is ready instead of waiting
     // for the first 15-second polling interval (which made F5 show 0).
-    if (typeof refreshDashboardCounts === "function") {
+    // Dashboard server counters are refreshed only while the device reports
+    // an active network connection. Local IndexedDB counters remain available
+    // offline and must not trigger server fetches.
+    if (navigator.onLine && typeof refreshDashboardCounts === "function") {
         try {
             await refreshDashboardCounts();
         } catch (err) {
@@ -23,9 +26,36 @@ async function initializeDashboardPage() {
     }
 
     setInterval(function () {
-        refreshDashboardCounts();
-        renderInspectionDashboardCards();
+        if (!navigator.onLine) return;
+
+        // Avoid overlapping refreshes if a previous request is still running.
+        if (window.dashboardCardsRefreshInProgress) return;
+        window.dashboardCardsRefreshInProgress = true;
+
+        Promise.allSettled([
+            typeof refreshDashboardCounts === "function"
+                ? refreshDashboardCounts()
+                : Promise.resolve(),
+            renderInspectionDashboardCards()
+        ]).finally(function () {
+            window.dashboardCardsRefreshInProgress = false;
+        });
     }, 15000);
+
+    // Resume polling promptly when connectivity returns; no polling is done
+    // while offline. The normal interval remains the fallback.
+    window.addEventListener("online", function () {
+        if (window.dashboardCardsRefreshInProgress) return;
+        window.dashboardCardsRefreshInProgress = true;
+        Promise.allSettled([
+            typeof refreshDashboardCounts === "function"
+                ? refreshDashboardCounts()
+                : Promise.resolve(),
+            renderInspectionDashboardCards()
+        ]).finally(function () {
+            window.dashboardCardsRefreshInProgress = false;
+        });
+    });
 }
 
 document.addEventListener("dbReady", initializeDashboardPage);
