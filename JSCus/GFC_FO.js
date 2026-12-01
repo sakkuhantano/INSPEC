@@ -1966,12 +1966,12 @@ async function uploadPendingInspections() {
         }
         if (recoveredTemplateCount > 0) {
             showToast(
-                "SYNC GAGAL: terjadi perubahan atau ketidaksesuaian Master Template. " +
-                recoveredTemplateCount + " transaksi dikembalikan ke DRAFT agar dapat direvisi. " +
+                "SYNC GAGAL karena Master Template di server telah berubah atau tidak lagi sesuai dengan data inspeksi di perangkat. " +
+                recoveredTemplateCount + " transaksi telah dikembalikan ke status DRAFT. " +
                 (templateMasterRefreshSucceeded
-                    ? "Master Template terbaru sudah diperbarui di perangkat. "
-                    : "Master Template belum berhasil diperbarui di perangkat. Pastikan koneksi tersedia lalu jalankan Sync Master. ") +
-                "Silakan buka Draft, periksa dan lengkapi kembali item checklist yang wajib, kemudian Submit dan Sync ulang.",
+                    ? "Master Template terbaru berhasil diunduh dan diperbarui di IndexedDB perangkat. "
+                    : "Master Template terbaru BELUM berhasil diperbarui di perangkat. Pastikan koneksi tersedia, lalu jalankan Sync Master sebelum merevisi. ") +
+                "Silakan buka Draft, periksa kembali checklist, lengkapi semua pilihan OPTION yang sekarang wajib, lalu Submit dan Sync ulang.",
                 "warning"
             );
             window.dispatchEvent(new CustomEvent("inspectionTemplateRecovery", {
