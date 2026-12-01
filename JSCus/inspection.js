@@ -2943,6 +2943,9 @@ function wireInspectionApprovalEvents() {
         }
     });
     addInspectionApprovalListener("btnInspectionApprovalPreview", "click", previewSelectedInspections);
+    addInspectionApprovalListener("btnCreateStandardApprovalBatch", "click", function () {
+        showToast("Fitur Send to CHIEF sedang diuji coba. Pengiriman approval batch ke CHIEF belum diaktifkan pada server ini.", "warning");
+    });
     addInspectionApprovalListener("inspectionApprovalChecklistTab", "shown.bs.tab", function () {
         const navHost = document.getElementById("inspectionApprovalSectionNavHost");
         if (navHost) navHost.classList.remove("d-none");
