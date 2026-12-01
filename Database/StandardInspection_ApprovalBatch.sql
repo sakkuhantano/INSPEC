@@ -122,7 +122,9 @@ BEGIN
 
     DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@InspectionDate DATETIME,
             @ProfitCenterNo VARCHAR(20),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
-            @EmailEnabled BIT,@BatchID BIGINT,@SelectedCount INT,@WorkflowKey VARCHAR(30);
+            @EmailEnabled BIT,@BatchID BIGINT,@SelectedCount INT,@WorkflowKey VARCHAR(30),
+            @TransactionStarted BIT,@SavepointCreated BIT,
+            @WorkflowComValID VARCHAR(60),@WorkflowError NVARCHAR(4000);
 
     SELECT @SelectedCount=COUNT(*) FROM @Ids;
     IF ISNULL(@p_IsScheduled,0)=0
@@ -162,8 +164,20 @@ BEGIN
         END;
     END;
 
+    SET @TransactionStarted=0;
+    SET @SavepointCreated=0;
+
     BEGIN TRY
-        BEGIN TRANSACTION;
+        IF @@TRANCOUNT=0
+        BEGIN
+            BEGIN TRANSACTION;
+            SET @TransactionStarted=1;
+        END
+        ELSE
+        BEGIN
+            SAVE TRANSACTION ApprovalBatchCreate;
+            SET @SavepointCreated=1;
+        END;
 
         IF (SELECT COUNT(*) FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
             JOIN @Ids X ON X.InspectionID=I.InspectionID
@@ -215,16 +229,18 @@ BEGIN
                OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')<>'PARAM')
         ) RAISERROR('One batch cannot mix STANDARD and BATCH/PARAM or include BATCH/INSPECT.',16,1);
 
+        SET @WorkflowComValID=ISNULL(@C,'')+ISNULL(@L,'')+';'+ISNULL(@WorkflowKey,'');
         IF NOT EXISTS
         (
             SELECT 1 FROM dbo.SysWebCommonValue C
             WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-              AND C.ID=@C+@L+';'+@WorkflowKey
+              AND C.ID=@WorkflowComValID
               AND (CHARINDEX('[SPV][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[SPV][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
               AND (CHARINDEX('[CHIEF][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[CHIEF][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
         )
         BEGIN
-            RAISERROR('Workflow COMVAL must contain both [SPV][TRUE/FALSE] and [CHIEF][TRUE/FALSE].',16,1);
+            SET @WorkflowError=N'Workflow COMVAL ['+ISNULL(@WorkflowComValID,'')+N'] is missing or invalid. Description must contain [SPV][TRUE/FALSE] and [CHIEF][TRUE/FALSE].';
+            RAISERROR(@WorkflowError,16,1);
         END;
 
         IF ISNULL(@p_IsScheduled,0)=0 AND NOT EXISTS
@@ -307,7 +323,7 @@ BEGIN
         IF @@ROWCOUNT<>@SelectedCount
             RAISERROR('Some inspections could not be assigned to the new approval batch.',16,1);
 
-        COMMIT TRANSACTION;
+        IF @TransactionStarted=1 COMMIT TRANSACTION;
 
         SELECT @BatchID AS ApprovalBatchID,@C AS CompanyID,@L AS LocationID,
                @S AS SectionID,@InspectionDate AS InspectionDate,
@@ -316,7 +332,12 @@ BEGIN
                @SelectedCount AS InspectionCount;
     END TRY
     BEGIN CATCH
-        IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+        IF @TransactionStarted=1 AND XACT_STATE()<>0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated=1 AND XACT_STATE()=1
+            ROLLBACK TRANSACTION ApprovalBatchCreate;
+        /* An uncommittable caller-owned transaction (XACT_STATE=-1) is left
+           untouched; the caller must roll it back. Never roll back its scope. */
         DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
         SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
         RAISERROR(@Err,@Sev,@State);
@@ -340,10 +361,23 @@ BEGIN
 
     DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@ChiefRole VARCHAR(20),
             @Chief VARCHAR(4000),@BatchStatus VARCHAR(20),@InspectionCount INT,
-            @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30);
+            @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30),
+            @TransactionStarted BIT,@SavepointCreated BIT;
+
+    SET @TransactionStarted=0;
+    SET @SavepointCreated=0;
 
     BEGIN TRY
-        BEGIN TRANSACTION;
+        IF @@TRANCOUNT=0
+        BEGIN
+            BEGIN TRANSACTION;
+            SET @TransactionStarted=1;
+        END
+        ELSE
+        BEGIN
+            SAVE TRANSACTION ApprovalBatchApprove;
+            SET @SavepointCreated=1;
+        END;
 
         SELECT @C=CompanyID,@L=LocationID,@S=SectionID,@BatchStatus=BatchStatus,
                @ProfitCenterNo=ProfitCenterNo,@InspectionDate=InspectionDate,@WorkflowKey=WorkflowKey
@@ -445,13 +479,18 @@ BEGIN
         IF @@ROWCOUNT<>1
             RAISERROR('Approval batch was changed by another request. Refresh the page and try again.',16,1);
 
-        COMMIT TRANSACTION;
+        IF @TransactionStarted=1 COMMIT TRANSACTION;
 
         SELECT @p_ApprovalBatchID AS ApprovalBatchID,@p_EmployeeID AS ApprovedBy,
                GETDATE() AS ApprovedDate,@InspectionCount AS InspectionCount;
     END TRY
     BEGIN CATCH
-        IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+        IF @TransactionStarted=1 AND XACT_STATE()<>0
+            ROLLBACK TRANSACTION;
+        ELSE IF @SavepointCreated=1 AND XACT_STATE()=1
+            ROLLBACK TRANSACTION ApprovalBatchApprove;
+        /* An uncommittable caller-owned transaction (XACT_STATE=-1) is left
+           untouched; the caller must roll it back. Never roll back its scope. */
         DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
         SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
         RAISERROR(@Err,@Sev,@State);
