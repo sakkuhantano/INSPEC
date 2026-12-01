@@ -56,6 +56,13 @@ BEGIN
    AND C.ID=@ConfigScope+';SPV;'+@S;
  IF ISNULL(@SPV,'')=''
  BEGIN RAISERROR('SPV approver mapping is required for this Company, Location, and Section, regardless of email settings.',16,1); RETURN; END;
+ IF NOT EXISTS
+ (
+     SELECT 1 FROM dbo.SplitStringConvertToTable(@SPV,';') X
+     JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+     WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
+ )
+ BEGIN RAISERROR('No active SPV approver remains in the configured COMVAL mapping. Update the SPV mapping before submitting this inspection.',16,1); RETURN; END;
  IF (@Mode='STANDARD' OR (@Mode='BATCH' AND @ScheduleMode='PARAM')) AND EXISTS
  (
      SELECT 1 FROM dbo.SplitStringConvertToTable(@SPV,';') X
