@@ -149,7 +149,6 @@
       <DependentUpon>Default.aspx</DependentUpon>
     </Compile>
     <Compile Include="GFC.cs" />
-    <Compile Include="INSPEC\Json\JsonLinqCompat.cs" />
     <Compile Include="Login.aspx.cs" />
     <Compile Include="Login.aspx.designer.cs" />
     <Compile Include="MasterPages\Site1.Master.cs" />
