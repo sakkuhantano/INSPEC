@@ -5482,6 +5482,20 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             if (normalized.Contains("employee is not the configured spv"))
                 return "Akun Anda belum terdaftar sebagai SPV untuk bagian ini. Silakan hubungi Admin.";
 
+            if (normalized.Contains("no chief role is mapped") ||
+                normalized.Contains("chief approver configuration is missing") ||
+                normalized.Contains("configured chief approvers are inactive"))
+                return "Penerima persetujuan Chief untuk bagian ini belum diatur dengan benar. Silakan hubungi Admin.";
+
+            if (normalized.Contains("all inspections in one batch must have the same"))
+                return "Inspeksi yang dipilih harus berasal dari bagian dan tanggal inspeksi yang sama. Periksa pilihan Anda, lalu coba lagi.";
+
+            if (normalized.Contains("one batch cannot mix standard and batch/param"))
+                return "Jangan gabungkan jenis inspeksi yang berbeda dalam satu pengiriman. Pilih satu jenis inspeksi saja.";
+
+            if (normalized.Contains("every selected inspection must be active"))
+                return "Sebagian inspeksi yang dipilih sudah berubah atau belum memenuhi syarat untuk dikirim. Muat ulang daftar, lalu coba lagi.";
+
             if (normalized.Contains("pilih 1 sampai 200 inspeksi"))
                 return "Pilih minimal 1 dan maksimal 200 inspeksi untuk dikirim ke Chief.";
 
