@@ -883,6 +883,9 @@ async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
                     const itemRemark2 = cachedFlag(item.isRemark2Required !== undefined
                         ? item.isRemark2Required : item.IsRemark2Required);
                     return Object.assign({}, item, {
+                        // Normalize both legacy PascalCase and current camelCase template flags.
+                        isValueRequired: cachedFlag(item.isValueRequired !== undefined
+                            ? item.isValueRequired : item.IsValueRequired),
                         versionIsRemark1Required: versionRemark1,
                         versionIsRemark2Required: versionRemark2,
                         isRemark1Required: versionRemark1 && (useDefault1 || itemRemark1),
@@ -3065,7 +3068,9 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix) {
     const id = Number(item.idItem);
     const controlPrefix = idPrefix || "inspection";
     const disabled = readOnly ? " disabled" : "";
-    const required = item.isValueRequired ? " required" : "";
+    const valueRequired = isInspectionFlagEnabled(
+        item.isValueRequired !== undefined ? item.isValueRequired : item.IsValueRequired, false);
+    const required = valueRequired ? ' required aria-required="true"' : "";
     let control = "";
 
     if (type === "OPTION") {
@@ -3195,7 +3200,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix) {
     return '<div class="inspection-item' + (saved.IsAnomali ? ' anomaly' : '') + '" data-item-id="' + id + '" data-item-type="' + escInspection(type) +
         '" data-min="' + escInspection(item.min == null ? "" : item.min) +
         '" data-max="' + escInspection(item.max == null ? "" : item.max) +
-        '" data-required="' + (item.isValueRequired ? "1" : "0") +
+        '" data-required="' + (valueRequired ? "1" : "0") +
         '" data-remark1-base-required="' + (itemRemark1Required ? "1" : "0") +
         '" data-remark2-base-required="' + (itemRemark2Required ? "1" : "0") +
         '" data-remark1-mandatory="' + (itemRemark1Mandatory ? "1" : "0") +
@@ -3269,6 +3274,7 @@ function collectInspectionItems(hostElement) {
             Remark1: remark1,
             Remark2: remark2,
             IsAnomali: isAnomali,
+            IsValueRequired: container.dataset.required === "1",
             DisplayOrder: index + 1,
             Values: type === "GROUP" ? values : null,
             RepeatValues: type === "REPEAT" ? repeatValues : null
@@ -4977,6 +4983,22 @@ window.submitInspectionBatch = async function () {
         return;
     }
 
+    // The expanded Motor card contains live controls that may not yet be reflected in
+    // record.Points[].Items. Flush that card before validating the persisted batch.
+    if (isDynamicInspectionType(record)) {
+        if (typeof window.saveAllDynamicMotorCards !== "function") {
+            showToast("Checklist Motor belum siap disimpan. Tutup dan buka kembali daftar Motor, lalu coba Submit lagi.", "danger");
+            return;
+        }
+        const motorCardsSaved = await window.saveAllDynamicMotorCards();
+        if (!motorCardsSaved) return;
+    }
+
+    const cachedValidationTemplate = inspectionTemplates.find(item =>
+        Number(item.IDTemplate) === Number(record.IDTemplate) &&
+        Number(item.IDVersion) === Number(record.IDVersion));
+    const validationTemplate = cachedValidationTemplate || record.TemplateSnapshot;
+
     const errors = [];
     const requirement = getInspectionPhotoRequirement(record);
     let completedPointCount = 0;
@@ -5006,7 +5028,7 @@ window.submitInspectionBatch = async function () {
                 !["", "PENDING"].includes(String(point.Status || "").toUpperCase());
             if (!requireAll && !touched) continue;
 
-            validateInspectionItemsAll(items, record.TemplateSnapshot).forEach(error => errors.push(Object.assign({}, errorBase, {
+            validateInspectionItemsAll(items, validationTemplate).forEach(error => errors.push(Object.assign({}, errorBase, {
                 message: error.message, itemId: error.itemId, role: error.role
             })));
             const hasBefore = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
