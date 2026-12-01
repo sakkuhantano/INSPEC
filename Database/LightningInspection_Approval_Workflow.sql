@@ -114,14 +114,6 @@ BEGIN
                      JOIN dbo.SysWebUser SU ON SU.EmployeeID=E.EmployeeID
                      WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
                        AND ISNULL(E.TerminationDate,'')='' AND SU.IsActive=1
-                       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-                    THEN 'MENU_20022_NOT_GRANTED'
-                WHEN NOT EXISTS
-                    (SELECT 1 FROM dbo.M_HRD_Employee E
-                     JOIN dbo.SysWebUser SU ON SU.EmployeeID=E.EmployeeID
-                     WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@V_CompanyID
-                       AND ISNULL(E.TerminationDate,'')='' AND SU.IsActive=1
-                       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
                        AND
                        (
                            EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
@@ -150,7 +142,6 @@ BEGIN
                 (
                     SELECT 1 FROM dbo.SysWebUser SU
                     WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-                      AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
                       AND
                       (
                           EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
