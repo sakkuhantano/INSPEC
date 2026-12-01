@@ -1409,6 +1409,38 @@ WHERE InspectionID=@InspectionID",
             return "VALIDATION_OR_APPLICATION";
         }
 
+        private static string BuildInspectionRepeatPayloadDiagnostics(SqlParameter[] parameters)
+        {
+            try
+            {
+                if (parameters == null) return "(No parameters captured.)";
+                SqlParameter itemsParameter = parameters.FirstOrDefault(p => p != null && String.Equals(p.ParameterName, "@p_Items", StringComparison.OrdinalIgnoreCase));
+                DataTable items = itemsParameter == null ? null : itemsParameter.Value as DataTable;
+                if (items == null) return "(No @p_Items DataTable captured.)";
+                string[] requiredColumns = { "C1", "C2", "C3", "C7" };
+                if (requiredColumns.Any(column => !items.Columns.Contains(column))) return "(Unexpected @p_Items column layout.)";
+                var lines = new List<string>();
+                int repeatCount = 0;
+                for (int rowIndex = 0; rowIndex < items.Rows.Count; rowIndex++)
+                {
+                    DataRow row = items.Rows[rowIndex];
+                    string itemType = Convert.ToString(row["C3"], CultureInfo.InvariantCulture).Trim();
+                    if (!String.Equals(itemType, "REPEAT", StringComparison.OrdinalIgnoreCase)) continue;
+                    repeatCount++;
+                    if (lines.Count < 100)
+                    {
+                        string label = Convert.ToString(row["C2"], CultureInfo.InvariantCulture).Replace("\r", " ").Replace("\n", " ");
+                        lines.Add(String.Format(CultureInfo.InvariantCulture, "Row={0}; IDItem={1}; ItemLabel={2}; ItemType={3}; DisplayOrder={4}", rowIndex,
+                            Convert.ToString(row["C1"], CultureInfo.InvariantCulture), label, itemType, Convert.ToString(row["C7"], CultureInfo.InvariantCulture)));
+                    }
+                }
+                if (repeatCount == 0) return "No REPEAT rows found in @p_Items. Total item rows=" + items.Rows.Count.ToString(CultureInfo.InvariantCulture) + ".";
+                return "REPEAT row count=" + repeatCount.ToString(CultureInfo.InvariantCulture) + "; total item rows=" + items.Rows.Count.ToString(CultureInfo.InvariantCulture) +
+                    Environment.NewLine + String.Join(Environment.NewLine, lines.ToArray()) +
+                    (repeatCount > lines.Count ? Environment.NewLine + "[" + (repeatCount - lines.Count).ToString(CultureInfo.InvariantCulture) + " additional REPEAT rows omitted]" : "");
+            }
+            catch (Exception diagnosticError) { return "(Unable to build REPEAT payload diagnostics: " + diagnosticError.Message + ")"; }
+        }
         private static string FormatInspectionSyncParameter(SqlParameter parameter)
         {
             if (parameter == null) return "(null parameter)";
@@ -1550,7 +1582,7 @@ WHERE InspectionID=@InspectionID",
                 string sqlDetails = GetInspectionSqlErrorDetails(error);
                 string entry = String.Format(
                     CultureInfo.InvariantCulture,
-                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}Category: {2}{1}Stage: {3}{1}ClientInspectionID: {4}{1}UserID: {5}{1}Procedure: {6}{1}TransactionStatus: {7}{1}Record Context:{1}{8}{1}Stored Procedure Parameters:{1}{9}{1}{10}Exception:{1}{11}{1}{1}",
+                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}Category: {2}{1}Stage: {3}{1}ClientInspectionID: {4}{1}UserID: {5}{1}Procedure: {6}{1}TransactionStatus: {7}{1}Record Context:{1}{8}{1}Stored Procedure Parameters:{1}{9}{1}REPEAT Payload Diagnostics:{1}{12}{1}{10}Exception:{1}{11}{1}{1}",
                     jakartaNow,
                     Environment.NewLine,
                     GetInspectionSyncErrorCategory(stage, error),
@@ -1562,7 +1594,8 @@ WHERE InspectionID=@InspectionID",
                     recordContext,
                     parameterDetails,
                     String.IsNullOrWhiteSpace(sqlDetails) ? "" : "SQL Server Errors:" + Environment.NewLine + sqlDetails,
-                    error == null ? "(no exception details)" : error.ToString());
+                    error == null ? "(no exception details)" : error.ToString(),
+                    BuildInspectionRepeatPayloadDiagnostics(parameters));
 
                 lock (typeof(inspection))
                 {
