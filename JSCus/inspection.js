@@ -2583,7 +2583,7 @@ window.mountInspectionBatchSummary = function (record) {
         host.classList.remove("d-none");
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
         summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
-        const readOnly = currentInspectionReadOnly || record.Status === "DONE";
+        const readOnly = currentInspectionReadOnly;
         document.querySelectorAll('input[name="inspectionFollowUp"]').forEach(el => { el.disabled = readOnly; });
         document.getElementById("inspectionFollowUpSection").disabled = readOnly;
         document.querySelectorAll('input[name="inspectionFollowUpSectionChoice"]').forEach(el => { el.disabled = readOnly; });
@@ -3646,7 +3646,7 @@ async function openBatchInspectionPointChecklist(masterPoint, validationError) {
     if (!currentInspectionRecord || !isInspectionMapMode(currentInspectionRecord.InspectionMode))
         return;
     if (!masterPoint || !masterPoint.InspectionPointID) return;
-    const pointReadOnly = currentInspectionReadOnly || currentInspectionRecord.Status === "DONE";
+    const pointReadOnly = currentInspectionReadOnly;
     const scheduleTime = isLightningInspectionRecord(currentInspectionRecord)
         ? String(activeInspectionScheduleTime || currentInspectionRecord.ActiveScheduleTime || "")
         : "";
