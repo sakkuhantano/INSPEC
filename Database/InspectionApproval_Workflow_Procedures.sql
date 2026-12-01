@@ -114,6 +114,12 @@ BEGIN
         WHERE LTRIM(RTRIM(ISNULL(X.val,'')))<>''
           AND NOT EXISTS
           (
+              SELECT 1 FROM dbo.M_HRD_Employee T
+              WHERE T.EmployeeID=LTRIM(RTRIM(X.val))
+                AND ISNULL(T.TerminationDate,'')<>''
+          )
+          AND NOT EXISTS
+          (
               SELECT 1 FROM dbo.M_HRD_Employee E
               WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
                 AND ISNULL(E.TerminationDate,'')=''
@@ -176,11 +182,14 @@ BEGIN
  BEGIN RAISERROR('One or more configured Chief approvers are inactive or lack the matching ProfitCenter approval access for this Company and Location.',16,1); RETURN; END;
 
  SELECT @SPVName=ISNULL(STUFF((SELECT '; '+ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),LTRIM(RTRIM(X.val)))
-   FROM dbo.SplitStringConvertToTable(@SPV,';') X LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
-   ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,2,''),@SPV),
+   FROM dbo.SplitStringConvertToTable(@SPV,';') X
+   JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+   WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
+   ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,2,''),N'(tidak ada SPV aktif)'),
         @SPVEmail=ISNULL(STUFF((SELECT ';'+LTRIM(RTRIM(E.emailaddress))
    FROM dbo.SplitStringConvertToTable(@SPV,';') X JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
-   WHERE ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'' ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,1,''),'');
+   WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
+     AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'' ORDER BY X.id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,1,''),'');
  SELECT @TechName=ISNULL(NULLIF(LTRIM(RTRIM(Name)),''),@Owner),
         @TechEmail=LTRIM(RTRIM(ISNULL(emailaddress,'')))
  FROM dbo.M_HRD_Employee WHERE EmployeeID=@Owner;
@@ -193,7 +202,17 @@ BEGIN
 
  IF @EmailSPV=1 AND @IsActorSPV=0 AND (ISNULL(@TechEmail,'')='' OR EXISTS
    (SELECT 1 FROM dbo.SplitStringConvertToTable(@SPV,';') X
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.M_HRD_Employee E WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'')))
+    WHERE NOT EXISTS
+    (
+      SELECT 1 FROM dbo.M_HRD_Employee E
+      WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
+        AND ISNULL(E.TerminationDate,'')='' AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
+    )
+    AND NOT EXISTS
+    (
+      SELECT 1 FROM dbo.M_HRD_Employee T
+      WHERE T.EmployeeID=LTRIM(RTRIM(X.val)) AND ISNULL(T.TerminationDate,'')<>''
+    )))
  BEGIN RAISERROR('Technician and every configured SPV need email addresses while SPV notification is enabled.',16,1); RETURN; END;
  IF @EmailChief=1 AND ISNULL(@Chief,'')<>'' AND EXISTS
    (SELECT 1 FROM dbo.SplitStringConvertToTable(@Chief,';') X
@@ -251,7 +270,8 @@ BEGIN
                  ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),LTRIM(RTRIM(S.val))) EmployeeName
          FROM dbo.SplitStringConvertToTable(@SPV,';') S
          JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(S.val))
-         WHERE ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'') X;
+         WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
+           AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'') X;
    INSERT dbo.PIP_T_InspectionEmailOutbox
    (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
     EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
