@@ -52,25 +52,41 @@ ORDER BY S.SectionID",
         }
 
         [WebMethod]
-        public static object SaveSetting(string p_userid, string p_oldpassword, string p_newpassword, string p_theme)
+        public static object SaveSetting(string p_employeeid, string p_oldpassword, string p_newpassword, string p_theme)
         {
-            string employeeID = GFC.CurrentEmployeeID();
+            string employeeID = (GFC.CurrentEmployeeID() ?? "").Trim();
+            string requestedEmployeeID = (p_employeeid ?? "").Trim();
+
+            // The client sends getLoginData().employeeid; verify it against the authenticated server identity.
+            if (String.IsNullOrEmpty(employeeID) ||
+                !String.Equals(requestedEmployeeID, employeeID, StringComparison.OrdinalIgnoreCase))
+                throw new HttpException(401, "The authenticated INSPEC employee ID is invalid.");
+
             using (var oUser = new WAL.BR.CF())
             {
-                DataTable dt = oUser.EQuery(
-                    "SELECT UserID, Password FROM SysWebUser WHERE employeeid=@EmployeeID AND IsActive=1",
-                    "@EmployeeID=" + employeeID);
+                DataTable dt = oUser.EQueryP(
+                    "SELECT Password FROM dbo.SysWebUser WHERE EmployeeID=@EmployeeID AND IsActive=1",
+                    new SqlParameter[] { new SqlParameter("@EmployeeID", employeeID) });
                 if (dt.Rows.Count != 1) throw new HttpException(401, "The authenticated INSPEC user could not be resolved.");
 
-                string userID = Convert.ToString(dt.Rows[0]["UserID"]).Trim();
                 string oldHash = oUser.GetHashStringSQL(p_oldpassword ?? "");
                 if (!String.IsNullOrEmpty(p_newpassword) &&
                     Convert.ToString(dt.Rows[0]["Password"]).Trim() != oldHash.Trim())
                     return new { message = "Wrong password" };
 
                 if (!String.IsNullOrEmpty(p_newpassword))
-                    oUser.EQuery("UPDATE SysWebUser SET Password=@Password WHERE UserID=@UserID",
-                        "@UserID=" + userID + GF.Str2 + "@Password=" + oUser.GetHashStringSQL(p_newpassword));
+                    oUser.EQueryP(
+                        @"UPDATE dbo.SysWebUser
+                          SET Password=@Password,
+                              UserUpdate=@UserUpdate,
+                              UpdateDate=GETDATE()
+                          WHERE EmployeeID=@EmployeeID AND IsActive=1",
+                        new SqlParameter[]
+                        {
+                            new SqlParameter("@Password", oUser.GetHashStringSQL(p_newpassword)),
+                            new SqlParameter("@UserUpdate", employeeID),
+                            new SqlParameter("@EmployeeID", employeeID)
+                        });
 
                 DataTable inspecUser = oUser.EQuery(
                     "SELECT TOP 1 UserID, Theme, IsActive, SectionList FROM INSPEC_User WHERE UserID=@EmployeeID",
