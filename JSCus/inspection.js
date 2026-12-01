@@ -9463,7 +9463,7 @@ async function loadChiefApprovalBatchQueue() {
             const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
                 (emailStatus === "SENT" && row.SentDate ? formatInspectionDateDMY(row.SentDate) :
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
-            return '<tr><td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">#' + id + '</button></td>' +
+            return '<tr><td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
                 '<td>' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "") + '</td>' +
                 '<td class="text-end">' + escInspection(row.InspectionCount || 0) + '</td>' +
@@ -9496,7 +9496,7 @@ async function openChiefApprovalBatchDetail(batchId) {
         chiefBatchInspectionPage = 1;
         document.getElementById("chiefBatchListView").classList.add("d-none");
         document.getElementById("chiefBatchDetailView").classList.remove("d-none");
-        document.getElementById("chiefBatchDetailTitle").textContent = "Approval Batch #" + batchId + " · " + (String(currentChiefApprovalBatch.WorkflowKey || "STANDARD").toUpperCase() === "BATCH;PARAM" ? "BATCH / PARAM" : "STANDARD");
+        document.getElementById("chiefBatchDetailTitle").textContent = "Approval Batch " + (currentChiefApprovalBatch.BatchNo || batchId) + " · " + (String(currentChiefApprovalBatch.WorkflowKey || "STANDARD").toUpperCase() === "BATCH;PARAM" ? "BATCH / PARAM" : "STANDARD");
         const status = String(currentChiefApprovalBatch.BatchStatus || "PENDING").toUpperCase();
         const approvedInfo = status === "APPROVED"
             ? " • Approved by " + (currentChiefApprovalBatch.ApprovedByName || currentChiefApprovalBatch.ApprovedBy || "") +
@@ -9564,7 +9564,7 @@ async function approveChiefApprovalBatch() {
     if (!currentChiefApprovalBatchID || !currentChiefApprovalBatch) return;
     const confirmed = await showConfirmation({
         title: "Approve Approval Batch",
-        message: "Approve seluruh inspeksi dalam batch #" + currentChiefApprovalBatchID + "?",
+        message: "Approve seluruh inspeksi dalam batch " + (currentChiefApprovalBatch.BatchNo || currentChiefApprovalBatchID) + "?",
         yesText: "Approve"
     });
     if (!confirmed) return;
@@ -9577,7 +9577,7 @@ async function approveChiefApprovalBatch() {
             companyId: inspectionCompanyID,
             locationId: inspectionLocationID
         });
-        showToast("Batch #" + currentChiefApprovalBatchID + " berhasil di-approve (" +
+        showToast("Batch " + (currentChiefApprovalBatch.BatchNo || currentChiefApprovalBatchID) + " berhasil di-approve (" +
             Number(result.inspectionCount || chiefApprovalBatchRows.length) + " inspeksi).", "success");
         currentChiefApprovalBatchID = 0;
         currentChiefApprovalBatch = null;
@@ -9604,7 +9604,7 @@ function openChiefBatchVoidModal(inspectionIds) {
     const isFull = pendingChiefBatchVoidInspectionIDs.length === chiefApprovalBatchRows.length;
     document.getElementById("chiefBatchVoidTitle").textContent = "Void Inspeksi";
     document.getElementById("chiefBatchVoidDescription").textContent = isFull
-        ? "Seluruh " + pendingChiefBatchVoidInspectionIDs.length + " inspeksi dalam batch #" + currentChiefApprovalBatchID + " akan dikembalikan ke Draft teknisi."
+        ? "Seluruh " + pendingChiefBatchVoidInspectionIDs.length + " inspeksi dalam batch " + (currentChiefApprovalBatch.BatchNo || currentChiefApprovalBatchID) + " akan dikembalikan ke Draft teknisi."
         : String(pendingChiefBatchVoidInspectionIDs.length) + " inspeksi terpilih akan dikembalikan ke Draft teknisi. " +
           (chiefApprovalBatchRows.length - pendingChiefBatchVoidInspectionIDs.length) + " inspeksi lainnya tetap berada di batch.";
     document.getElementById("txtChiefBatchVoidRemark").value = "";
@@ -9757,12 +9757,12 @@ async function createStandardApprovalBatch() {
             locationId: inspectionLocationID
         });
         if (result.emailStatus === "SENT")
-            showToast("Approval batch #" + result.approvalBatchId + " berhasil dikirim ke CHIEF.", "success");
+            showToast("Approval batch " + (result.batchNo || result.approvalBatchId) + " berhasil dikirim ke CHIEF.", "success");
         else if (result.emailStatus === "FAILED")
-            showToast("Batch #" + result.approvalBatchId + " berhasil dibuat, tetapi report/email gagal diproses. CHIEF tetap dapat approve melalui INSPEC. " +
+            showToast("Batch " + (result.batchNo || result.approvalBatchId) + " berhasil dibuat, tetapi report/email gagal diproses. CHIEF tetap dapat approve melalui INSPEC. " +
                 (result.emailMessage || ""), "warning");
         else
-            showToast("Approval batch #" + result.approvalBatchId + " berhasil dibuat. Email CHIEF tidak diaktifkan pada COMVAL.", "success");
+            showToast("Approval batch " + (result.batchNo || result.approvalBatchId) + " berhasil dibuat. Email CHIEF tidak diaktifkan pada COMVAL.", "success");
         invalidateInspectionApprovalCountsCache();
         await loadInspectionApprovalQueue();
     } catch (error) {
