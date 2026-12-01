@@ -25,9 +25,42 @@ namespace INSPEC.Secure
                 throw new HttpException(400, "Invalid Inspection mode.");
         }
 
+        private const string InspectionSyncUploadEnabledSetting = "InspectionSyncUploadEnabled";
+
+        private static bool IsInspectionSyncUploadEnabled()
+        {
+            string setting = System.Configuration.ConfigurationManager.AppSettings[InspectionSyncUploadEnabledSetting];
+            return !String.Equals((setting ?? "true").Trim(), "false", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static object InspectionSyncMaintenanceResponse()
+        {
+            return new
+            {
+                success = false,
+                maintenance = true,
+                message = "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tetap tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai."
+            };
+        }
+
+        [WebMethod]
+        public static object GetInspectionSyncUploadStatus()
+        {
+            bool enabled = IsInspectionSyncUploadEnabled();
+            return new
+            {
+                enabled = enabled,
+                message = enabled ? "" :
+                    "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tetap tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai."
+            };
+        }
+
         [WebMethod]
         public static object SyncInspections(object inspections, string userId)
         {
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
+
             userId = GFC.RequireMenuEmployee("20021");
             var outcomes = new List<object>();
             if (String.IsNullOrWhiteSpace(userId))
@@ -670,6 +703,8 @@ new SqlParameter("@IDTemplate", TokenInt(record, "IDTemplate")),
         public static object ArchiveInspectionDelete(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
@@ -740,6 +775,8 @@ new SqlParameter("@ClientInspectionID", Limit(clientInspectionId, 36)),
         public static object DeactivateVoidedInspection(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
