@@ -7,9 +7,8 @@ using System.Web.Script.Serialization;
 
 namespace INSPEC.Json
 {
-    // Small Json.NET-LINQ compatibility layer backed by the .NET Framework
-    // JavaScriptSerializer. This removes the external Newtonsoft.Json dependency
-    // while keeping the existing INSPEC object-walking code stable.
+    // Small LINQ-style JSON compatibility layer backed by the .NET Framework
+    // JavaScriptSerializer. This keeps the existing INSPEC object-walking code stable.
     public enum JTokenType
     {
         Null,
@@ -128,7 +127,7 @@ namespace INSPEC.Json
     public class JObject : JToken, IEnumerable<JProperty>
     {
         private readonly Dictionary<string, JToken> values =
-            new Dictionary<string, JToken>(StringComparer.OrdinalIgnoreCase);
+            new Dictionary<string, JToken>(StringComparer.Ordinal);
 
         public JObject()
         {
