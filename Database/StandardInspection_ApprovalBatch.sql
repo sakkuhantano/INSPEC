@@ -12,6 +12,7 @@ BEGIN
     CREATE TABLE dbo.PIP_T_Inspection_ApprovalBatch
     (
         ApprovalBatchID BIGINT IDENTITY(1,1) NOT NULL,
+        BatchNo VARCHAR(10) NOT NULL,
         CompanyID VARCHAR(10) NOT NULL,
         LocationID VARCHAR(3) NOT NULL,
         SectionID VARCHAR(10) NOT NULL,
@@ -38,6 +39,109 @@ BEGIN
             CHECK (EmailStatus IN ('NOT_REQUIRED','PENDING','SENT','FAILED'))
     );
 END;
+GO
+
+IF COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatch','BatchNo') IS NULL
+    ALTER TABLE dbo.PIP_T_Inspection_ApprovalBatch ADD BatchNo VARCHAR(10) NULL;
+GO
+
+/* Backfill legacy headers once, preserving existing numbers and continuing
+   each YYYYMM sequence after the highest number already assigned in that month. */
+IF EXISTS (SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch WHERE BatchNo IS NULL)
+BEGIN
+    DECLARE @BatchNoBackfillMax INT;
+    ;WITH ExistingBatchNo AS
+    (
+        SELECT LEFT(BatchNo,6) MonthKey,MAX(CAST(RIGHT(BatchNo,4) AS INT)) MaxSequence
+        FROM dbo.PIP_T_Inspection_ApprovalBatch
+        WHERE BatchNo IS NOT NULL
+          AND LEN(BatchNo)=10
+          AND BatchNo NOT LIKE '%[^0-9]%'
+        GROUP BY LEFT(BatchNo,6)
+    ),
+    MissingBatchNo AS
+    (
+        SELECT B.ApprovalBatchID,CONVERT(CHAR(6),B.CreatedDate,112) MonthKey,
+               ROW_NUMBER() OVER
+                 (PARTITION BY CONVERT(CHAR(6),B.CreatedDate,112) ORDER BY B.CreatedDate,B.ApprovalBatchID) RowNo
+        FROM dbo.PIP_T_Inspection_ApprovalBatch B
+        WHERE B.BatchNo IS NULL
+    )
+    SELECT @BatchNoBackfillMax=MAX(ISNULL(E.MaxSequence,0)+M.RowNo)
+    FROM MissingBatchNo M
+    LEFT JOIN ExistingBatchNo E ON E.MonthKey=M.MonthKey;
+
+    IF ISNULL(@BatchNoBackfillMax,0)>9999
+    BEGIN
+        RAISERROR('Approval BatchNo sequence exceeds 9999 for a month. Resolve the legacy batch numbering before deployment.',16,1);
+        RETURN;
+    END;
+
+    ;WITH ExistingBatchNo AS
+    (
+        SELECT LEFT(BatchNo,6) MonthKey,MAX(CAST(RIGHT(BatchNo,4) AS INT)) MaxSequence
+        FROM dbo.PIP_T_Inspection_ApprovalBatch
+        WHERE BatchNo IS NOT NULL
+          AND LEN(BatchNo)=10
+          AND BatchNo NOT LIKE '%[^0-9]%'
+        GROUP BY LEFT(BatchNo,6)
+    ),
+    MissingBatchNo AS
+    (
+        SELECT B.ApprovalBatchID,CONVERT(CHAR(6),B.CreatedDate,112) MonthKey,
+               ROW_NUMBER() OVER
+                 (PARTITION BY CONVERT(CHAR(6),B.CreatedDate,112) ORDER BY B.CreatedDate,B.ApprovalBatchID) RowNo
+        FROM dbo.PIP_T_Inspection_ApprovalBatch B
+        WHERE B.BatchNo IS NULL
+    )
+    UPDATE B
+       SET B.BatchNo=M.MonthKey+
+           RIGHT('0000'+CONVERT(VARCHAR(10),ISNULL(E.MaxSequence,0)+M.RowNo),4)
+    FROM dbo.PIP_T_Inspection_ApprovalBatch B
+    JOIN MissingBatchNo M ON M.ApprovalBatchID=B.ApprovalBatchID
+    LEFT JOIN ExistingBatchNo E ON E.MonthKey=M.MonthKey;
+END;
+GO
+
+IF EXISTS
+(
+    SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch
+    WHERE BatchNo IS NULL OR LEN(BatchNo)<>10 OR BatchNo LIKE '%[^0-9]%'
+)
+BEGIN
+    RAISERROR('Approval BatchNo contains invalid or missing values.',16,1);
+    RETURN;
+END;
+GO
+
+IF EXISTS
+(
+    SELECT BatchNo FROM dbo.PIP_T_Inspection_ApprovalBatch
+    GROUP BY BatchNo HAVING COUNT(*)>1
+)
+BEGIN
+    RAISERROR('Duplicate Approval BatchNo values exist. Resolve them before deployment.',16,1);
+    RETURN;
+END;
+GO
+
+IF EXISTS
+(
+    SELECT 1 FROM sys.columns
+    WHERE object_id=OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatch')
+      AND name='BatchNo' AND is_nullable=1
+)
+    ALTER TABLE dbo.PIP_T_Inspection_ApprovalBatch ALTER COLUMN BatchNo VARCHAR(10) NOT NULL;
+GO
+
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id=OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatch')
+      AND name='UX_PIP_T_Inspection_ApprovalBatch_BatchNo'
+)
+    CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_Inspection_ApprovalBatch_BatchNo
+        ON dbo.PIP_T_Inspection_ApprovalBatch(BatchNo);
 GO
 
 IF COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatch','WorkflowKey') IS NULL
@@ -124,7 +228,8 @@ BEGIN
             @ProfitCenterNo VARCHAR(20),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
             @EmailEnabled BIT,@BatchID BIGINT,@SelectedCount INT,@WorkflowKey VARCHAR(30),
             @TransactionStarted BIT,@SavepointCreated BIT,
-            @WorkflowComValID VARCHAR(60),@WorkflowError NVARCHAR(4000);
+            @WorkflowComValID VARCHAR(60),@WorkflowError NVARCHAR(4000),
+            @BatchNo VARCHAR(10),@BatchMonth CHAR(6),@BatchSequence INT;
 
     SELECT @SelectedCount=COUNT(*) FROM @Ids;
     IF ISNULL(@p_IsScheduled,0)=0
@@ -299,14 +404,29 @@ BEGIN
            creation; the sender records EmailStatus='FAILED' and CHIEF can still approve
            the batch in the application. */
 
+        /* Human-readable BatchNo: YYYYMM + four-digit monthly sequence.
+           UPDLOCK/HOLDLOCK on the unique BatchNo index serializes concurrent
+           creators for the same month without using SysWebAutoNum. */
+        SET @BatchMonth=CONVERT(CHAR(6),GETDATE(),112);
+        SELECT @BatchSequence=ISNULL(MAX(CAST(RIGHT(B.BatchNo,4) AS INT)),0)+1
+        FROM dbo.PIP_T_Inspection_ApprovalBatch B WITH
+             (UPDLOCK,HOLDLOCK,INDEX(UX_PIP_T_Inspection_ApprovalBatch_BatchNo))
+        WHERE B.BatchNo>=@BatchMonth+'0000'
+          AND B.BatchNo<=@BatchMonth+'9999';
+
+        IF ISNULL(@BatchSequence,0)>9999
+            RAISERROR('Monthly Approval BatchNo sequence has reached 9999.',16,1);
+
+        SET @BatchNo=@BatchMonth+RIGHT('0000'+CONVERT(VARCHAR(4),@BatchSequence),4);
+
         INSERT dbo.PIP_T_Inspection_ApprovalBatch
         (
-            CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,WorkflowKey,
+            BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,WorkflowKey,
             CreatedBy,CreatedDate,SentDate,BatchStatus,EmailStatus,ChiefRecipients
         )
         VALUES
         (
-            @C,@L,@S,@InspectionDate,@ProfitCenterNo,@WorkflowKey,
+            @BatchNo,@C,@L,@S,@InspectionDate,@ProfitCenterNo,@WorkflowKey,
             @p_EmployeeID,GETDATE(),NULL,'PENDING',
             CASE WHEN ISNULL(@EmailEnabled,0)=1 THEN 'PENDING' ELSE 'NOT_REQUIRED' END,
             @Chief
@@ -325,7 +445,7 @@ BEGIN
 
         IF @TransactionStarted=1 COMMIT TRANSACTION;
 
-        SELECT @BatchID AS ApprovalBatchID,@C AS CompanyID,@L AS LocationID,
+        SELECT @BatchID AS ApprovalBatchID,@BatchNo AS BatchNo,@C AS CompanyID,@L AS LocationID,
                @S AS SectionID,@InspectionDate AS InspectionDate,
                @ProfitCenterNo AS ProfitCenterNo,@WorkflowKey AS WorkflowKey,@ChiefRole AS ChiefRole,
                @Chief AS ChiefRecipients,@EmailEnabled AS EmailEnabled,
