@@ -823,7 +823,7 @@ namespace INSPEC.Json
 
         public static JObject Parse(string json)
         {
-            object parsed = CreateSerializer().DeserializeObject(json);
+            object parsed = JsonSerializerFactory.Create().DeserializeObject(json);
             JObject obj = Wrap(parsed) as JObject;
             if (obj == null) throw new InvalidOperationException("JSON root object is required.");
             return obj;
@@ -877,8 +877,8 @@ namespace INSPEC.Json
 
             // JavaScriptSerializer handles the anonymous/list/dictionary object graph
             // produced by ASP.NET WebMethods without requiring Newtonsoft.Json.
-            string json = CreateSerializer().Serialize(value);
-            object parsed = CreateSerializer().DeserializeObject(json);
+            string json = JsonSerializerFactory.Create().Serialize(value);
+            object parsed = JsonSerializerFactory.Create().DeserializeObject(json);
             JArray arr = Wrap(parsed) as JArray;
             if (arr == null) throw new InvalidOperationException("JSON root array is required.");
             return arr;
