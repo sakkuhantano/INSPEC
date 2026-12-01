@@ -6978,14 +6978,23 @@ window.getDynamicMotorPhotos = getDynamicMotorPhotos;
 
 async function renderDynamicMotorPhotoGallery(pointId, host, readOnly) {
     if (!host || !currentInspectionRecord) return [];
-    const photos = await getDynamicMotorPhotos(pointId);
+    const isServerDetail = currentInspectionRecord.ServerOnlyInspectionDetail === true;
+    const photos = isServerDetail
+        ? (currentInspectionRecord.ServerPhotos || []).filter(photo =>
+            String(photo.PointID || "") === String(pointId || ""))
+        : await getDynamicMotorPhotos(pointId);
     host.querySelectorAll("img").forEach(function (image) {
         const oldUrl = String(image.src || "");
         if (oldUrl.indexOf("blob:") === 0) URL.revokeObjectURL(oldUrl);
     });
     host.innerHTML = photos.length
-        ? photos.map(function (photo) {
+        ? photos.map(function (photo, index) {
             const type = String(photo.Type || "AFTER").toUpperCase();
+            if (isServerDetail) {
+                return '<div class="inspection-photo-item" data-server-motor-photo-index="' + index +
+                    '" data-photo-type="' + type + '" role="button" tabindex="0" aria-label="Lihat foto ' + type + '">' +
+                    '<img src="' + escInspection(photo.Data || "") + '" alt="Foto ' + type + '" loading="lazy"></div>';
+            }
             return '<div class="inspection-photo-item" data-motor-photo-id="' + Number(photo.ID) +
                 '" data-photo-type="' + type + '" role="button" tabindex="0" aria-label="Lihat foto ' + type + '">' +
                 '<img src="' + URL.createObjectURL(photo.Blob) + '" alt="Foto ' + type + '" loading="lazy">' +
@@ -7020,13 +7029,24 @@ async function renderDynamicMotorPhotoGallery(pointId, host, readOnly) {
                 scheduleInspectionAutosave();
                 return;
             }
+            const serverPhotoItem = event.target.closest("[data-server-motor-photo-index]");
+            if (serverPhotoItem && currentInspectionRecord && currentInspectionRecord.ServerOnlyInspectionDetail) {
+                const type = String(serverPhotoItem.dataset.photoType || "AFTER").toUpperCase();
+                const pointPhotos = (currentInspectionRecord.ServerPhotos || []).filter(photo =>
+                    String(photo.PointID || "") === String(pointId || "") &&
+                    String(photo.Type || "").toUpperCase() === type);
+                const index = Number(serverPhotoItem.dataset.serverMotorPhotoIndex);
+                if (Number.isInteger(index) && index >= 0 && index < pointPhotos.length)
+                    openInspectionPhotoViewerFromData(type, pointPhotos, index);
+                return;
+            }
             const photoItem = event.target.closest("[data-motor-photo-id]");
             if (!photoItem) return;
             const type = String(photoItem.dataset.photoType || "AFTER").toUpperCase();
-            const photos = (await getDynamicMotorPhotos(pointId)).filter(photo =>
+            const storedPhotos = (await getDynamicMotorPhotos(pointId)).filter(photo =>
                 String(photo.Type || "").toUpperCase() === type);
-            const index = photos.findIndex(photo => String(photo.ID) === String(photoItem.dataset.motorPhotoId));
-            if (index >= 0) openInspectionPhotoViewerFromData(type, photos, index);
+            const index = storedPhotos.findIndex(photo => String(photo.ID) === String(photoItem.dataset.motorPhotoId));
+            if (index >= 0) openInspectionPhotoViewerFromData(type, storedPhotos, index);
         });
     }
     return photos;
