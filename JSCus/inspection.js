@@ -884,8 +884,7 @@ async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
                         ? item.isRemark2Required : item.IsRemark2Required);
                     return Object.assign({}, item, {
                         // Normalize both legacy PascalCase and current camelCase template flags.
-                        isValueRequired: cachedFlag(item.isValueRequired !== undefined
-                            ? item.isValueRequired : item.IsValueRequired),
+                        isValueRequired: cachedFlag(item.isValueRequired) || cachedFlag(item.IsValueRequired),
                         versionIsRemark1Required: versionRemark1,
                         versionIsRemark2Required: versionRemark2,
                         isRemark1Required: versionRemark1 && (useDefault1 || itemRemark1),
@@ -3068,8 +3067,8 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix) {
     const id = Number(item.idItem);
     const controlPrefix = idPrefix || "inspection";
     const disabled = readOnly ? " disabled" : "";
-    const valueRequired = isInspectionFlagEnabled(
-        item.isValueRequired !== undefined ? item.isValueRequired : item.IsValueRequired, false);
+    const valueRequired = isInspectionFlagEnabled(item.isValueRequired, false) ||
+        isInspectionFlagEnabled(item.IsValueRequired, false);
     const required = valueRequired ? ' required aria-required="true"' : "";
     let control = "";
 
@@ -3404,11 +3403,10 @@ function validateInspectionItemsAll(items, templateSnapshot) {
         }
         // Required flags may arrive from different server/template serializers.
         // Resolve both camelCase and PascalCase before validating each point's answer.
-        const valueRequired = templateItem.isValueRequired !== undefined
-            ? templateItem.isValueRequired
-            : (templateItem.IsValueRequired !== undefined
-                ? templateItem.IsValueRequired
-                : (answer.isValueRequired !== undefined ? answer.isValueRequired : answer.IsValueRequired));
+        const valueRequired = isInspectionFlagEnabled(templateItem.isValueRequired, false) ||
+            isInspectionFlagEnabled(templateItem.IsValueRequired, false) ||
+            isInspectionFlagEnabled(answer.isValueRequired, false) ||
+            isInspectionFlagEnabled(answer.IsValueRequired, false);
         if (isInspectionFlagEnabled(valueRequired, false)) {
             if (itemType === "GROUP") {
                 const groups = templateItem.groups || [];
