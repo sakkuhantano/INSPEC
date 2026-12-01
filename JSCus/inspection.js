@@ -8034,6 +8034,18 @@ function wireInspectionApprovalEvents() {
             if (!data) return;
             data.listKeyword = String(event.target.value || "");
             data.listPage = 1;
+            const keyword = data.listKeyword.trim().toLocaleLowerCase();
+            const matches = data.points.filter(point =>
+                !keyword || [point.PointName, point.PointCode, point.Nopol].join(" ").toLocaleLowerCase().indexOf(keyword) >= 0);
+            if (!matches.some(point => String(point.InspectionPointTransactionID || "") === String(data.selectedPointId || ""))) {
+                data.selectedPointId = matches.length ? String(matches[0].InspectionPointTransactionID || "") : "";
+                if (data.selectedPointId && typeof window.renderInspectionApprovalSelectedPoint === "function")
+                    window.renderInspectionApprovalSelectedPoint(data.selectedPointId);
+                else {
+                    const selectedHost = document.getElementById("inspectionApprovalSelectedPointHost");
+                    if (selectedHost) selectedHost.innerHTML = '<div class="alert alert-light small">Motor tidak ditemukan.</div>';
+                }
+            }
             if (typeof window.renderInspectionApprovalMotorList === "function")
                 window.renderInspectionApprovalMotorList();
         }
