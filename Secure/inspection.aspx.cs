@@ -5463,6 +5463,34 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             public string emailMessage { get; set; }
         }
 
+        private static string GetStandardBatchUserMessage(Exception error)
+        {
+            string diagnostic = "";
+            try
+            {
+                diagnostic = error == null || error.GetBaseException() == null
+                    ? "" : error.GetBaseException().Message ?? "";
+            }
+            catch { }
+            string normalized = diagnostic.ToLowerInvariant();
+
+            if (normalized.Contains("workflow comval") ||
+                normalized.Contains("description must contain") ||
+                (normalized.Contains("[spv]") && normalized.Contains("[chief]")))
+                return "Pengaturan persetujuan belum lengkap. Data belum dapat dikirim ke Chief. Silakan hubungi Admin.";
+
+            if (normalized.Contains("employee is not the configured spv"))
+                return "Akun Anda belum terdaftar sebagai SPV untuk bagian ini. Silakan hubungi Admin.";
+
+            if (normalized.Contains("pilih 1 sampai 200 inspeksi"))
+                return "Pilih minimal 1 dan maksimal 200 inspeksi untuk dikirim ke Chief.";
+
+            if (normalized.Contains("daftar inspeksi tidak valid"))
+                return "Pilihan inspeksi tidak valid. Muat ulang daftar inspeksi, lalu coba lagi.";
+
+            return "Data belum berhasil dikirim ke Chief. Silakan coba kembali. Jika masalah tetap muncul, hubungi Admin.";
+        }
+
         [WebMethod]
         public static object CreateStandardApprovalBatch(long[] inspectionIds, string employeeId,
             string companyId, string locationId)
@@ -5472,8 +5500,29 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
-            StandardBatchProcessResult result = CreateStandardApprovalBatchCore(
-                inspectionIds, employeeId, companyId, locationId, false);
+
+            StandardBatchProcessResult result;
+            try
+            {
+                result = CreateStandardApprovalBatchCore(
+                    inspectionIds, employeeId, companyId, locationId, false);
+            }
+            catch (Exception ex)
+            {
+                SqlParameter[] diagnosticParameters = new SqlParameter[] {
+                    new SqlParameter("@p_InspectionIDs", inspectionIds == null ? "" :
+                        String.Join(",", inspectionIds.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray())),
+                    new SqlParameter("@p_EmployeeID", employeeId ?? ""),
+                    new SqlParameter("@p_CompanyID", companyId ?? ""),
+                    new SqlParameter("@p_LocationID", locationId ?? ""),
+                    new SqlParameter("@p_IsScheduled", false)
+                };
+                WriteInspectionSyncError("Send Approval Batch to CHIEF", "", employeeId, null, ex,
+                    "spUTL_PIP_T_Inspection_ApprovalBatch_Create", diagnosticParameters, "FAILED");
+                System.Diagnostics.Trace.TraceError("CreateStandardApprovalBatch failed: " + ex);
+                throw new HttpException(400, GetStandardBatchUserMessage(ex));
+            }
+
             // Preserve the exact public WebMethod response shape used by inspection.js.
             return new {
                 success = result.success,
@@ -5484,7 +5533,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             };
         }
 
-        // The manual SPV action and nightly scheduler share this single batch processor.
+        // The manual SPV action and daily 06:00 scheduler share this single batch processor.
         private static StandardBatchProcessResult CreateStandardApprovalBatchCore(
             long[] inspectionIds, string employeeId, string companyId, string locationId, bool isScheduled)
         {
@@ -5540,7 +5589,10 @@ WHERE ApprovalBatchID=@BatchID",
                 }
                 catch (Exception emailError)
                 {
-                    emailMessage = emailError.GetBaseException().Message;
+                    string technicalEmailMessage = emailError.GetBaseException().Message;
+                    emailMessage = "Batch sudah dibuat, tetapi email ke Chief belum berhasil dikirim. Silakan hubungi Admin.";
+                    WriteInspectionSyncError("CreateStandardApprovalBatch email dispatch", "",
+                        employeeId, null, emailError, "SendStandardBatchEmail", null, "BATCH_CREATED_EMAIL_FAILED");
                     System.Diagnostics.Trace.TraceError("CreateStandardApprovalBatch email: " + emailError);
                     using (var br = new WAL.BR.CF())
                     {
@@ -5550,7 +5602,7 @@ SET EmailStatus='FAILED',EmailError=@Error,EmailAttemptCount=EmailAttemptCount+1
     LastEmailAttemptDate=GETDATE(),SentDate=NULL
 WHERE ApprovalBatchID=@BatchID",
                             new SqlParameter[] {
-                                new SqlParameter("@Error", emailMessage),
+                                new SqlParameter("@Error", technicalEmailMessage),
                                 new SqlParameter("@BatchID", batchId)
                             }, true, true);
                     }
@@ -5607,6 +5659,8 @@ JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
 WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
+  AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
+  AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
   AND I.ApprovalBatchID IS NULL AND I.InspectionDate IS NOT NULL
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
@@ -5651,7 +5705,10 @@ JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID=@SectionID
   AND I.InspectionDate>=@InspectionDate AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
   AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
-  AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovalBatchID IS NULL
+  AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
+  AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
+  AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
+  AND I.ApprovalBatchID IS NULL
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((@WorkflowKey='STANDARD' AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
        OR (@WorkflowKey='BATCH;PARAM' AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
@@ -5686,6 +5743,10 @@ ORDER BY I.InspectionID",
                             sectionStatus = "FAILED";
                             sectionError = Limit(sectionException.GetBaseException().Message, 3900);
                             sectionsFailed++;
+                            WriteInspectionSyncError(
+                                "Scheduled Send to Chief; CompanyID=" + companyId + "; LocationID=" + locationId + "; SectionID=" + sectionId,
+                                "", systemEmployeeId, null, sectionException, "RunScheduledChiefBatch",
+                                null, "SECTION_FAILED");
                             System.Diagnostics.Trace.TraceError("RunScheduledChiefBatch " + companyId + "/" + locationId + "/" + sectionId + ": " + sectionException);
                         }
                         if (sectionStatus == "SUCCESS" && sectionEmailFailed > 0) sectionStatus = "EMAIL_FAILED";
@@ -5736,6 +5797,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             }
             catch (Exception runException)
             {
+                WriteInspectionSyncError("Scheduled Send to Chief run", "", systemEmployeeId, null,
+                    runException, "RunScheduledChiefBatch", null, "FAILED");
                 System.Diagnostics.Trace.TraceError("RunScheduledChiefBatch: " + runException);
                 using (var br = new WAL.BR.CF())
                 {
