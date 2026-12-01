@@ -1939,8 +1939,10 @@ async function uploadPendingInspections() {
         });
 
         // The local DRAFT is committed first. A failed master refresh never discards it.
+        let templateMasterRefreshSucceeded = false;
         try {
             await getInspectionData();
+            templateMasterRefreshSucceeded = true;
             await new Promise((resolve, reject) => {
                 const tx = db.transaction("inspection_records", "readwrite");
                 const store = tx.objectStore("inspection_records");
@@ -1964,7 +1966,11 @@ async function uploadPendingInspections() {
         }
         if (recoveredTemplateCount > 0) {
             showToast(
-                recoveredTemplateCount + " inspeksi dikembalikan ke Draft karena konfigurasi Master berubah. Master diperbarui; buka Draft, periksa checklist, lalu submit ulang.",
+                recoveredTemplateCount + " inspeksi dikembalikan ke Draft karena validasi Master Template. " +
+                (templateMasterRefreshSucceeded
+                    ? "Master terbaru sudah diunduh. "
+                    : "Master terbaru belum berhasil diunduh; jalankan Sync Master saat koneksi tersedia. ") +
+                "Buka Draft, periksa checklist, lalu submit ulang.",
                 "warning"
             );
             window.dispatchEvent(new CustomEvent("inspectionTemplateRecovery", {
