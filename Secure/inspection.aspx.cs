@@ -11,7 +11,7 @@ using System.Text;
 using System.Security.Cryptography;
 using System.Web;
 using System.Web.Services;
-using Newtonsoft.Json.Linq;
+using INSPEC.Json;
 using WAL;
 
 namespace INSPEC.Secure
