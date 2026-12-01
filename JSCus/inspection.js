@@ -2621,7 +2621,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     showInspectionInputScreen();
     applyInspectionPhotoRequirement(record);
     const isVoidedServerRecord = isVoidedServerInspectionRecord(record);
-    currentInspectionReadOnly = !isVoidedServerRecord && (!!readOnly || record.Status === "DONE");
+    currentInspectionReadOnly = !isVoidedServerRecord && (!!readOnly || (record.Status === "DONE" && record.SyncStatus === "SYNCED"));
     document.getElementById("inspectionEditorTabs").classList.remove("d-none");
     const mapTabButton = document.getElementById("btnInspectionMapTab");
     if (mapTabButton && mapTabButton.closest("li"))
@@ -5252,7 +5252,7 @@ async function saveInspection(status) {
         showToast("Data ini bukan milik akun yang sedang login. Penyimpanan dibatalkan.", "danger");
         return;
     }
-    if (currentInspectionRecord.Status === "DONE" && !isVoidedServerInspectionRecord(currentInspectionRecord)) {
+    if (currentInspectionRecord.Status === "DONE" && currentInspectionRecord.SyncStatus === "SYNCED" && !isVoidedServerInspectionRecord(currentInspectionRecord)) {
         showToast("Inspeksi yang sudah Complete bersifat read-only.", "warning");
         return;
     }
@@ -6094,7 +6094,7 @@ async function openSavedInspection(localId) {
     }
 
     currentInspectionRecord = record;
-    await renderInspectionForm(record, record.Status === "DONE" && !isVoidedServerInspectionRecord(record));
+    await renderInspectionForm(record, record.Status === "DONE" && record.SyncStatus === "SYNCED" && !isVoidedServerInspectionRecord(record));
     if (isInspectionMapMode(record.InspectionMode) &&
         typeof showInspectionMapWorkspace === "function") {
         showInspectionMapWorkspace(record, true);
