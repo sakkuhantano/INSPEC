@@ -6394,6 +6394,27 @@ WHERE EmployeeID=@E AND CompanyID=@C AND ISNULL(TerminationDate,'')=''
 
             using (var br = new WAL.BR.CF())
             {
+                // Outbox rows are created only for active approvers, but an employee can
+                // be terminated after submission and before the dispatcher sends the email.
+                // Retire those pending recipients so they can never be delivered or retried.
+                br.EQueryP(@"
+UPDATE O
+SET DeliveryStatus='FAILED',
+    AttemptCount=5,
+    LastError=N'SKIPPED: recipient employee is terminated or no longer exists; notification was not sent.',
+    NextAttemptDate=GETDATE()
+FROM dbo.PIP_T_InspectionEmailOutbox O
+JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
+LEFT JOIN dbo.M_HRD_Employee E
+  ON E.EmployeeID=O.RecipientEmployeeID AND E.CompanyID=I.CompanyID
+WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
+  AND O.RecipientType='APPROVER'
+  AND O.DeliveryStatus IN ('PENDING','FAILED')
+  AND O.AttemptCount<5
+  AND I.CompanyID=@C
+  AND (E.EmployeeID IS NULL OR ISNULL(E.TerminationDate,'')<>'')",
+                    new SqlParameter[] { new SqlParameter("@C", companyId ?? "") });
+
                 DataTable queue = br.EQueryP(@"
 ;WITH EmailQueue AS
 (
