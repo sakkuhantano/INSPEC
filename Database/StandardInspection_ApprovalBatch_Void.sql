@@ -40,7 +40,7 @@ BEGIN
     DECLARE @Raw TABLE (Value VARCHAR(50) NOT NULL);
     DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@PC VARCHAR(20),
             @Role VARCHAR(20),@Chief VARCHAR(4000),@Status VARCHAR(20),@WorkflowKey VARCHAR(30),
-            @VoidCount INT,@Remaining INT;
+            @VoidCount INT,@Remaining INT,@TransactionStarted BIT,@SavepointCreated BIT;
 
     IF LTRIM(RTRIM(ISNULL(@p_InspectionIDs,'')))<>''
     BEGIN
@@ -52,8 +52,20 @@ BEGIN
         BEGIN RAISERROR('Duplicate InspectionID values are not allowed.',16,1); RETURN; END;
     END;
 
+    SET @TransactionStarted=0;
+    SET @SavepointCreated=0;
+
     BEGIN TRY
-      BEGIN TRANSACTION;
+      IF @@TRANCOUNT=0
+      BEGIN
+        BEGIN TRANSACTION;
+        SET @TransactionStarted=1;
+      END
+      ELSE
+      BEGIN
+        SAVE TRANSACTION ApprovalBatchVoid;
+        SET @SavepointCreated=1;
+      END;
       SELECT @C=CompanyID,@L=LocationID,@S=SectionID,@PC=ProfitCenterNo,@Status=BatchStatus,@WorkflowKey=WorkflowKey
       FROM dbo.PIP_T_Inspection_ApprovalBatch WITH (UPDLOCK,HOLDLOCK)
       WHERE ApprovalBatchID=@p_ApprovalBatchID;
@@ -137,12 +149,17 @@ BEGIN
       WHERE ApprovalBatchID=@p_ApprovalBatchID AND BatchStatus='PENDING';
       IF @@ROWCOUNT<>1 RAISERROR('Batch status changed during Void. Refresh and try again.',16,1);
 
-      COMMIT TRANSACTION;
+      IF @TransactionStarted=1 COMMIT TRANSACTION;
       SELECT @p_ApprovalBatchID ApprovalBatchID,@VoidCount VoidCount,@Remaining RemainingCount,
              CASE WHEN @Remaining=0 THEN 'VOID' ELSE 'PENDING' END BatchStatus;
     END TRY
     BEGIN CATCH
-      IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+      IF @TransactionStarted=1 AND XACT_STATE()<>0
+          ROLLBACK TRANSACTION;
+      ELSE IF @SavepointCreated=1 AND XACT_STATE()=1
+          ROLLBACK TRANSACTION ApprovalBatchVoid;
+      /* An uncommittable caller-owned transaction (XACT_STATE=-1) is left
+         untouched; the caller must roll it back. Never roll back its scope. */
       DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
       SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
       RAISERROR(@Err,@Sev,@State); RETURN;
