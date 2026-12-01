@@ -4106,7 +4106,7 @@ SELECT R.IDItem, R.ItemLabel, R.ItemType, R.Value, R.Remark1, R.Remark2, R.IsAno
        V.ObjectIndex, V.FieldName, V.Value AS FieldValue, R.DisplayOrder
 FROM dbo.PIP_T_InspectionResult R
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=R.InspectionID
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.SeqNo=R.SeqNo
 WHERE I.InspectionID=@InspectionID AND R.InspectionPointTransactionID IS NULL
 ORDER BY R.DisplayOrder, V.FieldName",
                     new SqlParameter[] {
@@ -4186,7 +4186,7 @@ ORDER BY ISNULL(P.DisplayOrder,0),ISNULL(TP.PointCode,P.PointCode)",
 SELECT R.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
        R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,V.ObjectIndex,V.FieldName,V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.SeqNo=R.SeqNo
 WHERE R.InspectionID=@InspectionID
 ORDER BY R.InspectionPointTransactionID,R.DisplayOrder,V.FieldName",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
@@ -4555,7 +4555,7 @@ ORDER BY I.UpdateDate DESC",
 SELECT R.IDItem, R.ItemLabel, R.ItemType, R.Value, R.Remark1, R.Remark2, R.IsAnomali, R.DisplayOrder,
        V.ObjectIndex,V.FieldName, V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.SeqNo=R.SeqNo
 WHERE R.InspectionID=@InspectionID
 ORDER BY R.DisplayOrder, V.FieldName",
                         new SqlParameter[] {
@@ -4617,7 +4617,7 @@ ORDER BY ISNULL(P.DisplayOrder,0),TP.PointCode",
 SELECT R.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
        R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,V.ObjectIndex,V.FieldName,V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.SeqNo=R.SeqNo
 WHERE R.InspectionID=@InspectionID AND R.InspectionPointTransactionID IS NOT NULL
 ORDER BY R.InspectionPointTransactionID,R.DisplayOrder,V.FieldName",
                             new SqlParameter[] { new SqlParameter("@InspectionID", id) });
@@ -5230,7 +5230,7 @@ ORDER BY S.SectionID",
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
        B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        ISNULL(EC.Name,B.CreatedBy) CreatedByName,
@@ -5254,7 +5254,7 @@ WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID
         AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
                     WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
   ))
-GROUP BY B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+GROUP BY B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
          B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
          B.ApprovedBy,B.ApprovedDate,B.EmailStatus,EC.Name,EA.Name
 ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
@@ -5458,6 +5458,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
         {
             public bool success { get; set; }
             public long approvalBatchId { get; set; }
+            public string batchNo { get; set; }
             public int inspectionCount { get; set; }
             public string emailStatus { get; set; }
             public string emailMessage { get; set; }
@@ -5541,6 +5542,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             return new {
                 success = result.success,
                 approvalBatchId = result.approvalBatchId,
+                batchNo = result.batchNo,
                 inspectionCount = result.inspectionCount,
                 emailStatus = result.emailStatus,
                 emailMessage = result.emailMessage
@@ -5576,6 +5578,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 throw new InvalidOperationException("Batch berhasil diproses tetapi header batch tidak dikembalikan.");
 
             long batchId = Convert.ToInt64(created.Rows[0]["ApprovalBatchID"]);
+            string batchNo = Convert.ToString(created.Rows[0]["BatchNo"]);
             bool emailEnabled = created.Rows[0]["EmailEnabled"] != DBNull.Value && Convert.ToBoolean(created.Rows[0]["EmailEnabled"]);
             string emailStatus = emailEnabled ? "FAILED" : "NOT_REQUIRED";
             string emailMessage = "";
@@ -5624,7 +5627,7 @@ WHERE ApprovalBatchID=@BatchID",
             }
             return new StandardBatchProcessResult
             {
-                success = true, approvalBatchId = batchId,
+                success = true, approvalBatchId = batchId, batchNo = batchNo,
                 inspectionCount = Convert.ToInt32(created.Rows[0]["InspectionCount"]),
                 emailStatus = emailStatus, emailMessage = emailMessage
             };
@@ -6187,22 +6190,22 @@ WHERE TP.InspectionID=@InspectionID
 ORDER BY TP.ScheduleTime,ISNULL(G.DisplayOrder,0),M.MapGroupID,M.MapID,ISNULL(P.DisplayOrder,0),TP.PointCode",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable results = br.EQueryP(@"
-SELECT R.InspectionResultID,R.InspectionPointTransactionID,R.ItemLabel,R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder
+SELECT R.SeqNo,R.InspectionPointTransactionID,R.ItemLabel,R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder
 FROM dbo.PIP_T_InspectionResult R
 WHERE R.InspectionID=@InspectionID
 ORDER BY R.InspectionPointTransactionID,R.DisplayOrder",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable resultValues = br.EQueryP(@"
-SELECT R.InspectionResultID,R.InspectionPointTransactionID,R.ItemLabel,
+SELECT R.SeqNo,R.InspectionPointTransactionID,R.ItemLabel,
        V.ObjectIndex,V.FieldName,ISNULL(F.FieldLabel,V.FieldName) FieldLabel,V.Value FieldValue
 FROM dbo.PIP_T_InspectionResult R
-JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.SeqNo=R.SeqNo
 LEFT JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
   ON F.IDItem=R.IDItem
  AND F.IDRepeat=CASE WHEN V.FieldName<>'' AND LEN(V.FieldName)<=10 AND V.FieldName NOT LIKE '%[^0-9]%'
                      THEN CAST(V.FieldName AS INT) ELSE 0 END
 WHERE R.InspectionID=@InspectionID
-ORDER BY R.InspectionResultID,V.ObjectIndex,V.FieldName",
+ORDER BY R.SeqNo,V.ObjectIndex,V.FieldName",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable photos = br.EQueryP(@"
 SELECT InspectionPointTransactionID,PhotoType,FileName,FileType,SeqNo
@@ -6231,8 +6234,8 @@ ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
                             html.Append("<tr><td style='border-bottom:1px solid #eee'><strong>")
                                 .Append(HttpUtility.HtmlEncode(GF.GetString(result["ItemLabel"]))).Append("</strong></td><td style='border-bottom:1px solid #eee'>")
                                 .Append(HttpUtility.HtmlEncode(GF.GetString(result["Value"])));
-                            long resultId = Convert.ToInt64(result["InspectionResultID"]);
-                            foreach (DataRow child in resultValues.Select("InspectionResultID=" + resultId.ToString(CultureInfo.InvariantCulture)))
+                            int resultSeqNo = Convert.ToInt32(result["SeqNo"]);
+                            foreach (DataRow child in resultValues.Select("SeqNo=" + resultSeqNo.ToString(CultureInfo.InvariantCulture)))
                                 html.Append("<br/><small>").Append(HttpUtility.HtmlEncode(GF.GetString(child["FieldLabel"])))
                                     .Append(" #").Append(Convert.ToString(child["ObjectIndex"])).Append(": ")
                                     .Append(HttpUtility.HtmlEncode(GF.GetString(child["FieldValue"]))).Append("</small>");
@@ -6353,8 +6356,8 @@ ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
                                 foreach (DataRow result in results.Select("InspectionPointTransactionID=" + pointTransactionId.ToString(CultureInfo.InvariantCulture)))
                                 {
                                     string label = GF.GetString(result["ItemLabel"]);
-                                    long resultId = Convert.ToInt64(result["InspectionResultID"]);
-                                    foreach (DataRow child in resultValues.Select("InspectionResultID=" + resultId.ToString(CultureInfo.InvariantCulture)))
+                                    int resultSeqNo = Convert.ToInt32(result["SeqNo"]);
+                                    foreach (DataRow child in resultValues.Select("SeqNo=" + resultSeqNo.ToString(CultureInfo.InvariantCulture)))
                                         html.Append("<br/><small>").Append(HttpUtility.HtmlEncode(label)).Append(" · ")
                                             .Append(HttpUtility.HtmlEncode(GF.GetString(child["FieldName"])))
                                             .Append(" #").Append(Convert.ToString(child["ObjectIndex"])).Append(": ")
