@@ -54,10 +54,6 @@
       <HintPath>\\192.168.2.30\d$\Web\WebFolder\DLL\EPPLUS\4.1.0.0\EPPlus.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.CSharp" />
-    <Reference Include="Newtonsoft.Json, Version=4.5.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>\\192.168.2.30\d$\Web\WebFolder\DLL\packages\Newtonsoft.Json.6.0.4\lib\net45\Newtonsoft.Json.dll</HintPath>
-    </Reference>
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Net.Http.Formatting, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
       <SpecificVersion>False</SpecificVersion>
@@ -153,6 +149,7 @@
       <DependentUpon>Default.aspx</DependentUpon>
     </Compile>
     <Compile Include="GFC.cs" />
+    <Compile Include="INSPEC\Json\JsonLinqCompat.cs" />
     <Compile Include="Login.aspx.cs" />
     <Compile Include="Login.aspx.designer.cs" />
     <Compile Include="MasterPages\Site1.Master.cs" />
