@@ -7,13 +7,15 @@ This change is SQL Server 2008 compatible.
 1. Take a database backup and pause inspection sync traffic while changing the result-table keys.
 2. Ensure the current repeatable-inspection schema is deployed. `Database/repeatable_inspection_schema.sql` supports both the legacy result key and the new composite key.
 3. Run `Database/InspectionResult_CompositeKey_Migration.sql`. It:
+   - Ensures the point-transaction relationship exists for point-based BATCH results.
    - Assigns a contiguous `SeqNo` within each `InspectionID`.
    - Copies the parent `InspectionID/SeqNo` relationship to existing result-value rows.
    - Verifies parent uniqueness and child-value references.
    - Replaces the surrogate-key primary/foreign keys with composite keys.
    - Removes `InspectionResultID` from both transaction tables.
    - Stops rather than dropping the legacy key if an unrecognized table still references it.
-4. Deploy the updated procedures:
+4. Deploy the updated BATCH transaction migration and sync procedures:
+   - `database/inspection_batch_transaction_migration.sql`
    - `Database/spUTL_PIP_T_Inspection_Sync.sql`
    - `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql`
    - `Database/LightningInspection_Sync_Procedure.sql`
