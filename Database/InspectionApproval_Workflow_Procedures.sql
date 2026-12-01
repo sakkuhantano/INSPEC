@@ -70,11 +70,24 @@ BEGIN
    SELECT 1 FROM dbo.M_HRD_Employee E
    WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
      AND ISNULL(E.TerminationDate,'')=''
-     AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-     AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
-       WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L WHERE L.CompanyID=@C AND L.LocationID=@L))
+     AND EXISTS
+     (
+       SELECT 1
+       FROM dbo.SysWebUser SU
+       WHERE SU.EmployeeID=E.EmployeeID
+         AND SU.IsActive=1
+         AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+         AND
+         (
+           /* SysWebUserCompanyLocation.UserID stores the login UserID.
+              EmployeeID is also accepted for legacy rows created with that key. */
+           EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                   WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
+                     AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
+           OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                      WHERE L.CompanyID=@C AND L.LocationID=@L)
+         )
+     )
   )
  )
  BEGIN RAISERROR('One or more SPV approvers are inactive or lack Inspection approval access for this Company, Location, and Section.',16,1); RETURN; END;
@@ -92,11 +105,24 @@ BEGIN
    SELECT 1 FROM dbo.M_HRD_Employee E
    WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
      AND ISNULL(E.TerminationDate,'')='' AND E.ProfitCenterNo=(SELECT S.ProfitCenterNo FROM dbo.PIP_M_Section S WHERE S.SectionID=@S)
-     AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-       AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022'))
-     AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
-       WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L WHERE L.CompanyID=@C AND L.LocationID=@L))
+     AND EXISTS
+     (
+       SELECT 1
+       FROM dbo.SysWebUser SU
+       WHERE SU.EmployeeID=E.EmployeeID
+         AND SU.IsActive=1
+         AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
+         AND
+         (
+           /* SysWebUserCompanyLocation.UserID stores the login UserID.
+              EmployeeID is also accepted for legacy rows created with that key. */
+           EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                   WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
+                     AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
+           OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                      WHERE L.CompanyID=@C AND L.LocationID=@L)
+         )
+     )
   )
  )
  BEGIN RAISERROR('One or more configured Chief approvers are inactive or lack the matching ProfitCenter approval access for this Company and Location.',16,1); RETURN; END;
@@ -268,7 +294,7 @@ BEGIN
     AND (EXISTS (SELECT 1 FROM dbo.SysWebUserUserGroup UG WHERE UG.UserID=SU.UserID AND UG.UserGroupID='administrator')
          OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(CASE WHEN @IsChiefStage=1 THEN @Chief ELSE @SPV END,';') X
                     WHERE LTRIM(RTRIM(X.val))=@p_ActorEmployeeID))
-    AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID=SU.EmployeeID
+    AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID IN (SU.UserID,SU.EmployeeID)
                  AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
          OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=@C AND L.LocationID=@L))
  )
