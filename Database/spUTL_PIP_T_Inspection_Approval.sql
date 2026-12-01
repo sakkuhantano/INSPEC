@@ -94,7 +94,7 @@ BEGIN
                   )
                   OR
                   (
-                      EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM
+                      EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.UserID,'') AM
                               WHERE AM.MenuID='20022')
                       AND EXISTS
                       (
