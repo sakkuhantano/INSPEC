@@ -245,7 +245,7 @@ SELECT aa.val SectionID,
        TotalTemplate = ISNULL((
            SELECT COUNT(*)
            FROM PIP_M_CheckListWOPM bb
-           WHERE bb.SectionID = aa.val
+           WHERE bb.SectionID = aa.val AND bb.IsActive=1
              AND (
                  ISNULL(bb.CompanyScope, 'S') = 'A'
                  OR (';' + ISNULL(bb.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%')
@@ -596,7 +596,7 @@ SELECT a.IDTemplate,
            )), ''),
        RuntimeTemplateID = a.IDTemplate
 FROM PIP_M_CheckListWOPM a
-WHERE a.SectionID = @SectionID
+WHERE a.SectionID = @SectionID AND a.IsActive=1
   AND (
       EXISTS (
           SELECT 1
