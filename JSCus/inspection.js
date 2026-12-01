@@ -4854,12 +4854,14 @@ function showInspectionBatchValidationReport(errors) {
     if (typeof window.refreshInspectionMapPointStatuses === "function")
         window.refreshInspectionMapPointStatuses();
 
-    const categories = new Map();
-    list.forEach((error, index) => {
-        const key = getBatchValidationCategory(error);
-        if (!categories.has(key)) categories.set(key, []);
-        categories.get(key).push({ error, index });
-    });
+    const entries = list.map((error, index) => ({
+        error: error,
+        index: index,
+        category: getBatchValidationCategory(error)
+    }));
+    const categoryCounts = new Map();
+    entries.forEach(entry => categoryCounts.set(entry.category, (categoryCounts.get(entry.category) || 0) + 1));
+
     const root = document.createElement("div");
     root.className = "modal fade inspection-batch-validation-modal";
     root.tabIndex = -1;
@@ -4874,38 +4876,81 @@ function showInspectionBatchValidationReport(errors) {
         '<div class="col-4"><div class="inspection-validation-stat"><strong>' + completedPoints + '</strong><span>Point tanpa temuan</span></div></div></div>' +
         '<div class="d-flex justify-content-between small text-muted mb-1"><span>Progres point</span><strong>' + progress + '%</strong></div>' +
         '<div class="progress mb-3" style="height:8px"><div class="progress-bar bg-success" role="progressbar" style="width:' + progress + '%"></div></div>' +
-        '<div class="small text-muted mb-2">Pilih kategori, lalu tekan <strong>Perbaiki</strong> pada temuan. Sistem akan membuka point dan mengarahkan langsung ke input yang bermasalah.</div>' +
+        '<div class="small text-muted mb-2">Pilih kategori, lalu tekan <strong>Perbaiki</strong>. Daftar temuan dibagi per halaman agar dialog tetap ringkas.</div>' +
         '<div class="inspection-batch-validation-categories"></div></div>' +
-        '<div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button></div></div></div>';
+        '<div class="modal-footer d-flex justify-content-between flex-wrap gap-2">' +
+        '<div class="inspection-batch-validation-pagination d-flex flex-wrap align-items-center gap-2"></div>' +
+        '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button></div></div></div>';
+
     const host = root.querySelector(".inspection-batch-validation-categories");
-    categories.forEach((items, category) => {
-        const details = document.createElement("details");
-        details.className = "inspection-validation-category mb-2";
-        const summary = document.createElement("summary");
-        summary.innerHTML = '<span>' + escInspection(category) + '</span><span class="badge text-bg-warning">' + items.length + '</span>';
-        details.appendChild(summary);
-        const listHost = document.createElement("div");
-        listHost.className = "inspection-validation-category-items";
-        items.forEach(entry => {
-            const error = entry.error;
-            const row = document.createElement("div");
-            row.className = "inspection-validation-issue";
-            const detail = document.createElement("div");
-            detail.className = "inspection-validation-issue-text";
-            const pointLabel = error.pointCode || "Kelengkapan Batch";
-            detail.innerHTML = '<strong>' + escInspection(pointLabel) + '</strong><span>' + escInspection(error.message) + '</span>';
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "btn btn-sm btn-outline-primary flex-shrink-0";
-            button.textContent = "Perbaiki";
-            button.setAttribute("data-validation-index", String(entry.index));
-            row.appendChild(detail);
-            row.appendChild(button);
-            listHost.appendChild(row);
+    const pager = root.querySelector(".inspection-batch-validation-pagination");
+    let pageSize = 10;
+    let currentPage = 1;
+    const pageCount = function () { return Math.max(1, Math.ceil(entries.length / pageSize)); };
+
+    function renderValidationPage() {
+        const pages = pageCount();
+        currentPage = Math.min(Math.max(1, currentPage), pages);
+        const first = (currentPage - 1) * pageSize;
+        const pageEntries = entries.slice(first, first + pageSize);
+        const categories = new Map();
+        pageEntries.forEach(entry => {
+            if (!categories.has(entry.category)) categories.set(entry.category, []);
+            categories.get(entry.category).push(entry);
         });
-        details.appendChild(listHost);
-        host.appendChild(details);
-    });
+
+        host.innerHTML = "";
+        categories.forEach((items, category) => {
+            const details = document.createElement("details");
+            details.className = "inspection-validation-category mb-2";
+            details.open = true;
+            const summary = document.createElement("summary");
+            summary.innerHTML = '<span>' + escInspection(category) + '</span><span class="badge text-bg-warning">' +
+                (categoryCounts.get(category) || items.length) + '</span>';
+            details.appendChild(summary);
+            const listHost = document.createElement("div");
+            listHost.className = "inspection-validation-category-items";
+            items.forEach(entry => {
+                const error = entry.error;
+                const row = document.createElement("div");
+                row.className = "inspection-validation-issue";
+                const detail = document.createElement("div");
+                detail.className = "inspection-validation-issue-text";
+                const pointLabel = error.pointCode || "Kelengkapan Batch";
+                detail.innerHTML = '<strong>' + escInspection(pointLabel) + '</strong><span>' + escInspection(error.message) + '</span>';
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-sm btn-outline-primary flex-shrink-0";
+                button.textContent = "Perbaiki";
+                button.setAttribute("data-validation-index", String(entry.index));
+                row.appendChild(detail);
+                row.appendChild(button);
+                listHost.appendChild(row);
+            });
+            details.appendChild(listHost);
+            host.appendChild(details);
+        });
+
+        const from = entries.length ? first + 1 : 0;
+        const thru = Math.min(first + pageSize, entries.length);
+        pager.innerHTML =
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-validation-page-action="prev"' +
+                (currentPage <= 1 ? ' disabled' : '') + '>‹</button>' +
+            '<span class="small text-muted">Temuan ' + from + '–' + thru + ' dari ' + entries.length +
+                ' · Halaman ' + currentPage + ' / ' + pages + '</span>' +
+            '<button type="button" class="btn btn-sm btn-outline-secondary" data-validation-page-action="next"' +
+                (currentPage >= pages ? ' disabled' : '') + '>›</button>' +
+            '<label class="small text-muted ms-1" for="inspectionValidationPageSize">Per halaman</label>' +
+            '<select id="inspectionValidationPageSize" class="form-select form-select-sm" style="width:76px">' +
+                [10, 20, 50].map(size => '<option value="' + size + '"' + (size === pageSize ? ' selected' : '') + '>' + size + '</option>').join("") +
+            '</select>' +
+            '<label class="small text-muted ms-1" for="inspectionValidationPageJump">Ke halaman</label>' +
+            '<input id="inspectionValidationPageJump" type="number" class="form-control form-control-sm" min="1" max="' + pages +
+                '" value="' + currentPage + '" style="width:72px" aria-label="Nomor halaman temuan">' +
+            '<button type="button" class="btn btn-sm btn-outline-primary" data-validation-page-action="jump">Go</button>';
+    }
+
+    renderValidationPage();
     document.body.appendChild(root);
     if (!window.bootstrap || !window.bootstrap.Modal) {
         window.alert(list.map(error => (error.pointCode ? error.pointCode + ": " : "") + error.message).join("\n"));
@@ -4914,6 +4959,23 @@ function showInspectionBatchValidationReport(errors) {
     }
     const modal = new window.bootstrap.Modal(root);
     root.addEventListener("click", event => {
+        const pageButton = event.target.closest("[data-validation-page-action]");
+        if (pageButton) {
+            const action = pageButton.getAttribute("data-validation-page-action");
+            if (action === "prev") currentPage--;
+            else if (action === "next") currentPage++;
+            else if (action === "jump") {
+                const requested = Number(root.querySelector("#inspectionValidationPageJump")?.value || 0);
+                if (!Number.isInteger(requested) || requested < 1 || requested > pageCount()) {
+                    showToast("Nomor halaman harus antara 1 sampai " + pageCount() + ".", "warning");
+                    return;
+                }
+                currentPage = requested;
+            }
+            renderValidationPage();
+            return;
+        }
+
         const button = event.target.closest("[data-validation-index]");
         if (!button) return;
         const index = Number(button.getAttribute("data-validation-index"));
@@ -4952,6 +5014,21 @@ function showInspectionBatchValidationReport(errors) {
                     target.classList.add("is-invalid");
                 }
             }, 180);
+        }
+    });
+    root.addEventListener("change", event => {
+        if (event.target && event.target.id === "inspectionValidationPageSize") {
+            const requested = Number(event.target.value || 10);
+            pageSize = [10, 20, 50].includes(requested) ? requested : 10;
+            currentPage = 1;
+            renderValidationPage();
+        }
+    });
+    root.addEventListener("keydown", event => {
+        if (event.target && event.target.id === "inspectionValidationPageJump" && event.key === "Enter") {
+            event.preventDefault();
+            const button = root.querySelector('[data-validation-page-action="jump"]');
+            if (button) button.click();
         }
     });
     root.addEventListener("hidden.bs.modal", () => root.remove(), { once: true });
