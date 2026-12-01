@@ -5293,7 +5293,7 @@ ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
             using (var br = new WAL.BR.CF())
             {
                 DataTable header = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
        B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        CASE UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,'')))) WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END ChiefRole,
