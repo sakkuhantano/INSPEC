@@ -525,6 +525,48 @@
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
     #inspectionApprovalSectionNavHost .inspection-section-nav { margin-bottom: 0 !important; }
+    /* Motor SPV approval: searchable, paged list with its own scroll area. */
+    .inspection-approval-motor-list-panel {
+        position: sticky;
+        top: 168px;
+        min-width: 0;
+        padding: .75rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: .65rem;
+        background: var(--bs-body-bg);
+        box-shadow: 0 2px 8px rgba(0,0,0,.04);
+    }
+    #inspectionApprovalDynamicPointList {
+        max-height: calc(100vh - 300px);
+        min-height: 120px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+    }
+    #inspectionApprovalDynamicPointList .list-group-item {
+        min-width: 0;
+        padding: .55rem .65rem;
+        gap: .5rem;
+    }
+    #inspectionApprovalDynamicPointList .badge {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        font-size: .68rem;
+    }
+    #inspectionApprovalSelectedPointHost { min-width: 0; }
+    #inspectionApprovalSelectedPointHost .inspection-section-nav { display: none !important; }
+    @media (max-width: 991.98px) {
+        .inspection-approval-motor-list-panel { position: static; }
+        #inspectionApprovalDynamicPointList { max-height: 190px; min-height: 80px; }
+    }
+    @media (max-width: 575.98px) {
+        .inspection-approval-motor-list-panel { padding: .6rem; }
+        #inspectionApprovalDynamicPointList { max-height: 165px; }
+        #inspectionApprovalSelectedPointHost .card-body { padding: .65rem; }
+        #inspectionApprovalSelectedPointHost .inspection-item { padding: .55rem !important; }
+        #inspectionApprovalSelectedPointHost .inspection-option-choice { min-height: 40px; }
+    }
+
     #inspectionEditorTabs { white-space: nowrap; }
     #inspectionEditorTabs .nav-link.active { font-weight: 700; }
     .inspection-section-nav-host { min-width: 0; }
