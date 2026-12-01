@@ -1498,6 +1498,30 @@ async function downloadReturnedInspections() {
 
 async function uploadPendingInspections() {
     if (!navigator.onLine || !db || !db.objectStoreNames.contains("inspection_records")) return;
+
+    // Maintenance mode is checked before ANY local cleanup or DELETE_PENDING processing.
+    // If the status endpoint is temporarily unreachable, continue and let the server-side
+    // guards make the final decision; no pending upload can bypass those guards.
+    try {
+        const maintenanceResponse = await fetch("inspection.aspx/GetInspectionSyncUploadStatus", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+        });
+        if (maintenanceResponse.ok) {
+            const maintenanceJson = await maintenanceResponse.json();
+            const maintenance = maintenanceJson.d || {};
+            if (maintenance.enabled === false) {
+                if (!window.__inspectionSyncMaintenanceWarningShown) {
+                    window.__inspectionSyncMaintenanceWarningShown = true;
+                    alert(maintenance.message || "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai.");
+                }
+                return;
+            }
+        }
+    } catch (maintenanceCheckError) {
+        console.warn("Unable to read Inspection sync maintenance status; server-side protection remains active.", maintenanceCheckError);
+    }
     const login = getLoginData();
     if (!login || !login.employeeid) return;
     const companyLocation = (login.curcompany || "").split(";");
