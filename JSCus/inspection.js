@@ -8021,9 +8021,22 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("inspectionApprovalDetail", "click", function (event) {
         const button = event.target.closest("[data-approval-dynamic-point-id]");
         if (!button) return;
-        document.querySelectorAll("#inspectionApprovalDynamicPointList [data-approval-dynamic-point-id]").forEach(item => item.classList.toggle("active", item === button));
+        const data = window._inspectionApprovalBatchData;
+        if (data) data.selectedPointId = String(button.dataset.approvalDynamicPointId || "");
+        if (typeof window.renderInspectionApprovalMotorList === "function")
+            window.renderInspectionApprovalMotorList();
         if (typeof window.renderInspectionApprovalSelectedPoint === "function")
             window.renderInspectionApprovalSelectedPoint(button.dataset.approvalDynamicPointId);
+    });
+    addInspectionApprovalListener("inspectionApprovalDetail", "input", function (event) {
+        if (event.target && event.target.id === "inspectionApprovalDynamicPointSearch") {
+            const data = window._inspectionApprovalBatchData;
+            if (!data) return;
+            data.listKeyword = String(event.target.value || "");
+            data.listPage = 1;
+            if (typeof window.renderInspectionApprovalMotorList === "function")
+                window.renderInspectionApprovalMotorList();
+        }
     });
 
     try {
@@ -8820,28 +8833,75 @@ async function processBatchInspectionApproval(action) {
 
 function renderInspectionApprovalBatchPoints(template, points, photos, isDynamicList) {
     window._inspectionApprovalBatchData = {
-        template: template,
-        points: Array.isArray(points) ? points : [],
-        photos: Array.isArray(photos) ? photos : []
+        template: template, points: Array.isArray(points) ? points : [],
+        photos: Array.isArray(photos) ? photos : [], selectedPointId: "",
+        listKeyword: "", listPage: 1, listPageSize: 10
     };
     if (!points || !points.length)
         return '<div class="alert alert-warning small">Inspeksi ini belum memiliki Inspection Point transaction.</div>';
     if (!isDynamicList) return "";
+    window._inspectionApprovalBatchData.selectedPointId =
+        String(points[0].InspectionPointTransactionID || "");
 
-    const rows = points.map((point, index) => {
-        const id = String(point.InspectionPointTransactionID || "");
-        const status = String(point.Status || "PENDING").toUpperCase();
-        const abnormal = status === "ABNORMAL" || String(point.AbnormalRemark || "").trim() !== "" ||
-            (point.Items || []).some(item => item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1");
-        const label = String(point.PointName || "").trim() || String(point.PointCode || ("Motor " + (index + 1)));
-        const statusText = abnormal ? "Perlu perhatian" : (status === "DONE" ? "Selesai" : status);
-        const statusClass = abnormal ? "text-bg-warning" : (status === "DONE" ? "text-bg-success" : "text-bg-secondary");
-        return '<button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2" data-approval-dynamic-point-id="' + escInspection(id) + '">' +
-            '<span class="min-w-0"><strong>' + escInspection(label) + '</strong><small class="d-block text-muted">' + escInspection(point.PointCode || ("Motor " + (index + 1))) + '</small></span>' +
-            '<span class="badge ' + statusClass + '">' + escInspection(statusText) + '</span></button>';
-    }).join("");
-    return '<div class="row g-3"><div class="col-12 col-lg-4"><div class="fw-bold mb-2">DAFTAR MOTOR (' + points.length + ')</div>' +
-        '<div class="list-group" id="inspectionApprovalDynamicPointList">' + rows + '</div></div>' +
+    const renderMotorList = function () {
+        const data = window._inspectionApprovalBatchData;
+        const keyword = String(data.listKeyword || "").trim().toLocaleLowerCase();
+        const filtered = data.points.filter(point =>
+            !keyword || [point.PointName, point.PointCode, point.Nopol].join(" ").toLocaleLowerCase().indexOf(keyword) >= 0);
+        const pageSize = Math.max(5, Math.min(100, Number(data.listPageSize) || 10));
+        const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+        data.listPage = Math.min(Math.max(1, Number(data.listPage) || 1), pageCount);
+        const startIndex = (data.listPage - 1) * pageSize;
+        const pageRows = filtered.slice(startIndex, startIndex + pageSize);
+        const selectedId = String(data.selectedPointId || "");
+        const rows = pageRows.map(point => {
+            const id = String(point.InspectionPointTransactionID || "");
+            const status = String(point.Status || "PENDING").toUpperCase();
+            const abnormal = status === "ABNORMAL" || String(point.AbnormalRemark || "").trim() !== "" ||
+                (point.Items || []).some(item => item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1");
+            const label = String(point.PointName || "").trim() || String(point.PointCode || "Motor");
+            const statusText = abnormal ? "Perlu perhatian" : (status === "DONE" ? "Selesai" : status);
+            const statusClass = abnormal ? "text-bg-warning" : (status === "DONE" ? "text-bg-success" :
+                status === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary");
+            return '<button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-2' +
+                (id === selectedId ? ' active' : '') + '" data-approval-dynamic-point-id="' + escInspection(id) + '">' +
+                '<span class="min-w-0 text-start"><strong class="d-block text-truncate">' + escInspection(label) +
+                '</strong><small class="d-block ' + (id === selectedId ? 'text-white-50' : 'text-muted') + '">' +
+                escInspection(point.PointCode || "") + '</small></span>' +
+                '<span class="badge ' + statusClass + '">' + escInspection(statusText) + '</span></button>';
+        }).join("");
+        const list = document.getElementById("inspectionApprovalDynamicPointList");
+        const count = document.getElementById("inspectionApprovalDynamicPointCount");
+        const pager = document.getElementById("inspectionApprovalDynamicPointPager");
+        if (list) list.innerHTML = rows || '<div class="list-group-item small text-muted">Motor tidak ditemukan.</div>';
+        if (count) count.textContent = (filtered.length ? (startIndex + 1) + "–" + Math.min(startIndex + pageRows.length, filtered.length) : "0") +
+            " dari " + filtered.length + " motor";
+        if (pager) {
+            pager.innerHTML = pageCount > 1
+                ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage - 1) +
+                    '"' + (data.listPage <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+                    '<span class="small text-muted">' + data.listPage + ' / ' + pageCount + '</span>' +
+                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage + 1) +
+                    '"' + (data.listPage >= pageCount ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></div>'
+                : "";
+            pager.querySelectorAll("[data-motor-approval-page]").forEach(button => button.addEventListener("click", function () {
+                data.listPage = Number(this.getAttribute("data-motor-approval-page") || 1);
+                renderMotorList();
+            }));
+        }
+    };
+    window.renderInspectionApprovalMotorList = renderMotorList;
+    return '<div class="row g-3 inspection-approval-motor-layout">' +
+        '<div class="col-12 col-lg-4"><aside class="inspection-approval-motor-list-panel">' +
+            '<div class="d-flex align-items-center justify-content-between gap-2 mb-2">' +
+                '<div class="fw-bold">DAFTAR MOTOR <span class="text-muted fw-normal">(' + points.length + ')</span></div>' +
+                '<small id="inspectionApprovalDynamicPointCount" class="text-muted text-nowrap"></small></div>' +
+            '<input type="search" id="inspectionApprovalDynamicPointSearch" class="form-control form-control-sm mb-2" ' +
+                'placeholder="Cari nomor polisi / motor..." autocomplete="off" aria-label="Cari Motor">' +
+            '<div class="list-group" id="inspectionApprovalDynamicPointList"></div>' +
+            '<div id="inspectionApprovalDynamicPointPager"></div>' +
+        '</aside></div>' +
         '<div class="col-12 col-lg-8"><div id="inspectionApprovalSelectedPointHost"></div></div></div>';
 }
 
@@ -8876,7 +8936,7 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
             ).join("") + '</div>' : '<div class="inspection-muted">Foto ' + type + ' belum tersedia.</div>') + '</div>';
     };
     const checklist = data.template && Array.isArray(data.template.sections) && data.template.sections.length
-        ? renderInspectionSections(data.template, point.Items || [], true, "inspectionApprovalPoint_" + id.replace(/[^a-zA-Z0-9_-]/g, "_"))
+        ? renderInspectionSections(data.template, point.Items || [], true, "inspectionApprovalPoint_" + id.replace(/[^a-zA-Z0-9_-]/g, "_"), true)
         : '<div class="alert alert-danger small">Template version tidak tersedia.</div>';
     const beforePhoto = (photoRequirement === "BEFORE" || photoRequirement === "BOTH") ? photoStage("BEFORE") : "";
     const afterPhoto = (photoRequirement === "AFTER" || photoRequirement === "BOTH") ? photoStage("AFTER") : "";
@@ -9849,10 +9909,14 @@ async function loadInspectionApprovalDetail(inspectionId) {
         if (isBatchMapApproval) {
             renderInspectionApprovalBatchMap(batchMaps, batchPoints, result.schedules || [], h);
         } else if (isDynamicMotorApproval && batchPoints.length) {
+            const sectionNavHost = document.getElementById("inspectionApprovalSectionNavHost");
+            if (sectionNavHost) {
+                sectionNavHost.innerHTML = "";
+                sectionNavHost.classList.add("d-none");
+            }
+            if (typeof window.renderInspectionApprovalMotorList === "function")
+                window.renderInspectionApprovalMotorList();
             const firstPointId = String(batchPoints[0].InspectionPointTransactionID || "");
-            const firstButton = Array.from(document.querySelectorAll("#inspectionApprovalDynamicPointList [data-approval-dynamic-point-id]"))
-                .find(button => String(button.dataset.approvalDynamicPointId || "") === firstPointId);
-            if (firstButton) firstButton.classList.add("active");
             window.renderInspectionApprovalSelectedPoint(firstPointId);
         }
         document.getElementById("btnApproveInspection").disabled = isApproved ||
