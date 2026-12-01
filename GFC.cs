@@ -664,6 +664,18 @@ namespace INSPEC.Json
 
     // Small LINQ-style JSON compatibility layer backed by the .NET Framework
     // JavaScriptSerializer. This keeps the existing INSPEC object-walking code stable.
+    internal static class JsonSerializerFactory
+    {
+        internal static JavaScriptSerializer Create()
+        {
+            return new JavaScriptSerializer
+            {
+                MaxJsonLength = Int32.MaxValue,
+                RecursionLimit = 100
+            };
+        }
+    }
+
     public enum JTokenType
     {
         Null,
@@ -752,7 +764,7 @@ namespace INSPEC.Json
         {
             if (ValueObject == null) return "";
             if (ValueObject is JObject || ValueObject is JArray)
-                return new JavaScriptSerializer().Serialize(ToPlainObject());
+                return JsonSerializerFactory.Create().Serialize(ToPlainObject());
             if (ValueObject is DateTime)
                 return ((DateTime)ValueObject).ToString("o", CultureInfo.InvariantCulture);
             if (ValueObject is DateTimeOffset)
@@ -811,7 +823,7 @@ namespace INSPEC.Json
 
         public static JObject Parse(string json)
         {
-            object parsed = new JavaScriptSerializer().DeserializeObject(json);
+            object parsed = CreateSerializer().DeserializeObject(json);
             JObject obj = Wrap(parsed) as JObject;
             if (obj == null) throw new InvalidOperationException("JSON root object is required.");
             return obj;
@@ -819,7 +831,7 @@ namespace INSPEC.Json
 
         internal new object ToPlainObject()
         {
-            var dict = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            var dict = new Dictionary<string, object>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, JToken> pair in values)
                 dict[pair.Key] = pair.Value == null ? null : pair.Value.ToPlainObject();
             return dict;
@@ -865,8 +877,8 @@ namespace INSPEC.Json
 
             // JavaScriptSerializer handles the anonymous/list/dictionary object graph
             // produced by ASP.NET WebMethods without requiring Newtonsoft.Json.
-            string json = new JavaScriptSerializer().Serialize(value);
-            object parsed = new JavaScriptSerializer().DeserializeObject(json);
+            string json = CreateSerializer().Serialize(value);
+            object parsed = CreateSerializer().DeserializeObject(json);
             JArray arr = Wrap(parsed) as JArray;
             if (arr == null) throw new InvalidOperationException("JSON root array is required.");
             return arr;
