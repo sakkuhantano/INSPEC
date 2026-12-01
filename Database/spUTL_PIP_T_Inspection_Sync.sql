@@ -751,39 +751,33 @@ BEGIN
             );
         END;
 
-        DELETE V
-        FROM dbo.PIP_T_InspectionResultValue V
-        JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=V.InspectionResultID
-        WHERE R.InspectionID=@V_InspectionID;
+        DELETE FROM dbo.PIP_T_InspectionResultValue WHERE InspectionID=@V_InspectionID;
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
 
-        DECLARE @V_ResultMap TABLE (IDItem INT NOT NULL, InspectionResultID BIGINT NOT NULL);
-        DECLARE @V_NextResultID BIGINT;
-        SELECT @V_NextResultID=ISNULL(MAX(InspectionResultID),0)
-        FROM dbo.PIP_T_InspectionResult WITH (UPDLOCK, HOLDLOCK);
+        DECLARE @V_ResultMap TABLE (IDItem INT NOT NULL, SeqNo INT NOT NULL);
         ;WITH ResultRows AS
         (
             SELECT I.*,
-                   @V_NextResultID + ROW_NUMBER() OVER (ORDER BY I.IDItem) AS NewInspectionResultID
+                   ROW_NUMBER() OVER (ORDER BY I.IDItem) AS SeqNo
             FROM @tbl_Items I
         )
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionResultID, InspectionID, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
+            InspectionID, SeqNo, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
             DisplayOrder, EntryUser, EntryDate, UpdateUser, UpdateDate
         )
-        OUTPUT inserted.IDItem, inserted.InspectionResultID
-            INTO @V_ResultMap (IDItem, InspectionResultID)
-        SELECT I.NewInspectionResultID, @V_InspectionID, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
+        OUTPUT inserted.IDItem, inserted.SeqNo
+            INTO @V_ResultMap (IDItem, SeqNo)
+        SELECT @V_InspectionID, I.SeqNo, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
                I.IsAnomali, I.DisplayOrder, @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
         FROM ResultRows I;
 
         INSERT dbo.PIP_T_InspectionResultValue
         (
-            InspectionResultID, ObjectIndex, FieldName, Value, EntryUser, EntryDate, UpdateUser, UpdateDate
+            InspectionID, SeqNo, ObjectIndex, FieldName, Value, EntryUser, EntryDate, UpdateUser, UpdateDate
         )
-        SELECT M.InspectionResultID, V.ObjectIndex, V.FieldName, V.Value,
+        SELECT @V_InspectionID, M.SeqNo, V.ObjectIndex, V.FieldName, V.Value,
                @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
         FROM @tbl_ItemValues V
         JOIN @V_ResultMap M ON M.IDItem=V.IDItem;
