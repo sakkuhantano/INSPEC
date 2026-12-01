@@ -79,8 +79,8 @@ BEGIN
     BEGIN RAISERROR('SPV mapping is required for this Company, Location, and Section. Email flags do not disable approval.',16,1); RETURN; END;
 
 
-    DECLARE @@V_SPVValidationDetail VARCHAR(1800);
-    SELECT @@V_SPVValidationDetail=STUFF((
+    DECLARE @V_SPVValidationDetail VARCHAR(1800);
+    SELECT @V_SPVValidationDetail=STUFF((
         SELECT '; '+LTRIM(RTRIM(X.val))+': '+
             CASE
                 WHEN NOT EXISTS
@@ -150,9 +150,9 @@ BEGIN
           )
         FOR XML PATH(''),TYPE
     ).value('.','VARCHAR(1800)'),1,2,'');
-    IF ISNULL(@@V_SPVValidationDetail,'')<>''
+    IF ISNULL(@V_SPVValidationDetail,'')<>''
     BEGIN
-        RAISERROR('SPV approver validation failed: %s',16,1,@@V_SPVValidationDetail);
+        RAISERROR('SPV approver validation failed: %s',16,1,@V_SPVValidationDetail);
         RETURN;
     END;
 
