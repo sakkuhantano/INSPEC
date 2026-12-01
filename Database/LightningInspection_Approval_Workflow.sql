@@ -77,6 +77,13 @@ BEGIN
 
     IF ISNULL(@V_SPVID,'')=''
     BEGIN RAISERROR('SPV mapping is required for this Company, Location, and Section. Email flags do not disable approval.',16,1); RETURN; END;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.SplitStringConvertToTable(@V_SPVID,';') X
+        JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+        WHERE E.CompanyID=@V_CompanyID AND ISNULL(E.TerminationDate,'')=''
+    )
+    BEGIN RAISERROR('No active SPV approver remains in the configured COMVAL mapping. Update the SPV mapping before submitting this inspection.',16,1); RETURN; END;
 
 
     DECLARE @V_SPVValidationDetail VARCHAR(1800);
