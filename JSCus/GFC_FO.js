@@ -1908,6 +1908,24 @@ async function uploadPendingInspections() {
         ];
         return markers.some(marker => lower.includes(marker)) ? value : "";
     };
+    // An OPTION answer that no longer exists in the current master must be
+    // cleared so the reopened DRAFT visibly requires the user to choose again.
+    const getInvalidOptionItemId = message => {
+        const match = String(message || "").match(/Pilihan\\s+'[^']*'\\s+pada\\s+.+?\\(IDItem\\s+(\\d+)\\)\\s+tidak tersedia pada Master Checklist Version\\./i);
+        return match ? Number(match[1]) : 0;
+    };
+    const clearInvalidOptionAnswer = (items, invalidItemId) => {
+        if (!Array.isArray(items) || !invalidItemId) return false;
+        let cleared = false;
+        items.forEach(item => {
+            if (!item || Number(item.IDItem) !== invalidItemId) return;
+            if (String(item.Value || "").trim() !== "") {
+                item.Value = "";
+                cleared = true;
+            }
+        });
+        return cleared;
+    };
     const templateRecoveryOutcomes = failed.filter(x => !!getTemplateRecoveryReason(x.message));
     const templateRecoveryIds = new Set(templateRecoveryOutcomes.map(x => String(x.ClientInspectionID || "")));
     let recoveredTemplateCount = 0;
@@ -1926,6 +1944,16 @@ async function uploadPendingInspections() {
                         record.SyncStatus === "SYNCED" || record.Status !== "DONE") return;
                     record.Status = "DRAFT";
                     record.SyncStatus = "PENDING";
+                    const invalidOptionItemId = getInvalidOptionItemId(outcome.message);
+                    if (invalidOptionItemId > 0) {
+                        if (String(record.InspectionMode || "").toUpperCase() === "STANDARD") {
+                            clearInvalidOptionAnswer(record.Items, invalidOptionItemId);
+                        } else {
+                            (Array.isArray(record.Points) ? record.Points : []).forEach(point => {
+                                clearInvalidOptionAnswer(point && point.Items, invalidOptionItemId);
+                            });
+                        }
+                    }
                     record.TemplateRecoveryReason = getTemplateRecoveryReason(outcome.message);
                     record.TemplateRecoveryAt = new Date().toISOString();
                     record.TemplateRecoveryNeedsMasterRefresh = true;
