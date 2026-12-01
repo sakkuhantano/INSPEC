@@ -6987,11 +6987,14 @@ async function renderDynamicMotorPhotoGallery(pointId, host, readOnly) {
         const oldUrl = String(image.src || "");
         if (oldUrl.indexOf("blob:") === 0) URL.revokeObjectURL(oldUrl);
     });
+    const serverPhotoTypeIndexes = {};
     host.innerHTML = photos.length
-        ? photos.map(function (photo, index) {
+        ? photos.map(function (photo) {
             const type = String(photo.Type || "AFTER").toUpperCase();
+            const typeIndex = Number(serverPhotoTypeIndexes[type] || 0);
+            serverPhotoTypeIndexes[type] = typeIndex + 1;
             if (isServerDetail) {
-                return '<div class="inspection-photo-item" data-server-motor-photo-index="' + index +
+                return '<div class="inspection-photo-item" data-server-motor-photo-index="' + typeIndex +
                     '" data-photo-type="' + type + '" role="button" tabindex="0" aria-label="Lihat foto ' + type + '">' +
                     '<img src="' + escInspection(photo.Data || "") + '" alt="Foto ' + type + '" loading="lazy"></div>';
             }
