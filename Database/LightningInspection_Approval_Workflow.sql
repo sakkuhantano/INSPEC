@@ -174,7 +174,6 @@ BEGIN
                   FROM dbo.SysWebUser SU
                   WHERE SU.EmployeeID=E.EmployeeID
                     AND SU.IsActive=1
-                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
                     AND
                     (
                         /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
@@ -203,7 +202,6 @@ BEGIN
                   FROM dbo.SysWebUser SU
                   WHERE SU.EmployeeID=E.EmployeeID
                     AND SU.IsActive=1
-                    AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM WHERE AM.MenuID='20022')
                     AND
                     (
                         /* Prefer the SysWebUser login key; also accept legacy EmployeeID rows. */
