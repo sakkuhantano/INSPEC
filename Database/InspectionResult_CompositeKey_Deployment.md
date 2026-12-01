@@ -14,8 +14,7 @@ This change is SQL Server 2008 compatible.
    - Replaces the surrogate-key primary/foreign keys with composite keys.
    - Removes `InspectionResultID` from both transaction tables.
    - Stops rather than dropping the legacy key if an unrecognized table still references it.
-4. Deploy the updated BATCH transaction migration and sync procedures:
-   - `database/inspection_batch_transaction_migration.sql`
+4. If the BATCH transaction migration has not previously been deployed, run `database/inspection_batch_transaction_migration.sql` after the composite-key migration. Then deploy/reapply the current sync procedures:
    - `Database/spUTL_PIP_T_Inspection_Sync.sql`
    - `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql`
    - `Database/LightningInspection_Sync_Procedure.sql`
