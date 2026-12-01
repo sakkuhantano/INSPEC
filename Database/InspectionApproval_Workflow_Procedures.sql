@@ -63,8 +63,8 @@ BEGIN
  ) SET @IsActorSPV=1;
 
 
-    DECLARE @@SPVValidationDetail VARCHAR(1800);
-    SELECT @@SPVValidationDetail=STUFF((
+    DECLARE @SPVValidationDetail VARCHAR(1800);
+    SELECT @SPVValidationDetail=STUFF((
         SELECT '; '+LTRIM(RTRIM(X.val))+': '+
             CASE
                 WHEN NOT EXISTS
@@ -134,9 +134,9 @@ BEGIN
           )
         FOR XML PATH(''),TYPE
     ).value('.','VARCHAR(1800)'),1,2,'');
-    IF ISNULL(@@SPVValidationDetail,'')<>''
+    IF ISNULL(@SPVValidationDetail,'')<>''
     BEGIN
-        RAISERROR('SPV approver validation failed: %s',16,1,@@SPVValidationDetail);
+        RAISERROR('SPV approver validation failed: %s',16,1,@SPVValidationDetail);
         RETURN;
     END;
 
