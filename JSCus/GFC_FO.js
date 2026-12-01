@@ -1891,6 +1891,8 @@ async function uploadPendingInspections() {
         const lower = value.toLowerCase();
         const markers = [
             "required option checklist item must be selected",
+            "wajib dipilih sebelum inspection sync",
+            "wajib diisi sebelum inspection sync",
             "template_detail_mismatch:",
             "inspection detail tidak sesuai dengan batasan inspection detail pada master template",
             "inspection type detail tidak ditemukan atau sudah tidak aktif",
