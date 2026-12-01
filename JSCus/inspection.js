@@ -9562,7 +9562,12 @@ async function previewChiefApprovalBatchReports() {
 
 async function approveChiefApprovalBatch() {
     if (!currentChiefApprovalBatchID || !currentChiefApprovalBatch) return;
-    if (!window.confirm("Approve seluruh inspeksi dalam batch #" + currentChiefApprovalBatchID + "?")) return;
+    const confirmed = await showConfirmation({
+        title: "Approve Approval Batch",
+        message: "Approve seluruh inspeksi dalam batch #" + currentChiefApprovalBatchID + "?",
+        yesText: "Approve"
+    });
+    if (!confirmed) return;
     const button = document.getElementById("btnApproveChiefBatch");
     button.disabled = true;
     try {
@@ -9736,7 +9741,12 @@ async function createStandardApprovalBatch() {
         showToast("Jangan campur STANDARD dan BATCH/PARAM dalam satu batch. Pilih satu workflow mode saja.", "warning");
         return;
     }
-    if (!window.confirm("Kirim " + rows.length + " inspeksi " + workflowModes[0] + " terpilih sebagai satu approval batch ke CHIEF?")) return;
+    const confirmed = await showConfirmation({
+        title: "Kirim Approval Batch ke CHIEF",
+        message: "Kirim " + rows.length + " inspeksi " + workflowModes[0] + " terpilih sebagai satu approval batch ke CHIEF?",
+        yesText: "Kirim"
+    });
+    if (!confirmed) return;
     const button = document.getElementById("btnCreateStandardApprovalBatch");
     button.disabled = true;
     try {
