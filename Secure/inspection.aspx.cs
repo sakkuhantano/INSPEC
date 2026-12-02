@@ -68,6 +68,21 @@ WHERE SU.EmployeeID=@UserID
                    String.Equals(remoteAddress, "::ffff:192.168.23.128", StringComparison.OrdinalIgnoreCase);
         }
 
+        private static bool IsInspectionSyncUploadEnabled()
+        {
+            return IsInspectionSyncUploadAllowed();
+        }
+
+        private static object InspectionSyncMaintenanceResponse()
+        {
+            return new
+            {
+                success = false,
+                maintenance = true,
+                message = InspectionSyncMaintenanceMessage
+            };
+        }
+
         private static void RequireInspectionSyncUploadEnabled()
         {
             if (!IsInspectionSyncUploadAllowed())
