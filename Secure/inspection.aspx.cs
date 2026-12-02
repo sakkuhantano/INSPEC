@@ -5848,8 +5848,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             if (normalized.Contains("all inspections in one batch must have the same"))
                 return "Inspeksi yang dipilih harus berasal dari Section dan tanggal ApprovedDate yang sama. Periksa pilihan Anda, lalu coba lagi.";
 
-            if (normalized.Contains("one batch cannot mix standard and batch/param"))
-                return "Jangan gabungkan jenis inspeksi yang berbeda dalam satu pengiriman. Pilih satu jenis inspeksi saja.";
+            if (normalized.Contains("must include all eligible inspections"))
+                return "Pilih seluruh inspeksi yang memenuhi syarat pada Section dan tanggal ApprovedDate tersebut (gunakan Select All), lalu kirim kembali.";
 
             if (normalized.Contains("every selected inspection must be active"))
                 return "Sebagian inspeksi yang dipilih sudah berubah atau belum memenuhi syarat untuk dikirim. Muat ulang daftar, lalu coba lagi.";
