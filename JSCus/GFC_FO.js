@@ -89,12 +89,9 @@ function setInputValue(input, value) {
 }
 
 function showLogin() {
-    if (!window.location.href.toLowerCase().includes("login.aspx")) {
-        var returnUrl = window.location.pathname + window.location.search + window.location.hash;
-        var loginUrl = new URL("../Login.aspx", window.location.href);
-        loginUrl.searchParams.set("session", "expired");
-        if (returnUrl) loginUrl.searchParams.set("ReturnUrl", returnUrl);
-        window.location.href = loginUrl.toString();
+    if (!window.location.href.includes("Login.aspx")) {
+        //window.location.replace("Login.aspx");
+        window.location.href="../Login.aspx";
     }
 }
 async function validateSession(browserGuid, serverGuid, token) {
@@ -159,7 +156,7 @@ function getLoginData() {
 }
 function initIndexedDB() {
     return new Promise((resolve, reject) => {
-    const request = indexedDB.open("OfflineAppDB", 8);
+    const request = indexedDB.open("OfflineAppDB", 6);
 
     // JALAN jika DB belum ada / version naik
     request.onupgradeneeded = function (event) {
@@ -235,17 +232,6 @@ function initIndexedDB() {
         }
         if (!db.objectStoreNames.contains("inspection_templates")) {
             db.createObjectStore("inspection_templates", { keyPath: "IDTemplate" });
-        }
-        // Tenant and suite masters are cached for tenant-based inspections while offline.
-        if (!db.objectStoreNames.contains("inspection_tenants")) {
-            db.createObjectStore("inspection_tenants", {
-                keyPath: ["CompanyID", "LocationID", "TenantID"]
-            });
-        }
-        if (!db.objectStoreNames.contains("inspection_tenant_suites")) {
-            db.createObjectStore("inspection_tenant_suites", {
-                keyPath: ["CompanyID", "LocationID", "TenantID", "SuiteNo"]
-            });
         }
         if (!db.objectStoreNames.contains("inspection_records")) {
             const inspectionStore = db.createObjectStore("inspection_records", { keyPath: "LocalInspectionID" });
@@ -650,19 +636,7 @@ async function getCheckList() {
                 ? template.PhotoRequirement
                 : template.photoRequirement;
             const photoRequirement = String(rawPhotoRequirement || "BOTH").trim().toUpperCase();
-            const rawSummaryRequired = template.IsSummaryRequired !== undefined
-                ? template.IsSummaryRequired : template.isSummaryRequired;
-            const rawFollowUpRequired = template.IsFollowUpRequired !== undefined
-                ? template.IsFollowUpRequired : template.isFollowUpRequired;
             const normalizedTemplate = Object.assign({}, template, {
-                IsSummaryRequired: rawSummaryRequired === undefined || rawSummaryRequired === null
-                    ? true
-                    : !(rawSummaryRequired === false || rawSummaryRequired === 0 || rawSummaryRequired === "0" ||
-                        String(rawSummaryRequired).toLowerCase() === "false"),
-                IsFollowUpRequired: rawFollowUpRequired === undefined || rawFollowUpRequired === null
-                    ? true
-                    : !(rawFollowUpRequired === false || rawFollowUpRequired === 0 || rawFollowUpRequired === "0" ||
-                        String(rawFollowUpRequired).toLowerCase() === "false"),
                 PhotoRequirement: ["NONE", "BEFORE", "AFTER", "BOTH"].includes(photoRequirement)
                     ? photoRequirement : "BOTH"
             });
@@ -725,74 +699,51 @@ async function getInspectionData() {
         if (!login) return;
         const companyLocation = (login.curcompany || "").split(";");
 
-        // These two independent master requests do not need to block each other.
-        const [masterResponse, templateResponse] = await Promise.all([
-            fetch("dashboard.aspx/getInspectionMasters", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    section: login.section || "",
-                    employeeId: login.employeeid || "",
-                    companyId: companyLocation[0] || "",
-                    locationId: companyLocation[1] || ""
-                })
-            }),
-            fetch("dashboard.aspx/getCheckList", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    section: login.section || "",
-                    templateNo: "",
-                    version: "",
-                    modelcode: "",
-                    companyId: companyLocation[0] || "",
-                    locationId: companyLocation[1] || "",
-                    templateType: "I",
-                    employeeId: login.employeeid || ""
-                })
+        const masterResponse = await fetch("dashboard.aspx/getInspectionMasters", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                section: login.section || "",
+                employeeId: login.employeeid || "",
+                companyId: companyLocation[0] || "",
+                locationId: companyLocation[1] || ""
             })
-        ]);
-        const [masterResult, templateResult] = await Promise.all([
-            masterResponse.json(),
-            templateResponse.json()
-        ]);
+        });
+        const masterResult = await masterResponse.json();
         if (!masterResponse.ok) {
             const serverMessage = masterResult && (masterResult.Message || masterResult.ExceptionMessage);
             throw new Error(serverMessage || ("Download Inspection Type failed (HTTP " + masterResponse.status + ")"));
         }
+        const masters = masterResult.d || { types: [], details: [] };
+
+        const templateResponse = await fetch("dashboard.aspx/getCheckList", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                section: login.section || "",
+                templateNo: "",
+                version: "",
+                modelcode: "",
+                companyId: companyLocation[0] || "",
+                locationId: companyLocation[1] || "",
+                templateType: "I",
+                employeeId: login.employeeid || ""
+            })
+        });
+        const templateResult = await templateResponse.json();
         if (!templateResponse.ok) {
             const serverMessage = templateResult && (templateResult.Message || templateResult.ExceptionMessage);
             throw new Error(serverMessage || ("Download Inspection templates failed (HTTP " + templateResponse.status + ")"));
         }
-        const masters = masterResult.d || { types: [], details: [] };
-        const batchInspectionTypes = new Set((masters.types || [])
-            .filter(function (type) { return ["BATCH", "LIGHTNING"].includes(String(type.InspectionMode || "STANDARD").trim().toUpperCase()); })
-            .map(function (type) { return String(type.InspectionTypeCode || "").trim().toUpperCase(); }));
-        const asInspectionFlag = function (value) {
-            if (value === undefined || value === null || value === "") return false;
-            return !(value === false || value === 0 || value === "0" || String(value).toLowerCase() === "false");
-        };
         const templates = (templateResult.d || []).map(function (template) {
-            // Persist the version-level photo and remark rules alongside the exact template version.
+            // Persist the version-level photo rule alongside the exact template version.
             const photoRequirement = String(template.PhotoRequirement || template.photoRequirement || "BOTH").toUpperCase();
             // Keep the detail restriction as an explicit, normalized field in IndexedDB.
             // WebMethod JSON property casing can differ between older deployed builds.
             const detailCodes = template.InspectionTypeDetailCode != null
                 ? template.InspectionTypeDetailCode
                 : (template.inspectionTypeDetailCode != null ? template.inspectionTypeDetailCode : "");
-            const rawSummaryRequired = template.IsSummaryRequired !== undefined
-                ? template.IsSummaryRequired : template.isSummaryRequired;
-            const rawFollowUpRequired = template.IsFollowUpRequired !== undefined
-                ? template.IsFollowUpRequired : template.isFollowUpRequired;
-            const inspectionTypeCode = String(template.InspectionTypeCode || template.inspectionTypeCode || "").trim().toUpperCase();
-            const isBatch = batchInspectionTypes.has(inspectionTypeCode);
-            const normalizedTemplate = Object.assign({}, template, {
-                IsSummaryRequired: rawSummaryRequired === undefined || rawSummaryRequired === null
-                    ? true
-                    : asInspectionFlag(rawSummaryRequired),
-                IsFollowUpRequired: rawFollowUpRequired === undefined || rawFollowUpRequired === null
-                    ? true
-                    : asInspectionFlag(rawFollowUpRequired),
+            return Object.assign({}, template, {
                 InspectionTypeDetailCode: String(detailCodes || "").split(";")
                     .map(function (code) { return code.trim().toUpperCase(); })
                     .filter(Boolean)
@@ -800,52 +751,6 @@ async function getInspectionData() {
                     .join(";"),
                 PhotoRequirement: ["NONE", "BEFORE", "AFTER", "BOTH"].includes(photoRequirement) ? photoRequirement : "BOTH"
             });
-
-            // BATCH snapshots use the version-level switch together with each item's
-            // "Use Version Default Remark" setting. Rebuild the effective item flags
-            // from those authoritative fields so IndexedDB cannot retain stale/false
-            // aliases from an older master payload. STANDARD templates are untouched.
-            if (isBatch) {
-                const versionRemark1 = asInspectionFlag(
-                    template.IsRemark1Required !== undefined ? template.IsRemark1Required :
-                    (template.isRemark1Required !== undefined ? template.isRemark1Required :
-                    (template.VersionIsRemark1Required !== undefined ? template.VersionIsRemark1Required : template.versionIsRemark1Required))
-                );
-                const versionRemark2 = asInspectionFlag(
-                    template.IsRemark2Required !== undefined ? template.IsRemark2Required :
-                    (template.isRemark2Required !== undefined ? template.isRemark2Required :
-                    (template.VersionIsRemark2Required !== undefined ? template.VersionIsRemark2Required : template.versionIsRemark2Required))
-                );
-                const versionRemark1Text = template.Remark1Text || template.remark1Text || "";
-                const versionRemark2Text = template.Remark2Text || template.remark2Text || "";
-                const sections = template.sections || template.Sections || [];
-                normalizedTemplate.sections = sections.map(function (section) {
-                    const items = section.items || section.Items || [];
-                    return Object.assign({}, section, {
-                        items: items.map(function (item) {
-                            const useDefault1 = asInspectionFlag(item.isUseDefaultRemark1 !== undefined
-                                ? item.isUseDefaultRemark1 : item.IsUseDefaultRemark1);
-                            const useDefault2 = asInspectionFlag(item.isUseDefaultRemark2 !== undefined
-                                ? item.isUseDefaultRemark2 : item.IsUseDefaultRemark2);
-                            const itemRemark1 = asInspectionFlag(item.isRemark1Required !== undefined
-                                ? item.isRemark1Required : item.IsRemark1Required);
-                            const itemRemark2 = asInspectionFlag(item.isRemark2Required !== undefined
-                                ? item.isRemark2Required : item.IsRemark2Required);
-                            return Object.assign({}, item, {
-                                versionIsRemark1Required: versionRemark1,
-                                versionIsRemark2Required: versionRemark2,
-                                isRemark1Required: versionRemark1 && (useDefault1 || itemRemark1),
-                                isRemark2Required: versionRemark2 && (useDefault2 || itemRemark2),
-                                remark1Text: useDefault1 ? versionRemark1Text :
-                                    (item.remark1Text || item.Remark1Text || "Remark"),
-                                remark2Text: useDefault2 ? versionRemark2Text :
-                                    (item.remark2Text || item.Remark2Text || "Remark")
-                            });
-                        })
-                    });
-                });
-            }
-            return normalizedTemplate;
         });
         // Keep each detail as one IndexedDB row; ScheduleTime contains sorted HH:mm values separated by semicolons.
         const details = (masters.details || []).map(function (detail) {
@@ -855,60 +760,6 @@ async function getInspectionData() {
                 .filter(function (time, index, all) { return all.indexOf(time) === index; })
                 .sort();
             return Object.assign({}, detail, { ScheduleTime: times.join(";") });
-        });
-
-        // Cache BATCH and LIGHTNING map metadata during Sync All.
-        // PDF/image files are loaded lazily when the user opens the map workspace;
-        // downloading every floor plan here makes mobile master sync unnecessarily slow.
-        // Only static MAP inspections need GetBatchInspectionMap metadata.
-        // DYNAMIC Motor inspections use the compact vehicle list and must never
-        // call the static map endpoint (which correctly rejects non-MAP types).
-        const batchTypes = (masters.types || []).filter(type =>
-            ["BATCH", "LIGHTNING"].includes(String(type.InspectionMode || "STANDARD").trim().toUpperCase()) &&
-            String(type.InspectionPointMode || "").trim().toUpperCase() === "MAP");
-        const mapTasks = [];
-        const runInspectionTasks = async (items, concurrency, worker) => {
-            let nextIndex = 0;
-            const workers = Array.from({ length: Math.min(concurrency, items.length) }, async function () {
-                while (nextIndex < items.length) {
-                    const index = nextIndex++;
-                    await worker(items[index], index);
-                }
-            });
-            await Promise.all(workers);
-        };
-        batchTypes.forEach(type => {
-            type.BatchMapSetups = type.BatchMapSetups || {};
-            details.filter(detail =>
-                String(detail.InspectionTypeCode || "") === String(type.InspectionTypeCode || "")
-            ).forEach(detail => mapTasks.push({ type: type, detail: detail }));
-        });
-
-        await runInspectionTasks(mapTasks, 3, async function (task) {
-            const type = task.type;
-            const detail = task.detail;
-            try {
-                const mapResponse = await fetch("inspection.aspx/GetBatchInspectionMap", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json; charset=utf-8" },
-                    body: JSON.stringify({
-                        inspectionTypeCode: type.InspectionTypeCode,
-                        inspectionTypeDetailCode: detail.InspectionTypeDetailCode,
-                        employeeId: login.employeeid || "",
-                        companyId: companyLocation[0] || "",
-                        locationId: companyLocation[1] || ""
-                    })
-                });
-                const mapPayload = await mapResponse.json();
-                if (!mapResponse.ok) throw new Error((mapPayload && mapPayload.Message) || "Map lookup failed");
-                const mapSetup = mapPayload && Object.prototype.hasOwnProperty.call(mapPayload, "d") ? mapPayload.d : mapPayload;
-                if (mapSetup && mapSetup.success === true) {
-                    type.BatchMapSetups[String(detail.InspectionTypeDetailCode).toUpperCase()] = mapSetup;
-                }
-            } catch (mapError) {
-                console.warn("BATCH Inspection map metadata cache failed:", type.InspectionTypeCode,
-                    detail.InspectionTypeDetailCode, mapError);
-            }
         });
 
         // Reconcile only the logged-in company/location and sections.
@@ -946,82 +797,22 @@ async function getInspectionData() {
         });
 
         const replaceStore = (name, rows) => new Promise((resolve, reject) => {
-            // Detail master endpoint returns the complete active detail list for
-            // the currently selected company/location. Reconcile that scope as a
-            // snapshot: remove rows no longer returned (including deleted CP.1/CP.2),
-            // while preserving detail caches belonging to other properties.
-            if (name === "inspection_type_details") {
-                const companyId = companyLocation[0] || "";
-                const locationId = companyLocation[1] || "";
-                const incoming = rows || [];
-                const incomingKeys = new Set(incoming.map(row =>
-                    [row.CompanyID, row.LocationID, row.InspectionTypeCode, row.InspectionTypeDetailCode].join("|")
-                ));
-                const tx = db.transaction(name, "readwrite");
-                const store = tx.objectStore(name);
-                const readReq = store.getAll();
-                readReq.onsuccess = () => {
-                    (readReq.result || []).forEach(row => {
-                        const inCurrentScope = String(row.CompanyID || "") === companyId &&
-                            String(row.LocationID || "") === locationId;
-                        const key = [row.CompanyID, row.LocationID, row.InspectionTypeCode, row.InspectionTypeDetailCode].join("|");
-                        if (inCurrentScope && !incomingKeys.has(key)) {
-                            store.delete([
-                                row.CompanyID, row.LocationID,
-                                row.InspectionTypeCode, row.InspectionTypeDetailCode
-                            ]);
-                        }
-                    });
-                    incoming.forEach(row => store.put(row));
-                };
-                readReq.onerror = () => { try { tx.abort(); } catch (_) {} reject(readReq.error); };
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error || new Error("Inspection detail reconciliation failed"));
-                tx.onabort = () => reject(tx.error || new Error("Inspection detail reconciliation aborted"));
-                return;
-            }
-
-            // A template row is a complete server snapshot, not a patch.
-            // Use one read/write transaction: remove templates no longer returned
-            // for this login scope, then put each incoming object in full. IDB put()
-            // replaces the whole structured-clone value, including nested sections/items
-            // and fields added in later master-template revisions.
-            if (name === "inspection_templates") {
-                const companyId = companyLocation[0] || "";
-                const locationId = companyLocation[1] || "";
-                const sections = (login.section || "").split(";").map(s => s.trim()).filter(Boolean);
-                const incoming = rows || [];
-                const incomingIds = new Set(incoming.map(row => String(row.IDTemplate)));
-                const tx = db.transaction(name, "readwrite");
-                const store = tx.objectStore(name);
-                const readReq = store.getAll();
-                readReq.onsuccess = () => {
-                    (readReq.result || []).forEach(row => {
-                        const inCurrentScope =
-                            String(row.CompanyID || "") === companyId &&
-                            String(row.LocationID || "") === locationId &&
-                            row.TemplateType === "I" &&
-                            sections.includes(String(row.SectionID || ""));
-                        if (inCurrentScope && !incomingIds.has(String(row.IDTemplate))) {
-                            store.delete(row.IDTemplate);
-                        }
-                    });
-                    incoming.forEach(row => store.put(row));
-                };
-                readReq.onerror = () => { try { tx.abort(); } catch (_) {} reject(readReq.error); };
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error || new Error("Inspection template snapshot update failed"));
-                tx.onabort = () => reject(tx.error || new Error("Inspection template snapshot update aborted"));
-                return;
-            }
-
-            // Other inspection master stores keep their existing merge behavior.
             const readTx = db.transaction(name, "readonly");
             const readReq = readTx.objectStore(name).getAll();
             readReq.onsuccess = () => {
+                const existing = readReq.result || [];
                 const merged = new Map();
-                (readReq.result || []).forEach(row => merged.set(String(row.InspectionTypeCode), row));
-                (rows || []).forEach(row => merged.set(String(row.InspectionTypeCode), row));
+                const keyOf = row => {
+                    if (name === "inspection_type_details") {
+                        return [row.CompanyID, row.LocationID, row.InspectionTypeCode, row.InspectionTypeDetailCode].join("|");
+                    }
+                    if (name === "inspection_templates") {
+                        return String(row.IDTemplate);
+                    }
+                    return String(row.InspectionTypeCode);
+                };
+                existing.forEach(row => merged.set(keyOf(row), row));
+                (rows || []).forEach(row => merged.set(keyOf(row), row));
                 const writeTx = db.transaction(name, "readwrite");
                 const store = writeTx.objectStore(name);
                 merged.forEach(row => store.put(row));
@@ -1035,68 +826,6 @@ async function getInspectionData() {
         await reconcileScopedInspectionTypes(masters.types || []);
         await replaceStore("inspection_type_details", details);
         await replaceStore("inspection_templates", templates);
-
-        // Cache the tenant and suite snapshots with the inspection masters so a
-        // technician can choose any tenant/suite even before opening that detail online.
-        try {
-            const employeeId = login.employeeid || "";
-            const companyId = companyLocation[0] || "";
-            const locationId = companyLocation[1] || "";
-            const [tenantResponse, suiteResponse] = await Promise.all([
-                fetch("inspection.aspx/GetInspectionTenantList", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json; charset=utf-8" },
-                    body: JSON.stringify({ employeeId: employeeId, companyId: companyId, locationId: locationId })
-                }),
-                fetch("inspection.aspx/GetInspectionTenantSuites", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json; charset=utf-8" },
-                    body: JSON.stringify({ employeeId: employeeId, companyId: companyId, locationId: locationId, tenantId: "" })
-                })
-            ]);
-            const [tenantPayload, suitePayload] = await Promise.all([
-                tenantResponse.json(), suiteResponse.json()
-            ]);
-            if (!tenantResponse.ok)
-                throw new Error((tenantPayload && tenantPayload.Message) || "Download daftar tenant gagal.");
-            if (!suiteResponse.ok)
-                throw new Error((suitePayload && suitePayload.Message) || "Download daftar suite gagal.");
-            const tenantResult = tenantPayload && Object.prototype.hasOwnProperty.call(tenantPayload, "d") ? tenantPayload.d : tenantPayload;
-            const suiteResult = suitePayload && Object.prototype.hasOwnProperty.call(suitePayload, "d") ? suitePayload.d : suitePayload;
-            const tenantRows = (tenantResult && tenantResult.data || []).map(row => Object.assign({}, row, {
-                CompanyID: companyId, LocationID: locationId
-            }));
-            const suiteRows = (suiteResult && suiteResult.data || []).map(row => Object.assign({}, row, {
-                CompanyID: companyId, LocationID: locationId
-            }));
-            const replaceLookupSnapshot = (storeName, rows, keyFields) => new Promise((resolve, reject) => {
-                const tx = db.transaction(storeName, "readwrite");
-                const store = tx.objectStore(storeName);
-                const incomingKeys = new Set(rows.map(row => keyFields.map(field => String(row[field] || "")).join("|")));
-                const readReq = store.getAll();
-                readReq.onsuccess = () => {
-                    (readReq.result || []).forEach(row => {
-                        if (String(row.CompanyID || "") !== companyId || String(row.LocationID || "") !== locationId) return;
-                        const key = keyFields.map(field => String(row[field] || "")).join("|");
-                        if (!incomingKeys.has(key))
-                            store.delete(keyFields.map(field => row[field]));
-                    });
-                    rows.forEach(row => store.put(row));
-                };
-                readReq.onerror = () => { try { tx.abort(); } catch (_) {} reject(readReq.error); };
-                tx.oncomplete = resolve;
-                tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan cache tenant/suite."));
-                tx.onabort = () => reject(tx.error || new Error("Penyimpanan cache tenant/suite dibatalkan."));
-            });
-            await replaceLookupSnapshot("inspection_tenants", tenantRows, ["CompanyID", "LocationID", "TenantID"]);
-            await replaceLookupSnapshot("inspection_tenant_suites", suiteRows, ["CompanyID", "LocationID", "TenantID", "SuiteNo"]);
-            console.log("Inspection tenant/suite master sync success", {
-                tenants: tenantRows.length, suites: suiteRows.length
-            });
-        } catch (tenantSyncError) {
-            console.warn("Inspection tenant/suite cache refresh failed:", tenantSyncError);
-        }
-
         await downloadReturnedInspections();
         await downloadTodayInspectionSlots();
         console.log("Inspection offline data sync success", {
@@ -1149,8 +878,6 @@ async function downloadTodayInspectionSlots() {
         InspectionTypeName: x.InspectionTypeName,
         InspectionTypeDetailCode: x.InspectionTypeDetailCode,
         InspectionTypeDetailName: x.InspectionTypeDetailName,
-        TenantID: x.TenantID || "",
-        SuiteNo: x.SuiteNo || "",
         ScheduledTime: x.ScheduledTime || "",
         IDTemplate: Number(x.IDTemplate),
         IDVersion: Number(x.IDVersion),
@@ -1206,7 +933,6 @@ async function downloadReturnedInspections() {
     const login = getLoginData();
     if (!login || !login.employeeid) return;
     const scope = (login.curcompany || "").split(";");
-
     try {
         const response = await fetch("inspection.aspx/GetReturnedInspections", {
             method: "POST",
@@ -1220,107 +946,40 @@ async function downloadReturnedInspections() {
         const payload = await response.json();
         if (!response.ok) throw new Error((payload && payload.Message) || "Returned Inspection download failed");
         const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-        const returned = Array.isArray(result && result.data) ? result.data : [];
+        const returned = result.data || [];
         if (!returned.length) return;
 
-        // Read local inspection records once and use O(1) lookups for each server row.
         const existing = await new Promise((resolve, reject) => {
             const tx = db.transaction("inspection_records", "readonly");
             const req = tx.objectStore("inspection_records").getAll();
             req.onsuccess = () => resolve(req.result || []);
             req.onerror = () => reject(req.error);
         });
-        const existingById = new Map(existing.map(record => [
-            String(record.LocalInspectionID || ""),
-            record
-        ]));
-
-        // The exact template and type masters are shared by all returned rows.
-        // Load each store at most once instead of issuing getAll() per inspection.
-        const needsTemplateCache = returned.some(serverRecord => {
-            const local = existingById.get(String(serverRecord.ClientInspectionID || ""));
-            return (!local || local.SyncStatus === "SYNCED") &&
-                !serverRecord.TemplateSnapshot;
-        });
-        const needsTypeCache = returned.some(serverRecord =>
-            ["BATCH", "LIGHTNING"].includes(
-                String(serverRecord.InspectionMode || "STANDARD").toUpperCase()
-            )
-        );
-
-        const [templateRows, typeRows] = await Promise.all([
-            needsTemplateCache
-                ? new Promise((resolve, reject) => {
-                    const tx = db.transaction("inspection_templates", "readonly");
-                    const req = tx.objectStore("inspection_templates").getAll();
-                    req.onsuccess = () => resolve(req.result || []);
-                    req.onerror = () => reject(req.error);
-                })
-                : Promise.resolve([]),
-            needsTypeCache
-                ? new Promise((resolve, reject) => {
-                    const tx = db.transaction("inspection_types_scoped", "readonly");
-                    const req = tx.objectStore("inspection_types_scoped").getAll();
-                    req.onsuccess = () => resolve(req.result || []);
-                    req.onerror = () => reject(req.error);
-                }).catch(function (cacheError) {
-                    // A lookup-cache issue must not prevent the returned server
-                    // draft from being restored. Preserve any existing map setup.
-                    console.warn("BATCH map cache lookup for returned inspection failed:", cacheError);
-                    return [];
-                })
-                : Promise.resolve([])
-        ]);
-
-        const templateByKey = new Map(templateRows.map(template => [
-            [Number(template.IDTemplate), Number(template.IDVersion)].join("|"),
-            template
-        ]));
-        const typeByKey = new Map(typeRows.map(type => [
-            [
-                String(type.InspectionTypeCode || ""),
-                String(type.SectionID || ""),
-                String(type.CompanyID || ""),
-                String(type.LocationID || "")
-            ].join("|"),
-            type
-        ]));
-
         const updates = [];
-        const photoCandidates = [];
+        const photoUpdates = [];
         const parseDateOnly = value => {
             if (!value) return "";
-            const text = String(value);
-            const marker = "/Date(";
-            const markerIndex = text.indexOf(marker);
-            if (markerIndex >= 0) {
-                const numberStart = markerIndex + marker.length;
-                const numberEnd = text.indexOf(")", numberStart);
-                const timestamp = Number(text.slice(numberStart, numberEnd >= 0 ? numberEnd : undefined));
-                if (Number.isFinite(timestamp))
-                    return new Date(timestamp).toISOString().slice(0, 10);
-            }
-            return text.slice(0, 10);
+            const match = String(value).match(/\/Date\((\d+)/);
+            if (match) return new Date(Number(match[1])).toISOString().slice(0, 10);
+            return String(value).slice(0, 10);
         };
-
         for (const serverRecord of returned) {
-            const localId = String(serverRecord.ClientInspectionID || "");
-            let local = existingById.get(localId);
-
+            let local = existing.find(x => x.LocalInspectionID === serverRecord.ClientInspectionID);
             // Never overwrite edits waiting to sync; the returned server copy is only a baseline.
             if (local && local.SyncStatus !== "SYNCED") continue;
-
             if (!local) {
-                const templateKey = [
-                    Number(serverRecord.IDTemplate),
-                    Number(serverRecord.IDVersion)
-                ].join("|");
-                const template = serverRecord.TemplateSnapshot || templateByKey.get(templateKey);
+                const template = serverRecord.TemplateSnapshot || (await new Promise((resolve, reject) => {
+                    const tx = db.transaction("inspection_templates", "readonly");
+                    const req = tx.objectStore("inspection_templates").getAll();
+                    req.onsuccess = () => resolve((req.result || []).find(x =>
+                        Number(x.IDTemplate) === Number(serverRecord.IDTemplate) &&
+                        Number(x.IDVersion) === Number(serverRecord.IDVersion)));
+                    req.onerror = () => reject(req.error);
+                }));
                 if (!template) {
                     console.warn("Returned Inspection needs its exact template version, which is not cached:", serverRecord.ClientInspectionID);
                     continue;
                 }
-
                 local = {
                     LocalInspectionID: serverRecord.ClientInspectionID,
                     ServerInspectionID: Number(serverRecord.InspectionID || 0),
@@ -1333,9 +992,6 @@ async function downloadReturnedInspections() {
                     InspectionTypeName: serverRecord.InspectionTypeName,
                     InspectionTypeDetailCode: serverRecord.InspectionTypeDetailCode,
                     InspectionTypeDetailName: serverRecord.InspectionTypeDetailName,
-                    TenantID: serverRecord.TenantID || "",
-                    TenantName: serverRecord.TenantName || "",
-                    SuiteNo: serverRecord.SuiteNo || "",
                     ScheduledTime: serverRecord.ScheduledTime || "",
                     IDTemplate: Number(serverRecord.IDTemplate),
                     IDVersion: Number(serverRecord.IDVersion),
@@ -1345,30 +1001,8 @@ async function downloadReturnedInspections() {
                     TemplateSnapshot: template
                 };
             }
-
             local.ServerInspectionID = Number(serverRecord.InspectionID || local.ServerInspectionID || 0);
             local.InspectionNo = serverRecord.InspectionNo || local.InspectionNo || "";
-            local.InspectionMode = String(serverRecord.InspectionMode || local.InspectionMode || "STANDARD").toUpperCase();
-            // Refresh tenant identity from the authoritative returned header without
-            // overwriting valid local values when a legacy response omits either field.
-            local.TenantID = serverRecord.TenantID || local.TenantID || "";
-            local.TenantName = serverRecord.TenantName || local.TenantName || "";
-            local.SuiteNo = serverRecord.SuiteNo || local.SuiteNo || "";
-
-            if (["BATCH", "LIGHTNING"].includes(local.InspectionMode)) {
-                local.Points = Array.isArray(serverRecord.Points) ? serverRecord.Points : (local.Points || []);
-                const typeKey = [
-                    String(local.InspectionTypeCode || ""),
-                    String(local.SectionID || ""),
-                    String(local.CompanyID || ""),
-                    String(local.LocationID || "")
-                ].join("|");
-                const cachedType = typeByKey.get(typeKey);
-                local.BatchMapSetup = cachedType && cachedType.BatchMapSetups
-                    ? cachedType.BatchMapSetups[String(local.InspectionTypeDetailCode || "").toUpperCase()] || null
-                    : (local.BatchMapSetup || null);
-            }
-
             local.Status = "DRAFT";
             local.SyncStatus = "SYNCED";
             local.Items = serverRecord.Items || [];
@@ -1378,117 +1012,72 @@ async function downloadReturnedInspections() {
             local.EndDateTime = serverRecord.EndDateTime || local.EndDateTime || "";
             local.ReasonVoid = serverRecord.ReasonVoid || "";
             local.UpdatedAt = new Date().toISOString();
-
             updates.push(local);
-            photoCandidates.push(serverRecord);
-        }
-
-        // Fetch returned-inspection photo manifests in parallel with a small
-        // concurrency cap. A failed photo request leaves existing local photos untouched.
-        const photoUpdates = [];
-        let nextPhotoIndex = 0;
-        const photoWorkerCount = Math.min(3, photoCandidates.length);
-        const photoWorkers = Array.from({ length: photoWorkerCount }, async function () {
-            while (nextPhotoIndex < photoCandidates.length) {
-                const serverRecord = photoCandidates[nextPhotoIndex++];
-                try {
-                    const photoResponse = await fetch("inspection.aspx/GetReturnedInspectionPhotos", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json; charset=utf-8" },
-                        body: JSON.stringify({
-                            clientInspectionId: serverRecord.ClientInspectionID,
-                            employeeId: login.employeeid,
-                            companyId: scope[0] || "",
-                            locationId: scope[1] || ""
-                        })
-                    });
-                    const photoPayload = await photoResponse.json();
-                    if (!photoResponse.ok) throw new Error((photoPayload && photoPayload.Message) || "Inspection photo download failed");
-                    const photoResult = photoPayload && Object.prototype.hasOwnProperty.call(photoPayload, "d") ? photoPayload.d : photoPayload;
-                    if (photoResult && photoResult.success === false) throw new Error(photoResult.message || "Inspection photo download failed");
-
-                    photoUpdates.push({
-                        LocalInspectionID: serverRecord.ClientInspectionID,
-                        Photos: Array.isArray(photoResult.data) ? photoResult.data : []
-                    });
-                } catch (photoError) {
-                    console.warn("Unable to download returned Inspection photos:", serverRecord.ClientInspectionID, photoError);
-                }
+            try {
+                const photoResponse = await fetch("inspection.aspx/GetReturnedInspectionPhotos", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json; charset=utf-8" },
+                    body: JSON.stringify({
+                        clientInspectionId: serverRecord.ClientInspectionID,
+                        employeeId: login.employeeid,
+                        companyId: scope[0] || "",
+                        locationId: scope[1] || ""
+                    })
+                });
+                const photoPayload = await photoResponse.json();
+                if (!photoResponse.ok) throw new Error((photoPayload && photoPayload.Message) || "Inspection photo download failed");
+                const photoResult = photoPayload && Object.prototype.hasOwnProperty.call(photoPayload, "d") ? photoPayload.d : photoPayload;
+                if (photoResult && photoResult.success === false) throw new Error(photoResult.message || "Inspection photo download failed");
+                photoUpdates.push({ LocalInspectionID: local.LocalInspectionID, Photos: Array.isArray(photoResult.data) ? photoResult.data : [] });
+            } catch (photoError) {
+                console.warn("Unable to download returned Inspection photos:", serverRecord.ClientInspectionID, photoError);
             }
-        });
-        await Promise.all(photoWorkers);
-
-        // Decode image payloads before opening IndexedDB. No async work is done
-        // while the combined read/write transaction is active.
-        const photoRows = [];
-        const downloadedAt = new Date().toISOString();
-        photoUpdates.forEach(photoUpdate => {
-            (photoUpdate.Photos || []).forEach(photo => {
-                const parts = String(photo.Data || "").split(",");
-                if (parts.length < 2) return;
-                try {
-                    const mimeMatch = parts[0].match(/^data:([^;]+);base64$/i);
-                    const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
-                    const binary = atob(parts[1]);
-                    const bytes = new Uint8Array(binary.length);
-                    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-                    photoRows.push({
-                        LocalInspectionID: photoUpdate.LocalInspectionID,
-                        PointID: String(photo.PointID || ""),
-                        Type: String(photo.Type || "").toUpperCase(),
-                        FileName: photo.FileName || "",
-                        SeqNo: Number(photo.SeqNo || photo.OrderNo || 0),
-                        Blob: new Blob([bytes], { type: mimeType }),
-                        DownloadedAt: downloadedAt
-                    });
-                } catch (decodeError) {
-                    console.warn("Invalid downloaded Inspection photo was skipped:", decodeError);
-                }
-            });
-        });
-
-        if (updates.length || photoUpdates.length) {
+        }
+        if (updates.length) {
             await new Promise((resolve, reject) => {
-                const tx = db.transaction(["inspection_records", "inspection_photos"], "readwrite");
-                const recordStore = tx.objectStore("inspection_records");
-                const photoStore = tx.objectStore("inspection_photos");
-
-                updates.forEach(record => recordStore.put(record));
-
-                // Finish every old-photo cursor before queuing the replacement
-                // photo rows. This prevents newly inserted rows from being seen
-                // by a cursor that is still deleting the old snapshot.
-                let pendingPhotoCleanup = photoUpdates.length;
-                const queueNewPhotos = function () {
-                    if (pendingPhotoCleanup !== 0) return;
-                    photoRows.forEach(photo => photoStore.add(photo));
-                };
-
-                if (pendingPhotoCleanup === 0) {
-                    queueNewPhotos();
-                } else {
-                    photoUpdates.forEach(photoUpdate => {
-                        const request = photoStore.index("LocalInspectionID")
-                            .openCursor(IDBKeyRange.only(photoUpdate.LocalInspectionID));
-                        request.onsuccess = function () {
-                            const cursor = request.result;
-                            if (cursor) {
-                                cursor.delete();
-                                cursor.continue();
-                                return;
-                            }
-                            pendingPhotoCleanup--;
-                            queueNewPhotos();
-                        };
-                        request.onerror = () => {
-                            try { tx.abort(); } catch (_) {}
-                        };
-                    });
-                }
-
+                const tx = db.transaction("inspection_records", "readwrite");
+                const store = tx.objectStore("inspection_records");
+                updates.forEach(record => store.put(record));
                 tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error || new Error("Returned Inspection cache update failed"));
-                tx.onabort = () => reject(tx.error || new Error("Returned Inspection cache update aborted"));
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error("Returned Inspection update aborted"));
+            });
+        }
+        for (const photoUpdate of photoUpdates) {
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction("inspection_photos", "readwrite");
+                const store = tx.objectStore("inspection_photos");
+                const index = store.index("LocalInspectionID");
+                const req = index.getAll(IDBKeyRange.only(photoUpdate.LocalInspectionID));
+                req.onsuccess = () => {
+                    (req.result || []).forEach(photo => store.delete(photo.ID));
+                    (photoUpdate.Photos || []).forEach(photo => {
+                        const parts = String(photo.Data || "").split(",");
+                        if (parts.length < 2) return;
+                        try {
+                            const mimeMatch = parts[0].match(/^data:([^;]+);base64$/i);
+                            const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+                            const binary = atob(parts[1]);
+                            const bytes = new Uint8Array(binary.length);
+                            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                            const blob = new Blob([bytes], { type: mimeType });
+                            store.add({
+                                LocalInspectionID: photoUpdate.LocalInspectionID,
+                                Type: String(photo.Type || "").toUpperCase(),
+                                FileName: photo.FileName || "",
+                                SeqNo: Number(photo.SeqNo || photo.OrderNo || 0),
+                                Blob: blob,
+                                DownloadedAt: new Date().toISOString()
+                            });
+                        } catch (decodeError) {
+                            console.warn("Invalid downloaded Inspection photo was skipped:", decodeError);
+                        }
+                    });
+                };
+                req.onerror = () => reject(req.error);
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error);
+                tx.onabort = () => reject(tx.error || new Error("Inspection photo IndexedDB update aborted"));
             });
         }
     } catch (err) {
@@ -1499,9 +1088,8 @@ async function downloadReturnedInspections() {
 async function uploadPendingInspections() {
     if (!navigator.onLine || !db || !db.objectStoreNames.contains("inspection_records")) return;
 
-    // Maintenance mode is checked before ANY local cleanup or DELETE_PENDING processing.
-    // If the status endpoint is temporarily unreachable, continue and let the server-side
-    // guards make the final decision; no pending upload can bypass those guards.
+    // Check the server switch before any local cleanup or DELETE_PENDING processing.
+    // The server-side guard remains authoritative if this status check is unavailable.
     try {
         const maintenanceResponse = await fetch("inspection.aspx/GetInspectionSyncUploadStatus", {
             method: "POST",
@@ -1514,7 +1102,11 @@ async function uploadPendingInspections() {
             if (maintenance.enabled === false) {
                 if (!window.__inspectionSyncMaintenanceWarningShown) {
                     window.__inspectionSyncMaintenanceWarningShown = true;
-                    alert(maintenance.message || "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai.");
+                    showToast(
+                        maintenance.message ||
+                        "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai.",
+                        "warning"
+                    );
                 }
                 return;
             }
@@ -1536,23 +1128,9 @@ async function uploadPendingInspections() {
             req.onsuccess = () => resolve(req.result || []);
             req.onerror = () => reject(req.error);
         });
-        const confirmed = records.filter(r => {
-            const hasServerVoidReason = [
-                r.ReasonVoid, r.ReasonVoid1, r.ReasonVoid2
-            ].some(reason => String(reason || "").trim() !== "");
-            const isReturnedVoidDraft = r.Status === "DRAFT" &&
-                Number(r.ServerInspectionID || 0) > 0 &&
-                (hasServerVoidReason || r.VoidedServerInspection === true);
-
-            // A server-confirmed transaction is normally disposable after sync.
-            // Exception: an SPV-voided server inspection is downloaded as a local
-            // DRAFT (SyncStatus remains SYNCED because it is already on the server).
-            // Keep its checklist/photos until the technician corrects and resubmits it,
-            // or explicitly queues its deletion.
-            return r.SyncStatus === "SYNCED" && !isReturnedVoidDraft &&
-                r.CompanyID === companyId && r.LocationID === locationId &&
-                allowedSections.includes(r.SectionID) && r.OwnerEmployeeID === login.employeeid;
-        });
+        const confirmed = records.filter(r => r.SyncStatus === "SYNCED" &&
+            r.CompanyID === companyId && r.LocationID === locationId &&
+            allowedSections.includes(r.SectionID) && r.OwnerEmployeeID === login.employeeid);
         for (const record of confirmed) {
             await new Promise((resolve, reject) => {
                 const tx = db.transaction(["inspection_records", "inspection_photos"], "readwrite");
@@ -1654,15 +1232,7 @@ async function uploadPendingInspections() {
             const requirement = ["NONE", "BEFORE", "AFTER", "BOTH"].includes(requirementValue) ? requirementValue : "BOTH";
             const requiredTypes = requirement === "BOTH" ? ["BEFORE", "AFTER"] :
                 requirement === "BEFORE" ? ["BEFORE"] : requirement === "AFTER" ? ["AFTER"] : [];
-            if (["BATCH", "LIGHTNING"].includes(String(record.InspectionMode || "STANDARD").toUpperCase())) {
-                const pointRows = record.Points || [];
-                const eachPointReady = pointRows.length > 0 && pointRows.every(point => {
-                    const pointPhotos = photos.filter(photo => String(photo.PointID || "") === String(point.ClientPointID || ""));
-                    return ["DONE", "ABNORMAL"].includes(String(point.Status || "").toUpperCase()) &&
-                        requiredTypes.every(type => pointPhotos.some(photo => String(photo.Type || "").toUpperCase() === type));
-                });
-                if (eachPointReady) ready.push(record); else waiting++;
-            } else if (requiredTypes.every(type => photos.some(photo => String(photo.Type || "").toUpperCase() === type))) ready.push(record);
+            if (requiredTypes.every(type => photos.some(photo => String(photo.Type || "").toUpperCase() === type))) ready.push(record);
             else waiting++;
         }
         ownedRecords=ready;
@@ -1681,130 +1251,53 @@ async function uploadPendingInspections() {
     }
 
     const payload = await Promise.all(ownedRecords.map(async record => {
-        let photos = [];
-        if (db.objectStoreNames.contains("inspection_photos"))
-            photos = await new Promise((resolve, reject) => {
-                const tx = db.transaction("inspection_photos", "readonly");
-                const req = tx.objectStore("inspection_photos").index("LocalInspectionID")
-                    .getAll(IDBKeyRange.only(record.LocalInspectionID));
-                req.onsuccess = () => resolve(req.result || []);
-                req.onerror = () => reject(req.error);
-            });
-
-        const requirementValue = String(record.PhotoRequirement ||
-            (record.TemplateSnapshot && record.TemplateSnapshot.PhotoRequirement) || "BOTH").toUpperCase();
+        let photos=[];
+        if(db.objectStoreNames.contains("inspection_photos")) photos=await new Promise((resolve,reject)=>{const tx=db.transaction("inspection_photos","readonly");const req=tx.objectStore("inspection_photos").index("LocalInspectionID").getAll(IDBKeyRange.only(record.LocalInspectionID));req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});
+        const requirementValue = String(record.PhotoRequirement || (record.TemplateSnapshot && record.TemplateSnapshot.PhotoRequirement) || "BOTH").toUpperCase();
         const requirement = ["NONE", "BEFORE", "AFTER", "BOTH"].includes(requirementValue) ? requirementValue : "BOTH";
         const allowedPhotoTypes = requirement === "BOTH" ? ["BEFORE", "AFTER"] :
             requirement === "BEFORE" ? ["BEFORE"] : requirement === "AFTER" ? ["AFTER"] : [];
-
-        const serializePhotoRows = async rows => {
-            const ordered = rows.filter(photo => allowedPhotoTypes.includes(String(photo.Type || "").toUpperCase()))
-                .sort((a, b) => Number(a.SeqNo || a.OrderNo || 0) - Number(b.SeqNo || b.OrderNo || 0));
-            let maxSeq = ordered.reduce((max, photo) => Math.max(max, Number(photo.SeqNo || photo.OrderNo || 0)), 0);
-            const used = new Set();
-            return Promise.all(ordered.map(async photo => {
-                let seqNo = Number(photo.SeqNo || photo.OrderNo || 0);
-                if (seqNo <= 0 || used.has(seqNo)) {
-                    do { maxSeq++; } while (used.has(maxSeq));
-                    seqNo = maxSeq;
-                }
-                used.add(seqNo);
-
-                if (!photo.Blob || typeof photo.Blob.size !== "number" || photo.Blob.size <= 0)
-                    throw new Error("Inspection photo " + (photo.FileName || seqNo) + " has no valid image data in IndexedDB.");
-
-                const dataUrl = await new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => resolve(String(reader.result || ""));
-                    reader.onerror = () => reject(reader.error || new Error("Failed to read Inspection photo."));
-                    reader.readAsDataURL(photo.Blob);
-                });
-                const comma = dataUrl.indexOf(",");
-                if (comma < 0 || dataUrl.length <= comma + 1)
-                    throw new Error("Inspection photo " + (photo.FileName || seqNo) + " produced empty Base64 data.");
-
-                return {
-                    Type: photo.Type,
-                    FileName: photo.FileName || "",
-                    SeqNo: seqNo,
-                    Data: dataUrl
-                };
-            }));
-        };
-
-        const common = {
-            ClientInspectionID: record.LocalInspectionID,
-            OwnerEmployeeID: record.OwnerEmployeeID,
-            CompanyID: record.CompanyID,
-            LocationID: record.LocationID,
-            SectionID: record.SectionID,
-            InspectionTypeCode: record.InspectionTypeCode,
-            InspectionTypeDetailCode: record.InspectionTypeDetailCode,
-            // Tenant identity must travel with the submitted inspection header.
-            TenantID: record.TenantID || "",
-            SuiteNo: record.SuiteNo || "",
-            ScheduledTime: record.ScheduledTime || "",
-            IDTemplate: record.IDTemplate,
-            IDVersion: record.IDVersion,
-            TemplateNo: record.TemplateNo,
-            TemplateVersion: record.TemplateVersion || "",
-            InspectionDate: record.InspectionDate || "",
-            StartDateTime: inspectionWallClockDateTime(record.StartDateTime),
-            EndDateTime: inspectionWallClockDateTime(record.EndDateTime),
-            // GPS audit metadata must travel with the header for both STANDARD and BATCH/LIGHTNING.
-            // Keep missing values null; never coerce an absent coordinate to zero.
-            GPSLatitude: record.GPSLatitude == null || record.GPSLatitude === "" ? null : record.GPSLatitude,
-            GPSLongitude: record.GPSLongitude == null || record.GPSLongitude === "" ? null : record.GPSLongitude,
-            GPSAccuracy: record.GPSAccuracy == null || record.GPSAccuracy === "" ? null : record.GPSAccuracy,
-            GPSCapturedAt: record.GPSCapturedAt || null,
-            Status: record.Status,
-            Summary: record.Summary || "",
-            FollowUp: record.FollowUp === "Recommend Follow Up" ? "Recommend Follow Up" : "No Follow Up",
-            FollowUpSection: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpSection || "") : "",
-            FollowUpRemark: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpRemark || "") : "",
-            InspectionMode: String(record.InspectionMode || "STANDARD").toUpperCase(),
-            // Server SyncInspections requires this explicit discriminator for BATCH:
-            // MAP for static floor plans, DYNAMIC for Motor/vehicle lists.
-            InspectionPointMode: String(record.InspectionPointMode || "").trim().toUpperCase(),
-            InspectionLayoutCode: String(record.InspectionLayoutCode || "STANDARD").toUpperCase(),
-            PointSource: String(record.PointSource || "MASTER").toUpperCase(),
-            ScheduleSelectionMode: String(record.ScheduleSelectionMode || "PARAM").toUpperCase(),
-            ApprovalWorkflowCode: String(record.ApprovalWorkflowCode || "STANDARD").toUpperCase(),
-            PhotoRequirement: requirement
-        };
-
-        if (common.InspectionMode === "BATCH" || common.InspectionMode === "LIGHTNING") {
-            const pointPayloads = [];
-            for (const point of (record.Points || [])) {
-                const pointPhotos = photos.filter(photo => String(photo.PointID || "") === String(point.ClientPointID || ""));
-                pointPayloads.push({
-                    ClientPointID: point.ClientPointID,
-                    InspectionPointID: String(point.PointSource || record.PointSource || "MASTER").toUpperCase() === "DYNAMIC"
-                        ? null : point.InspectionPointID,
-                    PointSource: String(point.PointSource || record.PointSource || "MASTER").toUpperCase(),
-                    PointCode: point.PointCode || "",
-                    PointName: point.PointName || "",
-                    MapID: Number(point.MapID || 0),
-                    InspectionDateTime: inspectionWallClockDateTime(point.InspectionDateTime),
-                    Status: point.Status,
-                    PointCondition: point.PointCondition || "",
-                    AbnormalRemark: point.AbnormalRemark || "",
-                    ScheduleTime: point.ScheduleTime || "",
-                    Items: point.Items || [],
-                    Photos: await serializePhotoRows(pointPhotos)
-                });
+        const orderedPhotos = photos.filter(photo => allowedPhotoTypes.includes(String(photo.Type || "").toUpperCase())).sort((a,b) =>
+            Number(a.SeqNo || a.OrderNo || 0) - Number(b.SeqNo || b.OrderNo || 0) ||
+            (String(a.Type || "").toUpperCase() === "BEFORE" ? 0 : 1) -
+            (String(b.Type || "").toUpperCase() === "BEFORE" ? 0 : 1)
+        );
+        let maxPhotoSeqNo = orderedPhotos.reduce((max,p) => Math.max(max,Number(p.SeqNo || p.OrderNo || 0)),0);
+        const usedPhotoSeqNos = new Set();
+        const serializedPhotos=await Promise.all(orderedPhotos.map(async p=>{
+            let seqNo=Number(p.SeqNo||p.OrderNo||0);
+            if(seqNo<=0||usedPhotoSeqNos.has(seqNo)){
+                do { maxPhotoSeqNo++; } while(usedPhotoSeqNos.has(maxPhotoSeqNo));
+                seqNo=maxPhotoSeqNo;
             }
-            const schedules = common.InspectionMode === "LIGHTNING"
-                ? (record.Schedules || []).map(item => ({
-                    ScheduleTime: String(item.ScheduleTime || item).trim()
-                }))
-                : [];
-            return Object.assign(common, { Points: pointPayloads, Schedules: schedules, Items: [], Photos: [] });
-        }
-
-        const serializedPhotos = await serializePhotoRows(photos);
-        return Object.assign(common, { Items: record.Items || [], Photos: serializedPhotos });
+            usedPhotoSeqNos.add(seqNo);
+            return {Type:p.Type,FileName:p.FileName||"",SeqNo:seqNo,Data:await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(p.Blob);})};
+        }));
+        return {
+        ClientInspectionID: record.LocalInspectionID,
+        OwnerEmployeeID: record.OwnerEmployeeID,
+        CompanyID: record.CompanyID,
+        LocationID: record.LocationID,
+        SectionID: record.SectionID,
+        InspectionTypeCode: record.InspectionTypeCode,
+        InspectionTypeDetailCode: record.InspectionTypeDetailCode,
+        ScheduledTime: record.ScheduledTime || "",
+        IDTemplate: record.IDTemplate,
+        IDVersion: record.IDVersion,
+        TemplateNo: record.TemplateNo,
+        TemplateVersion: record.TemplateVersion || "",
+        InspectionDate: record.InspectionDate || "",
+        StartDateTime: inspectionWallClockDateTime(record.StartDateTime),
+        EndDateTime: inspectionWallClockDateTime(record.EndDateTime),
+        Status: record.Status,
+        Summary: record.Summary || "",
+        FollowUp: record.FollowUp === "Recommend Follow Up" ? "Recommend Follow Up" : "No Follow Up",
+        FollowUpSection: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpSection || "") : "",
+        FollowUpRemark: record.FollowUp === "Recommend Follow Up" ? (record.FollowUpRemark || "") : "",
+        Items: record.Items || [], Photos: serializedPhotos
+        };
     }));
+
     // Keep each ASP.NET WebMethod request below the usual IIS 4 MB request limit.
     // Photo blobs are base64 encoded, so chunk by serialized payload size, not record count.
     const payloadBatches = [];
@@ -1878,205 +1371,45 @@ async function uploadPendingInspections() {
     }
 
     const failed = outcomes.filter(x => !x.success);
-    const duplicateConflictMessage = "Inspeksi dengan pilihan dan jadwal yang sama sudah lebih dulu disimpan dari perangkat lain. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
-    const tenantSuiteConflictMessage = "Inspeksi untuk Tenant dan Suite yang sama sudah lebih dulu disimpan dari perangkat lain dengan jadwal dan template tersebut. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
-    const genericConflictMessage = "Data inspeksi ini bentrok dengan data yang sudah ada. Periksa kembali jadwal dan pilihan inspeksinya. Jika masih ragu, hubungi SPV.";
-    const getInspectionConflictDisplayMessage = (message, record) => {
-        const value = String(message || "").trim();
-        const lower = value.toLowerCase();
-        const duplicateInspection =
-            lower.includes("an inspection already exists for this date") ||
-            lower.includes("already exists for this date") ||
-            (lower.includes("duplicate") && lower.includes("inspection") &&
-             (lower.includes("schedule") || lower.includes("template"))) ||
-            lower.includes("sudah lebih dulu disimpan") ||
-            lower.includes("jadwal inspeksi ini sudah dipakai");
-        const hasTenantSuite = (lower.includes("tenant") && lower.includes("suite")) ||
-            !!(record && String(record.TenantID || "").trim() && String(record.SuiteNo || "").trim());
-        if (duplicateInspection && hasTenantSuite)
-            return tenantSuiteConflictMessage;
-        if (duplicateInspection)
-            return duplicateConflictMessage;
-
-        // Never store a technical exception/SQL dump in the user-facing ConflictReason field.
-        const technicalMarkers = [
-            "system.exception", "sqlexception", "uncommittable transaction",
-            "stack trace", "tahap:", "procedure", "line "
-        ];
-        if (technicalMarkers.some(marker => lower.includes(marker)) || value.length > 300)
-            return genericConflictMessage;
-
-        return value || genericConflictMessage;
-    };
-    // Template/master validation failures are recoverable locally. Preserve the
-    // complete local transaction (answers, points and photos) and reopen it as DRAFT.
-    const getTemplateRecoveryReason = message => {
-        const value = String(message || "").trim();
-        const lower = value.toLowerCase();
-        const markers = [
-            "required option checklist item must be selected",
-            "wajib dipilih sebelum inspection sync",
-            "wajib diisi sebelum inspection sync",
-            "tidak tersedia pada master checklist version",
-            "tidak tersedia di master version",
-            "template_detail_mismatch:",
-            "inspection detail tidak sesuai dengan batasan inspection detail pada master template",
-            "inspection type detail tidak ditemukan atau sudah tidak aktif",
-            "inspection mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
-            "inspection point mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
-            "schedule selection pada perangkat tidak sesuai dengan konfigurasi master inspection type",
-            "konfigurasi standard tidak boleh memiliki inspectionpointmode",
-            "konfigurasi batch harus memiliki inspectionpointmode",
-            "dynamic motor harus menggunakan batch / dynamic / param",
-            "lightning daily harus menggunakan batch / map / inspect"
-        ];
-        return markers.some(marker => lower.includes(marker)) ? value : "";
-    };
-    // An OPTION answer that no longer exists in the current master must be
-    // cleared so the reopened DRAFT visibly requires the user to choose again.
-    const getInvalidOptionItemId = message => {
-        const match = String(message || "").match(/Pilihan\s+'[^']*'\s+pada\s+.+?\(IDItem\s+(\d+)\)\s+tidak tersedia pada Master Checklist Version\./i);
-        return match ? Number(match[1]) : 0;
-    };
-    const clearInvalidOptionAnswer = (items, invalidItemId) => {
-        if (!Array.isArray(items) || !invalidItemId) return false;
-        let cleared = false;
-        items.forEach(item => {
-            if (!item || Number(item.IDItem) !== invalidItemId) return;
-            if (String(item.Value || "").trim() !== "") {
-                item.Value = "";
-                cleared = true;
-            }
-        });
-        return cleared;
-    };
-    const templateRecoveryOutcomes = failed.filter(x => !!getTemplateRecoveryReason(x.message));
-    const templateRecoveryIds = new Set(templateRecoveryOutcomes.map(x => String(x.ClientInspectionID || "")));
-    let recoveredTemplateCount = 0;
-    if (templateRecoveryOutcomes.length) {
-        await new Promise((resolve, reject) => {
-            const tx = db.transaction("inspection_records", "readwrite");
-            const store = tx.objectStore("inspection_records");
-            templateRecoveryOutcomes.forEach(outcome => {
-                const clientId = String(outcome.ClientInspectionID || "");
-                if (!clientId) return;
-                const req = store.get(clientId);
-                req.onsuccess = () => {
-                    const record = req.result;
-                    if (!record || record.OwnerEmployeeID !== login.employeeid ||
-                        record.CompanyID !== companyId || record.LocationID !== locationId ||
-                        record.SyncStatus === "SYNCED" || record.Status !== "DONE") return;
-                    record.Status = "DRAFT";
-                    record.SyncStatus = "PENDING";
-                    const invalidOptionItemId = getInvalidOptionItemId(outcome.message);
-                    if (invalidOptionItemId > 0) {
-                        if (String(record.InspectionMode || "").toUpperCase() === "STANDARD") {
-                            clearInvalidOptionAnswer(record.Items, invalidOptionItemId);
-                        } else {
-                            (Array.isArray(record.Points) ? record.Points : []).forEach(point => {
-                                clearInvalidOptionAnswer(point && point.Items, invalidOptionItemId);
-                            });
-                        }
-                    }
-                    record.TemplateRecoveryReason = getTemplateRecoveryReason(outcome.message);
-                    record.TemplateRecoveryAt = new Date().toISOString();
-                    record.TemplateRecoveryNeedsMasterRefresh = true;
-                    delete record.ConflictReason;
-                    delete record.ConflictTechnicalReason;
-                    record.LastSyncAt = new Date().toISOString();
-                    store.put(record);
-                    recoveredTemplateCount++;
-                };
-                req.onerror = () => { try { tx.abort(); } catch (_) {} };
-            });
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error || new Error("Template validation recovery failed"));
-            tx.onabort = () => reject(tx.error || new Error("Template validation recovery aborted"));
-        });
-
-        // The local DRAFT is committed first. A failed master refresh never discards it.
-        let templateMasterRefreshSucceeded = false;
-        try {
-            await getInspectionData();
-            templateMasterRefreshSucceeded = true;
-            await new Promise((resolve, reject) => {
-                const tx = db.transaction("inspection_records", "readwrite");
-                const store = tx.objectStore("inspection_records");
-                templateRecoveryOutcomes.forEach(outcome => {
-                    const req = store.get(String(outcome.ClientInspectionID || ""));
-                    req.onsuccess = () => {
-                        const record = req.result;
-                        if (!record || record.Status !== "DRAFT" ||
-                            record.OwnerEmployeeID !== login.employeeid ||
-                            record.CompanyID !== companyId || record.LocationID !== locationId) return;
-                        record.TemplateRecoveryNeedsMasterRefresh = false;
-                        store.put(record);
-                    };
-                });
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error || new Error("Template recovery state update failed"));
-                tx.onabort = () => reject(tx.error || new Error("Template recovery state update aborted"));
-            });
-        } catch (refreshError) {
-            console.warn("Inspection template refresh after recovery failed; local drafts are retained:", refreshError);
-        }
-        if (recoveredTemplateCount > 0) {
-            showToast(
-                "SYNC GAGAL karena Master Template di server telah berubah atau tidak lagi sesuai dengan data inspeksi di perangkat. " +
-                recoveredTemplateCount + " transaksi telah dikembalikan ke status DRAFT. " +
-                (templateMasterRefreshSucceeded
-                    ? "Master Template terbaru berhasil diunduh dan diperbarui di IndexedDB perangkat. "
-                    : "Master Template terbaru BELUM berhasil diperbarui di perangkat. Pastikan koneksi tersedia, lalu jalankan Sync Master sebelum merevisi. ") +
-                "Silakan buka Draft, periksa kembali checklist, lengkapi semua pilihan OPTION yang sekarang wajib, lalu Submit dan Sync ulang.",
-                "warning"
-            );
-            window.dispatchEvent(new CustomEvent("inspectionTemplateRecovery", {
-                detail: { count: recoveredTemplateCount }
-            }));
-        }
-    }
-
     const isValidationConflict = message => {
         const text = String(message || "").toLowerCase();
-        return /already exists|duplicate|invalid|required|not authorized|unauthorized|inactive|missing|not configured|belongs to another|locked|unavailable|another inspection|konflik data|sudah lebih dulu disimpan|sudah memiliki data di server|sudah tercatat di server|sudah ada di server|jadwal inspeksi ini sudah|inspeksi .* sudah tercatat/.test(text);
+        return /already exists|duplicate|invalid|required|not authorized|unauthorized|inactive|missing|not configured|belongs to another|locked|unavailable|another inspection|sudah memiliki data di server|sudah tercatat di server|sudah ada di server|jadwal inspeksi ini sudah|inspeksi .* sudah tercatat/.test(text);
     };
-    const remainingFailed = failed.filter(x => !templateRecoveryIds.has(String(x.ClientInspectionID || "")));
-    const conflicts = remainingFailed.filter(x => isValidationConflict(x.message));
+    const conflicts = failed.filter(x => isValidationConflict(x.message));
     if (conflicts.length) {
         await new Promise((resolve, reject) => {
             const tx = db.transaction("inspection_records", "readwrite");
             const store = tx.objectStore("inspection_records");
-            conflicts.forEach(outcome => {
-                const req = store.get(String(outcome.ClientInspectionID || ""));
-                req.onsuccess = () => {
-                    const record = req.result;
-                    if (!record || record.OwnerEmployeeID !== login.employeeid ||
-                        record.CompanyID !== companyId || record.LocationID !== locationId ||
-                        record.SyncStatus === "SYNCED") return;
-                    const technicalReason = outcome.message || "Server menolak transaksi ini.";
-                    record.SyncStatus = "CONFLICT";
-                    record.ConflictTechnicalReason = technicalReason;
-                    record.ConflictReason = getInspectionConflictDisplayMessage(technicalReason, record);
-                    record.LastSyncAt = new Date().toISOString();
-                    store.put(record);
-                };
+            ownedRecords.filter(record => conflicts.some(x => x.ClientInspectionID === record.LocalInspectionID)).forEach(record => {
+                const outcome = conflicts.find(x => x.ClientInspectionID === record.LocalInspectionID);
+                const technicalReason = outcome ? (outcome.message || "Server menolak transaksi ini.") : "Server menolak transaksi ini.";
+                const lowerReason = technicalReason.toLowerCase();
+                record.SyncStatus = "CONFLICT";
+                record.ConflictTechnicalReason = technicalReason;
+                record.ConflictReason = /already exists|duplicate|another inspection|sudah memiliki data di server|sudah tercatat di server|sudah ada di server|jadwal inspeksi ini sudah|inspeksi .* sudah tercatat/.test(lowerReason)
+                    ? "Jadwal inspeksi yang sama sudah tercatat di server. Periksa data inspeksi yang sudah ada sebelum mencoba mengirim ulang."
+                    : "Inspeksi belum dapat dikirim karena data tidak sesuai dengan kondisi di server. Silakan periksa kembali atau hubungi supervisor.";
+                record.LastSyncAt = new Date().toISOString();
+                store.put(record);
             });
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error || new Error("Conflict status update aborted"));
         });
-        showToast(
-            conflicts.length + " draft inspeksi perlu diperiksa karena ada bentrok data. Buka tab Draft untuk melihat penjelasan dan tindak lanjutnya.",
-            "warning"
-        );
+        showToast(conflicts.length + " inspeksi konflik. Buka daftar inspeksi untuk melihat alasan dan menangani data lokal.", "warning");
         window.dispatchEvent(new CustomEvent("inspectionConflict", { detail: { count: conflicts.length } }));
     }
-    const retryableOutcomes = remainingFailed.filter(x => !isValidationConflict(x.message));
+    const retryableOutcomes = failed.filter(x => !isValidationConflict(x.message));
     const retryableFailures = retryableOutcomes.length;
     if (retryableFailures > 0) {
+        const firstFailure = retryableOutcomes[0] || {};
         console.error("Inspection sync failed; records remain PENDING:", retryableOutcomes);
+        const detail = String(firstFailure.message || "Server tidak memberikan detail error.");
+        const clientId = String(firstFailure.ClientInspectionID || "");
         showToast(
-            retryableFailures + " inspeksi belum berhasil dikirim. Data tetap tersimpan di perangkat ini. Periksa koneksi lalu coba sinkronkan kembali. Jika masih gagal, hubungi SPV.",
+            retryableFailures + " inspeksi gagal sync. Data tetap PENDING. " +
+            (clientId ? "ID lokal: " + clientId + ". " : "") +
+            "Alasan server: " + detail,
             "warning"
         );
     }
