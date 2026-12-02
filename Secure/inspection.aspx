@@ -2843,11 +2843,11 @@
                     <select id="selChiefBatchSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
                 </div>
                 <div class="inspection-date-control">
-                    <label for="txtChiefBatchDateFrom" class="form-label small mb-1">Inspection Date From</label>
+                    <label for="txtChiefBatchDateFrom" class="form-label small mb-1">Approved Date From</label>
                     <input type="date" id="txtChiefBatchDateFrom" class="form-control form-control-sm" />
                 </div>
                 <div class="inspection-date-control">
-                    <label for="txtChiefBatchDateThru" class="form-label small mb-1">Inspection Date Thru</label>
+                    <label for="txtChiefBatchDateThru" class="form-label small mb-1">Approved Date Thru</label>
                     <input type="date" id="txtChiefBatchDateThru" class="form-control form-control-sm" />
                 </div>
                 <div class="d-flex align-items-end">
@@ -2860,7 +2860,7 @@
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <thead><tr>
-                        <th>Batch</th><th>Section</th><th>Inspection Date</th><th class="text-end">Inspections</th>
+                        <th>Batch</th><th>Section</th><th>Approved Date</th><th class="text-end">Inspections</th>
                         <th class="text-end">Report Types</th><th>Sent</th><th>Status</th>
                     </tr></thead>
                     <tbody id="chiefBatchQueue"><tr><td colspan="7" class="text-muted text-center py-3">Loading...</td></tr></tbody>
