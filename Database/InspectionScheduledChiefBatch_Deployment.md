@@ -3,8 +3,8 @@
 ## Final batch behavior
 
 - The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
-- Grouping is by `CompanyID + LocationID + SectionID` only. It does not split a Section by `InspectionDate`, workflow mode, or a 200-transaction limit.
-- One Section produces one ApprovalBatch and one email. A Section may contain STANDARD and BATCH/PARAM rows together; BATCH/INSPECT (Lightning) remains on its dedicated workflow.
+- Grouping is by `CompanyID + LocationID + SectionID + WorkflowKey`. STANDARD and BATCH/PARAM are separate batches even when they share the same Section and approval date. BATCH/INSPECT (Lightning) remains on its dedicated workflow.
+- Each workflow group produces one ApprovalBatch and, when Chief email notification is enabled, one email. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
 - XLSX reports remain separated by `InspectionTypeCode`. The email has no attachments and contains one deep link to the Chief batch detail page. Snapshot filenames include a signature of current batch membership, so a partial Void causes the next preview to generate XLSX for the remaining inspections rather than reusing a stale pre-Void report.
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
@@ -14,7 +14,7 @@
 For every inspection voided by Chief, the Void procedure sets:
 
 - `Status='DRAFT'`, `IsSubmitted=0`, `IsApproved=0`
-- `IsApproved1=0`, while retaining the Chief actor in `Approved1By` and action time in `Approved1Date`
+- `IsApproved1=0`, `Approved1By=''`, and `Approved1Date` reset to the legacy empty-date sentinel
 - The Chief's remark in `ReasonVoid1`; `ReasonVoid` (SPV reason) is cleared
 - `ApprovalBatchID=NULL`
 
@@ -42,19 +42,19 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 - Merge only the scheduler appSettings into the live `Web.config`; do not overwrite production database or SMTP settings.
 - Confirm NIK `sa` is an active INSPEC administrator.
 - Confirm the Section's `PIP_M_Section.ProfitCenterNo` maps to the intended Chief role: PENG → CHIEF_ENG, PSEC → CHIEF_SEC, PHKP → CHIEF_HK.
-- Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active and have valid email addresses.
+- Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active. Every configured Chief recipient must have a valid email address; the send operation fails as a whole rather than silently emailing only a subset.
 - Configure the SQL Agent host with `RunScheduledChiefBatch.ps1` and `Prepare_INSPEC_SchedulerSecret.ps1`. Run secret preparation under the SQL Agent service/proxy account that will execute the CmdExec step.
 - Edit the HTTPS endpoint and local file paths in `Create_INSPEC_ScheduledChiefBatch_AgentJob.sql`, then execute it in `msdb`. The job is configured for daily 06:00 server-local time.
 - The scheduler gateway accepts authenticated HTTPS POST only; a browser GET is not a valid test.
 
 ## Testing checklist
 
-1. Manual SPV Send to Chief with more than 200 approved inspections from one Section. Confirm one batch, one email, no XLSX attachments, and one email link.
+1. Manual SPV Send to Chief with more than 200 approved inspections from one Section and one workflow key. Confirm one batch, one email, no XLSX attachments, and one email link.
 2. Trigger the SQL Agent job manually with prior-day approved test data. For example, ApprovedDate on 1 December is selected by a run on 2 December.
-3. Put more than 200 eligible rows in one Section, including multiple InspectionTypeCodes and (if present) both STANDARD and BATCH/PARAM. Confirm exactly one batch and one email for that Section.
+3. Put more than 200 eligible rows in one Section and workflow key, including multiple InspectionTypeCodes. Confirm exactly one batch and one email for that workflow group. If the same Section has both STANDARD and BATCH/PARAM approvals, confirm two separate batches and two corresponding emails.
 4. Confirm a Chief mapped to multiple Sections receives one email per Section, not one email per batch chunk.
 5. Open the email link as the mapped Chief. Confirm the link opens the correct batch detail; preview/download reports; approve one test batch.
 6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID.
-7. Verify each voided row has `IsApproved1=0`, `Approved1By` and `Approved1Date` populated, and the remark in `ReasonVoid1`.
+7. Verify each voided row has `Status='DRAFT'`, approval flags cleared, `Approved1By=''`, `Approved1Date` reset, and the Chief remark in `ReasonVoid1`.
 8. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
-9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and any failed Section/email.
+9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and any failed Section/email. The section log includes `WorkflowKey` so the STANDARD and BATCH/PARAM runs can be distinguished.
