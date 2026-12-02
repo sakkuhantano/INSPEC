@@ -9,6 +9,7 @@ let currentSelectedSection = null;
 let currentSelectedItem = null;
 let currentSelectedSubSection = null;
 let groupEquipmentCache = [];
+let groupEquipmentCacheSectionId = null;
 let modelCache = [];
 let explorerKeyword = "";
 let explorerSearchTimer = null;
@@ -34,6 +35,166 @@ let isReadonlyMode = false;
 
 // Prevent slower, earlier version loads from overwriting a more recent selection.
 let versionStructureLoadRequestId = 0;
+let templateVersionsLoadRequestId = 0;
+let templatePropertiesLoadRequestId = 0;
+
+// Multi-user cache synchronization. The editor remains cache-first for normal
+// navigation, while loaded Sections are checked periodically for persisted changes.
+let templateCacheSyncTimer = null;
+let templateCacheSyncBusy = false;
+const templateExternalConflictSections = new Set();
+
+// Share in-flight Version structure requests by persisted IDVersion. A request
+// can finish after navigation and still populate its owning Version cache.
+const versionStructureLoadPromises = new Map();
+
+// Share one Version metadata request per Template. A request may finish after
+// the user has selected another Template; its result is still cached for reuse.
+const templateVersionsLoadPromises = new WeakMap();
+
+function isTemplatePropertiesRequestCurrent(requestId) {
+    return requestId == null || requestId === templatePropertiesLoadRequestId;
+}
+
+// Undo/Redo is an in-memory history for edits that have not been committed by Save All.
+let templateUndoStack = [];
+let templateRedoStack = [];
+let templateHistorySnapshot = null;
+let templateHistoryRestoring = false;
+
+function captureTemplateHistoryState() {
+    return {
+        cache: JSON.parse(JSON.stringify(templateCache)),
+        selection: {
+            sectionId: currentTemplate && currentTemplate.SectionID != null ? String(currentTemplate.SectionID) : "",
+            templateRuntimeId: currentTemplate && currentTemplate.RuntimeTemplateID != null ? String(currentTemplate.RuntimeTemplateID) : "",
+            versionRuntimeId: currentVersion && currentVersion.RuntimeVersionID != null ? String(currentVersion.RuntimeVersionID) : "",
+            sectionRuntimeId: currentSection && currentSection.RuntimeSectionID != null ? String(currentSection.RuntimeSectionID) : "",
+            itemRuntimeId: currentItem && currentItem.RuntimeItemID != null ? String(currentItem.RuntimeItemID) : ""
+        }
+    };
+}
+
+function updateTemplateHistoryButtons() {
+    const undo = document.getElementById("btnTemplateUndo");
+    const redo = document.getElementById("btnTemplateRedo");
+    if (undo) undo.disabled = isReadonlyMode || templateUndoStack.length === 0;
+    if (redo) redo.disabled = isReadonlyMode || templateRedoStack.length === 0;
+}
+
+function clearTemplateHistory() {
+    templateUndoStack = [];
+    templateRedoStack = [];
+    templateHistorySnapshot = captureTemplateHistoryState();
+    updateTemplateHistoryButtons();
+}
+
+function recordTemplateHistoryChange() {
+    if (templateHistoryRestoring) return;
+    const next = captureTemplateHistoryState();
+    if (!templateHistorySnapshot) {
+        templateHistorySnapshot = next;
+        updateTemplateHistoryButtons();
+        return;
+    }
+    if (JSON.stringify(next.cache) === JSON.stringify(templateHistorySnapshot.cache)) return;
+    templateUndoStack.push(templateHistorySnapshot);
+    if (templateUndoStack.length > 40) templateUndoStack.shift();
+    templateRedoStack = [];
+    templateHistorySnapshot = next;
+    updateTemplateHistoryButtons();
+}
+
+function restoreTemplateHistoryState(state) {
+    if (!state) return;
+    templateHistoryRestoring = true;
+    try {
+        const restoredCache = JSON.parse(JSON.stringify(state.cache));
+        Object.keys(templateCache).forEach(key => delete templateCache[key]);
+        Object.assign(templateCache, restoredCache);
+
+        const selection = state.selection || {};
+        const sectionCache = templateCache.sections && templateCache.sections[selection.sectionId];
+        const templateNode = sectionCache && sectionCache.Templates
+            ? sectionCache.Templates[selection.templateRuntimeId] : null;
+        currentTemplate = templateNode ? templateNode.Template : null;
+        currentVersions = templateNode && templateNode.Versions
+            ? Object.values(templateNode.Versions) : [];
+        // JSON snapshots split shared VersionInfo references; restore the alias used by Save All dirty tracking.
+        currentVersions.forEach(node => {
+            if (node && node.Structure && node.VersionInfo)
+                node.Structure.VersionInfo = node.VersionInfo;
+        });
+        const versionNode = templateNode && templateNode.Versions
+            ? templateNode.Versions[selection.versionRuntimeId] : null;
+        currentVersion = versionNode ? versionNode.VersionInfo : null;
+        currentVersionData = versionNode ? versionNode.Structure : null;
+        currentSection = null;
+        currentItem = null;
+        currentSelectedSection = null;
+        currentSelectedItem = null;
+        currentSelectedSubSection = null;
+
+        if (currentTemplate) {
+            const versionContainer = document.querySelector(
+                '.template-version-container[data-template-id="' + currentTemplate.RuntimeTemplateID + '"]'
+            );
+            if (versionContainer) renderTemplateVersions(currentVersions, versionContainer);
+        }
+
+        if (currentVersionData) {
+            renderVersionStructure(currentVersionData);
+            if (selection.itemRuntimeId) {
+                const itemRow = document.querySelector('.item-row[data-id="' + selection.itemRuntimeId + '"]');
+                if (itemRow) selectItem(itemRow);
+            } else if (selection.sectionRuntimeId) {
+                const sectionBox = document.querySelector('.section-box[data-id="' + selection.sectionRuntimeId + '"]');
+                if (sectionBox) selectSection(sectionBox);
+            }
+        } else {
+            clearBuilderPanel();
+            clearPropertiesPanel();
+        }
+
+        evaluateDirtyState();
+    } finally {
+        templateHistoryRestoring = false;
+        templateHistorySnapshot = captureTemplateHistoryState();
+        updateTemplateHistoryButtons();
+    }
+}
+
+function undoTemplateChange() {
+    if (isReadonlyMode || !templateUndoStack.length) return;
+    templateRedoStack.push(captureTemplateHistoryState());
+    const previous = templateUndoStack.pop();
+    restoreTemplateHistoryState(previous);
+}
+
+function redoTemplateChange() {
+    if (isReadonlyMode || !templateRedoStack.length) return;
+    templateUndoStack.push(captureTemplateHistoryState());
+    const next = templateRedoStack.pop();
+    restoreTemplateHistoryState(next);
+}
+
+document.addEventListener("keydown", function (event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const target = event.target;
+    if (target && (target.matches("input, textarea, select") || target.isContentEditable)) return;
+    if (String(event.key || "").toLowerCase() === "z" && !event.shiftKey) {
+        if (templateUndoStack.length && !isReadonlyMode) {
+            event.preventDefault();
+            undoTemplateChange();
+        }
+    } else if (String(event.key || "").toLowerCase() === "y" ||
+        (String(event.key || "").toLowerCase() === "z" && event.shiftKey)) {
+        if (templateRedoStack.length && !isReadonlyMode) {
+            event.preventDefault();
+            redoTemplateChange();
+        }
+    }
+});
 
 let groupData = [];
 
@@ -55,6 +216,340 @@ const dbLength =
 let companyId = null;
 let locationId = null;
 
+let templateSessionDraftTimer = null;
+let templateSessionSaveRecoveryArmed = false;
+
+function getTemplateSessionDraftKey() {
+    const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
+    return "INSPEC.TemplateBuilder.Draft.v1." + [
+        login.userid || login.employeeid || "unknown",
+        login.employeeid || "",
+        companyId || "",
+        locationId || ""
+    ].map(function (value) { return encodeURIComponent(String(value)); }).join(".");
+}
+
+function persistTemplateSessionDraft() {
+    if (!templateCache || !templateCache.Dirty) return;
+    try {
+        // Keep the active editor's canonical cache node pointed at the latest structure.
+        if (currentTemplate && currentVersionData) {
+            const node = getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID);
+            const versionNode = node && Object.values(node.Versions || {}).find(function (item) {
+                return String(item && item.VersionInfo && item.VersionInfo.RuntimeVersionID || "") ===
+                    String(currentVersion && currentVersion.RuntimeVersionID || "");
+            });
+            if (versionNode) {
+                versionNode.Structure = currentVersionData;
+                if (currentVersionData.VersionInfo) versionNode.VersionInfo = currentVersionData.VersionInfo;
+            }
+        }
+        const selection = {
+            sectionId: currentTemplate && currentTemplate.SectionID != null ? String(currentTemplate.SectionID) : "",
+            templateRuntimeId: currentTemplate && currentTemplate.RuntimeTemplateID != null ? String(currentTemplate.RuntimeTemplateID) : "",
+            versionRuntimeId: currentVersion && currentVersion.RuntimeVersionID != null ? String(currentVersion.RuntimeVersionID) : ""
+        };
+        const cacheSnapshot = {
+            sections: {},
+            deleted: JSON.parse(JSON.stringify(templateCache.deleted || { templates: [], versions: [] })),
+            Dirty: true
+        };
+        Object.entries(templateCache.sections || {}).forEach(function (entry) {
+            const sectionId = entry[0], section = entry[1], templates = {};
+            Object.entries(section.Templates || {}).forEach(function (templateEntry) {
+                const key = templateEntry[0], node = templateEntry[1];
+                const selected = selection.sectionId === String(sectionId) &&
+                    selection.templateRuntimeId === String(node && node.Template && node.Template.RuntimeTemplateID || key);
+                const templateDirty = !!(node && node.Template && (node.Template.Dirty || node.Template.MetadataDirty));
+                const versionDirty = Object.values(node && node.Versions || {}).some(function (version) {
+                    return !!(version && version.VersionInfo && version.VersionInfo.Dirty) ||
+                        !!(version && version.Structure && version.Structure.VersionInfo && version.Structure.VersionInfo.Dirty);
+                });
+                if (selected || templateDirty || versionDirty)
+                    templates[key] = node;
+            });
+            if (Object.keys(templates).length)
+                cacheSnapshot.sections[sectionId] = { Dirty: !!section.Dirty, Templates: templates };
+        });
+        const snapshot = {
+            version: 1,
+            savedAt: new Date().toISOString(),
+            cache: JSON.parse(JSON.stringify(cacheSnapshot)),
+            selection: selection,
+            loadedSections: Array.from(document.querySelectorAll(".template-list-container[data-loaded='1']"))
+                .map(function (element) { return String(element.dataset.sectionId || ""); })
+                .filter(Boolean),
+            expandedSections: Array.from(document.querySelectorAll(".template-list-container[data-loaded='1']"))
+                .filter(function (element) { return !!element.closest(".accordion-collapse.show"); })
+                .map(function (element) { return String(element.dataset.sectionId || ""); })
+                .filter(function (sectionId) { return !!cacheSnapshot.sections[sectionId]; })
+        };
+        const serialized = JSON.stringify(snapshot);
+        const key = getTemplateSessionDraftKey();
+        let saved = false;
+        try {
+            sessionStorage.setItem(key, serialized);
+            saved = true;
+        } catch (sessionError) {
+            console.warn("Template Builder sessionStorage checkpoint failed:", sessionError);
+        }
+        try {
+            localStorage.setItem(key, serialized);
+            saved = true;
+        } catch (localError) {
+            console.warn("Template Builder localStorage checkpoint failed:", localError);
+        }
+        if (!saved)
+            showToast("Draft belum berhasil disimpan ke browser. Jangan tutup halaman ini; periksa kapasitas/izin penyimpanan browser.", "warning");
+    } catch (error) {
+        console.warn("Template Builder local session draft could not be serialized:", error);
+        showToast("Draft lokal gagal dibuat. Perubahan masih ada di layar, tetapi belum aman dari kehilangan sesi.", "warning");
+    }
+}
+
+function scheduleTemplateSessionDraftSave() {
+    if (templateSessionDraftTimer) clearTimeout(templateSessionDraftTimer);
+    templateSessionDraftTimer = setTimeout(function () {
+        templateSessionDraftTimer = null;
+        persistTemplateSessionDraft();
+    }, 180);
+}
+
+// Periodic safety checkpoint: only serialize when there are unsaved changes.
+// The short debounce above remains the primary save; this catches edits made
+// through controls that do not emit the usual input/change events.
+const TEMPLATE_SESSION_AUTOSAVE_INTERVAL_MS = 60 * 1000;
+let templateSessionAutosaveTimer = null;
+
+function runTemplateSessionAutosave() {
+    if (!templateCache || !templateCache.Dirty) return;
+    persistTemplateSessionDraft();
+}
+
+function startTemplateSessionAutosave() {
+    if (templateSessionAutosaveTimer) return;
+    templateSessionAutosaveTimer = setInterval(
+        runTemplateSessionAutosave,
+        TEMPLATE_SESSION_AUTOSAVE_INTERVAL_MS
+    );
+}
+
+// Start once the editor script is loaded. The timer never calls the server;
+// it only checkpoints the dirty draft into browser sessionStorage.
+startTemplateSessionAutosave();
+
+function getTemplateSessionContinuationKey() {
+    return getTemplateSessionDraftKey() + ".continuation";
+}
+
+function markTemplatePostbackContinuation() {
+    const key = getTemplateSessionContinuationKey();
+    const stamp = String(Date.now());
+    try { sessionStorage.setItem(key, stamp); }
+    catch (error) { console.warn("Template Builder session continuation marker failed:", error); }
+    try { localStorage.setItem(key, stamp); }
+    catch (error) { console.warn("Template Builder local continuation marker failed:", error); }
+}
+
+function preserveTemplateDraftForSessionRecovery() {
+    if (!templateCache || !templateCache.Dirty) return;
+    // Save the latest in-memory model before leaving the page, regardless of
+    // whether expiry happened during Save All or an ordinary editor request.
+    persistTemplateSessionDraft();
+    markTemplatePostbackContinuation();
+    templateSessionSaveRecoveryArmed = false;
+}
+
+function armTemplateSaveSessionRecovery() {
+    templateSessionSaveRecoveryArmed = true;
+    // Capture the latest in-memory structure immediately before a save request.
+    // The normal 180ms draft timer is intentionally not relied upon here.
+    persistTemplateSessionDraft();
+}
+
+function disarmTemplateSaveSessionRecovery() {
+    templateSessionSaveRecoveryArmed = false;
+}
+
+function markTemplateSaveSessionContinuation() {
+    if (!templateSessionSaveRecoveryArmed) return;
+    markTemplatePostbackContinuation();
+    templateSessionSaveRecoveryArmed = false;
+}
+
+function clearTemplateSessionContinuation() {
+    const key = getTemplateSessionContinuationKey();
+    try { sessionStorage.removeItem(key); }
+    catch (error) { console.warn("Template Builder session continuation marker could not be cleared:", error); }
+    try { localStorage.removeItem(key); }
+    catch (error) { console.warn("Template Builder local continuation marker could not be cleared:", error); }
+}
+
+function bindTemplatePostbackContinuation() {
+    if (window.__inspecTemplatePostbackContinuationBound) return;
+    window.__inspecTemplatePostbackContinuationBound = true;
+
+    // ASP.NET AutoPostBack / __doPostBack.
+    if (typeof window.__doPostBack === "function") {
+        const originalDoPostBack = window.__doPostBack;
+        window.__doPostBack = function () {
+            markTemplatePostbackContinuation();
+            return originalDoPostBack.apply(this, arguments);
+        };
+    }
+
+    // Covers explicit form submissions used by page controls.
+    document.addEventListener("submit", function (event) {
+        if (event && event.target && event.target.tagName === "FORM")
+            markTemplatePostbackContinuation();
+    }, true);
+
+    // Covers scripts that invoke HTMLFormElement.submit() directly.
+    const nativeSubmit = HTMLFormElement.prototype.submit;
+    if (typeof nativeSubmit === "function" && !nativeSubmit.__inspecTemplateWrapped) {
+        const wrappedSubmit = function () {
+            markTemplatePostbackContinuation();
+            return nativeSubmit.apply(this, arguments);
+        };
+        wrappedSubmit.__inspecTemplateWrapped = true;
+        HTMLFormElement.prototype.submit = wrappedSubmit;
+    }
+}
+
+function clearTemplateSessionDraft(removeAllTemplateDrafts) {
+    try {
+        const key = getTemplateSessionDraftKey();
+        if (removeAllTemplateDrafts) {
+            const prefix = "INSPEC.TemplateBuilder.Draft.v1.";
+            [sessionStorage, localStorage].forEach(function (storage) {
+                for (let i = storage.length - 1; i >= 0; i--) {
+                    const storedKey = storage.key(i);
+                    if (storedKey && storedKey.indexOf(prefix) === 0) storage.removeItem(storedKey);
+                }
+            });
+        } else {
+            try { sessionStorage.removeItem(key); } catch (_) {}
+            try { localStorage.removeItem(key); } catch (_) {}
+        }
+        clearTemplateSessionContinuation();
+    } catch (error) {
+        console.warn("Template Builder local session draft could not be cleared:", error);
+    }
+}
+
+async function restoreTemplateSessionDraft() {
+    let snapshot = null;
+    let raw = null;
+    try {
+        const continuationKey = getTemplateSessionContinuationKey();
+        const continuation = sessionStorage.getItem(continuationKey) || localStorage.getItem(continuationKey);
+        if (!continuation) return false;
+
+        const draftKey = getTemplateSessionDraftKey();
+        raw = sessionStorage.getItem(draftKey) || localStorage.getItem(draftKey);
+        if (!raw) {
+            console.warn("Template Builder recovery marker exists but no local draft was found. Clearing the stale marker.");
+            clearTemplateSessionContinuation();
+            return false;
+        }
+        snapshot = JSON.parse(raw);
+    } catch (error) {
+        console.warn("Template Builder local session draft could not be read:", error);
+        showToast("Draft recovery ditemukan tetapi tidak dapat dibaca. Jangan hapus data browser.", "warning");
+        return false;
+    }
+    if (!snapshot || snapshot.version !== 1 || !snapshot.cache || !snapshot.cache.sections) return false;
+
+    const restoreDraft = window.confirm(
+        "Draft Template Builder dari sesi sebelumnya ditemukan (" +
+        new Date(snapshot.savedAt || Date.now()).toLocaleString() +
+        ").\n\nPulihkan semua perubahan yang belum tersimpan?\n\nPilih Cancel untuk menggunakan data terbaru dari server."
+    );
+    if (!restoreDraft) {
+        clearTemplateSessionDraft(false);
+        return false;
+    }
+
+    try {
+        const savedSections = snapshot.cache.sections || {};
+        const sectionsToRestore = Array.from(new Set(
+            (snapshot.loadedSections || Object.keys(savedSections).filter(function (id) {
+                const section = savedSections[id] || {};
+                return Object.keys(section.Templates || {}).length > 0;
+            })).concat(snapshot.selection && snapshot.selection.sectionId ? [String(snapshot.selection.sectionId)] : [])
+        ));
+        for (const sectionId of sectionsToRestore) {
+            const header = document.getElementById("rootHeader_" + sectionId);
+            if (header) await loadTemplatesBySection(sectionId, header);
+
+            const liveSection = getSectionCache(sectionId);
+            const savedSection = savedSections[sectionId] || { Templates: {}, Dirty: false };
+            Object.entries(savedSection.Templates || {}).forEach(function (entry) {
+                const key = entry[0], savedNode = entry[1];
+                const savedId = Number(savedNode && savedNode.Template && savedNode.Template.IDTemplate || 0);
+                Object.entries(liveSection.Templates || {}).forEach(function (liveEntry) {
+                    const liveId = Number(liveEntry[1] && liveEntry[1].Template && liveEntry[1].Template.IDTemplate || 0);
+                    if (savedId > 0 && liveId === savedId && liveEntry[0] !== key)
+                        delete liveSection.Templates[liveEntry[0]];
+                });
+                liveSection.Templates[key] = savedNode;
+            });
+            const deletedTemplateIds = new Set((snapshot.cache.deleted && snapshot.cache.deleted.templates || [])
+                .map(function (item) { return Number(item && item.IDTemplate || 0); }).filter(function (id) { return id > 0; }));
+            Object.entries(liveSection.Templates || {}).forEach(function (entry) {
+                const id = Number(entry[1] && entry[1].Template && entry[1].Template.IDTemplate || 0);
+                if (id > 0 && deletedTemplateIds.has(id)) delete liveSection.Templates[entry[0]];
+            });
+            liveSection.Dirty = !!savedSection.Dirty;
+            liveSection.isLoaded = true;
+
+            const root = header && header.getAttribute("data-bs-target")
+                ? document.querySelector(header.getAttribute("data-bs-target")) : null;
+            const container = root && root.querySelector(".template-list-container");
+            if (container) {
+                container.dataset.sectionId = sectionId;
+                container.dataset.loaded = "1";
+                renderTemplates(Object.values(liveSection.Templates || {}), container, sectionId);
+            }
+        }
+
+        templateCache.deleted = snapshot.cache.deleted || { templates: [], versions: [] };
+        templateCache.Dirty = true;
+        evaluateDirtyState();
+
+        const selection = snapshot.selection || {};
+        if (selection.sectionId && selection.templateRuntimeId) {
+            await onTemplateClick(null, selection.templateRuntimeId, selection.sectionId);
+            if (selection.versionRuntimeId) {
+                const versionElement = document.querySelector(
+                    '.template-version-container[data-template-id="' + selection.templateRuntimeId + '"] ' +
+                    '.template-version-item[data-version-id="' + selection.versionRuntimeId + '"]'
+                );
+                if (versionElement)
+                    await loadVersionStructure(selection.templateRuntimeId, selection.versionRuntimeId, versionElement);
+            }
+        }
+        const sectionsToExpand = Array.from(new Set((snapshot.expandedSections || []).concat(
+            snapshot.selection && snapshot.selection.sectionId ? [String(snapshot.selection.sectionId)] : []
+        )));
+        sectionsToExpand.forEach(function (sectionId) {
+            const header = document.getElementById("rootHeader_" + sectionId);
+            const root = header && header.getAttribute("data-bs-target")
+                ? document.querySelector(header.getAttribute("data-bs-target")) : null;
+            if (root && window.bootstrap && bootstrap.Collapse)
+                bootstrap.Collapse.getOrCreateInstance(root, { toggle: false }).show();
+        });
+        clearTemplateSessionContinuation();
+        showToast("Draft Template lokal dipulihkan. Periksa perubahan lalu tekan Save All Template.", "info");
+        return true;
+    } catch (error) {
+        console.error("Template Builder local draft restore failed:", error);
+        // Keep both the draft and its continuation marker so recovery can be retried.
+        showToast("Draft lokal tersedia, tetapi gagal dipulihkan sepenuhnya. Draft tetap disimpan untuk dicoba kembali.", "warning");
+        return false;
+    }
+}
+
 function validatePageAccess() {
     // Access is enforced server-side by WAL.PB.AllowRead and each Session-enabled WebMethod.
     return true;
@@ -64,6 +559,16 @@ function generateRuntimeID()
 {
     return ++nextRuntimeId;
 }
+
+// REPEAT child-field identities are database IDs. Clones get temporary negative IDs.
+function resetRepeatFieldIdentities(item)
+{
+    if (!item || !Array.isArray(item.RepeatFields)) return;
+    item.RepeatFields.forEach(function(field) {
+        field.IDRepeat = 0;
+        field.RuntimeRepeatID = -Math.abs(generateRuntimeID());
+    });
+}
 // ========================================================
 // EVENTS
 // ========================================================
@@ -71,6 +576,7 @@ document.addEventListener(
     'DOMContentLoaded',
     async () =>
     {
+        clearTemplateHistory();
         if (!validatePageAccess()) {
             showToast(
                 "Invalid page mode.",
@@ -150,222 +656,234 @@ document.addEventListener(
         clearCenterPanel();
         clearBuilderPanel()
         clearRightPanel();
+        bindTemplatePostbackContinuation();
         await loadTemplateExplorer();
+        await restoreTemplateSessionDraft();
+        startTemplateCacheSync();
     }
 );
 document.addEventListener('click', function () {
     hideContextMenu();
 });
+
+// Keep the Section accordion state current so automatic page refresh/postback
+// can rebuild the explorer without collapsing the user's open Sections.
+document.addEventListener("shown.bs.collapse", function(event) {
+    if (event.target && event.target.closest("#explorerAccordion"))
+        persistExpandedTemplateSections();
+});
+document.addEventListener("hidden.bs.collapse", function(event) {
+    if (event.target && event.target.closest("#explorerAccordion"))
+        persistExpandedTemplateSections();
+});
+window.addEventListener("pagehide", persistExpandedTemplateSections);
+window.addEventListener("beforeunload", persistExpandedTemplateSections);
+
+document.addEventListener("input", function (event) {
+    const target = event.target;
+    if (target && target.closest && target.closest("#sectionsContainer, #panel-properties"))
+        scheduleTemplateSessionDraftSave();
+}, true);
+document.addEventListener("change", function (event) {
+    const target = event.target;
+    if (target && target.closest && target.closest("#sectionsContainer, #panel-properties"))
+        scheduleTemplateSessionDraftSave();
+}, true);
+function persistTemplateSessionDraftBeforePageLeave() {
+    if (templateCache && templateCache.Dirty) {
+        // Persist synchronously and leave a recovery marker. Recovery is always
+        // user-confirmed, so an intentional navigation cannot silently overwrite
+        // newer server data when the editor is opened again.
+        persistTemplateSessionDraft();
+        markTemplatePostbackContinuation();
+    }
+}
+
+window.addEventListener("pagehide", persistTemplateSessionDraftBeforePageLeave);
+window.addEventListener("beforeunload", persistTemplateSessionDraftBeforePageLeave);
+window.addEventListener("pageshow", function (event) {
+    // A bfcache restore can resurrect the old dirty DOM after the user has
+    // navigated away. Treat that as an abandoned editor, never as a continuation.
+    if (event && event.persisted) {
+        clearTemplateSessionDraft(true);
+        window.location.reload();
+    }
+});
+document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden")
+        persistTemplateSessionDraftBeforePageLeave();
+});
+
 async function onTemplateClick(event,idTemplate, sectionId)
 {
+    // The Bootstrap header invokes this handler for both expand and collapse.
+    // Collapsing an already-open Template must not clear selection or reload data.
+    if (event && event.currentTarget) {
+        const target = event.currentTarget.getAttribute("data-bs-target");
+        const collapse = target ? document.querySelector(target) : null;
+        if (collapse && collapse.classList.contains("show"))
+            return;
+    }
+
     event?.stopPropagation();
+    const versionsRequestId = ++templateVersionsLoadRequestId;
+
+    // Invalidate any earlier Version-structure load when another Template opens.
+    ++versionStructureLoadRequestId;
 
     if(!sectionId) {
-        console.error(
-            "Section ID tidak ditemukan saat klik template",
-            { idTemplate, templateElement }
-        );
+        console.error("Section ID tidak ditemukan saat klik template", { idTemplate, event });
         return;
     }
 
-    const templateNode =
-        getTemplateCache(sectionId, idTemplate);
-
-    if(!templateNode) {
-        console.error(
-            "Template tidak ditemukan di cache",
-            { sectionId, idTemplate }
-        );
+    const templateNode = getTemplateCache(sectionId, idTemplate);
+    if(!templateNode || !templateNode.Template) {
+        console.error("Template tidak ditemukan di cache", { sectionId, idTemplate });
         return;
     }
 
-    currentTemplate = templateNode.Template;
+    const template = templateNode.Template;
+    const container = document.querySelector(
+        '.template-version-container[data-section-id="' + sectionId +
+        '"][data-template-id="' + idTemplate + '"]'
+    );
+
+    if(!container) {
+        console.error("Version container tidak ditemukan", { sectionId, idTemplate });
+        return;
+    }
+
+    currentTemplate = template;
     currentVersions = [];
     currentVersion = null;
     currentVersionData = null;
     isReadonlyMode = false;
 
-    //----------------------------------
-    // Get cache
-    //----------------------------------
-    const cache =
-        getTemplateCache(
-            sectionId,
-            idTemplate
-        );
+    const isCurrentSelection = function() {
+        return versionsRequestId === templateVersionsLoadRequestId &&
+            currentTemplate === template;
+    };
 
-    const container =
-        document.querySelector(
-            '.template-version-container[data-section-id="' +
-            sectionId +
-            '"][data-template-id="' +
-            idTemplate +
-            '"]'
-        );
+    // Draft Template versions exist only in the local editor cache.
+    if(Number(template.IDTemplate) === 0) {
+        currentVersions = getTemplateVersionNodes(templateNode);
+        const versionNode = currentVersions.find(function(node) {
+            return node.VersionInfo &&
+                String(node.VersionInfo.Status || "").toUpperCase() === "DRAFT";
+        }) || currentVersions[0];
 
-    if(!container) {
-        console.error("Version container tidak ditemukan", {
-            sectionId,
-            idTemplate
-        });
-        return;
-    }
-    //----------------------------------
-    // Draft Template
-    //----------------------------------
-    if(currentTemplate.IDTemplate == 0)
-    {
-        currentVersions =
-            Object.values(cache.Versions);
-
-        const versionNode =
-            currentVersions.find(
-                x =>
-                    x.VersionInfo.Status?.toUpperCase() ==
-                    "DRAFT"
-            ) || currentVersions[0];
-
-        currentVersion =
-            versionNode?.VersionInfo || null;
-
-        currentVersionData =
-            versionNode?.Structure || null;
-
-        if(event)
-            await showTemplateRootProperties(
-                currentTemplate,
-                currentVersion
-            );
-
-        renderTemplateVersions(
-            currentVersions,
-            container
-        );
+        currentVersion = versionNode ? versionNode.VersionInfo : null;
+        currentVersionData = versionNode ? versionNode.Structure : null;
         isReadonlyMode = false;
+        templateNode.VersionsLoaded = true;
+
+        renderTemplateVersions(currentVersions, container);
+        container.dataset.loaded = "1";
+
+        if (event) {
+            showTemplateRootProperties(template, currentVersion)
+                .catch(function(ex) {
+                    if (isCurrentSelection())
+                        console.error("Template properties load error:", ex);
+                });
+        }
         evaluateDirtyState();
         return;
     }
 
-    //----------------------------------
-    // Loading
-    //----------------------------------
-    container.innerHTML =
-    `
-    <div class="
-        text-muted
-        text-xs
-        fst-italic
-        p-2
-    ">
-        Loading versions...
-    </div>
-    `;
+    const cachedVersions = getTemplateVersionNodes(templateNode);
+    const hasCachedVersions = cachedVersions.length > 0;
+    const versionsAlreadyLoaded = templateNode.VersionsLoaded === true;
 
-    try
-    {
-        const result =
-            await promisifyPageMethod(
-                PageMethods
-                .GetTemplateVersions,
-                idTemplate
-            );
+    // Fully loaded cache: render immediately, with no server round-trip.
+    if (versionsAlreadyLoaded) {
+        setCurrentTemplateVersionList(cachedVersions);
+        renderTemplateVersions(currentVersions, container);
+        container.dataset.loaded = "1";
 
-        const data =
-            JSON.parse(
-                result || "[]"
-            );
+        if (event) {
+            showTemplateRootProperties(template, null)
+                .catch(function(ex) {
+                    if (isCurrentSelection())
+                        console.error("Template properties load error:", ex);
+                });
+        }
+        if (isCurrentSelection())
+            evaluateDirtyState();
+        return;
+    }
 
-        //----------------------------------
-        // Merge DB -> Cache
-        //----------------------------------
-        data.forEach(version =>
-        {
-            //--------------------------------
-            // Cari berdasarkan IDVersion
-            //--------------------------------
-            let cacheNode =
-                Object.values(cache.Versions)
-                .find(x =>
-                    x.VersionInfo.IDVersion ==
-                    version.IDVersion
-                );
+    // Partial local cache is still useful for an instant preview, but until the
+    // server confirms the complete Version list keep Template properties read-only.
+    if (hasCachedVersions) {
+        currentVersions = sortTemplateVersionNodes(cachedVersions);
+        isReadonlyMode = true;
+        renderTemplateVersions(currentVersions, container);
+        container.dataset.loaded = "1";
+    } else {
+        container.innerHTML =
+            '<div class="text-muted text-xs fst-italic p-2">Loading versions...</div>';
+    }
 
-            //--------------------------------
-            // Belum ada di cache
-            //--------------------------------
-            if(!cacheNode)
-            {
-                cache.Versions[
-                    version.RuntimeVersionID
-                ] =
-                {
-                    VersionInfo: version,
-                    Structure: null
-                };
+    try {
+        // In-flight requests are shared per Template. Even when selection changes,
+        // a successful response is merged and rendered into its own hidden container.
+        // idTemplate is the client-side RuntimeTemplateID used by the explorer/cache.
+        // GetTemplateVersions queries the database primary key, so always send IDTemplate.
+        const persistedTemplateId = Number(template.IDTemplate || 0);
+        if (persistedTemplateId <= 0)
+            throw new Error("Saved Template ID is missing. Save the Template before loading Versions.");
+        const loadedVersions = await ensureTemplateVersionMetadata(templateNode, String(persistedTemplateId));
+        const sortedVersions = sortTemplateVersionNodes(loadedVersions);
 
-                return;
+        if (document.documentElement.contains(container)) {
+            renderTemplateVersions(sortedVersions, container);
+            container.dataset.loaded = "1";
+        }
+
+        if (isCurrentSelection()) {
+            setCurrentTemplateVersionList(sortedVersions);
+            if (event) {
+                showTemplateRootProperties(template, null)
+                    .catch(function(ex) {
+                        if (isCurrentSelection())
+                            console.error("Template properties load error:", ex);
+                    });
             }
-
-            //--------------------------------
-            // Preserve RuntimeVersionID
-            //--------------------------------
-            const runtimeID =
-                cacheNode.VersionInfo.RuntimeVersionID;
-
-            cacheNode.VersionInfo =
-                version;
-
-            cacheNode.VersionInfo.RuntimeVersionID =
-                runtimeID;
+            evaluateDirtyState();
+        }
+    }
+    catch(ex) {
+        console.error("Template Version metadata load error:", {
+            sectionId: sectionId,
+            templateId: template && template.IDTemplate,
+            runtimeTemplateId: idTemplate,
+            error: ex
         });
 
-        //----------------------------------
-        // Merge Result
-        //----------------------------------
-        currentVersions =
-            Object.values(
-                cache.Versions
-            );
-        isReadonlyMode = !(
-            currentVersions.length === 1 &&
-            currentVersions[0].VersionInfo.Status === "Draft"
-        );
+        // Do not replace a usable cached list with an error message.
+        if (!hasCachedVersions && document.documentElement.contains(container)) {
+            const errorMessage = ex && ex.message
+                ? ex.message : String(ex || "Unknown error");
+            container.innerHTML =
+                '<div class="text-danger text-xs p-2" title="' +
+                escapeHtml(errorMessage) + '">' +
+                'Failed load versions: ' + escapeHtml(errorMessage) +
+                '</div>';
+            container.dataset.loaded = "0";
+        }
 
-        if(event)
-            await showTemplateRootProperties(
-                currentTemplate,
-                null
-            );
-
-        currentVersions.sort(
-            (a,b)=>
-                a.VersionInfo.IDVersion -
-                b.VersionInfo.IDVersion
-        );
-
-        renderTemplateVersions(
-            currentVersions,
-            container
-        );
-
-        evaluateDirtyState();
-    }
-    catch(ex)
-    {
-        console.error(ex);
-
-        container.innerHTML =
-        `
-        <div class="
-            text-danger
-            text-xs
-            p-2
-        ">
-            Failed load versions
-        </div>
-        `;
+        // Keep Template properties safe/read-only if metadata could not be loaded.
+        if (isCurrentSelection() && event) {
+            isReadonlyMode = true;
+            showTemplateRootProperties(template, null)
+                .catch(function(propertiesError) {
+                    console.error("Template properties load error:", propertiesError);
+                });
+        }
     }
 }
+
 document.body.addEventListener('click', function (e) {
     const title =
         e.target.closest('.section-title-text');
@@ -385,6 +903,102 @@ document.body.addEventListener('click', function (e) {
 // ========================================================
 // UTILITIES
 // ========================================================
+function getPageMethodErrorMessage(ex) {
+    if (!ex) return "Unknown error.";
+
+    // ASP.NET PageMethods may expose the server exception through different
+    // properties depending on the browser/framework wrapper.
+    const candidates = [
+        ex.message,
+        ex.get_message && ex.get_message(),
+        ex.responseJSON && ex.responseJSON.Message,
+        ex.responseJSON && ex.responseJSON.message,
+        ex.responseText
+    ];
+
+    for (let i = 0; i < candidates.length; i++) {
+        const value = candidates[i];
+        if (value == null) continue;
+
+        const text = String(value).trim();
+        if (!text) continue;
+
+        // responseText can be a full JSON response.
+        if (text.charAt(0) === "{" || text.charAt(0) === "[") {
+            try {
+                const parsed = JSON.parse(text);
+                const parsedMessage = parsed && (parsed.Message || parsed.message);
+                if (parsedMessage) return String(parsedMessage).trim();
+            } catch (_) {
+                // Keep the original text when it is not JSON.
+            }
+        }
+
+        return text;
+    }
+
+    return String(ex).trim() || "Unknown error.";
+}
+
+function isInspecSessionExpiredError(ex) {
+    if (!ex) return false;
+    const status = Number(
+        ex.status ||
+        ex.statusCode ||
+        (typeof ex.get_statusCode === "function" ? ex.get_statusCode() : 0) ||
+        (ex.response && ex.response.status) ||
+        0
+    );
+    if (status === 401) return true;
+
+    const message = getPageMethodErrorMessage(ex);
+    return /INSPEC session is not available|Please sign in to INSPEC again|session (has )?expired|session is invalid/i.test(message);
+}
+
+function redirectToInspecLogin() {
+    if (window.__inspecLoginRedirecting) return;
+    window.__inspecLoginRedirecting = true;
+
+    // Any guarded PageMethod can discover an expired session while the user is
+    // editing. Preserve the draft in both browser stores before redirecting.
+    preserveTemplateDraftForSessionRecovery();
+
+    // template.aspx is under /Secure; default.aspx is at the application root.
+    window.location.replace("../default.aspx");
+}
+
+// promisifyPageMethod is shared by the application. Guard it once so every
+// PageMethod call in Template Builder handles an expired/missing session alike.
+(function installInspecSessionGuard() {
+    const original = window.promisifyPageMethod;
+    if (typeof original !== "function" || original.__inspecSessionGuard) return;
+
+    const guarded = function() {
+        let request;
+        try {
+            request = original.apply(this, arguments);
+        } catch (ex) {
+            if (isInspecSessionExpiredError(ex)) {
+                redirectToInspecLogin();
+                return new Promise(function() {});
+            }
+            throw ex;
+        }
+
+        return Promise.resolve(request).catch(function(ex) {
+            if (isInspecSessionExpiredError(ex)) {
+                redirectToInspecLogin();
+                // Keep downstream page-level catch blocks from showing misleading
+                // "Failed load..." alerts while the browser navigates to login.
+                return new Promise(function() {});
+            }
+            throw ex;
+        });
+    };
+    guarded.__inspecSessionGuard = true;
+    window.promisifyPageMethod = guarded;
+})();
+
 function createValidationResult() {
     return {
         success: true,
@@ -430,13 +1044,193 @@ function getSectionCache(sectionId)
     }
     return templateCache.sections[sectionId];
 }
+function getTemplateVersionNodes(templateNode)
+{
+    if (!templateNode)
+        return [];
+
+    if (!templateNode.Versions ||
+        typeof templateNode.Versions !== "object" ||
+        Array.isArray(templateNode.Versions)) {
+        templateNode.Versions = {};
+    }
+
+    const versions = templateNode.Versions;
+    const invalidKeys = [];
+
+    Object.keys(versions).forEach(function(key) {
+        const node = versions[key];
+
+        // A stale/partially restored browser draft can contain null or
+        // incomplete Version entries. Remove those entries instead of letting
+        // one bad cache row break every subsequent Template selection.
+        if (!node || typeof node !== "object" || Array.isArray(node)) {
+            delete versions[key];
+            invalidKeys.push(key);
+            return;
+        }
+
+        let info = node.VersionInfo;
+        if (!info || typeof info !== "object" || Array.isArray(info))
+            info = node.Info;
+        if ((!info || typeof info !== "object" || Array.isArray(info)) &&
+            node.Structure && node.Structure.VersionInfo) {
+            info = node.Structure.VersionInfo;
+        }
+
+        if (!info || typeof info !== "object" || Array.isArray(info)) {
+            delete versions[key];
+            invalidKeys.push(key);
+            return;
+        }
+
+        node.VersionInfo = info;
+
+        // Older local cache entries may not carry RuntimeVersionID on the
+        // nested metadata, while their cache key still contains the ID.
+        if (node.VersionInfo.RuntimeVersionID == null ||
+            node.VersionInfo.RuntimeVersionID === "") {
+            const keyId = Number(key);
+            if (Number.isFinite(keyId) && keyId > 0)
+                node.VersionInfo.RuntimeVersionID = keyId;
+        }
+
+        if (node.Structure && typeof node.Structure === "object" &&
+            !node.Structure.VersionInfo) {
+            node.Structure.VersionInfo = node.VersionInfo;
+        }
+    });
+
+    if (invalidKeys.length) {
+        console.warn("[Template Builder] Invalid Version cache entries removed.", {
+            templateId: templateNode.Template && templateNode.Template.RuntimeTemplateID,
+            keys: invalidKeys
+        });
+    }
+
+    return Object.keys(versions).map(function(key) {
+        return versions[key];
+    }).filter(function(node) {
+        return !!(node && node.VersionInfo && typeof node.VersionInfo === "object");
+    });
+}
+
 function getTemplateCache(sectionId,idTemplate)
 {
     const sec =
         getSectionCache(
             sectionId
         );
-    return sec.Templates[idTemplate];
+    const templateNode = sec.Templates[idTemplate];
+    if (templateNode)
+        getTemplateVersionNodes(templateNode);
+    return templateNode;
+}
+
+function mergeTemplateVersionMetadata(templateNode, data)
+{
+    if (!templateNode || !Array.isArray(data))
+        throw new Error("GetTemplateVersions returned an invalid response.");
+
+    getTemplateVersionNodes(templateNode);
+    const versions = templateNode.Versions;
+
+    data.forEach(function(info) {
+        if (!info || typeof info !== "object" || info.IDVersion == null)
+            return;
+
+        let node = Object.values(versions).find(function(existing) {
+            return !!(existing && existing.VersionInfo &&
+                Number(existing.VersionInfo.IDVersion) === Number(info.IDVersion));
+        });
+
+        if (!node) {
+            const runtimeId = info.RuntimeVersionID || info.IDVersion;
+            const versionInfo = Object.assign({}, info, {
+                RuntimeVersionID: runtimeId
+            });
+            versions[runtimeId] = {
+                VersionInfo: versionInfo,
+                Structure: null
+            };
+            return;
+        }
+
+        const existingInfo = node.VersionInfo || {};
+        const runtimeId = existingInfo.RuntimeVersionID ||
+            info.RuntimeVersionID || info.IDVersion;
+        const structureInfo = node.Structure && node.Structure.VersionInfo;
+        const hasLocalChanges = !!(existingInfo.Dirty ||
+            (structureInfo && structureInfo.Dirty));
+
+        // Do not overwrite an unsaved Version edit with server metadata.
+        if (!hasLocalChanges) {
+            node.VersionInfo = Object.assign({}, existingInfo, info, {
+                RuntimeVersionID: runtimeId
+            });
+        } else if (node.VersionInfo.RuntimeVersionID == null) {
+            node.VersionInfo.RuntimeVersionID = runtimeId;
+        }
+
+        // Keep the Version list and structure pointing to the same metadata object.
+        if (node.Structure && typeof node.Structure === "object" && structureInfo)
+            node.Structure.VersionInfo = node.VersionInfo;
+    });
+
+    templateNode.VersionsLoaded = true;
+    return getTemplateVersionNodes(templateNode);
+}
+
+function ensureTemplateVersionMetadata(templateNode, idTemplate)
+{
+    if (!templateNode)
+        return Promise.reject(new Error("Template cache tidak ditemukan."));
+
+    if (templateNode.VersionsLoaded === true)
+        return Promise.resolve(getTemplateVersionNodes(templateNode));
+
+    let pending = templateVersionsLoadPromises.get(templateNode);
+    if (!pending) {
+        pending = (async function() {
+            const result = await promisifyPageMethod(
+                PageMethods.GetTemplateVersions,
+                idTemplate
+            );
+            const data = typeof result === "string"
+                ? JSON.parse(result || "[]")
+                : (result || []);
+            if (!Array.isArray(data))
+                throw new Error("GetTemplateVersions returned an invalid response.");
+
+            return mergeTemplateVersionMetadata(templateNode, data);
+        })();
+
+        templateVersionsLoadPromises.set(templateNode, pending);
+    }
+
+    return pending.finally(function() {
+        if (templateVersionsLoadPromises.get(templateNode) === pending)
+            templateVersionsLoadPromises.delete(templateNode);
+    });
+}
+
+function sortTemplateVersionNodes(nodes)
+{
+    return (Array.isArray(nodes) ? nodes.slice() : []).sort(function(a, b) {
+        return Number(a && a.VersionInfo && a.VersionInfo.IDVersion || 0) -
+            Number(b && b.VersionInfo && b.VersionInfo.IDVersion || 0);
+    });
+}
+
+function setCurrentTemplateVersionList(nodes)
+{
+    currentVersions = sortTemplateVersionNodes(nodes);
+    isReadonlyMode = !(
+        currentVersions.length === 1 &&
+        currentVersions[0].VersionInfo &&
+        String(currentVersions[0].VersionInfo.Status || "") === "Draft"
+    );
+    return currentVersions;
 }
 function getVersionCache(sectionId,idTemplate,idVersion)
 {
@@ -508,7 +1302,9 @@ function createNewItem()
         RemarkRequiredOptions:[],
         MinValue:0,
         MaxValue:0,
-        Groups:[]
+        Groups:[],
+        Repeat:{RepeatMode:'FIELDS',ColumnCount:3,ObjectLabel:'Object',CountMode:'FLEX',FixedCount:null,MinCount:1,MaxCount:null},
+        RepeatFields:[]
     };
 }
 function createNewVersion()
@@ -520,6 +1316,8 @@ function createNewVersion()
         EffectiveDate:"",
         Remark:"NEW VERSION",
         SummarySampleText:"",
+        IsSummaryRequired:true,
+        IsFollowUpRequired:true,
         IsRemark1Required:false,
         Remark1Text:"",
         IsRemark2Required:false,
@@ -643,95 +1441,40 @@ function updateNumbers() {
 }
 function updateItemCounts()
 {
-    document.querySelectorAll(".section-box")
-    .forEach(sectionEl =>
-    {
-        const sectionId =
-            sectionEl.dataset.id;
+    const sectionDataById = new Map(
+        ((currentVersionData && Array.isArray(currentVersionData.Sections)) ? currentVersionData.Sections : [])
+            .map(section => [String(section.RuntimeSectionID), section])
+    );
 
-        const section =
-            currentVersionData.Sections.find(
-                x=>x.RuntimeSectionID==sectionId
-            );
+    document.querySelectorAll(".section-box").forEach(sectionEl => {
+        const section = sectionDataById.get(String(sectionEl.dataset.id));
+        if (!section) return;
 
-        if(!section)
-            return;
+        const items = Array.isArray(section.Items) ? section.Items : [];
+        const models = new Set();
+        let hasGeneral = false;
 
-        //--------------------------------
-        // Item Count
-        //--------------------------------
-
-        const itemCount =
-            section.Items.length;
-
-        //--------------------------------
-        // Model Summary
-        //--------------------------------
-
-        const models =
-            [];
-
-        let hasGeneral=false;
-
-        section.Items.forEach(item=>
-        {
-            const m=
-                (item.ModelCode||"").trim();
-
-            if(m=="")
-            {
-                hasGeneral=true;
-            }
-            else
-            {
-                if(models.indexOf(m)<0)
-                    models.push(m);
-            }
+        items.forEach(item => {
+            const model = String(item.ModelCode || "").trim();
+            if (!model) hasGeneral = true;
+            else models.add(model);
         });
 
-        models.sort();
-
-        let summary="";
-
-        if(hasGeneral)
-            summary="General";
-
-        if(models.length>0)
-        {
-            if(summary!="")
-            {
-                summary+=" +"+models.length;
-            }
-            else
-            {
-                summary=models.length+" Models";
-            }
+        const sortedModels = Array.from(models).sort();
+        let summary = hasGeneral ? "General" : "";
+        if (sortedModels.length) {
+            summary += (summary ? " +" : "") + sortedModels.length +
+                (summary ? "" : " Models");
         }
 
-        //--------------------------------
-        // Badge
-        //--------------------------------
+        const badge = sectionEl.querySelector(".item-count");
+        if (!badge) return;
 
-        const badge=
-            sectionEl.querySelector(".item-count");
-
-        if(!badge)
-            return;
-
-        badge.innerHTML=
-            `
-            ${itemCount} items
-            ${
-                summary
-                ?
-                `<br>
-                 <span class="text-xs opacity-75">
-                    ${summary}
-                 </span>`
-                :
-                ""
-            }
-            `;
+        badge.innerHTML =
+            items.length + " items" +
+            (summary
+                ? '<br><span class="text-xs opacity-75">' + escapeHtml(summary) + '</span>'
+                : "");
     });
 }
 function resetDirty() {
@@ -740,10 +1483,12 @@ function resetDirty() {
 function escapeHtml(text) {
     if (!text)
         return '';
-    return text
+    return String(text)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 function switchTab(tabName)
 {
@@ -864,16 +1609,37 @@ function clearRightPanel()
     `;
 }
 function initTooltips(root = document) {
-    const tooltipTriggerList =
-        [].slice.call(
-            root.querySelectorAll(
-                '[data-bs-toggle="tooltip"]'
-            )
-        );
+    const builderContainer = document.getElementById("sectionsContainer");
+
+    // The builder can contain hundreds of item labels. A single delegated
+    // Bootstrap Tooltip instance handles current and future descendants,
+    // instead of creating one Tooltip object for every rendered row.
+    if (builderContainer && (root === document || root === builderContainer)) {
+        if (builderContainer.dataset.tooltipDelegationBound !== "1") {
+            new bootstrap.Tooltip(builderContainer, {
+                selector: '[data-bs-toggle="tooltip"]'
+            });
+            builderContainer.dataset.tooltipDelegationBound = "1";
+        }
+
+        // Preserve normal tooltips elsewhere on the page.
+        if (root === document) {
+            Array.from(root.querySelectorAll('[data-bs-toggle="tooltip"]'))
+                .filter(el => !builderContainer.contains(el))
+                .forEach(el => {
+                    if (!bootstrap.Tooltip.getInstance(el))
+                        new bootstrap.Tooltip(el);
+                });
+        }
+        return;
+    }
+
+    const tooltipTriggerList = Array.from(
+        root.querySelectorAll('[data-bs-toggle="tooltip"]')
+    );
     tooltipTriggerList.forEach(el => {
-        if (bootstrap.Tooltip.getInstance(el))
-            return;
-        new bootstrap.Tooltip(el);
+        if (!bootstrap.Tooltip.getInstance(el))
+            new bootstrap.Tooltip(el);
     });
 }
 function findItemById(id)
@@ -1018,6 +1784,72 @@ async function refreshCurrentTemplateExplorer(
         }
     }
 }
+const TEMPLATE_EXPLORER_EXPANDED_KEY = "INSPEC_TEMPLATE_EXPLORER_EXPANDED_SECTIONS";
+
+function getExpandedTemplateSectionIds()
+{
+    return Array.from(document.querySelectorAll(
+        '#explorerAccordion .category-header[data-section-id]'
+    ))
+    .filter(function(button) {
+        const target = button.getAttribute("data-bs-target");
+        const collapse = target ? document.querySelector(target) : null;
+        return !!(collapse && collapse.classList.contains("show"));
+    })
+    .map(function(button) {
+        return String(button.getAttribute("data-section-id") || "");
+    })
+    .filter(Boolean);
+}
+
+function persistExpandedTemplateSections()
+{
+    try {
+        sessionStorage.setItem(
+            TEMPLATE_EXPLORER_EXPANDED_KEY,
+            JSON.stringify(getExpandedTemplateSectionIds())
+        );
+    } catch (ex) {
+        console.warn("[Template Explorer] Could not persist expanded Sections:", ex);
+    }
+}
+
+async function restoreExpandedTemplateSections()
+{
+    let expandedIds = [];
+    try {
+        expandedIds = JSON.parse(
+            sessionStorage.getItem(TEMPLATE_EXPLORER_EXPANDED_KEY) || "[]"
+        );
+    } catch (_) {
+        expandedIds = [];
+    }
+    if (!Array.isArray(expandedIds) || !expandedIds.length)
+        return;
+
+    for (const sectionId of expandedIds) {
+        const button = document.querySelector(
+            '#explorerAccordion .category-header[data-section-id="' +
+            String(sectionId).replace(/\\/g, "\\\\").replace(/"/g, '\\"') +
+            '"]'
+        );
+        if (!button) continue;
+
+        const target = button.getAttribute("data-bs-target");
+        const collapse = target ? document.querySelector(target) : null;
+        if (!collapse) continue;
+
+        // Load the section using the existing cache-first path before showing it.
+        await loadTemplatesBySection(sectionId, button);
+        if (window.bootstrap && bootstrap.Collapse) {
+            bootstrap.Collapse.getOrCreateInstance(
+                collapse,
+                { toggle: false }
+            ).show();
+        }
+    }
+}
+
 async function loadTemplateExplorer()
 {
     try
@@ -1035,6 +1867,7 @@ async function loadTemplateExplorer()
         explorerRoot = res || [];
 
         renderTemplateExplorerRoot(JSON.parse(explorerRoot));
+        await restoreExpandedTemplateSections();
     }
     catch (ex)
     {
@@ -1102,6 +1935,7 @@ function renderTemplateExplorerRoot(data)
                     <button
                         class="category-header w-100 accordion-button collapsed"
                         type="button" id="rootHeader_${root.SectionID}"
+                        data-section-id="${root.SectionID}"
                         data-bs-toggle="collapse"
                         data-bs-target="#root_${index}"
                         onclick="loadTemplatesBySection('${root.SectionID}', this)">
@@ -1231,8 +2065,7 @@ function showTemplateRootMenu(event, sectionId, btn)
 
     document.body.appendChild(menu);
 
-    menu.style.left = event.pageX + 'px';
-    menu.style.top = event.pageY + 'px';
+    positionContextMenu(menu, event);
 
     setTimeout(() => {
         document.addEventListener(
@@ -1242,7 +2075,7 @@ function showTemplateRootMenu(event, sectionId, btn)
         );
     });
 }
-async function loadTemplatesBySection(sectionId, btn)
+async function loadTemplatesBySection(sectionId, btn, forceServer)
 {
     let collapseEl = null;
 
@@ -1277,7 +2110,7 @@ async function loadTemplatesBySection(sectionId, btn)
     // Simpan identitas section pada container yang benar.
     collapseEl.dataset.sectionId = sectionId;
 
-    if (collapseEl.dataset.loaded === "1")
+    if (collapseEl.dataset.loaded === "1" && !forceServer)
     {
         currentTemplates =
             Object.values(
@@ -1345,6 +2178,22 @@ async function loadTemplatesBySection(sectionId, btn)
 
             if (existingNode) {
                 const stableRuntimeID = existingNode.Template.RuntimeTemplateID;
+                const previousRevision = String(existingNode.Template.Revision || "");
+                const incomingRevision = String(tpl.Revision || "");
+                const persistedRevisionChanged =
+                    Number(existingNode.Template.IDTemplate || 0) > 0 &&
+                    previousRevision !== "" &&
+                    incomingRevision !== "" &&
+                    previousRevision !== incomingRevision;
+
+                // A persisted Template revision change invalidates all cached Versions
+                // and their structures. Keep the Template node itself so navigation
+                // remains instant after the metadata refresh.
+                if (persistedRevisionChanged && !existingNode.Dirty) {
+                    existingNode.Versions = {};
+                    existingNode.VersionsLoaded = false;
+                }
+
                 existingNode.Template = Object.assign({}, tpl, { RuntimeTemplateID: stableRuntimeID });
                 existingNode.Dirty = false;
                 // Remove duplicate cache entries for this same database template.
@@ -1365,6 +2214,25 @@ async function loadTemplatesBySection(sectionId, btn)
                 };
             }
         });
+        // Remove persisted Template nodes that are no longer returned by the server.
+        // Keep local drafts (IDTemplate=0) and dirty nodes so a background refresh
+        // can never silently discard unsaved work.
+        const returnedTemplateIds = new Set(
+            templates
+                .map(function(tpl) { return Number(tpl && tpl.IDTemplate || 0); })
+                .filter(function(id) { return id > 0; })
+        );
+        Object.entries(sectionCache.Templates).forEach(function(entry) {
+            const key = entry[0];
+            const node = entry[1];
+            const persistedId = Number(node && node.Template && node.Template.IDTemplate || 0);
+            if (persistedId > 0 &&
+                !returnedTemplateIds.has(persistedId) &&
+                !(node && node.Dirty)) {
+                delete sectionCache.Templates[key];
+            }
+        });
+
         //-----------------------------------
         // MERGE CACHE
         //-----------------------------------
@@ -1400,6 +2268,8 @@ async function loadTemplatesBySection(sectionId, btn)
             collapseEl,
             sectionId
         );
+        sectionCache.ServerRevisionSignature =
+            buildTemplateRevisionSignature(currentTemplates);
         // currentTemplate = null;
         // currentVersions = [];
         // currentVersion = null;
@@ -1416,18 +2286,345 @@ async function loadTemplatesBySection(sectionId, btn)
         `;
     }
 }
+function buildTemplateRevisionSignature(templateNodes)
+{
+    return (Array.isArray(templateNodes) ? templateNodes : [])
+        .map(function(node) {
+            const tpl = node && node.Template;
+            return String(tpl && tpl.IDTemplate || 0) + "=" +
+                String(tpl && tpl.Revision || "");
+        })
+        .sort()
+        .join("|");
+}
+
+function isTemplateSectionDirty(sectionId)
+{
+    const section = getSectionCache(sectionId);
+    if (!section) return false;
+    if (section.Dirty) return true;
+
+    return Object.values(section.Templates || {}).some(function(node) {
+        const tpl = node && node.Template;
+        if (node && node.Dirty) return true;
+        if (tpl && (tpl.Dirty || tpl.MetadataDirty)) return true;
+
+        return Object.values(node && node.Versions || {}).some(function(ver) {
+            return !!(
+                ver &&
+                (
+                    (ver.VersionInfo && ver.VersionInfo.Dirty) ||
+                    (ver.Structure && ver.Structure.VersionInfo && ver.Structure.VersionInfo.Dirty) ||
+                    (ver.Structure && ver.Structure.Dirty)
+                )
+            );
+        });
+    });
+}
+
+function markTemplateExternalConflict(sectionId)
+{
+    const section = getSectionCache(sectionId);
+    if (!section) return;
+
+    section.ExternalRevisionChanged = true;
+
+    const btn = document.querySelector(
+        '#rootHeader_' + String(sectionId).replace(/[^A-Za-z0-9_-]/g, '_')
+    );
+    if (btn) {
+        btn.classList.add('template-external-conflict');
+        btn.title = 'Template changed by another user. Save is blocked until you reload the latest data.';
+    }
+
+    if (!templateExternalConflictSections.has(String(sectionId))) {
+        templateExternalConflictSections.add(String(sectionId));
+        showToast(
+            'Section ' + sectionId +
+            ' changed by another user. Your unsaved changes are preserved; reload the latest Template before saving.',
+            'warning'
+        );
+    }
+}
+
+async function refreshTemplateSectionFromServer(sectionId)
+{
+    const section = getSectionCache(sectionId);
+    if (!section) return false;
+
+    const container = document.querySelector(
+        '.template-list-container[data-section-id="' +
+        String(sectionId).replace(/"/g, '\\"') + '"]'
+    );
+    if (!container) return false;
+
+    const selectedTemplateId =
+        currentTemplate &&
+        String(currentTemplate.SectionID) === String(sectionId)
+            ? currentTemplate.RuntimeTemplateID
+            : null;
+    const selectedVersionId =
+        currentVersion &&
+        currentTemplate &&
+        String(currentTemplate.SectionID) === String(sectionId)
+            ? currentVersion.RuntimeVersionID
+            : null;
+
+    container.dataset.loaded = "0";
+    await loadTemplatesBySection(sectionId, null, true);
+
+    section.ExternalRevisionChanged = false;
+    templateExternalConflictSections.delete(String(sectionId));
+
+    const selectedNode =
+        selectedTemplateId != null
+            ? getTemplateCache(sectionId, selectedTemplateId)
+            : null;
+
+    if (!selectedNode) {
+        if (currentTemplate &&
+            String(currentTemplate.SectionID) === String(sectionId)) {
+            currentTemplate = null;
+            currentVersion = null;
+            currentVersionData = null;
+            clearCenterPanel();
+            clearBuilderPanel();
+            clearRightPanel();
+        }
+        return true;
+    }
+
+    // Re-enter the selected Template through the normal cache/server path.
+    // Its Version cache was invalidated when its persisted Revision changed.
+    if (selectedTemplateId != null) {
+        await onTemplateClick(
+            null,
+            selectedTemplateId,
+            sectionId
+        );
+
+        if (selectedVersionId != null) {
+            const versionEl = document.querySelector(
+                '.template-version-item[data-version-id="' +
+                String(selectedVersionId).replace(/"/g, '\\"') + '"]'
+            );
+            if (versionEl) {
+                await loadVersionStructure(
+                    selectedTemplateId,
+                    selectedVersionId,
+                    versionEl
+                );
+            } else {
+                // The selected Version may have been deleted/archived by another
+                // user. Never keep rendering the stale structure.
+                currentVersion = null;
+                currentVersionData = null;
+                clearBuilderPanel();
+                clearRightPanel();
+            }
+        }
+    }
+
+    return true;
+}
+
+async function syncTemplateCacheOnce()
+{
+    // Do not compare server revisions while this browser is saving. A newly
+    // inserted Template becomes visible to the server before Save All has patched
+    // its database identity and refreshed the local revision baseline. Polling in
+    // that window falsely classifies our own save as another user's change.
+    if (templateCacheSyncBusy || document.hidden || saveAllTemplate._busy) return;
+    templateCacheSyncBusy = true;
+
+    try {
+        const loadedSections = Object.keys(templateCache.sections || {})
+            .filter(function(sectionId) {
+                const section = getSectionCache(sectionId);
+                return section &&
+                    section.Templates &&
+                    Object.keys(section.Templates).length >= 0 &&
+                    document.querySelector(
+                        '.template-list-container[data-section-id="' +
+                        String(sectionId).replace(/"/g, '\\"') + '"]'
+                    );
+            });
+
+        for (let i = 0; i < loadedSections.length; i++) {
+            const sectionId = loadedSections[i];
+            try {
+                const result = await promisifyPageMethod(
+                    PageMethods.GetTemplateSectionRevision,
+                    sectionId,
+                    companyId,
+                    locationId,
+                    getLoginData().employeeid,
+                    getLoginData().userid
+                );
+
+                // The revision request may have started just before Save All.
+                // Recheck after the await so its response cannot race the save.
+                if (saveAllTemplate._busy) continue;
+
+                const data = typeof result === 'string'
+                    ? JSON.parse(result || '{}')
+                    : (result || {});
+                const serverTemplates = Array.isArray(data.Templates)
+                    ? data.Templates
+                    : [];
+
+                const serverSignature = serverTemplates
+                    .map(function(x) {
+                        return String(x.IDTemplate || 0) + '=' +
+                            String(x.Revision || '');
+                    })
+                    .sort()
+                    .join('|');
+
+                const section = getSectionCache(sectionId);
+                const cachedSignature =
+                    section.ServerRevisionSignature ||
+                    buildTemplateRevisionSignature(
+                        Object.values(section.Templates || {})
+                    );
+
+                if (serverSignature === cachedSignature)
+                    continue;
+
+                if (isTemplateSectionDirty(sectionId)) {
+                    markTemplateExternalConflict(sectionId);
+                    continue;
+                }
+
+                await refreshTemplateSectionFromServer(sectionId);
+            }
+            catch (sectionSyncError) {
+                // One section must never disable synchronization of the other
+                // loaded sections or interrupt the editor.
+                console.warn(
+                    '[Template Builder] Section cache sync failed:',
+                    sectionId,
+                    sectionSyncError
+                );
+            }
+        }
+    }
+    catch (ex) {
+        // Background synchronization must never interrupt the editor.
+        console.warn('[Template Builder] Background cache sync failed:', ex);
+    }
+    finally {
+        templateCacheSyncBusy = false;
+    }
+}
+
+function startTemplateCacheSync()
+{
+    if (templateCacheSyncTimer)
+        clearInterval(templateCacheSyncTimer);
+
+    templateCacheSyncTimer = setInterval(
+        syncTemplateCacheOnce,
+        15000
+    );
+}
+
 async function refreshSavedTemplateSection(sectionId)
 {
     if (sectionId == null || sectionId === "")
         return;
+
     const container = document.querySelector(
         '.template-list-container[data-section-id="' + String(sectionId).replace(/"/g, '\\"') + '"]'
     );
     if (!container)
         return;
-    // Fetch persisted template metadata instead of trusting the pre-save client cache.
+
+    // Keep the editor's active Version identity and structure while the server
+    // refreshes Template metadata. A persisted revision change intentionally
+    // invalidates the old Version metadata cache.
+    const selectedTemplate = currentTemplate &&
+        String(currentTemplate.SectionID) === String(sectionId)
+        ? currentTemplate
+        : null;
+    const selectedRuntimeTemplateID = selectedTemplate
+        ? selectedTemplate.RuntimeTemplateID
+        : null;
+    const activeVersionInfo = currentVersion;
+    const activeVersionStructure = currentVersionData;
+    const activeVersionDbId = activeVersionInfo
+        ? Number(activeVersionInfo.IDVersion || 0)
+        : 0;
+    const activeVersionRuntimeId = activeVersionInfo
+        ? String(activeVersionInfo.RuntimeVersionID || "")
+        : "";
+
     container.dataset.loaded = "0";
     await loadTemplatesBySection(sectionId);
+
+    if (selectedRuntimeTemplateID == null) return;
+
+    const selectedNode = getTemplateCache(sectionId, selectedRuntimeTemplateID);
+    if (!selectedNode) return;
+
+    const versionContainer = document.querySelector(
+        '.template-version-container[data-section-id="' +
+        String(sectionId).replace(/"/g, '\\"') +
+        '"][data-template-id="' +
+        String(selectedRuntimeTemplateID).replace(/"/g, '\\"') +
+        '"]'
+    );
+
+    // Revision refresh clears the Version list. Reload it from the database
+    // instead of rendering an empty cache (which produces "No versions").
+    try {
+        const loadedVersions = await ensureTemplateVersionMetadata(
+            selectedNode,
+            selectedNode.Template.IDTemplate
+        );
+        const versionNodes = sortTemplateVersionNodes(loadedVersions);
+
+        let activeNode = null;
+        if (activeVersionDbId > 0) {
+            activeNode = versionNodes.find(function(node) {
+                return Number(node && node.VersionInfo && node.VersionInfo.IDVersion || 0) === activeVersionDbId;
+            }) || null;
+        }
+        if (!activeNode && activeVersionRuntimeId) {
+            activeNode = versionNodes.find(function(node) {
+                return String(node && node.VersionInfo && node.VersionInfo.RuntimeVersionID || "") === activeVersionRuntimeId;
+            }) || null;
+        }
+
+        // Reattach the structure that was just saved to the freshly loaded
+        // VersionInfo object. This keeps the editor and Explorer on one canonical
+        // cache node and prevents later edits from being marked on a stale object.
+        if (activeNode && activeVersionStructure) {
+            activeNode.Structure = activeVersionStructure;
+            activeNode.Structure.VersionInfo = activeNode.VersionInfo;
+            currentTemplate = selectedNode.Template;
+            currentVersions = versionNodes;
+            currentVersion = activeNode.VersionInfo;
+            currentVersionData = activeNode.Structure;
+            isReadonlyMode = String(currentVersion.Status || "").toLowerCase() !== "draft";
+        }
+
+        if (versionContainer) {
+            renderTemplateVersions(versionNodes, versionContainer);
+            versionContainer.dataset.loaded = "1";
+        }
+
+        if (activeNode && currentTemplate === selectedNode.Template && currentVersionData) {
+            renderVersionStructure(currentVersionData);
+        }
+    } catch (versionRefreshError) {
+        console.warn("Template saved, but Version list refresh failed:", versionRefreshError);
+        if (versionContainer) {
+            versionContainer.innerHTML =
+                '<div class="text-danger text-xs p-2">Failed to reload versions. Reopen this Template to retry.</div>';
+            versionContainer.dataset.loaded = "0";
+        }
+    }
 }
 function renderTemplates(data, container, sectionId)
 {
@@ -1653,29 +2850,24 @@ function renderTemplates(data, container, sectionId)
 }
 function canDeleteTemplate(sectionId,idTemplate)
 {
-    const cache =
-        getTemplateCache(
-            sectionId,
-            idTemplate
-        );
-
-    const versions =
-        Object.values(
-            cache.Versions
-        );
-
-    if(versions.length==0)
-        return false;
-
-    return versions.every(
-        x =>
-            x.VersionInfo.Status
-            ==
-            "Draft"
-    );
+    const cache = getTemplateCache(sectionId, idTemplate);
+    return !!(cache && cache.Template &&
+        Number(cache.Template.IDTemplate) > 0 &&
+        cache.Template.CanDeleted === true);
+}
+function canPublishTemplate(sectionId,idTemplate)
+{
+    const cache = getTemplateCache(sectionId,idTemplate);
+    const versions = cache ? Object.values(cache.Versions || {}) : [];
+    return versions.length > 0 && versions.every(x => x.VersionInfo.Status === "Draft");
 }
 function showTemplateMenu(event,sectionId,idTemplate)
 {
+    // Prevent the opening click from reaching document-level outside-click
+    // handlers left by a previously opened context menu. Otherwise those
+    // handlers can immediately remove this newly-created menu.
+    event?.preventDefault();
+    event?.stopPropagation();
     removeExistingContextMenu();
     const menu =
         document.createElement(
@@ -1702,13 +2894,13 @@ function showTemplateMenu(event,sectionId,idTemplate)
 
         </div>-->
         ${
-            canDeleteTemplate(sectionId,idTemplate)
+            canPublishTemplate(sectionId,idTemplate)
             ?
                 `
                 <div
                 class="context-item text-danger"
                 onclick="publishVersion();">
-                <i class="bi bi-trash"></i>
+                <i class="bi bi-upload"></i>
                 Publish Template
                 </div>
                 `
@@ -1771,11 +2963,8 @@ function showTemplateMenu(event,sectionId,idTemplate)
         menu
     );
 
-    menu.style.left =
-        event.pageX+'px';
-
-    menu.style.top =
-        event.pageY+'px';
+    // Use the same viewport-aware placement as Section shortcut menus.
+    positionContextMenu(menu, event);
 
     setTimeout(()=>
     {
@@ -1789,116 +2978,82 @@ function showTemplateMenu(event,sectionId,idTemplate)
 async function deleteTemplate(sectionId,idTemplate)
 {
     hideContextMenu();
-    const ok =
-        await showConfirmation(
-        {
-            title:
-                "Delete Template",
-            message:
-                "Delete template ?",
-            yesText:
-                "Delete"
-        });
-    if(!ok)
+    const section = getSectionCache(sectionId);
+    const templateNode = section && section.Templates[idTemplate];
+    if (!templateNode) return;
+    const templateId = Number(templateNode.Template.IDTemplate || 0);
+    if (!templateId) {
+        showToast("Simpan template terlebih dahulu sebelum menonaktifkannya.", "warning");
         return;
-    //--------------------------------
-    // Cache
-    //--------------------------------
-    const section =
-        getSectionCache(
-            sectionId
-        );
-    const templateNode =
-        section.Templates[
-            idTemplate
-        ];
-    if(!templateNode)
-        return;
-    //--------------------------------
-    // Deleted Versions
-    //--------------------------------
-    Object.values(
-        templateNode.Versions
-    )
-    .forEach(
-        x =>
-        {
-            const idVersion =
-                x.VersionInfo
-                .IDVersion;
-            if(idVersion>0)
-            {
-                templateCache.deleted.versions.push(
-                {
-                    IDTemplate:
-                        templateNode.Template.IDTemplate,
-                    IDVersion:
-                        idVersion
-                });                
-            }
+    }
+    const ok = await showConfirmation({
+        title: "Deactivate Template",
+        message: "Template akan dinonaktifkan (IsActive = 0). Proses hanya diizinkan jika tidak ada version berstatus Active.",
+        yesText: "Deactivate"
+    });
+    if (!ok) return;
+    try {
+        showLoading();
+        const result = await promisifyPageMethod(PageMethods.SoftDeleteTemplate, String(templateId));
+        if (!result || !result.success)
+            throw new Error((result && result.message) || "Template gagal dinonaktifkan.");
+        templateNode.Template.IsActive = false;
+        templateNode.Template.CanDeleted = false;
+        if (currentTemplate && Number(currentTemplate.IDTemplate) === templateId) {
+            ++versionStructureLoadRequestId;
+            currentTemplate.IsActive = false;
+            currentTemplate = null;
+            currentVersions = [];
+            currentVersion = null;
+            currentVersionData = null;
+            clearBuilderPanel();
+            clearPropertiesPanel();
         }
-    );
-    //--------------------------------
-    // Deleted Template
-    //--------------------------------
-    if(templateNode.Template.IDTemplate>0)
-    {
-        templateCache.deleted.templates.push(
-        {
-            IDTemplate:
-                templateNode.Template.IDTemplate
-        });
+        await refreshSavedTemplateSection(sectionId);
+        showToast(result.message || "Template berhasil dinonaktifkan.", "success");
+    } catch (ex) {
+        showToast(ex.message || String(ex), "warning");
+    } finally {
+        hideLoading();
     }
-    //--------------------------------
-    // Remove Cache
-    //--------------------------------
-    delete
-    section.Templates[
-        idTemplate
-    ];
-    //--------------------------------
-    // Remove Explorer
-    //--------------------------------
-    const btn =
-        document.querySelector(
-            '[data-bs-target="#collapseTemplate_' +
-            sectionId +
-            '_' +
-            idTemplate +
-            '"]'
-        );
-    if(btn)
-    {
-        const node =
-            btn.closest(
-                '.accordion-item'
-            );
-        if(node)
-            node.remove();
-    }
-    //--------------------------------
-    // Clear Current
-    //--------------------------------
-    if(
-        currentTemplate &&
-        currentTemplate.RuntimeTemplateID==
-        idTemplate
-    )
-    {
-        currentTemplate=null;
-        currentVersions=[];
-        currentVersion=null;
-        currentVersionData=null;
-        clearBuilderPanel();
-        clearPropertiesPanel();
-    }
-    templateCache.Dirty=true;
-    section.Dirty=true;
-    // evaluateDirtyIcon();
-    evaluateDirtyState();
-    showToast(
-        "Template deleted."
-    );
+}
+function positionContextMenu(menu, event)
+{
+    if (!menu || !event) return;
+
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+    const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
+    const margin = 8;
+    const isFixed = window.getComputedStyle(menu).position === 'fixed';
+
+    // Fixed menus use viewport coordinates; absolute menus use document coordinates.
+    let left = Number.isFinite(event.clientX)
+        ? (isFixed ? event.clientX : event.clientX + window.scrollX)
+        : (event.pageX || 0);
+    let top = Number.isFinite(event.clientY)
+        ? (isFixed ? event.clientY : event.clientY + window.scrollY)
+        : (event.pageY || 0);
+
+    // Measure after the menu has been added to the DOM and made visible.
+    const rect = menu.getBoundingClientRect();
+    const minLeft = isFixed ? margin : window.scrollX + margin;
+    const maxRight = isFixed ? viewportWidth - margin : window.scrollX + viewportWidth - margin;
+    const minTop = isFixed ? margin : window.scrollY + margin;
+    const maxBottom = isFixed ? viewportHeight - margin : window.scrollY + viewportHeight - margin;
+
+    // If there is not enough room on the right, align the menu's right edge
+    // with the viewport edge (the same left-opening behavior as Section menus).
+    if (left + rect.width > maxRight)
+        left = maxRight - rect.width;
+
+    if (top + rect.height > maxBottom)
+        top = maxBottom - rect.height;
+
+    left = Math.max(minLeft, left);
+    top = Math.max(minTop, top);
+
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
 }
 function removeExistingContextMenu()
 {
@@ -2055,6 +3210,7 @@ function addNewVersion()
         VersionInfo: versionInfo,
         Structure: versionData
     };
+    recordTemplateHistoryChange();
 
     currentVersion = versionInfo;
     currentVersionData = versionData;
@@ -2076,25 +3232,54 @@ function addNewVersion()
 }
 function markCurrentVersionDirty()
 {
-    if(
-        !currentTemplate ||
-        !currentVersion
-    )
+    if (!currentTemplate || !currentVersion)
         return;
-    templateCache.sections[currentTemplate.SectionID].Dirty = true;
 
-    // Save All checks Structure.VersionInfo.Dirty, while the selected version
-    // metadata is also tracked through currentVersion. Keep both references in
-    // sync so structural-only edits (e.g. adding/renaming a Sub-section) are
-    // included in the save payload even when these objects are not the same ref.
-    if (currentVersion)
-        currentVersion.Dirty = true;
+    const section = getSectionCache(currentTemplate.SectionID);
+    const templateNode = getTemplateCache(
+        currentTemplate.SectionID,
+        currentTemplate.RuntimeTemplateID
+    );
+    const runtimeVersionID = String(
+        currentVersion.RuntimeVersionID ||
+        (currentVersionData && currentVersionData.VersionInfo &&
+            currentVersionData.VersionInfo.RuntimeVersionID) || ""
+    );
+
+    // Mark every canonical cache reference. The editor's currentVersion,
+    // Structure.VersionInfo and the version-list node can be distinct objects
+    // after a DB load, history restore, or cache refresh.
+    currentVersion.Dirty = true;
     if (currentVersionData && currentVersionData.VersionInfo)
         currentVersionData.VersionInfo.Dirty = true;
+    // Keep an explicit dirty marker on the structure itself as well. This makes
+    // Save All resilient when the editor structure and VersionInfo objects were
+    // rehydrated from the local recovery/session cache and are no longer the same
+    // object reference.
+    if (currentVersionData)
+        currentVersionData.Dirty = true;
 
-    currentTemplate.Dirty=true;
-    templateCache.Dirty=true;
+    const versionNode = templateNode && Object.values(templateNode.Versions || {}).find(node =>
+        String(node && node.VersionInfo && node.VersionInfo.RuntimeVersionID || "") === runtimeVersionID
+    );
+    if (versionNode) {
+        versionNode.VersionInfo.Dirty = true;
+        if (versionNode.Structure && versionNode.Structure.VersionInfo)
+            versionNode.Structure.VersionInfo.Dirty = true;
+        if (currentVersionData && versionNode.Structure !== currentVersionData)
+            versionNode.Structure = currentVersionData;
+        if (currentVersionData && currentVersionData.VersionInfo)
+            versionNode.VersionInfo = currentVersionData.VersionInfo;
+    }
+
+    if (section) section.Dirty = true;
+    currentTemplate.Dirty = true;
+    if (templateNode && templateNode.Template)
+        templateNode.Template.Dirty = true;
+    templateCache.Dirty = true;
+    recordTemplateHistoryChange();
     refreshDirtyUI();
+    scheduleTemplateSessionDraftSave();
 }
 
 // Clone a version structure with fresh database/runtime IDs, including subsections.
@@ -2127,7 +3312,7 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
         const clonedItems = (sec.Items || []).map(function(item) {
             const oldSubID = Number(item.RuntimeSubSectionID || item.IDSubSection || 0);
             const newSubID = oldSubsectionMap[oldSubID] || 0;
-            return Object.assign({}, item, {
+            const clonedItem = Object.assign({}, item, {
                 IDItem: 0,
                 RuntimeItemID: generateRuntimeID(),
                 IDSubSection: newSubID,
@@ -2139,6 +3324,8 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
                     });
                 })
             });
+            resetRepeatFieldIdentities(clonedItem);
+            return clonedItem;
         });
         return Object.assign({}, sec, {
             IDSection: 0,
@@ -2538,6 +3725,7 @@ async function cloneVersionToExistingTemplate(sourceSectionId, sourceRuntimeTemp
         return;
     }
 
+    targetNode.VersionsLoaded = true;
     const existingDraft = Object.values(targetNode.Versions || {}).find(function(node) {
         return String(node.VersionInfo && node.VersionInfo.Status) === "Draft";
     });
@@ -2582,147 +3770,67 @@ async function cloneActiveVersion(idTemplate)
 {
     removeExistingContextMenu();
 
-    if (!currentVersionData)
-    {
-        showToast(
-            "Open the version first."
-        );
+    if (!currentVersionData || !currentVersionData.VersionInfo) {
+        showToast("Open the version first.");
         return;
     }
-    let result = await showConfirmation({
-                        title: 'Clone Version',
-                        message: 'Clone active version to new draft version ?'
-                    })
 
-    if (!result)
-        return;
+    const confirmed = await showConfirmation({
+        title: "Clone Version",
+        message: "Clone active version to new draft version?"
+    });
+    if (!confirmed) return;
 
-    // =====================================
-    // Clone current active version
-    // =====================================
-
-    const clone =
-        JSON.parse(
-            JSON.stringify(
-                currentVersionData
-            )
-        );
-
-    // =====================================
-    // Version Info
-    // =====================================
-
-    clone.VersionInfo.IDVersion = 0;
-    clone.VersionInfo.RuntimeVersionID =
-        generateRuntimeID();
-    clone.VersionInfo.Version += ' (Copy)';
-
-    clone.VersionInfo.Status =
-        "Draft";
-
-    clone.VersionInfo.Remark =
-        "";
+    // Use the shared clone routine so every persisted/runtime identity is reset,
+    // including Sub-sections. The older inline implementation missed Sub-section IDs.
+    const sourceVersionName = String(
+        (currentVersion && currentVersion.Version) ||
+        currentVersionData.VersionInfo.Version ||
+        "Version"
+    );
+    const clone = cloneVersionStructureForTemplate(
+        currentVersionData,
+        currentVersion || currentVersionData.VersionInfo
+    );
+    clone.VersionInfo.Version = sourceVersionName + " (Copy)";
+    clone.VersionInfo.Status = "Draft";
+    clone.VersionInfo.Remark = "";
+    clone.VersionInfo.EffectiveDate = "";
     clone.VersionInfo.Dirty = true;
 
-    // =====================================
-    // Sections
-    // =====================================
-
-    clone.Sections.forEach(
-        sec =>
-        {
-            sec.IDSection = 0;
-            sec.RuntimeSectionID =
-                generateRuntimeID();
-
-            sec.Items.forEach(
-                item =>
-                {
-                    item.IDItem = 0;
-                    item.RuntimeItemID = generateRuntimeID();
-                    if(item.Groups)
-                    {
-                        item.Groups.forEach(
-                            g =>
-                            {
-                                g.IDGroup = 0;
-                                g.RuntimeGroupID =
-                                    generateRuntimeID();
-                            }
-                        );
-                    }                    
-                }
-            );
-        }
+    const tpl = getTemplateCache(
+        currentTemplate.SectionID,
+        currentTemplate.RuntimeTemplateID
     );
-
-    // =====================================
-    // Insert into cache
-    // =====================================
-
-    const tpl =
-        getTemplateCache(
-            currentTemplate.SectionID,
-            currentTemplate.RuntimeTemplateID
-        );
-    tpl.Versions
-    tpl.Template.Dirty = true;
-    tpl.Versions[
-        clone.VersionInfo
-            .RuntimeVersionID
-    ] =
-    {
-        VersionInfo:
-            clone.VersionInfo,
-
-        Structure:
-            clone,
-
-        Info: getVersionCache(currentTemplate.SectionID,
-                              currentTemplate.RuntimeTemplateID,
-                              currentVersion.RuntimeVersionID).Info
-    };
-    tpl.Versions[clone.VersionInfo.RuntimeVersionID].Info.IDVersion=0;
-    tpl.Versions[clone.VersionInfo.RuntimeVersionID].Info.RuntimeVersionID=clone.VersionInfo.RuntimeVersionID;
-    currentVersions =
-        Object.values(
-            tpl.Versions
-        );
-    templateCache.sections[tpl.Template.SectionID].Dirty=true;
-    templateCache.Dirty =
-        true;
-
-    // =====================================
-    // Refresh explorer
-    // =====================================
-
-    const container =
-        document.querySelector(
-            `.template-version-container[data-template-id="${currentTemplate.RuntimeTemplateID}"]`
-        );
-
-    if(container)
-    {
-        renderTemplateVersions(
-            Object.values(
-                tpl.Versions
-            ),
-            container
-        );
+    if (!tpl) {
+        showToast("Template cache could not be found.");
+        return;
     }
 
-    // =====================================
-    // Open new draft
-    // =====================================
+    tpl.Template.Dirty = true;
+    tpl.Versions[clone.VersionInfo.RuntimeVersionID] = {
+        Info: clone.VersionInfo,
+        VersionInfo: clone.VersionInfo,
+        Structure: clone
+    };
 
-    // loadVersionStructure(
-    //     clone.VersionInfo
-    //         .RuntimeVersionID
-    // );
-    loadVersionStructure(
-        currentTemplate.RuntimeTemplateID,
-        clone.VersionInfo.RuntimeVersionID
-    );    
+    currentVersions = Object.values(tpl.Versions);
+    templateCache.sections[tpl.Template.SectionID].Dirty = true;
+    templateCache.Dirty = true;
+
+    const container = document.querySelector(
+        `.template-version-container[data-template-id="${currentTemplate.RuntimeTemplateID}"]`
+    );
+    if (container) {
+        renderTemplateVersions(currentVersions, container);
+    }
+
+    await showTemplateRootProperties(
+        currentTemplate,
+        clone.VersionInfo
+    );
+    renderVersionStructure(clone);
+    switchMobileTab('builder');
     evaluateDirtyState();
 }
 function showVersionPropertiesEvent(version) {
@@ -2778,6 +3886,18 @@ function showVersionPropertiesEvent(version) {
                     }
                 });
             });
+
+        const summaryRequiredSwitch = document.getElementById("propVersionSummaryRequired");
+        if (summaryRequiredSwitch) summaryRequiredSwitch.addEventListener("change", function () {
+            version.IsSummaryRequired = this.checked;
+            markCurrentVersionDirty();
+        });
+
+        const followUpRequiredSwitch = document.getElementById("propVersionFollowUpRequired");
+        if (followUpRequiredSwitch) followUpRequiredSwitch.addEventListener("change", function () {
+            version.IsFollowUpRequired = this.checked;
+            markCurrentVersionDirty();
+        });
 
         const photoRequirementSelect = document.getElementById("propVersionPhotoRequirement");
         if (photoRequirementSelect) photoRequirementSelect.addEventListener("change", function () {
@@ -2857,6 +3977,10 @@ function showVersionPropertiesEvent(version) {
 }
 function showVersionProperties(version, isNewTemplate)
 {
+    if (version.IsSummaryRequired === undefined || version.IsSummaryRequired === null)
+        version.IsSummaryRequired = true;
+    if (version.IsFollowUpRequired === undefined || version.IsFollowUpRequired === null)
+        version.IsFollowUpRequired = true;
     const isNew =
         version.IDVersion == 0;
     const rightPanel =
@@ -2901,7 +4025,7 @@ function showVersionProperties(version, isNewTemplate)
                         value="${version.EffectiveDate || ''}"
                         ${isReadonlyMode ? 'disabled' : ''}>
                 </div>
-                <div class="mb-3">
+                <div class="mb-3" id="versionGroupEquipmentField">
                     <label class="form-label text-xs fw-bold mb-1">
                         <i class="bi bi-diagram-3 me-1 text-primary"></i>
                         Equipment Group
@@ -2962,6 +4086,20 @@ function showVersionProperties(version, isNewTemplate)
                     <div class="form-text text-xs">Example text shown as the Summary placeholder in the Work Order checklist.</div>
                 </div>
                 <div class="mb-3 border rounded p-2">
+                    <div class="form-check form-switch">
+                        <input id="propVersionSummaryRequired" class="form-check-input" type="checkbox" ${version.IsSummaryRequired !== false ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
+                        <label class="form-check-label text-xs">Version: Require Final Summary</label>
+                    </div>
+                    <div class="form-text text-xs">If enabled, the Final Summary panel is shown for Work Order and Inspection using this Version.</div>
+                </div>
+                <div class="mb-3 border rounded p-2">
+                    <div class="form-check form-switch">
+                        <input id="propVersionFollowUpRequired" class="form-check-input" type="checkbox" ${version.IsFollowUpRequired !== false ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
+                        <label class="form-check-label text-xs">Version: Enable Follow Up Work Order</label>
+                    </div>
+                    <div class="form-text text-xs">If enabled, the Follow Up Work Order panel is shown for Work Order and Inspection using this Version.</div>
+                </div>
+                <div class="mb-3 border rounded p-2">
                     <div class="form-check form-switch mb-2">
                         <input id="propVersionRemark1Required" class="form-check-input" type="checkbox" ${version.IsRemark1Required ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
                         <label class="form-check-label text-xs">Version: Enable Remark 1</label>
@@ -3006,311 +4144,202 @@ function showVersionProperties(version, isNewTemplate)
     showVersionPropertiesEvent(version);
     bindGroupEquipmentDropdown(
         version.GroupEquipment || ""
-    );    
+    );
+    refreshTemplateTypeDependentFields(currentTemplate);
 }
 
 async function loadTemplateVersions(idTemplate)
 {
-    // const ok = await confirmDiscardChanges();
+    const versionsRequestId = ++templateVersionsLoadRequestId;
+    ++versionStructureLoadRequestId;
 
-    // if (!ok)
-    //  return;
-    try
-    {
-        // =========================
-        // ACTIVE UI
-        // =========================
-        clearBuilderPanel();
-        clearPropertiesPanel();
-        // =========================
-        // SHOW TEMPLATE ROOT PROPERTIES
-        // =========================
-        // const templateName =
-            // btn.querySelector('.fw-semibold')?.innerText || '';
-        // const templateNo =
-            // btn.querySelector('.text-muted')?.innerText || '';
-        currentSelectedSection = null;
-        currentSelectedItem = null;
-        //isReadonlyMode = false;
-        isDirty = false;
-        // updateDirtyIndicator();
-        // =========================
-        // FIND VERSION CONTAINER
-        // =========================
-        const versionContainer =
-                document.querySelector(
-                    `.template-version-container[data-template-id="${idTemplate}"]`
-                );      
-        // const versionContainer =
-            // btn.closest('.accordion-item')
-               // .querySelector('.template-version-container');
-        currentTemplate =
-            currentTemplates.find(
-                x => x.Template.RuntimeTemplateID == idTemplate
-            );    
-
-        // selectedDocument.Template = currentTemplate;
-        // selectedDocument.Version = null;
-        // selectedDocument.Section = null;
-        // selectedDocument.Item = null;
-            
-        await showTemplateRootProperties(currentTemplate.Template, null);
-        // =========================
-        // PREVENT RELOAD
-        // =========================
-        if(versionContainer.dataset.loaded === '1') {
-            return;
-        }
-            
-        // =========================
-        // LOADING
-        // =========================
-        versionContainer.innerHTML = `
-            <div class="text-muted text-xs p-2">
-                Loading versions...
-            </div>
-        `;
-        // =========================
-        // LOAD FROM SERVER
-        // =========================
-        showLoading();
-        const result = await promisifyPageMethod(
-            PageMethods.GetTemplateVersions, idTemplate
-        );  
-        hideLoading();
-        //currentVersions = JSON.parse(result || '[]');
-        // =========================
-        // RENDER
-        // =========================
-        renderTemplateVersions(
-            currentVersions,
-            versionContainer
+    try {
+        const versionContainer = document.querySelector(
+            '.template-version-container[data-template-id="' + idTemplate + '"]'
         );
-        // const collapseEl =
-            // document.querySelector(btn.dataset.bsTarget);
+        const templateEntry = Object.values(templateCache.sections || {}).reduce(function(found, section) {
+            if (found) return found;
+            return Object.values(section.Templates || {}).find(function(node) {
+                return node && node.Template &&
+                    String(node.Template.RuntimeTemplateID) === String(idTemplate);
+            }) || null;
+        }, null);
+        if (!templateEntry || !templateEntry.Template || !versionContainer)
+            return;
 
-        // if (collapseEl) {
+        currentTemplate = templateEntry.Template;
+        currentVersions = getTemplateVersionNodes(templateEntry);
 
-            // const bsCollapse =
-                // bootstrap.Collapse.getOrCreateInstance(
-                    // collapseEl,
-                    // { toggle: false }
-                // );
+        if (templateEntry.VersionsLoaded === true || currentVersions.length) {
+            setCurrentTemplateVersionList(currentVersions);
+            renderTemplateVersions(currentVersions, versionContainer);
+            versionContainer.dataset.loaded = "1";
+        } else {
+            versionContainer.innerHTML = '<div class="text-muted text-xs p-2">Loading versions...</div>';
+        }
 
-            // bsCollapse.show();
-        // }
-        versionContainer.dataset.loaded = '1';
-    }
-    catch(ex)
-    {
+        showTemplateRootProperties(currentTemplate, null)
+            .catch(function(ex) { console.error("Template properties load error:", ex); });
+
+        if (templateEntry.VersionsLoaded === true)
+            return;
+
+        const loaded = await ensureTemplateVersionMetadata(templateEntry, idTemplate);
+        if (!document.documentElement.contains(versionContainer))
+            return;
+
+        renderTemplateVersions(loaded, versionContainer);
+        versionContainer.dataset.loaded = "1";
+
+        if (versionsRequestId === templateVersionsLoadRequestId &&
+            currentTemplate === templateEntry.Template) {
+            setCurrentTemplateVersionList(loaded);
+            evaluateDirtyState();
+        }
+    } catch(ex) {
+        if (versionsRequestId !== templateVersionsLoadRequestId) return;
         console.error(ex);
-        alert('Failed load versions');
+        alert("Failed load versions: " + getPageMethodErrorMessage(ex));
     }
 }
+
 function renderTemplateVersions(data,container)
 {
-    const templateRuntimeID =
-        container.dataset.templateId;
+    const templateRuntimeID = container.dataset.templateId;
+    const sectionId = container.dataset.sectionId;
+    const versionItems = Array.isArray(data)
+        ? data.filter(function(node) {
+            return !!(node && node.VersionInfo && typeof node.VersionInfo === "object");
+        })
+        : [];
 
-    const sectionId =
-        container.dataset.sectionId;    
-    container.innerHTML='';
-    if(!data || data.length==0)
-    {
-        container.innerHTML=
-        `
-        <div class="
-            text-muted
-            text-xs
-            fst-italic
-            p-2
-        ">
-            No versions
-        </div>
+    if (versionItems.length === 0) {
+        container.innerHTML = `
+            <div class="text-muted text-xs fst-italic p-2">
+                No versions
+            </div>
         `;
+        container.__versionDataById = Object.create(null);
         return;
     }
-    //------------------------------------
-    // Draft count
-    //------------------------------------
-    const draftCount =
-        data.filter(
-            x =>
-                x.VersionInfo.Status ==
-                'Draft'
-        ).length;
-    data.forEach(
-        (
-            versionNode,
-            index
-        ) =>
-        {
-            const version =
-                versionNode.VersionInfo;
-            //------------------------------------
-            // Status
-            //------------------------------------
-            const statusClass =
-                version.Status=='Active'
-                ?
-                'badge-status-active'
-                :
-                version.Status=='Draft'
-                ?
-                'badge-status-draft'
-                :
-                'badge-status-inactive';
-            let showMenu = true;
-            const menuHtml =
-                showMenu
-                ?
-                `
-                <i class="
-                bi
-                bi-three-dots-vertical
-                text-muted
-                cursor-pointer
-                version-menu-btn
-                ">
-                </i>
-                `
-                :
-                "";
-            const isCurrent =
-                currentVersion &&
-                version.RuntimeVersionID ==
-                currentVersion.RuntimeVersionID;                
-            //------------------------------------
-            // HTML
-            //------------------------------------
-            const html =
-            `
+
+    // Keep the row data available to delegated menu/drag handlers.
+    // This avoids creating multiple event-handler closures for every Version node.
+    const versionDataById = Object.create(null);
+    const html = versionItems.map(function(versionNode) {
+        const version = versionNode.VersionInfo || {};
+        const versionId = String(version.RuntimeVersionID);
+        const status = String(version.Status || "").trim();
+        const normalizedStatus = status.toLowerCase();
+        const isActive = normalizedStatus === "active";
+        const statusClass = status === "Active"
+            ? "badge-status-active"
+            : status === "Draft"
+                ? "badge-status-draft"
+                : "badge-status-inactive";
+        const isCurrent = currentVersion &&
+            String(version.RuntimeVersionID) === String(currentVersion.RuntimeVersionID);
+
+        versionDataById[versionId] = version;
+
+        return `
             <div
-            class="
-            template-version-item ${isCurrent ? "active" : ""} ${String(version.Status).trim().toLowerCase() === "active" ? "active-version-draggable" : ""}
-            " data-version-id="${version.RuntimeVersionID}" ${String(version.Status).trim().toLowerCase() === "active" ? 'draggable="true"' : ""}
-            onclick="
-            loadVersionStructure(
-            ${templateRuntimeID},
-            ${version.RuntimeVersionID},
-            this
-            )
-            ">
-            <div class="
-            d-flex
-            justify-content-between
-            align-items-start
-            ">
-            <div class="
-            fw-semibold
-            text-xs
-            " id="versionNode_${sectionId}_${templateRuntimeID}_${version.RuntimeVersionID}">
-            Version
-            ${version.Version}
-            
-            <span class="dirty-placeholder"></span>
+                class="template-version-item ${isCurrent ? "active" : ""} ${isActive ? "active-version-draggable" : ""}"
+                data-version-id="${versionId}"
+                ${isActive ? 'draggable="true"' : ""}
+                onclick="loadVersionStructure(${templateRuntimeID},${version.RuntimeVersionID},this)">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="fw-semibold text-xs"
+                         id="versionNode_${sectionId}_${templateRuntimeID}_${version.RuntimeVersionID}">
+                        Version ${version.Version || ""}
+                        <span class="dirty-placeholder"></span>
+                    </div>
+                    <div class="d-flex gap-1 align-items-center">
+                        <span class="text-muted text-xs">${version.EffectiveDate || ""}</span>
+                        <span class="badge-status ${statusClass} px-1 py-0" style="font-size:0.55rem;">
+                            ${status}
+                        </span>
+                        <i class="bi bi-three-dots-vertical text-muted cursor-pointer version-menu-btn"></i>
+                    </div>
+                </div>
+                <div class="text-muted text-xs fst-italic text-truncate">
+                    ${version.Remark || "-"}
+                </div>
             </div>
-            <div class="
-            d-flex
-            gap-1
-            align-items-center
-            ">
-            <span class="
-            text-muted
-            text-xs
-            ">
-            ${version.EffectiveDate||''}
-            </span>
-            <span class="
-            badge-status
-            ${statusClass}
-            px-1
-            py-0
-            "
-            style="
-            font-size:
-            0.55rem;
-            ">
-            ${version.Status}
-            </span>
-            ${menuHtml}
-            </div>
-            </div>
-            <div class="
-            text-muted
-            text-xs
-            fst-italic
-            text-truncate
-            ">
-            ${version.Remark||'-'}
-            </div>
-            </div>
-            `;
-            container.insertAdjacentHTML(
-                'beforeend',
-                html
-            );
-            //------------------------------------
-            // Menu Event
-            //------------------------------------
-            const node =
-                container.lastElementChild;
-            // Dragging an Active version only copies it into another Template as a Draft.
-            // It does not edit the source version, so it must remain draggable even
-            // when the currently selected version is read-only.
-            if (String(version.Status).trim().toLowerCase() === "active") {
-                node.draggable = true;
-                node.setAttribute("draggable", "true");
-                node.classList.add("active-version-draggable");
-                node.title = "Drag this Active Version onto another Template to clone it as a Draft";
-                node.addEventListener("dragstart", function(event) {
-                    if (!event.dataTransfer) {
-                        console.warn("[Template Builder] Browser tidak menyediakan dataTransfer untuk drag.");
-                        return;
-                    }
-                    event.dataTransfer.effectAllowed = "copy";
-                    const dragPayload = JSON.stringify({
-                        sectionId: sectionId,
-                        templateRuntimeId: templateRuntimeID,
-                        versionRuntimeId: version.RuntimeVersionID
-                    });
-                    event.dataTransfer.setData("application/x-pip-version", dragPayload);
-                    // Firefox requires a plain-text payload to reliably start native drag operations.
-                    event.dataTransfer.setData("text/plain", dragPayload);
-                    node.classList.add("opacity-50");
-                    console.debug("[Template Builder] Active version drag started", {
-                        sectionId: sectionId,
-                        templateRuntimeId: templateRuntimeID,
-                        versionRuntimeId: version.RuntimeVersionID
-                    });
-                });
-                node.addEventListener("dragend", function() {
-                    node.classList.remove("opacity-50");
-                    document.querySelectorAll(".template-root-item.border-primary").forEach(function(root) {
-                        root.classList.remove("border", "border-primary");
-                    });
-                });
-            }
-            const menuBtn =
-                node.querySelector(
-                    '.version-menu-btn'
-                );
-            if(menuBtn)
-            {
-                menuBtn.addEventListener(
-                    'click',
-                    function(e)
-                    {
-                        e.stopPropagation();
-                        showVersionContextMenu(
-                            e,
-                            version
-                        );
-                    }
-                );
-            }
+        `;
+    }).join("");
+
+    // One DOM write instead of inserting each Version separately.
+    container.innerHTML = html;
+    container.__versionDataById = versionDataById;
+
+    // Bind once per container; subsequent renders only replace its contents/data map.
+    if (container.dataset.versionEventsBound === "1")
+        return;
+
+    container.dataset.versionEventsBound = "1";
+
+    // Capture phase is required: the Version row has an inline onclick handler.
+    // Stop menu clicks before they reach that row handler.
+    container.addEventListener("click", function(event) {
+        const menuButton = event.target.closest(".version-menu-btn");
+        if (!menuButton || !container.contains(menuButton))
+            return;
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const node = menuButton.closest(".template-version-item");
+        const version = node && container.__versionDataById &&
+            container.__versionDataById[String(node.dataset.versionId)];
+
+        if (version)
+            showVersionContextMenu(event, version);
+    }, true);
+
+    container.addEventListener("dragstart", function(event) {
+        const node = event.target.closest &&
+            event.target.closest(".template-version-item.active-version-draggable");
+        if (!node || !container.contains(node))
+            return;
+
+        if (!event.dataTransfer) {
+            console.warn("[Template Builder] Browser tidak menyediakan dataTransfer untuk drag.");
+            return;
         }
-    );
+
+        const version = container.__versionDataById &&
+            container.__versionDataById[String(node.dataset.versionId)];
+        if (!version)
+            return;
+
+        event.dataTransfer.effectAllowed = "copy";
+        const dragPayload = JSON.stringify({
+            sectionId: sectionId,
+            templateRuntimeId: templateRuntimeID,
+            versionRuntimeId: version.RuntimeVersionID
+        });
+        event.dataTransfer.setData("application/x-pip-version", dragPayload);
+        // Firefox requires a plain-text payload to reliably start native drag operations.
+        event.dataTransfer.setData("text/plain", dragPayload);
+        node.classList.add("opacity-50");
+        console.debug("[Template Builder] Active version drag started", {
+            sectionId: sectionId,
+            templateRuntimeId: templateRuntimeID,
+            versionRuntimeId: version.RuntimeVersionID
+        });
+    });
+
+    container.addEventListener("dragend", function(event) {
+        const node = event.target.closest &&
+            event.target.closest(".template-version-item.active-version-draggable");
+        if (node)
+            node.classList.remove("opacity-50");
+
+        document.querySelectorAll(".template-root-item.border-primary").forEach(function(root) {
+            root.classList.remove("border", "border-primary");
+        });
+    });
 }
 function normalizeVersionStructure(data)
 {
@@ -3328,6 +4357,10 @@ function normalizeVersionStructure(data)
         data.VersionInfo.GroupEquipment || "";
     data.VersionInfo.PhotoRequirement = ["NONE", "BEFORE", "AFTER", "BOTH"].includes(data.VersionInfo.PhotoRequirement) ? data.VersionInfo.PhotoRequirement : "BOTH";
     data.VersionInfo.SummarySampleText = data.VersionInfo.SummarySampleText || "";
+    data.VersionInfo.IsSummaryRequired = data.VersionInfo.IsSummaryRequired === undefined || data.VersionInfo.IsSummaryRequired === null
+        ? true : !(data.VersionInfo.IsSummaryRequired === false || data.VersionInfo.IsSummaryRequired === 0 || data.VersionInfo.IsSummaryRequired === "0" || String(data.VersionInfo.IsSummaryRequired).toLowerCase() === "false");
+    data.VersionInfo.IsFollowUpRequired = data.VersionInfo.IsFollowUpRequired === undefined || data.VersionInfo.IsFollowUpRequired === null
+        ? true : !(data.VersionInfo.IsFollowUpRequired === false || data.VersionInfo.IsFollowUpRequired === 0 || data.VersionInfo.IsFollowUpRequired === "0" || String(data.VersionInfo.IsFollowUpRequired).toLowerCase() === "false");
     data.VersionInfo.IsRemark1Required = !!data.VersionInfo.IsRemark1Required;
     data.VersionInfo.IsRemark2Required = !!data.VersionInfo.IsRemark2Required;
     data.VersionInfo.Remark1Text = data.VersionInfo.IsRemark1Required ? (data.VersionInfo.Remark1Text || "Remark") : "";
@@ -3408,6 +4441,65 @@ function normalizeVersionStructure(data)
 
     });
 }
+function getVersionStructureLoadPromise(idVersion)
+{
+    const key = String(idVersion || "").trim();
+    if (!key) return Promise.reject(new Error("Invalid IDVersion."));
+
+    const existing = versionStructureLoadPromises.get(key);
+    if (existing) return existing;
+
+    const request = promisifyPageMethod(
+        PageMethods.GetVersionStructure,
+        key
+    ).then(function (result) {
+        const data = typeof result === "string"
+            ? JSON.parse(result || "{}")
+            : result;
+
+        if (!data || typeof data !== "object" ||
+            !data.VersionInfo || !Array.isArray(data.Sections)) {
+            throw new Error("Invalid Version structure response.");
+        }
+
+        normalizeVersionStructure(data);
+        data.VersionInfo.GroupEquipment = data.VersionInfo.GroupEquipment || "";
+        return data;
+    });
+
+    versionStructureLoadPromises.set(key, request);
+
+    // Remove only this request. Failed requests can be retried; successful
+    // results are retained by the owning Version node's Structure cache.
+    request.then(
+        function () {
+            if (versionStructureLoadPromises.get(key) === request)
+                versionStructureLoadPromises.delete(key);
+        },
+        function () {
+            if (versionStructureLoadPromises.get(key) === request)
+                versionStructureLoadPromises.delete(key);
+        }
+    );
+
+    return request;
+}
+
+function startTemplateRootPropertiesLoad(template, version)
+{
+    // Properties contain unrelated async lookups (metadata/assignments). Start them
+    // immediately, but never make the checklist renderer wait for those lookups.
+    try {
+        const task = showTemplateRootProperties(template, version);
+        if (task && typeof task.catch === "function") {
+            task.catch(function (error) {
+                console.warn("Template Properties background load failed:", error);
+            });
+        }
+    } catch (error) {
+        console.warn("Template Properties could not be started:", error);
+    }
+}
 async function loadVersionStructure(templateId, versionId, el)
 {
     const loadRequestId = ++versionStructureLoadRequestId;
@@ -3458,14 +4550,13 @@ async function loadVersionStructure(templateId, versionId, el)
 
         currentTemplate = templateNode.Template;
 
-        currentVersions =
-            Object.values(templateNode.Versions || {});
+        currentVersions = getTemplateVersionNodes(templateNode);
 
         const versionNode =
             currentVersions.find(
                 x =>
-                String(x.VersionInfo.RuntimeVersionID) ===
-                String(versionId)
+                    x.VersionInfo &&
+                    String(x.VersionInfo.RuntimeVersionID) === String(versionId)
             );
 
         if(!versionNode) {
@@ -3476,7 +4567,7 @@ async function loadVersionStructure(templateId, versionId, el)
                     templateId,
                     versionId,
                     availableVersions: currentVersions.map(
-                        x => x.VersionInfo.RuntimeVersionID
+                        x => x.VersionInfo && x.VersionInfo.RuntimeVersionID
                     )
                 }
             );
@@ -3518,25 +4609,33 @@ async function loadVersionStructure(templateId, versionId, el)
         // CACHE STRUCTURE
         //--------------------------------
 
-        const cachedStructure =
+        const rawCachedStructure =
             versionNode.Structure || cache.Structure;
+        const cachedStructure =
+            rawCachedStructure &&
+            typeof rawCachedStructure === "object" &&
+            !Array.isArray(rawCachedStructure)
+                ? rawCachedStructure
+                : null;
 
         if(cachedStructure)
         {
             versionNode.Structure = cachedStructure;
 
-            currentVersionData = cachedStructure;
-            currentVersion =
-                cachedStructure.VersionInfo ||
-                versionNode.VersionInfo;
+            const structureToRender = cachedStructure;
+            if (!structureToRender.VersionInfo)
+                structureToRender.VersionInfo = versionNode.VersionInfo;
+            if (!Array.isArray(structureToRender.Sections))
+                structureToRender.Sections = [];
 
-            await showTemplateRootProperties(
-                currentTemplate,
-                currentVersion
-            );
+            versionNode.Structure = structureToRender;
+            currentVersionData = structureToRender;
+            currentVersion = structureToRender.VersionInfo;
+
+            startTemplateRootPropertiesLoad(currentTemplate, currentVersion);
 
             if (loadRequestId !== versionStructureLoadRequestId) return;
-            renderVersionStructure(currentVersionData);
+            renderVersionStructure(structureToRender);
             switchMobileTab('builder');
             return;
         }
@@ -3556,10 +4655,7 @@ async function loadVersionStructure(templateId, versionId, el)
             cache.Info = versionNode.VersionInfo;
             cache.Structure = currentVersionData;
 
-            await showTemplateRootProperties(
-                currentTemplate,
-                currentVersion
-            );
+            startTemplateRootPropertiesLoad(currentTemplate, currentVersion);
 
             if (loadRequestId !== versionStructureLoadRequestId) return;
             renderVersionStructure(currentVersionData, true);
@@ -3573,30 +4669,24 @@ async function loadVersionStructure(templateId, versionId, el)
 
         showLoading();
 
-        const result =
-            await promisifyPageMethod(
-                PageMethods.GetVersionStructure,
-                versionNode.VersionInfo.IDVersion
-            );
-
-        // A later click takes priority; ignore this stale response.
-        if (loadRequestId !== versionStructureLoadRequestId) return;
-
-        const res = JSON.parse(result);
-        normalizeVersionStructure(res);
-
-        res.VersionInfo.GroupEquipment =
-            res.VersionInfo.GroupEquipment || "";
+        const res = await getVersionStructureLoadPromise(
+            versionNode.VersionInfo.IDVersion
+        );
 
         //--------------------------------
         // SAVE CACHE
         //--------------------------------
-
+        // Cache a successful response even if the user has already navigated
+        // elsewhere. Returning to this Version can then render without a
+        // second server request.
         cache.Info = res.VersionInfo;
         cache.Structure = res;
 
         versionNode.VersionInfo = res.VersionInfo;
         versionNode.Structure = res;
+
+        // Only the latest click may change the active editor state.
+        if (loadRequestId !== versionStructureLoadRequestId) return;
 
         //--------------------------------
         // CURRENT
@@ -3612,10 +4702,7 @@ async function loadVersionStructure(templateId, versionId, el)
         isReadonlyMode =
             String(currentVersion.Status).toLowerCase() !== 'draft';
 
-        await showTemplateRootProperties(
-            currentTemplate,
-            currentVersion
-        );
+        startTemplateRootPropertiesLoad(currentTemplate, currentVersion);
 
         if (loadRequestId !== versionStructureLoadRequestId) return;
         renderVersionStructure(res);
@@ -3625,7 +4712,7 @@ async function loadVersionStructure(templateId, versionId, el)
     {
         if (loadRequestId !== versionStructureLoadRequestId) return;
         console.error("loadVersionStructure error:", ex);
-        alert('Failed load version structure');
+        alert('Failed load version. ' + getPageMethodErrorMessage(ex));
     }
     finally
     {
@@ -3751,15 +4838,19 @@ function evaluateDirtyState()
     {
         let secDirty = false;
 
-        Object.values(sec.Templates)
+        Object.values(sec.Templates || {})
         .forEach(tpl =>
         {
-            let tplDirty = false;
+            if (!tpl || !tpl.Template)
+                return;
 
-            Object.values(tpl.Versions)
-            .forEach(ver =>
+            let tplDirty = !!tpl.Template.MetadataDirty;
+
+            getTemplateVersionNodes(tpl).forEach(ver =>
             {
-                if(ver.VersionInfo.Dirty)
+                if (ver.VersionInfo && ver.VersionInfo.Dirty)
+                    tplDirty = true;
+                if (ver.Structure && ver.Structure.VersionInfo && ver.Structure.VersionInfo.Dirty)
                     tplDirty = true;
             });
 
@@ -3775,11 +4866,16 @@ function evaluateDirtyState()
         sec.Dirty = secDirty;
     });
 
+    const hasPendingDeletes = !!(templateCache.deleted &&
+        ((templateCache.deleted.templates || []).length || (templateCache.deleted.versions || []).length));
+    if (hasPendingDeletes) dirty = true;
+
     templateCache.Dirty = dirty;
 
     updatePageTitle();
 
     refreshDirtyUI();
+    if (dirty) scheduleTemplateSessionDraftSave();
 }
 function getCurrentVersionState() {
 
@@ -3876,6 +4972,12 @@ function getCurrentVersionState() {
                     [...itemEl._tagManager.tags];
             }
 
+            const modelItem = findItemById(Number(itemEl.dataset.id));
+            if (modelItem && modelItem.ItemType === 'REPEAT') {
+                itemObj.Repeat = JSON.parse(JSON.stringify(modelItem.Repeat || {}));
+                itemObj.RepeatFields = JSON.parse(JSON.stringify(modelItem.RepeatFields || []));
+            }
+
             // GROUPS
             if (itemEl._groupData) {
 
@@ -3917,6 +5019,12 @@ function showItemProperties(itemData)
 
     const itemType =
         itemData.ItemType || 'INPUT';
+
+    // OPTION stores its selected label in Value. It supports mandatory selection;
+    // only a measurement unit is not applicable.
+    if (itemType === 'OPTION') {
+        itemData.Unit = '';
+    }
 
     panel.innerHTML =
     `
@@ -3973,9 +5081,8 @@ function showItemProperties(itemData)
                                 RANGE
                             </option>
 
-                            <option value="GROUP">
-                                GROUP
-                            </option>
+                            <option value="REPEAT">REPEAT</option>
+                            <option value="GROUP" disabled>GROUP (Legacy)</option>
 
                             <option value="TEXT">
                                 TEXT
@@ -3984,10 +5091,10 @@ function showItemProperties(itemData)
 
                     </div>
 
-                    <div class="col-5" id="rowUnit" style="${itemType === 'TEXT' || itemType === 'GROUP' ? 'display:none;' : ''}">
+                    <div class="col-5" id="rowUnit" style="${itemType === 'TEXT' || itemType === 'GROUP' || itemType === 'REPEAT' ? 'display:none;' : ''}">
 
                         <label class="form-label text-xs fw-bold mb-1">
-                            Unit
+                            Unit <span class="text-muted fw-normal">(optional)</span>
                         </label>
 
                         <input
@@ -4000,6 +5107,11 @@ function showItemProperties(itemData)
 
                     </div>
 
+                </div>
+
+                <div class="form-check form-switch mb-2" id="rowShowUnitInRange" style="${itemType === 'RANGE' ? '' : 'display:none;'}">
+                    <input type="checkbox" class="form-check-input" id="propShowUnitInRange" ${itemData.ShowUnitInRange ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
+                    <label class="form-check-label small" for="propShowUnitInRange">Show unit in reference range</label>
                 </div>
 
                 <div class="row g-2 mb-2" id="rowModel">
@@ -4114,14 +5226,14 @@ function showItemProperties(itemData)
             class="prop-group"
             style="
                 display:
-                ${itemType === 'RANGE'
+                ${(itemType === 'RANGE' || itemType === 'INPUT')
                     ? 'block'
                     : 'none'}
             "
         >
 
             <div class="prop-group-header">
-                Range Configuration
+                Input / Range Limits
             </div>
 
             <div class="prop-group-body">
@@ -4246,6 +5358,29 @@ function showItemProperties(itemData)
 
 
         <!-- ===================================== -->
+        <!-- NATIVE REPEAT -->
+        <!-- ===================================== -->
+        <div id="repeatProperties" class="prop-group" style="display:${itemType === 'REPEAT' ? 'block' : 'none'}">
+            <div class="prop-group-header">REPEAT Configuration</div>
+            <div class="prop-group-body">
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label text-xs">Mode</label><select id="repeatMode" class="form-select form-select-sm"><option value="FIELDS">FIELDS · one record</option><option value="OBJECTS">OBJECTS · repeated objects</option></select></div>
+                    <div class="col-6"><label class="form-label text-xs">Columns per row</label><input id="repeatColumnCount" type="number" min="1" max="6" class="form-control form-control-sm" value="3"></div>
+                </div>
+                <div id="repeatObjectConfig" class="row g-2 mb-2">
+                    <div class="col-6"><label class="form-label text-xs">Object label</label><input id="repeatObjectLabel" class="form-control form-control-sm" value="Object"></div>
+                    <div class="col-6"><label class="form-label text-xs">Count mode</label><select id="repeatCountMode" class="form-select form-select-sm"><option value="FLEX">Flexible</option><option value="FIXED">Fixed</option></select></div>
+                    <div class="col-4"><label class="form-text">Fixed count</label><input id="repeatFixedCount" type="number" min="1" class="form-control form-control-sm"></div>
+                    <div class="col-4"><label class="form-text">Min count</label><input id="repeatMinCount" type="number" min="0" class="form-control form-control-sm"></div>
+                    <div class="col-4"><label class="form-text">Max count</label><input id="repeatMaxCount" type="number" min="1" class="form-control form-control-sm"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mb-2"><span class="small fw-semibold">Child fields (2-3)</span><button type="button" id="addRepeatFieldBtn" class="btn btn-sm btn-outline-primary" ${isReadonlyMode ? 'disabled' : ''}>+ Add field</button></div>
+                <div id="repeatFieldsHost"></div>
+                <div class="form-text">Supported child types: NUMBER, RANGE, OPTION, TEXT. Each field has a stable Field Key. Nested REPEAT is not allowed.</div>
+            </div>
+        </div>
+
+        <!-- ===================================== -->
         <!-- GROUP -->
         <!-- ===================================== -->
 
@@ -4362,6 +5497,7 @@ function showItemProperties(itemData)
 
         renderGroupTable();
     }
+    if (itemType === 'REPEAT') renderRepeatEditor(itemData);
 
     const txtName =
         document.getElementById(
@@ -4395,6 +5531,7 @@ function showItemProperties(itemData)
 
                 itemData.ItemType =
                     this.value;
+                if (this.value === "REPEAT") itemData.Groups = [];
                 $("#rowUseTolerance").toggle(
                     this.value === "INPUT" ||
                     this.value === "RANGE"
@@ -4419,14 +5556,20 @@ function showItemProperties(itemData)
                     itemData.MaxTolerance = "";
                 }
 
-                if(this.value == "GROUP" || this.value == "TEXT")
+                if(this.value == "GROUP" || this.value == "REPEAT" || this.value == "TEXT" || this.value == "OPTION")
                 {
                     itemData.Unit = "";
                 }
-                $("#rowUnit").toggle(
+                 $("#rowUnit").toggle(
                     this.value !== "GROUP" &&
+                    this.value !== "REPEAT" &&
                     this.value !== "TEXT"
                 );
+                $("#propUnit").prop("disabled", isReadonlyMode || this.value === "OPTION").val(itemData.Unit || "");
+                $("#rowShowUnitInRange").toggle(this.value === "RANGE");
+                if (this.value !== "RANGE") itemData.ShowUnitInRange = false;
+                $("#propShowUnitInRange").prop("checked", !!itemData.ShowUnitInRange);
+                $("#propMandatoryValue").prop("disabled", isReadonlyMode).prop("checked", !!itemData.IsValueRequired);
 
                 if(this.value == "OPTION")
                 {
@@ -4523,6 +5666,14 @@ function showItemProperties(itemData)
 
     }
 
+    const showUnitInRange = document.getElementById('propShowUnitInRange');
+    if (showUnitInRange) {
+        showUnitInRange.addEventListener('change', function () {
+            itemData.ShowUnitInRange = this.checked;
+            markCurrentVersionDirty();
+        });
+    }
+
     const txtUnit =
         document.getElementById(
             'propUnit'
@@ -4531,6 +5682,11 @@ function showItemProperties(itemData)
     {
         txtUnit.addEventListener('input', function ()
         {
+            if (itemData.ItemType === "OPTION") {
+                itemData.Unit = "";
+                this.value = "";
+                return;
+            }
             itemData.Unit = this.value;
 
             if (currentSelectedItem)
@@ -4696,8 +5852,7 @@ function showItemProperties(itemData)
             "change",
             function()
             {
-                itemData.IsValueRequired =
-                    this.checked;
+                itemData.IsValueRequired = this.checked;
 
                 markCurrentVersionDirty();
             }
@@ -4889,6 +6044,7 @@ function syncItemTypeBadge(itemData)
             break;
 
         case "GROUP":
+        case "REPEAT":
 
             badge.classList.add(
                 "badge-group"
@@ -4902,19 +6058,33 @@ function syncItemTypeBadge(itemData)
 }
 function renderVersionStructure(data, isNewTemplate=false)
 {
+    // A stale async operation must never be allowed to render an empty selection.
+    if (!data || typeof data !== "object" ||
+        !data.VersionInfo || typeof data.VersionInfo !== "object") {
+        console.warn("[Template Builder] renderVersionStructure ignored invalid/stale data.", data);
+        return false;
+    }
+
     currentVersionData = data;
     currentVersion =
         data.VersionInfo;
     // render center builder
     isReadonlyMode =
-        data.VersionInfo.Status !== 'Draft';
+        String(data.VersionInfo.Status || '').toLowerCase() !== 'draft';
     renderSections(
         data.Sections || []
     );
     initTooltips();
     groupData = [];
-    // version properties panel
-        showVersionProperties(data.VersionInfo, isNewTemplate);
+    // Keep Template + Version properties combined while the Template is still unsaved.
+    // Once a persisted Template is selected, the normal Version-only panel is used.
+        showVersionProperties(
+            data.VersionInfo,
+            isNewTemplate || (
+                currentTemplate &&
+                Number(currentTemplate.IDTemplate) === 0
+            )
+        );
         // readonly mode
         captureOriginalState();
     if (!isNewTemplate) {
@@ -4922,12 +6092,15 @@ function renderVersionStructure(data, isNewTemplate=false)
 
     }
     initSectionCollapseIcon();
+    if (!templateHistoryRestoring)
+        templateHistorySnapshot = captureTemplateHistoryState();
+    updateTemplateHistoryButtons();
+    return true;
 }
 function applyVersionReadonlyState(status)
 {
-    const isReadonly =
-        status === 'Active'
-        || status === 'Archived';
+    // Keep button visibility consistent with the same guard used by editor actions.
+    const isReadonly = !!isReadonlyMode;
 
     document
         .querySelectorAll(
@@ -5078,8 +6251,7 @@ function showSectionMenu(event, sectionId)
         </div>
     `;
     document.body.appendChild(menu);
-    menu.style.left = event.pageX + 'px';
-    menu.style.top = event.pageY + 'px';
+    positionContextMenu(menu, event);
     setTimeout(() =>
     {
         document.addEventListener(
@@ -5113,8 +6285,7 @@ function showItemMenu(event, element)
     menu.dataset.itemId = itemRow.dataset.id || '';
     menu._itemRow = itemRow;
     document.body.appendChild(menu);
-    menu.style.left = event.pageX + 'px';
-    menu.style.top = event.pageY + 'px';
+    positionContextMenu(menu, event);
     setTimeout(() =>
     {
         document.addEventListener(
@@ -5277,6 +6448,7 @@ function duplicateSection(sectionId)
     });
 
     copy.Items.forEach(item => {
+        resetRepeatFieldIdentities(item);
         const oldSubIDs = [item.RuntimeSubSectionID, item.IDSubSection]
             .map(value => Number(value || 0)).filter(value => value > 0);
         const newSubID = oldSubIDs.map(value => subsectionIdMap.get(value)).find(Boolean) || 0;
@@ -5330,6 +6502,7 @@ function duplicateItem()
 
         copy.IDItem = 0;
         copy.RuntimeItemID = generateRuntimeID();
+        resetRepeatFieldIdentities(copy);
 
         if(copy.Groups)
         {
@@ -5408,17 +6581,40 @@ function buildSectionHtml(section)
     section.SubSections = section.SubSections || [];
     section.Items = section.Items || [];
     const sectionElements = [];
-    section.Items.filter(item => !item.RuntimeSubSectionID || Number(item.RuntimeSubSectionID) === 0).forEach(item => sectionElements.push({ type:'item', order:Number(item.DisplayOrder || 0), item }));
-    section.SubSections.forEach(sub => sectionElements.push({ type:'subsection', order:Number(sub.DisplayOrder || 0), sub }));
-    sectionElements.sort((a,b) => a.order-b.order);
-    let itemsHtml = '';
+    const itemsBySubSection = new Map();
+
+    // Index each item once. The old renderer rescanned and sorted all Section
+    // items for every Sub-section, which became expensive on large templates.
+    section.Items.forEach(item => {
+        const rawSubSectionId = item.RuntimeSubSectionID;
+        if (!rawSubSectionId || Number(rawSubSectionId) === 0) {
+            sectionElements.push({ type: 'item', order: Number(item.DisplayOrder || 0), item: item });
+            return;
+        }
+
+        const subSectionId = Number(rawSubSectionId);
+        let bucket = itemsBySubSection.get(subSectionId);
+        if (!bucket) {
+            bucket = [];
+            itemsBySubSection.set(subSectionId, bucket);
+        }
+        bucket.push(item);
+    });
+
+    section.SubSections.forEach(sub => {
+        sectionElements.push({ type: 'subsection', order: Number(sub.DisplayOrder || 0), sub: sub });
+    });
+    sectionElements.sort((a, b) => a.order - b.order);
+
+    const itemsHtml = [];
     sectionElements.forEach(entry => {
         if (entry.type === 'item') {
-            itemsHtml += buildItemHtml(entry.item, section);
+            itemsHtml.push(buildItemHtml(entry.item, section));
         } else {
             const sub = entry.sub;
-            const subItems = section.Items.filter(item => Number(item.RuntimeSubSectionID || 0) === Number(sub.RuntimeSubSectionID)).sort((a,b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
-            itemsHtml += buildSubSectionHtml(sub, section, subItems);
+            const subItems = itemsBySubSection.get(Number(sub.RuntimeSubSectionID)) || [];
+            subItems.sort((a, b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
+            itemsHtml.push(buildSubSectionHtml(sub, section, subItems));
         }
     });
     return `
@@ -5500,7 +6696,7 @@ function buildSectionHtml(section)
             <div class="collapse show"
                  id="${collapseId}">
                 <div class="items-container">
-                    ${itemsHtml}
+                    ${itemsHtml.join('')}
                 </div>
                 <div class="
                         p-1
@@ -5558,8 +6754,7 @@ function showSubSectionMenu(event, sectionId, subSectionId)
         <div class="context-item" onclick="duplicateSubSection(${sectionId},${subSectionId})"><i class="bi bi-files"></i> Duplicate Sub-section</div>
         <div class="context-item text-danger" onclick="deleteSubSection(${sectionId},${subSectionId})"><i class="bi bi-trash"></i> Delete Sub-section</div>`;
     document.body.appendChild(menu);
-    menu.style.left = event.pageX + 'px';
-    menu.style.top = event.pageY + 'px';
+    positionContextMenu(menu, event);
     setTimeout(() => document.addEventListener('click', removeExistingContextMenu, { once:true }));
 }
 function duplicateSubSection(sectionId, subSectionId)
@@ -5598,6 +6793,7 @@ function duplicateSubSection(sectionId, subSectionId)
         item.IDSubSection = 0;
         item.RuntimeSubSectionID = copy.RuntimeSubSectionID;
         item.DisplayOrder = index + 1;
+        resetRepeatFieldIdentities(item);
         if (Array.isArray(item.Groups)) {
             item.Groups.forEach(group => {
                 group.IDGroup = 0;
@@ -5815,9 +7011,9 @@ function buildItemHtml(item, section)
                 <div class="item-label-text"
                      data-bs-toggle="tooltip"
                      data-bs-placement="top"
-                    title="${item.ItemName}\nType : ${item.ItemType}${item.ModelCode && item.ModelCode.trim() != "" ? "\nModel : " + item.ModelCode : ""}"
+                    title="${escapeHtml(item.ItemName + "\nType : " + (item.ItemType || "") + (item.ModelCode && item.ModelCode.trim() != "" ? "\nModel : " + item.ModelCode : ""))}"
                      >
-                    ${item.ItemName}
+                    ${escapeHtml(item.ItemName || "")}
                 </div>
 
                 ${modelCaption}
@@ -6006,7 +7202,7 @@ function selectSection(sectionBox)
     switchMobileTab('builder');
 }
 
-async function refreshInspectionTypeDropdown(template)
+async function refreshInspectionTypeDropdown(template, requestId)
 {
     const select = document.getElementById('propInspectionType');
     if (!select || !template || !template.SectionID) return;
@@ -6014,6 +7210,8 @@ async function refreshInspectionTypeDropdown(template)
     const selectedCode = template.InspectionTypeCode || '';
     try {
         const raw = await promisifyPageMethod(PageMethods.GetInspectionTypes, template.SectionID);
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('propInspectionType') !== select) return;
         const types = JSON.parse(raw || '[]');
         select.innerHTML = '';
         select.add(new Option('-- Select Inspection Type --', ''));
@@ -6026,86 +7224,145 @@ async function refreshInspectionTypeDropdown(template)
         // Inspection Type is template metadata, independent of version read-only state.
         select.disabled = false;
     } catch (ex) {
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('propInspectionType') !== select) return;
         select.innerHTML = '';
         select.add(new Option('Failed to load inspection types', ''));
         console.error(ex);
     }
 }
+function markTemplateMetadataDirty(template) {
+    if (!template) return;
+
+    template.MetadataDirty = true;
+    templateCache.Dirty = true;
+
+    // Save All reads metadata from the canonical template cache node.
+    // Keep it synchronized even if a tag's click handler captured an older object.
+    const sectionId = template.SectionID;
+    const runtimeTemplateId = template.RuntimeTemplateID;
+    const node = sectionId != null && runtimeTemplateId != null
+        ? getTemplateCache(sectionId, runtimeTemplateId)
+        : null;
+    if (node && node.Template) {
+        node.Template.MetadataDirty = true;
+        node.Template.TemplateType = template.TemplateType;
+        node.Template.InspectionTypeCode = template.InspectionTypeCode;
+        node.Template.InspectionTypeDetailCode = template.InspectionTypeDetailCode;
+        node.Template.CompanyScope = template.CompanyScope;
+    }
+
+    if (currentTemplate && runtimeTemplateId != null &&
+        String(currentTemplate.RuntimeTemplateID) === String(runtimeTemplateId)) {
+        currentTemplate.MetadataDirty = true;
+        currentTemplate.InspectionTypeDetailCode = template.InspectionTypeDetailCode;
+        if (node && node.Template) currentTemplate = node.Template;
+    }
+    scheduleTemplateSessionDraftSave();
+}
+
 function getTemplateInspectionDetailCodes(template) {
     return String(template && template.InspectionTypeDetailCode || "")
         .split(";").map(code => code.trim()).filter(Boolean);
 }
 
 function renderTemplateInspectionDetailTags(template, details) {
-    const host = document.getElementById("propInspectionDetailTags");
+    const host = document.getElementById("propInspectionDetailList");
     if (!host) return;
     const selectedCodes = getTemplateInspectionDetailCodes(template);
-    const detailMap = new Map((details || []).map(item => [
-        String(item.InspectionTypeDetailCode),
-        String(item.InspectionTypeDetailName || "")
-    ]));
+    const term = String((document.getElementById("txtInspectionDetailSearch") || {}).value || "").trim().toLowerCase();
     host.innerHTML = "";
-    if (!selectedCodes.length) {
-        host.innerHTML = '<span class="text-muted small">Semua Inspection Detail diperbolehkan.</span>';
+    if (!details || !details.length) {
+        host.innerHTML = '<div class="small text-muted">Tidak ada Inspection Detail aktif.</div>';
         return;
     }
-    selectedCodes.forEach(function(code) {
-        const tag = document.createElement("span");
-        tag.className = "badge rounded-pill bg-primary-subtle text-primary border d-inline-flex align-items-center gap-2 px-3 py-2";
-        const label = document.createElement("span");
-        label.textContent = code;
-        tag.appendChild(label);
-        {
-            // Inspection Detail metadata remains editable even when the selected
-            // checklist version is published/read-only.
-            const remove = document.createElement("button");
-            remove.type = "button";
-            remove.className = "btn-close";
-            remove.setAttribute("aria-label", "Remove " + code);
-            remove.style.fontSize = ".55rem";
-            remove.addEventListener("click", function() {
-                const remaining = getTemplateInspectionDetailCodes(template).filter(x => x !== code);
-                template.InspectionTypeDetailCode = remaining.join(";");
-                template.MetadataDirty = true;
-                templateCache.Dirty = true;
-                refreshInspectionDetailDropdown(template);
-            });
-            tag.appendChild(remove);
-        }
-        host.appendChild(tag);
+    details.forEach(function(item) {
+        const code = String(item.InspectionTypeDetailCode || "");
+        const name = String(item.InspectionTypeDetailName || "");
+        const row = document.createElement("label");
+        row.className = "d-flex align-items-start gap-2 py-1 px-1 border-bottom small";
+        row.style.cursor = "pointer";
+        row.style.display = (!term || (code + " " + name).toLowerCase().indexOf(term) >= 0) ? "flex" : "none";
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.className = "form-check-input mt-1";
+        check.checked = selectedCodes.indexOf(code) >= 0;
+        check.disabled = false;
+        check.addEventListener("change", function() {
+            const next = getTemplateInspectionDetailCodes(template).filter(x => x !== code);
+            if (this.checked) next.push(code);
+            template.InspectionTypeDetailCode = next.join(";");
+            markTemplateMetadataDirty(template);
+            refreshInspectionDetailDropdown(template);
+        });
+        const text = document.createElement("span");
+        text.className = "min-w-0";
+        const strong = document.createElement("strong");
+        strong.textContent = code;
+        const desc = document.createElement("span");
+        desc.className = "text-muted ms-1";
+        desc.textContent = name;
+        text.appendChild(strong);
+        text.appendChild(desc);
+        row.appendChild(check);
+        row.appendChild(text);
+        host.appendChild(row);
     });
+    if (!host.children.length) host.innerHTML = '<div class="small text-muted">Tidak ada detail yang cocok.</div>';
 }
 
-async function refreshInspectionDetailDropdown(template) {
-    const select = document.getElementById("propInspectionDetail");
-    if (!select || !template) return;
+async function refreshInspectionDetailDropdown(template, requestId) {
+    const host = document.getElementById("propInspectionDetailList");
+    if (!host || !template) return;
     const typeCode = template.InspectionTypeCode || "";
-    const selectedCodes = getTemplateInspectionDetailCodes(template);
-    select.disabled = !typeCode;
-    select.innerHTML = '<option value="">-- Select Inspection Detail --</option>';
-    const addButton = document.getElementById("btnAddInspectionDetail");
-    if (addButton) addButton.disabled = !typeCode;
+    const selectAll = document.getElementById("btnSelectAllInspectionDetails");
+    const unselectAll = document.getElementById("btnUnselectAllInspectionDetails");
+    const search = document.getElementById("txtInspectionDetailSearch");
     if (!typeCode) {
-        renderTemplateInspectionDetailTags(template, []);
+        host.innerHTML = '<div class="small text-muted">Pilih Inspection Type terlebih dahulu.</div>';
+        if (selectAll) selectAll.disabled = true;
+        if (unselectAll) unselectAll.disabled = true;
         return;
     }
+    if (selectAll) selectAll.disabled = false;
+    if (unselectAll) unselectAll.disabled = false;
     try {
         const raw = await promisifyPageMethod(PageMethods.GetInspectionTypeDetails, typeCode);
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById("propInspectionDetailList") !== host) return;
         const details = JSON.parse(raw || "[]");
-        details.forEach(function(item) {
-            const code = String(item.InspectionTypeDetailCode);
-            if (selectedCodes.indexOf(code) >= 0) return;
-            select.add(new Option(code + " - " + item.InspectionTypeDetailName, code));
-        });
         renderTemplateInspectionDetailTags(template, details);
+        if (selectAll) selectAll.disabled = !details.length;
+        if (unselectAll) unselectAll.disabled = !details.length;
+        if (search) {
+            search.oninput = function() {
+                renderTemplateInspectionDetailTags(template, details);
+            };
+        }
+        if (selectAll) {
+            selectAll.onclick = function() {
+                template.InspectionTypeDetailCode = details.map(x => String(x.InspectionTypeDetailCode)).join(";");
+                markTemplateMetadataDirty(template);
+                refreshInspectionDetailDropdown(template);
+            };
+        }
+        if (unselectAll) {
+            unselectAll.onclick = function() {
+                template.InspectionTypeDetailCode = "";
+                markTemplateMetadataDirty(template);
+                refreshInspectionDetailDropdown(template);
+            };
+        }
     } catch (ex) {
-        select.innerHTML = '<option value="">Failed to load inspection details</option>';
-        renderTemplateInspectionDetailTags(template, []);
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById("propInspectionDetailList") !== host) return;
+        host.innerHTML = '<div class="small text-danger">Failed to load inspection details.</div>';
         console.error(ex);
     }
 }
 async function showTemplateRootProperties(template, version)
 {
+    const propertiesRequestId = ++templatePropertiesLoadRequestId;
     const panel =
         document.querySelector(
             '#panel-properties .panel-content'
@@ -6209,15 +7466,19 @@ async function showTemplateRootProperties(template, version)
         await bindGroupEquipmentDropdown(
             template.GroupEquipment
         );
-        document.getElementById("propTemplateNo").focus();
+        if (!isTemplatePropertiesRequestCurrent(propertiesRequestId)) return;
+        const templateNoInput = document.getElementById("propTemplateNo");
+        if (templateNoInput) templateNoInput.focus();
     }
-    await appendTemplateMetadataControls(template);
+    await appendTemplateMetadataControls(template, propertiesRequestId);
+    if (!isTemplatePropertiesRequestCurrent(propertiesRequestId)) return;
 
     if (rightPanelSub != "") {
         showVersionPropertiesEvent(version);
+        refreshTemplateTypeDependentFields(template);
     }
 }
-async function appendTemplateMetadataControls(template)
+async function appendTemplateMetadataControls(template, requestId)
 {
     const body = document.querySelector('#panel-properties .panel-content .prop-group-body');
     if (!body || document.getElementById('propTemplateType')) return;
@@ -6250,12 +7511,13 @@ async function appendTemplateMetadataControls(template)
                 '</div>' +
                 '<div class="mb-3" id="inspectionDetailField" style="display:none;">' +
                     '<label class="form-label">Inspection Detail <span class="text-muted">(optional, multiple)</span></label>' +
-                    '<div id="propInspectionDetailTags" class="d-flex flex-wrap gap-2 border rounded p-2 mb-2" style="min-height:42px;"></div>' +
-                    '<div class="input-group input-group-sm">' +
-                        '<select id="propInspectionDetail" class="form-select form-select-compact"><option value="">-- Select Inspection Detail --</option></select>' +
-                        '<button type="button" id="btnAddInspectionDetail" class="btn btn-outline-primary" ' + (isReadonlyMode ? 'disabled' : '') + '>Add</button>' +
+                    '<div class="d-flex flex-wrap gap-2 align-items-center mb-2">' +
+                        '<input type="search" id="txtInspectionDetailSearch" class="form-control form-control-sm" placeholder="Search detail code / name..." style="flex:1 1 180px;min-width:0;" />' +
+                        '<button type="button" id="btnSelectAllInspectionDetails" class="btn btn-sm btn-outline-primary text-nowrap py-1 px-2">Select All</button>' +
+                        '<button type="button" id="btnUnselectAllInspectionDetails" class="btn btn-sm btn-outline-secondary text-nowrap py-1 px-2">Unselect All</button>' +
                     '</div>' +
-                    '<div class="form-text">Pilih detail lalu klik Add. Klik × pada tag untuk menghapus. Tidak ada tag = semua detail. Kode disimpan dipisahkan dengan semicolon (;).</div>' +
+                    '<div id="propInspectionDetailList" class="border rounded p-2" style="max-height:260px;overflow-y:auto;min-width:0;"></div>' +
+                    '<div class="form-text">Centang detail code yang diperbolehkan. Hilangkan centang untuk menghapus. Tidak ada yang dicentang = semua detail diperbolehkan.</div>' +
                 '</div>' +
                 '<div class="mb-3">' +
                     '<label class="form-label">Company Scope</label>' +
@@ -6283,8 +7545,7 @@ async function appendTemplateMetadataControls(template)
     scopeSelect.value = template.CompanyScope;
 
     const markMetadataDirty = function() {
-        template.MetadataDirty = true;
-        templateCache.Dirty = true;
+        markTemplateMetadataDirty(template);
     };
 
     typeSelect.addEventListener('change', async function() {
@@ -6308,25 +7569,16 @@ async function appendTemplateMetadataControls(template)
             await renderTemplateEmployeeAssignments(template);
     });
 
-    await refreshInspectionTypeDropdown(template);
-    await refreshInspectionDetailDropdown(template);
+    await refreshInspectionTypeDropdown(template, requestId);
+    if (!isTemplatePropertiesRequestCurrent(requestId)) return;
+    await refreshInspectionDetailDropdown(template, requestId);
+    if (!isTemplatePropertiesRequestCurrent(requestId)) return;
 
     inspectionSelect.addEventListener('change', async function() {
         template.InspectionTypeCode = this.value;
         template.InspectionTypeDetailCode = '';
         markMetadataDirty();
         await refreshInspectionDetailDropdown(template);
-    });
-
-    document.getElementById('btnAddInspectionDetail').addEventListener('click', function() {
-        const code = inspectionDetailSelect.value;
-        if (!code) return;
-        const selected = getTemplateInspectionDetailCodes(template);
-        if (selected.indexOf(code) >= 0) return;
-        selected.push(code);
-        template.InspectionTypeDetailCode = selected.join(';');
-        markMetadataDirty();
-        refreshInspectionDetailDropdown(template);
     });
 
     // Reload the eligible employee list whenever the Employees tab is opened,
@@ -6339,9 +7591,18 @@ async function appendTemplateMetadataControls(template)
         });
     }
 
-    await appendTemplateMetadataRefresh(template);
+    await appendTemplateMetadataRefresh(template, requestId);
 }
-async function appendTemplateMetadataRefresh(template)
+function refreshTemplateTypeDependentFields(template)
+{
+    const type = String(template && template.TemplateType || "W").trim().toUpperCase();
+    const isPMWO = type === "W" || type === "P";
+    const groupField = document.getElementById("versionGroupEquipmentField");
+    if (groupField)
+        groupField.style.display = isPMWO ? "" : "none";
+}
+
+async function appendTemplateMetadataRefresh(template, requestId)
 {
     const isInspection = template.TemplateType === 'I';
     const inspectionField = document.getElementById('inspectionTypeField');
@@ -6349,6 +7610,7 @@ async function appendTemplateMetadataRefresh(template)
     const employeeTab = document.getElementById('tplEmployeeTabItem');
     if (inspectionField) inspectionField.style.display = isInspection ? '' : 'none';
     if (inspectionDetailField) inspectionDetailField.style.display = isInspection ? '' : 'none';
+    refreshTemplateTypeDependentFields(template);
     if (employeeTab) employeeTab.style.display = isInspection ? '' : 'none';
     const activePane = document.querySelector('#tplEmployeePane.show.active');
     if (!isInspection && activePane) {
@@ -6357,10 +7619,11 @@ async function appendTemplateMetadataRefresh(template)
             bootstrap.Tab.getOrCreateInstance(generalTab).show();
     }
 
-    await renderTemplateCompanyAssignments(template);
-    if (isInspection) await renderTemplateEmployeeAssignments(template);
+    await renderTemplateCompanyAssignments(template, requestId);
+    if (!isTemplatePropertiesRequestCurrent(requestId)) return;
+    if (isInspection) await renderTemplateEmployeeAssignments(template, requestId);
 }
-async function renderTemplateCompanyAssignments(template)
+async function renderTemplateCompanyAssignments(template, requestId)
 {
     const host = document.getElementById('templateCompanyAssignments');
     if (!host) return;
@@ -6375,6 +7638,8 @@ async function renderTemplateCompanyAssignments(template)
     }
     try {
         const raw = await promisifyPageMethod(PageMethods.GetTemplateCompanyLocations, String(template.IDTemplate), companyId, locationId, getLoginData().employeeid);
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('templateCompanyAssignments') !== host) return;
         const rows = JSON.parse(raw || '[]');
         host.innerHTML = '';
         if (!rows.length) {
@@ -6443,13 +7708,19 @@ async function renderTemplateCompanyAssignments(template)
         });
         host.appendChild(table);
     } catch (ex) {
+        if (!isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('templateCompanyAssignments') !== host) return;
         host.textContent = 'Failed to load company/location assignments.';
         console.error(ex);
     }
 }
-async function renderTemplateEmployeeAssignments(template)
+async function renderTemplateEmployeeAssignments(template, requestId)
 {
     const host = document.getElementById('templateEmployeeAssignments');
+    const renderTemplateId = String(template && template.IDTemplate || '');
+    const isCurrentTemplate = function() {
+        return currentTemplate && String(currentTemplate.IDTemplate || '') === renderTemplateId;
+    };
     if (!host) return;
     if (template.TemplateType !== 'I') {
         host.textContent = 'Employee assignment is only available for Inspection templates.';
@@ -6466,6 +7737,8 @@ async function renderTemplateEmployeeAssignments(template)
     try {
         const raw = await promisifyPageMethod(PageMethods.GetTemplateEmployees, String(template.IDTemplate), template.SectionID, companyId, locationId, getLoginData().employeeid);
         const rows = JSON.parse(raw || '[]');
+        if (!isCurrentTemplate() || !isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('templateEmployeeAssignments') !== host) return;
         host.innerHTML = '';
         if (!rows.length) {
             host.textContent = 'No active employees found for this SectionID and company/location scope.';
@@ -6495,22 +7768,35 @@ async function renderTemplateEmployeeAssignments(template)
         assignAll.className = 'btn btn-sm btn-outline-primary text-nowrap';
         assignAll.textContent = 'Assign All';
         assignAll.disabled = false;
+        const unselectAll = document.createElement('button');
+        unselectAll.type = 'button';
+        unselectAll.className = 'btn btn-sm btn-outline-danger text-nowrap';
+        unselectAll.textContent = 'Remove All';
+        const removeSelected = document.createElement('button');
+        removeSelected.type = 'button';
+        removeSelected.className = 'btn btn-sm btn-outline-danger text-nowrap';
+        removeSelected.textContent = 'Remove Selected';
         const clearSearch = document.createElement('button');
         clearSearch.type = 'button';
         clearSearch.className = 'btn btn-sm btn-outline-secondary text-nowrap';
         clearSearch.textContent = 'Clear Search';
+        const searchRow = document.createElement('div');
+        searchRow.className = 'd-flex flex-wrap gap-2 align-items-center w-100';
+        searchRow.appendChild(search);
+        searchRow.appendChild(sortLabel);
         const actionButtons = document.createElement('div');
-        actionButtons.className = 'd-flex flex-nowrap gap-2 ms-auto';
-        actionButtons.appendChild(assignAll);
-        actionButtons.appendChild(clearSearch);
-        toolbar.appendChild(search);
-        toolbar.appendChild(sortLabel);
+        actionButtons.className = 'd-flex flex-wrap gap-1 align-items-center w-100';
+        [assignAll, unselectAll, removeSelected, clearSearch].forEach(function(button) {
+            button.className += ' py-1 px-2 small';
+            actionButtons.appendChild(button);
+        });
+        toolbar.appendChild(searchRow);
         toolbar.appendChild(actionButtons);
         host.appendChild(toolbar);
 
         const table = document.createElement('table');
         table.className = 'table table-sm align-middle';
-        table.innerHTML = '<thead><tr><th>Assign</th><th>NIK</th></tr></thead><tbody></tbody>';
+        table.innerHTML = '<thead><tr><th>Assign</th><th>Select</th><th>NIK</th></tr></thead><tbody></tbody>';
         const tbody = table.querySelector('tbody');
         const employeeRows = [];
         rows.forEach(function(row) {
@@ -6544,6 +7830,12 @@ async function renderTemplateEmployeeAssignments(template)
                 }
             });
             tdCheck.appendChild(check);
+            const tdSelect = document.createElement('td');
+            const bulkCheck = document.createElement('input');
+            bulkCheck.type = 'checkbox';
+            bulkCheck.className = 'form-check-input';
+            bulkCheck.setAttribute('aria-label', 'Select ' + row.EmployeeID + ' for bulk removal');
+            tdSelect.appendChild(bulkCheck);
             const tdEmployee = document.createElement('td');
             tdEmployee.textContent = row.EmployeeID + ' - ' + row.Name;
             // const tdCompany = document.createElement('td');
@@ -6551,11 +7843,12 @@ async function renderTemplateEmployeeAssignments(template)
             // const tdLocation = document.createElement('td');
             // tdLocation.textContent = row.LocationID;
             tr.appendChild(tdCheck);
+            tr.appendChild(tdSelect);
             tr.appendChild(tdEmployee);
             // tr.appendChild(tdCompany);
             // tr.appendChild(tdLocation);
             tbody.appendChild(tr);
-            employeeRows.push({ row: row, element: tr, checkbox: check });
+            employeeRows.push({ row: row, element: tr, checkbox: check, bulkCheckbox: bulkCheck });
         });
         function applyEmployeeFilterAndSort() {
             const term = search.value.trim().toLowerCase();
@@ -6583,6 +7876,58 @@ async function renderTemplateEmployeeAssignments(template)
             search.focus();
         });
         applyEmployeeFilterAndSort();
+        async function removeEmployeeAssignments(items, title, message) {
+            const targets = (items || []).filter(item => item && item.row.IsAssigned);
+            if (!targets.length) {
+                showToast('Tidak ada employee yang perlu di-unassign.', 'info');
+                return;
+            }
+            const confirmed = await showConfirmation({
+                title: title,
+                message: message + ' (' + targets.length + ' employee)',
+                yesText: 'Remove'
+            });
+            if (!confirmed) return;
+            assignAll.disabled = true;
+            unselectAll.disabled = true;
+            removeSelected.disabled = true;
+            showLoading();
+            let failed = null;
+            try {
+                for (const item of targets) {
+                    const result = await promisifyPageMethod(
+                        PageMethods.SetTemplateEmployeeAssignment,
+                        String(template.IDTemplate), item.row.EmployeeID,
+                        'REMOVE', getLoginData().employeeid, companyId, locationId
+                    );
+                    if (!result || !result.success)
+                        throw new Error((result && result.message) || ('Unable to remove ' + item.row.EmployeeID));
+                    item.row.IsAssigned = false;
+                    item.checkbox.checked = false;
+                    item.bulkCheckbox.checked = false;
+                }
+                showToast('Employee assignment berhasil dihapus (' + targets.length + ').', 'success');
+            } catch (ex) {
+                failed = ex;
+                showToast(ex.message || String(ex), 'warning');
+                await renderTemplateEmployeeAssignments(template);
+            } finally {
+                hideLoading();
+                if (!failed) {
+                    assignAll.disabled = false;
+                    unselectAll.disabled = false;
+                    removeSelected.disabled = false;
+                }
+            }
+        }
+        unselectAll.addEventListener('click', function() {
+            removeEmployeeAssignments(employeeRows, 'Remove All Employees',
+                'Hapus assignment seluruh employee yang saat ini ter-assign?');
+        });
+        removeSelected.addEventListener('click', function() {
+            removeEmployeeAssignments(employeeRows.filter(item => item.bulkCheckbox.checked),
+                'Remove Selected Employees', 'Hapus assignment employee yang dipilih?');
+        });
         assignAll.addEventListener('click', async function() {
             const confirmed = await showConfirmation({
                 title: 'Assign Template',
@@ -6604,6 +7949,7 @@ async function renderTemplateEmployeeAssignments(template)
                 employeeRows.forEach(function(item) {
                     item.row.IsAssigned = true;
                     item.checkbox.checked = true;
+                    item.bulkCheckbox.checked = false;
                 });
                 showToast('All eligible employees assigned. EmployeeList remains empty.', 'success');
             } catch (ex) {
@@ -6615,6 +7961,8 @@ async function renderTemplateEmployeeAssignments(template)
         });
         host.appendChild(table);
     } catch (ex) {
+        if (!isCurrentTemplate() || !isTemplatePropertiesRequestCurrent(requestId) ||
+            document.getElementById('templateEmployeeAssignments') !== host) return;
         host.textContent = 'Failed to load employee assignments.';
         console.error(ex);
     }
@@ -6683,85 +8031,122 @@ function refreshGroupEquipmentCaption(template)
 }
 async function loadGroupEquipment(forceReload)
 {
-    if (!forceReload &&
-        groupEquipmentCache.length > 0)
-    {
+    // Inspection templates do not use the legacy PM/WO Group Equipment master.
+    const templateType = String(currentTemplate && currentTemplate.TemplateType || "W").trim().toUpperCase();
+    if (templateType === "I")
+        return [];
+
+    const sectionId = String(currentTemplate && currentTemplate.SectionID || "");
+    if (!sectionId)
+        return [];
+
+    // Cache even an empty result. A Section with no Group Equipment is valid.
+    if (!forceReload && groupEquipmentCacheSectionId === sectionId)
         return groupEquipmentCache;
-    }
 
-    try 
-    {
-        const result =
-            await promisifyPageMethod(
-                PageMethods
-                .GetGroupEquipment,
-                companyId, locationId, currentTemplate.SectionID
-            );
-        groupEquipmentCache =
-            JSON.parse(result || "[]");
-    }
-    catch(ex)
-    {
-        groupEquipmentCache=[];
-        console.error(ex);
-        alert("Failed load Group Equipment");
-    }
+    const result = await promisifyPageMethod(
+        PageMethods.GetGroupEquipment,
+        companyId, locationId, sectionId
+    );
+    const rows = typeof result === "string"
+        ? JSON.parse(result || "[]")
+        : (result || []);
 
-    // return new Promise(function(resolve,reject){
-    //     PageMethods.GetGroupEquipment(companyId, locationId, currentSection, 
-    //         function(result){
-    //             groupEquipmentCache =
-    //                 result || [];
-    //             resolve(groupEquipmentCache);
-    //         },
-    //         function(err){
-    //             console.error(err);
-    //             groupEquipmentCache=[];
-    //             reject(err);
-    //         }
-    //     );
-    // });
+    groupEquipmentCache = Array.isArray(rows) ? rows : [];
+    groupEquipmentCacheSectionId = sectionId;
+    return groupEquipmentCache;
 }
+
 async function bindGroupEquipmentDropdown(selectedValue)
 {
-    await loadGroupEquipment();
+    const ddl = document.getElementById("propTemplateGroupEquipment");
 
-    const ddl =
-        document.getElementById(
-            "propTemplateGroupEquipment"
-        );
-
-    if(!ddl)
+    // Inspection templates use Inspection Type / Detail metadata, not Master Equipment.
+    const templateType = String(currentTemplate && currentTemplate.TemplateType || "W").trim().toUpperCase();
+    if (templateType === "I") {
+        if (ddl) {
+            ddl.innerHTML = "";
+            ddl.disabled = true;
+        }
+        const groupField = document.getElementById("versionGroupEquipmentField");
+        if (groupField) groupField.style.display = "none";
         return;
+    }
 
-    ddl.innerHTML="";
+    if (!ddl) return;
 
-    ddl.appendChild(
-        new Option(
-            "-- Select Group Equipment --",
-            ""
-        )
-    );
+    ddl.disabled = isReadonlyMode;
+    ddl.innerHTML = "";
+    ddl.appendChild(new Option("-- Select Group Equipment --", ""));
 
-    groupEquipmentCache.forEach(function(item){
+    // Keep a saved value visible without requiring the lookup to succeed.
+    const selected = String(selectedValue || "");
+    if (selected) {
+        ddl.appendChild(new Option(selected, selected));
+        ddl.value = selected;
+    }
 
-        ddl.appendChild(
+    const sectionId = String(currentTemplate && currentTemplate.SectionID || "");
+    const hasSectionCache = groupEquipmentCacheSectionId === sectionId;
+    if (hasSectionCache) {
+        groupEquipmentCache.forEach(function(item) {
+            if (!Array.from(ddl.options).some(function(option) {
+                return option.value === String(item.GroupEquipment);
+            })) {
+                ddl.appendChild(new Option(
+                    item.GroupEquipment + " - " + (item.Description || ""),
+                    item.GroupEquipment
+                ));
+            }
+        });
+    }
+    ddl.dataset.groupEquipmentLoaded = hasSectionCache ? "1" : "0";
+    if (ddl.dataset.groupEquipmentSectionId !== sectionId) {
+        ddl.dataset.groupEquipmentSectionId = sectionId;
+        ddl.dataset.groupEquipmentLoadFailed = "0";
+    }
 
-            new Option(
+    // Load lookup choices only when the user opens the field. A failed lookup
+    // is not retried on every focus; this prevents repeated 500 requests/alerts.
+    ddl.onfocus = async function() {
+        if (this.disabled ||
+            this.dataset.groupEquipmentLoaded === "1" ||
+            this.dataset.groupEquipmentLoading === "1" ||
+            this.dataset.groupEquipmentLoadFailed === "1")
+            return;
 
-                item.GroupEquipment +
-                " - " +
-                item.Description,
+        this.dataset.groupEquipmentLoading = "1";
+        try {
+            const rows = await loadGroupEquipment();
+            const keepValue = String(
+                (currentVersion && currentVersion.GroupEquipment) || selected || this.value || ""
+            );
 
-                item.GroupEquipment
+            this.innerHTML = "";
+            this.appendChild(new Option("-- Select Group Equipment --", ""));
+            rows.forEach(function(item) {
+                this.appendChild(new Option(
+                    item.GroupEquipment + " - " + (item.Description || ""),
+                    item.GroupEquipment
+                ));
+            }, this);
 
-            )
-
-        );
-
-    });
-
-    ddl.value = selectedValue || "";
+            // Preserve a legacy value even if it is no longer in the master list.
+            if (keepValue && !Array.from(this.options).some(function(option) {
+                return option.value === keepValue;
+            })) {
+                this.appendChild(new Option(keepValue, keepValue));
+            }
+            this.value = keepValue;
+            this.dataset.groupEquipmentLoaded = "1";
+        } catch (ex) {
+            this.dataset.groupEquipmentLoadFailed = "1";
+            console.error("loadGroupEquipment error:", ex);
+            showToast("Group Equipment gagal dimuat. Periksa koneksi/server, lalu reload halaman setelah perbaikan.", "warning");
+        } finally {
+            this.dataset.groupEquipmentLoading = "0";
+        }
+    };
 }
 function selectSubSection(subSectionBox)
 {
@@ -7056,44 +8441,59 @@ function initSortable() {
     const sectionsContainer = document.getElementById('sectionsContainer');
     if (!sectionsContainer)
         return;
+
     if (sectionSortable) {
         sectionSortable.destroy();
         sectionSortable = null;
-    }       
-        
+    }
+
+    // Read-only versions have no drag operations. Avoid creating a disabled
+    // Sortable instance for every Section and Sub-section on each Version click.
+    if (isReadonlyMode) {
+        document.querySelectorAll('.items-container').forEach(function (container) {
+            if (container._sortable) {
+                container._sortable.destroy();
+                container._sortable = null;
+            }
+        });
+        return;
+    }
+
+    // Category/Section cards contain their own nested Sortable instances for
+    // checklist items. Use an explicit draggable selector and Sortable's
+    // fallback engine so the parent drag is not swallowed by nested/native
+    // drag handling (notably on touch devices and browsers with HTML5 DnD quirks).
     sectionSortable = new Sortable(sectionsContainer, {
         animation: 150,
+        draggable: '.section-box',
         handle: '.section-drag-handle',
         ghostClass: 'sortable-ghost',
+        chosenClass: 'sortable-chosen',
+        forceFallback: true,
+        fallbackOnBody: true,
+        fallbackTolerance: 5,
+        touchStartThreshold: 4,
+        delay: 100,
+        delayOnTouchOnly: true,
         disabled: isReadonlyMode,
-        onEnd: function () {
+        onStart: function (evt) {
+            if (evt && evt.item) {
+                evt.item.classList.add('section-dragging');
+            }
+        },
+        onEnd: function (evt) {
+            if (evt && evt.item)
+                evt.item.classList.remove('section-dragging');
+
             syncSectionOrder();
             updateNumbers();
-            //evaluateDirtyState();
             markCurrentVersionDirty();
         }
     });
-    document.querySelectorAll('.items-container')
-        .forEach(container =>
-        {
-            initItemSortable(container);
-        });
-    
-    // document.querySelectorAll('.items-container')
-        // .forEach(container => {
-            // new Sortable(container, {
-                // group: 'shared-items',
-                // animation: 150,
-                // handle: '.item-drag-handle',
-                // ghostClass: 'sortable-ghost',
-                // disabled: isReadOnlyMode,
-                // onEnd: function () {
-                    // updateNumbers();
-                    // updateItemCounts();
-                    // evaluateDirtyState();
-                // }
-            // });
-        // });
+
+    document.querySelectorAll('.items-container').forEach(function (container) {
+        initItemSortable(container);
+    });
 }
 
 // ========================================================
@@ -7728,6 +9128,49 @@ function initItemOptionTagManager(optionList, itemData) {
 }
 
 // --- Group Configuration Manager ---
+function createRepeatField() {
+    const id = -Math.abs(generateRuntimeID());
+    return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:false, GroupName:'', DisplayOrder:1 };
+}
+function renderRepeatEditor(item) {
+    item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null };
+    item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
+    item.RepeatFields.forEach((field,index)=>{ if(field.IDRepeat==null)field.IDRepeat=0; if(!Number(field.IDRepeat) && !Number(field.RuntimeRepeatID))field.RuntimeRepeatID=-Math.abs(generateRuntimeID()); field.DisplayOrder=index+1; if(field.MinInclusive==null)field.MinInclusive=true; if(field.MaxInclusive==null)field.MaxInclusive=true; });
+    const cfg=item.Repeat, get=id=>document.getElementById(id), put=(id,v)=>{if(get(id))get(id).value=v==null?'':v;};
+    item.IsValueRequired=false;
+    const parentRequired=get('propMandatoryValue'); if(parentRequired){parentRequired.checked=false;parentRequired.disabled=true;}
+    put('repeatMode',cfg.RepeatMode||'FIELDS'); put('repeatColumnCount',cfg.ColumnCount||3); put('repeatObjectLabel',cfg.ObjectLabel||'Object'); put('repeatCountMode',cfg.CountMode||'FLEX'); put('repeatFixedCount',cfg.FixedCount); put('repeatMinCount',cfg.MinCount==null?1:cfg.MinCount); put('repeatMaxCount',cfg.MaxCount);
+    const host=get('repeatFieldsHost'); if(!host)return;
+    const mode=String(cfg.RepeatMode||'FIELDS').toUpperCase();
+    host.innerHTML=item.RepeatFields.map((f,i)=>{
+        const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
+        const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
+        let html='<div class="border rounded p-2 mb-2 repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
+        html+='<div class="d-flex justify-content-between align-items-center mb-2"><div><div class="small fw-semibold">Field '+(i+1)+'</div><div class="text-muted text-xs repeat-field-summary">'+escapeHtml(f.FieldLabel||'New Field')+'</div></div><button type="button" class="btn btn-sm btn-link text-danger repeat-remove-field" data-index="'+i+'" '+(isReadonlyMode||item.RepeatFields.length<=2?'disabled':'')+'>Remove</button></div>';
+        html+='<div class="row g-2"><div class="col-8"><label class="form-label text-xs mb-1">Field Label <span class="text-danger">*</span></label><input class="form-control form-control-sm" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" '+dis+'></div>';
+        html+='<div class="col-4"><label class="form-label text-xs mb-1">Type</label><select class="form-select form-select-sm" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">NUMBER</option><option value="RANGE">RANGE</option><option value="OPTION">OPTION</option><option value="TEXT">TEXT</option></select></div>';
+        if(isOption) html+='<div class="col-12"><label class="form-label text-xs mb-1">Options <span class="text-danger">*</span></label><input class="form-control form-control-sm" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Separate options with semicolons" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
+        if(type==='NUMBER'||isRange) html+='<div class="col-6"><label class="form-label text-xs mb-1">Unit (optional)</label><input class="form-control form-control-sm" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" '+dis+'></div>';
+        if(isRange){
+            html+='<div class="col-6"><label class="form-label text-xs mb-1">Minimum</label><input type="number" step="any" class="form-control form-control-sm" data-rfield="MinValue" data-index="'+i+'" value="'+(f.MinValue==null?'':f.MinValue)+'" '+dis+'></div>';
+            html+='<div class="col-6"><label class="form-label text-xs mb-1">Maximum</label><input type="number" step="any" class="form-control form-control-sm" data-rfield="MaxValue" data-index="'+i+'" value="'+(f.MaxValue==null?'':f.MaxValue)+'" '+dis+'></div>';
+            html+='<div class="col-6"><label class="form-check text-xs mb-0"><input type="checkbox" class="form-check-input" data-rfield="MinInclusive" data-index="'+i+'" '+(f.MinInclusive!==false?'checked':'')+' '+dis+'> Include minimum boundary</label></div><div class="col-6"><label class="form-check text-xs mb-0"><input type="checkbox" class="form-check-input" data-rfield="MaxInclusive" data-index="'+i+'" '+(f.MaxInclusive!==false?'checked':'')+' '+dis+'> Include maximum boundary</label></div>';
+        }
+        if(isObjects) html+='<div class="col-8"><label class="form-label text-xs mb-1">Group heading (optional)</label><input class="form-control form-control-sm" data-rfield="GroupName" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.GroupName||'')+'" '+dis+'></div>';
+        html+='<div class="'+(isObjects?'col-4':'col-12')+' d-flex align-items-end"><label class="form-check text-xs mb-1"><input type="checkbox" class="form-check-input" data-rfield="IsRequired" data-index="'+i+'" '+(f.IsRequired?'checked':'')+' '+dis+'> Required</label></div></div></div>';
+        return html;
+    }).join('');
+    host.querySelectorAll('[data-rfield="FieldType"]').forEach(el=>{el.value=item.RepeatFields[Number(el.dataset.index)].FieldType||'NUMBER';});
+    const syncConfig=()=>{cfg.RepeatMode=get('repeatMode').value;cfg.ColumnCount=Math.max(1,Math.min(6,Number(get('repeatColumnCount').value||3)));cfg.ObjectLabel=get('repeatObjectLabel').value||'Object';cfg.CountMode=get('repeatCountMode').value;cfg.FixedCount=cfg.CountMode==='FIXED'?Math.max(1,Number(get('repeatFixedCount').value||1)):null;cfg.MinCount=cfg.CountMode==='FLEX'?(get('repeatMinCount').value===''?null:Number(get('repeatMinCount').value)):null;cfg.MaxCount=cfg.CountMode==='FLEX'?(get('repeatMaxCount').value===''?null:Number(get('repeatMaxCount').value)):null;get('repeatObjectConfig').style.display=cfg.RepeatMode==='OBJECTS'?'':'none';const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;renderRepeatEditor(item);markCurrentVersionDirty();};
+    ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode','repeatFixedCount','repeatMinCount','repeatMaxCount'].forEach(id=>get(id).onchange=syncConfig);
+    host.querySelectorAll('[data-rfield]').forEach(el=>el.addEventListener('change',()=>{const card=el.closest('.repeat-field-card');const identity=card&&Number(card.dataset.fieldId);const f=item.RepeatFields.find(x=>Number(x.IDRepeat)===identity || Number(x.RuntimeRepeatID)===identity);if(!f)return;const k=el.dataset.rfield;let v=el.type==='checkbox'?el.checked:el.value;if(k==='OptionList')v=v.split(';').map(x=>x.trim()).filter(Boolean);if(k==='MinValue'||k==='MaxValue')v=v===''?null:Number(v);f[k]=v;f.DisplayOrder=item.RepeatFields.indexOf(f)+1;if(k==='FieldType'){if(v!=='RANGE'){f.MinValue=null;f.MaxValue=null;f.MinInclusive=true;f.MaxInclusive=true;}if(v!=='OPTION')f.OptionList=[];renderRepeatEditor(item);}else if(k==='FieldLabel'){const summary=card.querySelector('.repeat-field-summary');if(summary)summary.textContent=v||'New Field';}markCurrentVersionDirty();}));
+    get('addRepeatFieldBtn').onclick=()=>{if(isReadonlyMode)return;if(item.RepeatFields.length>=3){showToast("REPEAT maksimal 3 child fields.","warning");return;}item.RepeatFields.push(createRepeatField());renderRepeatEditor(item);markCurrentVersionDirty();};
+    host.querySelectorAll('.repeat-remove-field').forEach(el=>el.addEventListener('click',()=>{if(isReadonlyMode)return;if(item.RepeatFields.length<=2){showToast("REPEAT minimal 2 child fields.","warning");return;}item.RepeatFields.splice(Number(el.dataset.index),1);renderRepeatEditor(item);markCurrentVersionDirty();}));
+    const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;
+    ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode;});
+    if(get('addRepeatFieldBtn')) get('addRepeatFieldBtn').disabled=isReadonlyMode||item.RepeatFields.length>=3;
+    get('repeatObjectConfig').style.display=mode==='OBJECTS'?'':'none';
+}
 function addGroup()
 {
     if(!currentItem)
@@ -8111,6 +9554,7 @@ async function deleteDraftVersion(idVersion)
             idVersion
         )
         {
+            ++versionStructureLoadRequestId;
             currentVersion=null;
             currentVersionData=null;
             clearBuilderPanel();
@@ -8118,6 +9562,7 @@ async function deleteDraftVersion(idVersion)
         }
         currentTemplate.Dirty=true;
         templateCache.Dirty=true;
+        recordTemplateHistoryChange();
         evaluateDirtyState();
         showToast(
             "Draft deleted."
@@ -8156,6 +9601,57 @@ function canPublishVersion(versionNode)
     }
 
     return false;
+}
+async function revertVersionToDraft(version)
+{
+    if (!currentTemplate || !version) return;
+    const versionId = Number(version.IDVersion || version.RuntimeVersionID || 0);
+    const templateId = Number(currentTemplate.IDTemplate || 0);
+    if (!templateId || !versionId) return;
+    const ok = await showConfirmation({
+        title: "Return Version to Draft",
+        message: "Version " + (version.Version || "") + " akan dikembalikan ke Draft. Aksi ditolak jika sudah pernah dipakai pada Inspection atau Work Order.",
+        yesText: "Return to Draft"
+    });
+    if (!ok) return;
+    try {
+        showLoading();
+        const result = await promisifyPageMethod(
+            PageMethods.RevertTemplateVersionToDraft,
+            String(templateId),
+            String(versionId)
+        );
+        if (!result || !result.success)
+            throw new Error((result && result.message) || "Version gagal dikembalikan ke Draft.");
+        const node = getVersionCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID, version.RuntimeVersionID);
+        if (node) {
+            node.VersionInfo.Status = "Draft";
+            node.VersionInfo.EffectiveDate = null;
+            if (node.Structure && node.Structure.VersionInfo) {
+                node.Structure.VersionInfo.Status = "Draft";
+                node.Structure.VersionInfo.EffectiveDate = null;
+            }
+        }
+        if (currentVersion && Number(currentVersion.IDVersion) === versionId) {
+            currentVersion.Status = "Draft";
+            currentVersion.EffectiveDate = null;
+            isReadonlyMode = false;
+            if (currentVersionData && currentVersionData.VersionInfo) {
+                currentVersionData.VersionInfo.Status = "Draft";
+                currentVersionData.VersionInfo.EffectiveDate = null;
+            }
+            await showTemplateRootProperties(currentTemplate, currentVersion);
+            renderVersionStructure(currentVersionData);
+        }
+        const tpl = getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID);
+        const container = document.querySelector('.template-version-container[data-template-id="' + currentTemplate.RuntimeTemplateID + '"]');
+        if (tpl && container) renderTemplateVersions(Object.values(tpl.Versions), container);
+        showToast(result.message || "Version berhasil dikembalikan ke Draft.", "success");
+    } catch (ex) {
+        showToast(ex.message || String(ex), "warning");
+    } finally {
+        hideLoading();
+    }
 }
 function showVersionContextMenu(e, version)
 {
@@ -8244,6 +9740,18 @@ function showVersionContextMenu(e, version)
     }
 
     //---------------------------------
+    // ACTIVE / ARCHIVED -> DRAFT
+    //---------------------------------
+
+    if (version.Status === "Active" || version.Status === "Archieved") {
+        items.push({
+            text: "Return to Draft",
+            icon: "bi-arrow-counterclockwise",
+            action: () => revertVersionToDraft(version)
+        });
+    }
+
+    //---------------------------------
     // ACTIVE
     //---------------------------------
 
@@ -8285,11 +9793,7 @@ function showVersionContextMenu(e, version)
     // SHOW
     //---------------------------------
 
-    renderContextMenu(
-        e.pageX,
-        e.pageY,
-        items
-    );
+    renderContextMenu(e, items);
 }
 function hideContextMenu() {
 
@@ -8303,7 +9807,7 @@ function hideContextMenu() {
 
     menu.innerHTML = '';
 }
-function renderContextMenu(x, y, items) {
+function renderContextMenu(event, items) {
     let menu =
         document.getElementById('customContextMenu');
     if (!menu) {
@@ -8325,9 +9829,8 @@ function renderContextMenu(x, y, items) {
         });
         menu.appendChild(div);
     });
-    menu.style.left = `${x}px`;
-    menu.style.top = `${y}px`;
     menu.classList.remove('d-none');
+    positionContextMenu(menu, event);
 }
 async function cloneTemplateToAnotherSection(sourceSectionId, sourceRuntimeTemplateId)
 {
@@ -8373,6 +9876,7 @@ async function cloneTemplateToSection(sourceSectionId, sourceRuntimeTemplateId, 
                     };
                 }
             });
+            sourceNode.VersionsLoaded = true;
         } catch (err) {
             console.error("Could not load Version list for Template copy:", err);
             showToast("Gagal memuat daftar Version Template. Silakan coba lagi.", "warning");
@@ -8679,13 +10183,10 @@ async function validateCurrentTemplate() {
         );
 
     const draft =
-        Object.values(
-            cache.Versions
-        ).find(
-            x =>
-                x.VersionInfo.Status ==
-                "Draft"
-        );
+        Object.values(cache && cache.Versions || {}).find(x => {
+            const status = String(x && x.VersionInfo && x.VersionInfo.Status || "").toUpperCase();
+            return status === "DRAFT" && !!x.Structure;
+        });
 
     if (!draft)
         return result;
@@ -8913,19 +10414,6 @@ async function validateCurrentTemplate() {
                     }
                 }
 
-                if (!item.Unit ||
-                    !item.Unit.trim()) {
-
-                    addValidationError(
-                        result,
-                        "ITEM",
-                        section.RuntimeSectionID,
-                        item.RuntimeItemID,
-                        null,
-                        "Unit",
-                        "Unit is required."
-                    );
-                }
             }
 
             //------------------------
@@ -8935,19 +10423,6 @@ async function validateCurrentTemplate() {
             if (item.ItemType ==
                 "INPUT") {
 
-                if (!item.Unit ||
-                    !item.Unit.trim()) {
-
-                    addValidationError(
-                        result,
-                        "ITEM",
-                        section.RuntimeSectionID,
-                        item.RuntimeItemID,
-                        null,
-                        "Unit",
-                        "Unit is required."
-                    );
-                }
             }
             if(
                 (
@@ -9126,7 +10601,44 @@ async function validateCurrentTemplate() {
             }
 
             //------------------------
-            // GROUP
+            // NATIVE REPEAT
+            //------------------------
+            if (item.ItemType === "REPEAT") {
+                const cfg = item.Repeat || {};
+                const fields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
+                if (!["FIELDS","OBJECTS"].includes(String(cfg.RepeatMode || "").toUpperCase()))
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatMode","REPEAT mode must be FIELDS or OBJECTS.");
+                if (Number(cfg.ColumnCount || 0) < 1 || Number(cfg.ColumnCount || 0) > 6)
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"ColumnCount","REPEAT columns must be between 1 and 6.");
+                if (!fields.length)
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","At least one REPEAT child field is required.");
+                const identities = new Set();
+                fields.forEach(function(field,index) {
+                    const idRepeat=Number(field.IDRepeat||0);
+                    const runtimeRepeatId=Number(field.RuntimeRepeatID||0);
+                    const identity=idRepeat>0?idRepeat:runtimeRepeatId;
+                    const fieldType=String(field.FieldType || "").toUpperCase();
+                    if (!Number.isInteger(identity) || identity===0 || (idRepeat<=0 && runtimeRepeatId>=0) || identities.has(String(identity)))
+                        addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"IDRepeat","Every REPEAT child field must have a unique IDRepeat identity.");
+                    identities.add(String(identity));
+                    if (!String(field.FieldLabel || "").trim())
+                        addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"FieldLabel","REPEAT field label is required.");
+                    if (!["NUMBER","RANGE","OPTION","TEXT"].includes(fieldType))
+                        addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"FieldType","Unsupported REPEAT child field type.");
+                    const options=Array.isArray(field.OptionList)?field.OptionList:String(field.OptionList||"").split(";");
+                    if (fieldType==="OPTION" && !options.some(x=>String(x).trim()))
+                        addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"OptionList","OPTION child requires at least one option.");
+                    if (field.MinValue!=null && field.MaxValue!=null && Number(field.MinValue)>Number(field.MaxValue))
+                        addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"MinValue","Minimum must not exceed maximum.");
+                });
+                if (String(cfg.RepeatMode).toUpperCase()==="OBJECTS" && String(cfg.CountMode).toUpperCase()==="FIXED" && Number(cfg.FixedCount||0)<1)
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"FixedCount","Fixed object count must be at least one.");
+                if (String(cfg.RepeatMode).toUpperCase()==="OBJECTS" && String(cfg.CountMode).toUpperCase()==="FLEX" && cfg.MinCount!=null && cfg.MaxCount!=null && Number(cfg.MinCount)>Number(cfg.MaxCount))
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"Count","Minimum object count must not exceed maximum.");
+            }
+
+            //------------------------
+            // GROUP (legacy)
             //------------------------
 
             if (item.ItemType ==
@@ -9642,9 +11154,17 @@ async function saveTemplate(runtimeTemplateID, isPublish)
     );  
     if(!save.success)
     {
-        showToast(
-            save.message
-        );
+        if (save.conflict) {
+            markTemplateExternalConflict(sectionID);
+            showToast(
+                'Save blocked. Another user has changed this Template. Reload the latest data before continuing.',
+                'danger'
+            );
+        } else {
+            showToast(
+                save.message
+            );
+        }
 
         return false;
     }
@@ -9676,9 +11196,19 @@ async function saveTemplate(runtimeTemplateID, isPublish)
     clearBuilderPanel();
     clearPropertiesPanel();
     if (isPublish) {
+        // Version nodes use VersionInfo as their metadata object. There is no
+        // draft.Info property; touching it throws after the server has published.
+        if (!draft.VersionInfo)
+            draft.VersionInfo = {};
         draft.VersionInfo.Status = 'Active';
-        draft.Info.Status = 'Active';
-        draft.Structure.VersionInfo.Status = 'Active';
+
+        if (draft.Structure) {
+            if (!draft.Structure.VersionInfo)
+                draft.Structure.VersionInfo = draft.VersionInfo;
+            draft.Structure.VersionInfo.Status = 'Active';
+            // Keep both references canonical after identity patching.
+            draft.Structure.VersionInfo = draft.VersionInfo;
+        }
     }
     onTemplateClick(null, templateNode.Template.RuntimeTemplateID, sectionID);
     try {
@@ -9810,6 +11340,10 @@ function patchSavedIdentity(saveResult)
                             if (m.Entity === "Group" && group.RuntimeGroupID == m.RuntimeID)
                                 group.IDGroup = m.ID;
                         });
+                        (item.RepeatFields || []).forEach(function(field) {
+                            if (m.Entity === "RepeatField" && Number(field.RuntimeRepeatID) === Number(m.RuntimeID))
+                                field.IDRepeat = Number(m.ID);
+                        });
                     });
                 });
             });
@@ -9829,6 +11363,10 @@ function syncVisibleTemplateMetadataBeforeSave()
     if (typeSelect) values.TemplateType = typeSelect.value || "W";
     if (inspectionSelect && typeSelect && typeSelect.value === "I")
         values.InspectionTypeCode = inspectionSelect.value || "";
+    if (typeSelect && typeSelect.value !== "I") {
+        values.InspectionTypeCode = "";
+        values.InspectionTypeDetailCode = "";
+    }
 
     const cache = getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID);
     const cachedTemplate = cache && cache.Template;
@@ -9842,6 +11380,12 @@ function syncVisibleTemplateMetadataBeforeSave()
         if (cachedTemplate) cachedTemplate[key] = values[key];
     });
 
+    // Always keep the selected Template and its canonical cache node in sync.
+    // Inspection Detail selections live in the template's tag list, not in the
+    // dropdown's current value; preserve that semicolon-delimited value here.
+    if (cachedTemplate && currentTemplate.InspectionTypeDetailCode !== undefined)
+        cachedTemplate.InspectionTypeDetailCode = currentTemplate.InspectionTypeDetailCode;
+
     // The visible controls are the final source of truth at Save time. This also
     // protects metadata-only edits if a browser change event was not dispatched.
     if (changed) {
@@ -9852,7 +11396,59 @@ function syncVisibleTemplateMetadataBeforeSave()
 }
 async function saveAllTemplate()
 {
+    // Prevent saving stale cached data after another user has persisted a newer
+    // revision. The server also enforces this check as the final safety barrier.
+    const conflictedSection = Object.keys(templateCache.sections || {}).find(function(sectionId) {
+        return getSectionCache(sectionId) && getSectionCache(sectionId).ExternalRevisionChanged;
+    });
+    if (conflictedSection) {
+        showToast(
+            'Save blocked. Section ' + conflictedSection +
+            ' has changes from another user. Reload the latest Template first.',
+            'danger'
+        );
+        return;
+    }
+
+    // Prevent a second click while the complete Save All pipeline is still running.
+    if (saveAllTemplate._busy) return;
+
     syncVisibleTemplateMetadataBeforeSave();
+
+    // Validate required Inspection metadata before sending any checklist data.
+    // SaveTemplateMetadata runs after SaveAllTemplate; without this preflight a
+    // new Inspection template could save its structure and then fail metadata
+    // persistence, leaving the user with a misleading follow-up load error.
+    const missingInspectionType = [];
+    Object.values(templateCache.sections || {}).forEach(function(section) {
+        Object.values(section.Templates || {}).forEach(function(node) {
+            const tpl = node && node.Template;
+            if (tpl && tpl.MetadataDirty &&
+                String(tpl.TemplateType || 'W').toUpperCase() === 'I' &&
+                !String(tpl.InspectionTypeCode || '').trim()) {
+                missingInspectionType.push(node);
+            }
+        });
+    });
+    if (missingInspectionType.length) {
+        const missing = missingInspectionType[0];
+        if (currentTemplate && String(currentTemplate.Template && currentTemplate.Template.RuntimeTemplateID) !== String(missing.Template.RuntimeTemplateID)) {
+            currentTemplate = missing;
+            await showTemplateRootProperties(missing.Template, null);
+        }
+        const inspectionSelect = document.getElementById('propInspectionType');
+        if (inspectionSelect) {
+            inspectionSelect.focus();
+            inspectionSelect.classList.add('is-invalid');
+            inspectionSelect.addEventListener('change', function clearInspectionTypeError() {
+                inspectionSelect.classList.remove('is-invalid');
+                inspectionSelect.removeEventListener('change', clearInspectionTypeError);
+            }, { once: true });
+        }
+        showToast('Inspection Type is required. Please select an Inspection Type before saving.', 'warning');
+        return;
+    }
+
     // Flush the currently visible builder DOM into the canonical draft object before
     // constructing the Save All payload. This prevents recently moved/added Sub-sections
     // and their child Item parent IDs from being omitted by a stale cached structure.
@@ -9890,6 +11486,7 @@ async function saveAllTemplate()
         !hasMetadataDirty
     )
     {
+        clearTemplateSessionDraft();
         showToast(
             "Nothing to save."
         );
@@ -9964,11 +11561,19 @@ async function saveAllTemplate()
             // Draft Version
             //--------------------------------
             const draftVersion = Object.values(tpl.Versions || {})
-                .find(x =>
-                    x?.VersionInfo?.Status === "Draft" &&
-                    x.Structure !== null &&
-                    x?.Structure?.VersionInfo?.Dirty
-                );
+                .find(x => {
+                    const status = String(x?.VersionInfo?.Status || "").toUpperCase();
+                    if (status !== "DRAFT" || !x.Structure) return false;
+
+                    // Dirty can live on VersionInfo, the structure, or both after
+                    // a local-session recovery/rehydration. Treat any canonical
+                    // dirty marker as sufficient for Save All.
+                    return !!(
+                        x?.VersionInfo?.Dirty ||
+                        x?.Structure?.Dirty ||
+                        x?.Structure?.VersionInfo?.Dirty
+                    );
+                });
 
             if (!draftVersion)
                 return;            
@@ -10021,6 +11626,7 @@ async function saveAllTemplate()
         !hasMetadataDirty
     )
     {
+        clearTemplateSessionDraft();
         showToast(
             "Nothing to save."
         );
@@ -10041,9 +11647,10 @@ async function saveAllTemplate()
         const payloadTemplate = payload.Templates[i].Template;
         const targetSection = getSectionCache(payloadTemplate.SectionID);
         const targetNode = targetSection && targetSection.Templates[payloadTemplate.RuntimeTemplateID];
-        const targetDraft = targetNode && Object.values(targetNode.Versions || {}).find(x =>
-            x && x.VersionInfo && x.VersionInfo.Status === "Draft" && x.Structure
-        );
+        const targetDraft = targetNode && Object.values(targetNode.Versions || {}).find(x => {
+            const status = String(x && x.VersionInfo && x.VersionInfo.Status || "").toUpperCase();
+            return status === "DRAFT" && !!x.Structure;
+        });
         if (!targetNode || !targetDraft) {
             currentTemplate = validationOriginalState.template;
             currentVersion = validationOriginalState.version;
@@ -10073,7 +11680,14 @@ async function saveAllTemplate()
     // Save
     //-----------------------------------
 
-    showLoading();
+    saveAllTemplate._busy = true;
+    showLoading("Saving template...");
+
+    // Arm recovery before the first PageMethod call. If the ASP.NET Session has
+    // expired, the global session guard will preserve this draft before redirecting
+    // the user to login. This is deliberately done after validation/payload build,
+    // so the snapshot contains exactly what Save All is about to submit.
+    armTemplateSaveSessionRecovery();
 
     try
     {
@@ -10088,7 +11702,6 @@ async function saveAllTemplate()
 
             if (!result || !result.success)
             {
-                hideLoading();
                 alert((result && result.message) || "Save All Template returned no success response.");
                 return;
             }
@@ -10100,7 +11713,6 @@ async function saveAllTemplate()
                 patchSavedIdentity(result);
         }
 
-        hideLoading();
         templateCache.deleted.templates=[];
         templateCache.deleted.versions=[];
 
@@ -10165,19 +11777,29 @@ async function saveAllTemplate()
         // evaluateDirtyState();
         // evaluateDirtyIcon();
 
+        disarmTemplateSaveSessionRecovery();
+        clearTemplateSessionDraft(true);
         showToast(
             "Save completed."
         );
     }
     catch(ex)
     {
-        hideLoading();
-
         const detail = (ex && (ex.message || (typeof ex.get_message === "function" && ex.get_message()))) ||
             (ex && ex.get_message) ||
             (typeof ex === "string" ? ex : "");
         console.error("Save All Template failed:", ex);
+        // Keep the local draft on any failed save. If this was a session-expiry
+        // failure, redirectToInspecLogin() has already armed the continuation marker.
+        if (!isInspecSessionExpiredError(ex))
+            disarmTemplateSaveSessionRecovery();
         alert(detail || "Save All Template failed. See the browser console for the server error details.");
+    }
+    finally
+    {
+        // Keep the overlay visible through metadata persistence and explorer refresh.
+        hideLoading();
+        saveAllTemplate._busy = false;
     }
 }
 async function publishVersion()
@@ -10316,7 +11938,8 @@ async function loadModel(groupEquipment, forceReload)
             await promisifyPageMethod(
                 PageMethods
                 .GetModelByGroupEquipment,
-                companyId, locationId, groupEquipment
+                companyId, locationId, groupEquipment,
+                currentTemplate ? currentTemplate.SectionID : ""
             );
         modelCache =
             JSON.parse(result || "[]");
@@ -10495,8 +12118,8 @@ function normalizeVersionStructure(structure)
                 (item.ModelCode || "").trim();
 
             item.Unit =
-                (item.Unit || "").trim();
-
+                item.ItemType === "OPTION" ? "" : (item.Unit || "").trim();
+ 
             item.ItemName =
                 (item.ItemName || "").trim();
 
@@ -10780,6 +12403,7 @@ function clearAllDirty()
     templateCache.Dirty = false;
 
     refreshDirtyUI();
+    clearTemplateHistory();
 }
 function initMobileDefaultTab()
 {

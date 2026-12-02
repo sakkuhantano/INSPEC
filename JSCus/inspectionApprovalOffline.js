@@ -1,5 +1,6 @@
-/* Offline-capable Inspection Supervisor Approval.
-   Loaded after inspection.js. Server remains authoritative; local actions are only queued until confirmed. */
+/* Inspection approval integration.
+   Approval actions for SPV / Chief Engineering / Chief Security are online-only.
+   IndexedDB may still cache approval detail for view-only use while offline. */
 (function () {
     "use strict";
 
@@ -13,6 +14,26 @@
     const ACTION_STORE = "inspection_approval_queue";
     const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
     let approvalSyncInProgress = false;
+
+    function syncApprovalStickyHeaderSpace() {
+        const header = document.getElementById("inspectionApprovalStickyHeader");
+        const panel = document.getElementById("inspectionApprovalDetailPanel");
+        if (!header || !panel) return;
+
+        const update = function () {
+            panel.style.setProperty("--inspection-approval-header-space", Math.ceil(header.getBoundingClientRect().height) + "px");
+        };
+
+        update();
+        if (typeof ResizeObserver !== "undefined") {
+            if (header.__inspectionApprovalResizeObserver) {
+                header.__inspectionApprovalResizeObserver.disconnect();
+            }
+            const observer = new ResizeObserver(update);
+            observer.observe(header);
+            header.__inspectionApprovalResizeObserver = observer;
+        }
+    }
 
     function scope() {
         return {
@@ -267,71 +288,12 @@
         return newActions.length;
     }
 
+    // Approval actions are online-only. This function is intentionally inert so
+    // legacy callers can never replay a locally queued approval against the server.
     async function syncPendingApprovalActions() {
-        if (approvalSyncInProgress || !navigator.onLine || !dbReady() || !inspectionLogin || !inspectionLogin.employeeid)
-            return { synced: 0, conflicts: 0 };
-        approvalSyncInProgress = true;
-        try {
-            const actions = (await readScopedActions()).filter(item => item.Status === "PENDING")
-                .sort((a, b) => String(a.CreatedAt).localeCompare(String(b.CreatedAt)));
-            let synced = 0, conflicts = 0;
-            for (const item of actions) {
-                if (!navigator.onLine) break;
-                try {
-                    await originalApprovalPost("ProcessInspectionApproval", {
-                        inspectionId: item.InspectionID,
-                        action: item.Action,
-                        employeeId: item.EmployeeID,
-                        companyId: item.CompanyID,
-                        locationId: item.LocationID,
-                        remark: item.Remark
-                    });
-                    await deleteAction(item.ActionID);
-                    synced++;
-                } catch (err) {
-                    if (!navigator.onLine) break;
-                    const message = String(err && err.message || err || "Sync approval gagal.");
-                    // If the server committed but the response was lost, recognize the already-applied action.
-                    let alreadyApplied = false;
-                    try {
-                        const detail = await originalApprovalPost("GetInspectionApprovalDetail", {
-                            inspectionId: item.InspectionID, employeeId: item.EmployeeID
-                        });
-                        const h = detail && detail.header || {};
-                        alreadyApplied = String(h.ApprovedBy || "") === item.EmployeeID &&
-                            (item.Action === "APPROVE"
-                                ? Number(h.IsApprove) === 1
-                                : String(h.ReasonVoid || "").trim() !== "" && Number(h.IsApprove || 0) === 0);
-                    } catch (_) { /* keep pending if the server state cannot be confirmed */ }
-                    if (alreadyApplied) {
-                        await deleteAction(item.ActionID);
-                        synced++;
-                        continue;
-                    }
-                    if (/only inspections awaiting approval|state changed|not authorized|not found|authorization|template|supervisor/i.test(message)) {
-                        item.Status = "CONFLICT";
-                        item.LastError = message;
-                        item.LastAttemptAt = new Date().toISOString();
-                        const tx = db.transaction(ACTION_STORE, "readwrite");
-                        tx.objectStore(ACTION_STORE).put(item);
-                        await new Promise(resolve => { tx.oncomplete = resolve; tx.onerror = resolve; tx.onabort = resolve; });
-                        conflicts++;
-                    } else {
-                        item.LastError = message;
-                        item.LastAttemptAt = new Date().toISOString();
-                        const tx = db.transaction(ACTION_STORE, "readwrite");
-                        tx.objectStore(ACTION_STORE).put(item);
-                        await new Promise(resolve => { tx.oncomplete = resolve; tx.onerror = resolve; tx.onabort = resolve; });
-                    }
-                }
-            }
-            if (conflicts) showToast(conflicts + " approval konflik. Periksa kembali status server sebelum mengambil tindakan lain.", "warning");
-            else if (synced) showToast(synced + " approval offline berhasil dikonfirmasi server.", "success");
-            return { synced, conflicts };
-        } finally {
-            approvalSyncInProgress = false;
-        }
+        return { synced: 0, conflicts: 0 };
     }
+
     async function decorateApprovalQueue() {
         if (typeof renderInspectionApprovalQueue !== "function") return;
         const actions = await readScopedActions();
@@ -403,8 +365,6 @@
         catch (cleanupError) { console.warn("Approval cache cleanup failed:", cleanupError); }
         if (navigator.onLine) {
             const priorQueueCache = await getCache(cacheKey("QUEUE", "", currentInspectionApprovalTab));
-            try { await syncPendingApprovalActions(); }
-            catch (syncError) { console.warn("Pending approval sync could not run; continuing online queue load:", syncError); }
             await originalLoadApprovalQueue();
             try {
                 const actions = await readScopedActions();
@@ -453,42 +413,19 @@
     };
 
     window.processInspectionApproval = async function (action) {
-        if (navigator.onLine) return originalProcessApproval(action);
-        if (!selectedInspectionApproval) return;
-        const normalizedAction = String(action || "APPROVE").toUpperCase();
-        if (normalizedAction !== "APPROVE" && normalizedAction !== "VOID") {
-            showToast("Aksi approval tidak valid.", "warning");
+        if (!navigator.onLine) {
+            showToast("Approval INSPEC hanya dapat dilakukan saat online. Hubungkan internet lalu coba lagi.", "warning");
             return;
         }
-        const confirmed = await showConfirmation({
-            title: "Konfirmasi Approval Offline",
-            message: "Simpan aksi " + normalizedAction + " sebagai Pending Sync? Status belum resmi berubah sampai server mengonfirmasi.",
-            yesText: "Simpan Pending Sync"
-        });
-        if (!confirmed) return;
-        try {
-            const remark = (document.getElementById("txtInspectionApprovalRemark").value || "").trim();
-            if (normalizedAction === "VOID" && !remark) {
-                showToast("Reason for Void wajib diisi.", "warning");
-                return;
-            }
-            await queueOfflineActions([Number(selectedInspectionApproval.InspectionID)], normalizedAction, remark);
-            showToast(normalizedAction + " tersimpan lokal sebagai Pending Sync. Belum dianggap selesai sampai server mengonfirmasi.", "warning");
-            await decorateApprovalQueue();
-        } catch (err) {
-            showToast(err.message || "Aksi offline gagal disimpan.", "warning");
-        }
+        return originalProcessApproval(action);
     };
 
     window.executeInspectionApprovalAction = async function (ids, action, remark) {
-        if (navigator.onLine) return originalExecuteApprovalAction(ids, action, remark);
-        try {
-            const count = await queueOfflineActions(ids.map(Number), action, remark);
-            showToast(count + " aksi " + action + " tersimpan sebagai Pending Sync. Belum resmi sampai server mengonfirmasi.", "warning");
-            await loadInspectionApprovalQueue();
-        } catch (err) {
-            showToast(err.message || "Aksi offline gagal disimpan.", "warning");
+        if (!navigator.onLine) {
+            showToast("Approval INSPEC hanya dapat dilakukan saat online. Hubungkan internet lalu coba lagi.", "warning");
+            return;
         }
+        return originalExecuteApprovalAction(ids, action, remark);
     };
 
     async function cleanupExpiredApprovalCache() {
@@ -512,11 +449,15 @@
         }
     }
 
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", syncApprovalStickyHeaderSpace);
+    } else {
+        syncApprovalStickyHeaderSpace();
+    }
+
     window.addEventListener("online", async function () {
-        if (!new URLSearchParams(window.location.search).get("type") === "approval") return;
+        if (new URLSearchParams(window.location.search).get("type") !== "approval") return;
         try {
-            try { await syncPendingApprovalActions(); }
-            catch (syncError) { console.warn("Approval sync on reconnect failed:", syncError); }
             await loadInspectionApprovalQueue();
         } catch (err) {
             console.warn("Approval queue refresh on reconnect failed:", err);

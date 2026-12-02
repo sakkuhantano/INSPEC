@@ -78,7 +78,7 @@ namespace INSPEC.Secure
                 using (var br = new WAL.BR.CF())
                 {
                     DataTable dt = br.EQueryP(@"SELECT InspectionTypeDetailCode, InspectionTypeDetailName, 
-ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
+ScheduleTime, IsActive, ISNULL(IsTenantInspection,0) IsTenantInspection FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
                         new SqlParameter[] { new SqlParameter("@ID", _lblID.Text.Trim()) });
                     if (dt.Rows.Count > 0)
                     {
@@ -86,6 +86,7 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
                         txtDetailCode.Text = detailCode;
                         txtDetailName.Text = Convert.ToString(dt.Rows[0]["InspectionTypeDetailName"]);
                         hidScheduleTimes.Value = Convert.ToString(dt.Rows[0]["ScheduleTime"]);
+                        chkTenantInspection.Checked = Convert.ToBoolean(dt.Rows[0]["IsTenantInspection"]);
                         //chkDetailActive.Checked = Convert.ToBoolean(dt.Rows[0]["IsActive"]);
                         txtDetailCode.ReadOnly = true;
                         GF.ShowPanel(ref pnlDetails, true);
@@ -121,6 +122,9 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
         {
             txtIsNew.Text = "1";
             txtDetailOriginalCode.Text = "";
+            ddlInspectionMode.SelectedValue = "STANDARD";
+            ddlInspectionPointMode.SelectedValue = "";
+            ddlScheduleSelectionMode.SelectedValue = "PARAM";
             hidGroupingBy.Value = "";
             GF.SelectListItem(ref ddlGroupingBy, "");
             GF.SelectListItem(ref ddlReportLayout, "");
@@ -153,6 +157,9 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
                 txtInspectionTypeName.Text = dt.Rows[0]["InspectionTypeName"].ToString();
                 txtSectionID.Text = dt.Rows[0]["SectionID"].ToString();
                 GF.SelectListItem(ref ddlReportLayout, dt.Rows[0]["ReportLayout"].ToString());
+                GF.SelectListItem(ref ddlInspectionMode, dt.Rows[0]["InspectionMode"].ToString());
+                GF.SelectListItem(ref ddlInspectionPointMode, dt.Rows[0]["InspectionPointMode"].ToString());
+                GF.SelectListItem(ref ddlScheduleSelectionMode, dt.Rows[0]["ScheduleSelectionMode"].ToString());
                 hidGroupingBy.Value = NormalizeGroupingBy(dt.Rows[0]["GroupingBy"].ToString());
                 _OpenSection();
                 Master.TB_VisibleButton(ToolbarItem_2.Save, true);
@@ -175,6 +182,19 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
             else if (txtInspectionTypeName.Text.Trim() == "") message = "Inspection Type Name cannot be empty.";
             else if (txtSectionID.Text.Trim() == "") message = "Section ID cannot be empty.";
             else if (ddlReportLayout.SelectedValue == "") message = "Report Layout cannot be empty.";
+            else if (!new[] { "STANDARD", "BATCH" }.Contains(ddlInspectionMode.SelectedValue)) message = "Inspection Mode is invalid.";
+            else if (!new[] { "", "MAP", "DYNAMIC" }.Contains(ddlInspectionPointMode.SelectedValue)) message = "Inspection Point Mode is invalid.";
+            else if (!new[] { "PARAM", "INSPECT" }.Contains(ddlScheduleSelectionMode.SelectedValue)) message = "Schedule Selection is invalid.";
+            else if (ddlInspectionMode.SelectedValue == "STANDARD" && ddlInspectionPointMode.SelectedValue != "")
+                message = "Standard inspection must leave Inspection Point Mode empty.";
+            else if (ddlInspectionMode.SelectedValue == "BATCH" && ddlInspectionPointMode.SelectedValue == "")
+                message = "Batch inspection must select MAP or DYNAMIC point mode.";
+            else if (ddlInspectionPointMode.SelectedValue == "DYNAMIC" &&
+                (ddlInspectionMode.SelectedValue != "BATCH" || ddlScheduleSelectionMode.SelectedValue != "PARAM"))
+                message = "Dynamic points require BATCH mode and PARAM schedule selection.";
+            else if (ddlScheduleSelectionMode.SelectedValue == "INSPECT" &&
+                (ddlInspectionMode.SelectedValue != "BATCH" || ddlInspectionPointMode.SelectedValue != "MAP"))
+                message = "INSPECT is reserved for BATCH MAP inspections such as Lightning.";
             if (message != "") GF.MsgBox(this, message, "BS-5.3.0");
             return message == "";
         }
@@ -190,7 +210,10 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
                     new SqlParameter("@p_H_InspectionTypeCode", txtInspectionTypeCode.Text.Trim().ToUpperInvariant()),
                     new SqlParameter("@p_H_InspectionTypeName", txtInspectionTypeName.Text.Trim()),
                     new SqlParameter("@p_H_SectionID", txtSectionID.Text.Trim()), 
-                    new SqlParameter("@p_H_ReportLayout", ddlReportLayout.SelectedValue), 
+                    new SqlParameter("@p_H_ReportLayout", ddlReportLayout.SelectedValue),
+                    new SqlParameter("@p_H_InspectionMode", ddlInspectionMode.SelectedValue),
+                    new SqlParameter("@p_H_InspectionPointMode", String.IsNullOrWhiteSpace(ddlInspectionPointMode.SelectedValue) ? (object)DBNull.Value : ddlInspectionPointMode.SelectedValue),
+                    new SqlParameter("@p_H_ScheduleSelectionMode", ddlScheduleSelectionMode.SelectedValue), 
                     new SqlParameter("@p_D_InspectionTypeDetailCode", ""), new SqlParameter("@p_D_InspectionTypeDetailName", ""),
                     new SqlParameter("@p_D_ScheduleTime", ""), new SqlParameter("@p_D_IsActive", false),
                     new SqlParameter("@p_UpdateUser", Master.Mn_EmployeeID),
@@ -199,16 +222,21 @@ ScheduleTime, IsActive FROM dbo.PIP_M_InspectionTypeDetail WHERE ID=@ID",
                 }, true);
             using (var br = new WAL.BR.CF())
                 br.EQueryP(@"UPDATE dbo.PIP_M_InspectionType
-SET GroupingBy=@GroupingBy
+SET GroupingBy=@GroupingBy, InspectionMode=@InspectionMode,
+    InspectionPointMode=@InspectionPointMode,
+    ScheduleSelectionMode=@ScheduleSelectionMode
 WHERE InspectionTypeCode=@InspectionTypeCode
   AND CompanyID=@CompanyID
   AND LocationID=@LocationID",
                     new SqlParameter[] {
                         new SqlParameter("@GroupingBy", NormalizeGroupingBy(hidGroupingBy.Value)),
+                        new SqlParameter("@InspectionMode", ddlInspectionMode.SelectedValue),
+                        new SqlParameter("@InspectionPointMode", String.IsNullOrWhiteSpace(ddlInspectionPointMode.SelectedValue) ? (object)DBNull.Value : ddlInspectionPointMode.SelectedValue),
+                        new SqlParameter("@ScheduleSelectionMode", ddlScheduleSelectionMode.SelectedValue),
                         new SqlParameter("@InspectionTypeCode", txtInspectionTypeCode.Text.Trim().ToUpperInvariant()),
                         new SqlParameter("@CompanyID", Master.Mn_CompanyID),
                         new SqlParameter("@LocationID", Master.Mn_LocationID)
-                    }, true);
+                    });
             _Open();
             return true;
         }
@@ -256,10 +284,14 @@ WHERE InspectionTypeCode=@InspectionTypeCode
                     new SqlParameter("@p_H_Tipe", (txtIsNew.Text == "1" ? "1" : "2")), new SqlParameter("@p_D_Tipe", type),
                     new SqlParameter("@p_H_InspectionTypeCode", txtInspectionTypeCode.Text.Trim()),
                     new SqlParameter("@p_H_InspectionTypeName", txtInspectionTypeName.Text), new SqlParameter("@p_H_SectionID", txtSectionID.Text),
-                    new SqlParameter("@p_H_ReportLayout", ddlReportLayout.SelectedValue), 
+                    new SqlParameter("@p_H_ReportLayout", ddlReportLayout.SelectedValue),
+                    new SqlParameter("@p_H_InspectionMode", ddlInspectionMode.SelectedValue),
+                    new SqlParameter("@p_H_InspectionPointMode", String.IsNullOrWhiteSpace(ddlInspectionPointMode.SelectedValue) ? (object)DBNull.Value : ddlInspectionPointMode.SelectedValue),
+                    new SqlParameter("@p_H_ScheduleSelectionMode", ddlScheduleSelectionMode.SelectedValue), 
                     new SqlParameter("@p_D_InspectionTypeDetailCode", code),
                     new SqlParameter("@p_D_InspectionTypeDetailName", name), 
                     new SqlParameter("@p_D_ScheduleTime", time),
+                    new SqlParameter("@p_D_IsTenantInspection", chkTenantInspection.Checked),
                     new SqlParameter("@p_UpdateUser", Master.Mn_EmployeeID),
                     new SqlParameter("@p_D_ID", txtIDDetail.Text),
                     new SqlParameter("@p_D_CompanyID", Master.Mn_CompanyID),
@@ -291,13 +323,14 @@ WHERE InspectionTypeCode=@InspectionTypeCode
             txtDetailOriginalCode.Text = "";
             hidScheduleTimes.Value = "";
             txtDetailCode.Text = txtDetailName.Text = "";
+            chkTenantInspection.Checked = false;
             txtIDDetail.Text = "0";
             txtDetailCode.ReadOnly = false;
             lBtnAddNewDetail.Visible = false;
         }
         private string NormalizeGroupingBy(string value)
         {
-            string[] allowed = new[] { "InspectionTypeCode", "InspectionTypeDetailCode", "ScheduleTime" };
+            string[] allowed = new[] { "InspectionTypeCode", "InspectionTypeDetailCode", "ScheduledTime" };
             return String.Join(";", (value ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(x => x.Trim())
                 .Where(x => allowed.Contains(x))
@@ -328,7 +361,7 @@ WHERE InspectionTypeCode=@InspectionTypeCode
             using (var br = new WAL.BR.CF())
             {
                 gridData.DataSource = br.EQueryP(@"SELECT InspectionTypeDetailCode, InspectionTypeDetailName,
-ScheduleTime, IsActive, ID
+ScheduleTime, ISNULL(IsTenantInspection,0) IsTenantInspection, IsActive, ID
 FROM dbo.PIP_M_InspectionTypeDetail WHERE InspectionTypeCode=@Code AND CompanyID=@CompanyID AND LocationID=@LocationID
 ORDER BY InspectionTypeDetailCode, ScheduleTime",
                     new SqlParameter[] 
@@ -355,7 +388,8 @@ ORDER BY InspectionTypeDetailCode, ScheduleTime",
                     p_MaxRecord = "1";
                 }
 
-                _retval = _retval = new DataView(br.EQuery("SELECT TOP " + (p_MaxRecord == "" ? "50" : p_MaxRecord) + " InspectionTypeCode, InspectionTypeName, SectionID, ReportLayout, GroupingBy " +
+                _retval = _retval = new DataView(br.EQuery("SELECT TOP " + (p_MaxRecord == "" ? "50" : p_MaxRecord) + " InspectionTypeCode, InspectionTypeName, SectionID, ReportLayout, GroupingBy, ISNULL(InspectionMode,'STANDARD') InspectionMode, " +
+                "ISNULL(InspectionPointMode,'') InspectionPointMode, ISNULL(ScheduleSelectionMode,'PARAM') ScheduleSelectionMode " +
                 "FROM pip_m_inspectiontype h WHERE h.isActive=1 " +
                 (p_Condition != string.Empty ? " AND " + p_Condition : "") + _Condition +
                 " Order By InspectionTypeCode"));

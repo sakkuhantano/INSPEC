@@ -4,6 +4,45 @@ const passwordInput = document.getElementById('txt_Login_Password');
 const passwordToggle = document.getElementById('passwordToggle');
 const passwordIcon = document.getElementById('passwordIcon');
 const loginButton = document.getElementById('btn_Login');
+
+// Accept only a same-origin URL inside this INSPEC application.
+// The server sends an app-relative ReturnUrl such as ~/Secure/page.aspx?date=...
+function getSafeLoginReturnUrl() {
+    try {
+        var query = new URLSearchParams(window.location.search);
+        var candidate = query.get("ReturnUrl") || query.get("returnUrl");
+        if (!candidate) return "";
+
+        candidate = candidate.trim();
+        if (!candidate || /[\\\u0000-\u001f]/.test(candidate)) return "";
+
+        var loginPath = window.location.pathname || "/";
+        var appRootPath = loginPath.substring(0, loginPath.lastIndexOf("/") + 1);
+        var appRootUrl = new URL(appRootPath, window.location.origin);
+
+        if (candidate.indexOf("~/") === 0)
+            candidate = appRootPath + candidate.substring(2);
+
+        var target = new URL(candidate, appRootUrl);
+        if (target.origin !== window.location.origin) return "";
+        if (target.pathname.toLowerCase().indexOf(appRootUrl.pathname.toLowerCase()) !== 0) return "";
+
+        var loginPagePath = new URL("Login.aspx", appRootUrl).pathname.toLowerCase();
+        if (target.pathname.toLowerCase() === loginPagePath) return "";
+
+        return target.pathname + target.search + target.hash;
+    } catch (error) {
+        console.warn("Ignoring invalid INSPEC ReturnUrl:", error);
+        return "";
+    }
+}
+
+var loginReturnUrl = getSafeLoginReturnUrl();
+
+function redirectAfterLogin() {
+    window.location.href = loginReturnUrl || "Secure/dashboard.aspx";
+}
+
 //const btnText = document.getElementById('btnText');
 //const btnIcon = document.getElementById('btnIcon');
 //const btnSpinner = document.getElementById('btnSpinner');
@@ -15,13 +54,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
 window.addEventListener("load", async function () {
     var query = new URLSearchParams(window.location.search);
-    if (query.get("session") === "expired") {
-        localStorage.removeItem("loginData");
-        showToast("Sesi login telah berakhir. Silakan login kembali.", "warning", 5000);
-        window.history.replaceState({}, document.title, window.location.pathname);
-    }
+    var cameFromExpiredRedirect = query.get("session") === "expired";
 
-    // Portal-selected identity takes precedence over a cached UTL1 session.
+    // Portal-selected identity takes precedence over a cached INSPEC session.
     var infoID = query.get("InfoID");
     if (infoID) {
         window.history.replaceState({}, document.title, window.location.pathname);
@@ -29,21 +64,67 @@ window.addEventListener("load", async function () {
         return;
     }
 
+    // A protected page has explicitly rejected this browser session.
+    // Latch the block in sessionStorage before cleaning the URL, so refreshing
+    // this tab cannot trigger another automatic Login -> Dashboard -> Login loop.
+    if (cameFromExpiredRedirect) {
+        try { sessionStorage.setItem("INSPEC_LOGIN_BLOCK_AUTO", "1"); } catch (e) { }
+        window.history.replaceState({}, document.title, window.location.pathname);
+    }
+
+    var blockedAutoLogin = false;
+    try { blockedAutoLogin = sessionStorage.getItem("INSPEC_LOGIN_BLOCK_AUTO") === "1"; } catch (e) { }
+    if (blockedAutoLogin) {
+        showToast("Sesi sebelumnya ditolak. Silakan login kembali.", "warning", 6000);
+        return;
+    }
+
     var data = getLoginData();
     if (data) {
         var success = await validateSession(data.browserGuid, data.serverGuid, data.token);
         if (success === true) {
-            window.location.href = "Secure/dashboard.aspx";
+            // Do not enter the protected area until the browser proves that it
+            // accepted and sends back the HttpOnly authentication cookie.
+            var cookieReady = await confirmSessionCookie(data.token);
+            if (cookieReady === true) {
+                redirectAfterLogin();
+            } else {
+                showToast("Cookie sesi belum diterima browser. Silakan refresh atau login kembali.", "warning", 6000);
+            }
+            return;
         } else if (success === false) {
-            // Invalid/expired session or revoked INSPEC authorization:
-            // remove the cached credentials so Login.aspx will not retry them.
+            // Only discard cached credentials after the server confirms that
+            // this exact session is invalid or has been revoked.
             localStorage.removeItem("loginData");
+            if (cameFromExpiredRedirect) {
+                showToast("Sesi login telah berakhir. Silakan login kembali.", "warning", 5000);
+            }
+        } else if (cameFromExpiredRedirect) {
+            // A network/server error is not proof that the session expired.
+            showToast("Belum dapat memvalidasi sesi. Periksa koneksi lalu coba lagi.", "warning", 5000);
         }
-        // If validation fails due to a network/server error (null), keep the
-        // cached data for a later retry, but stay on the login page.
-        //await getEmployees();
+        // If validation fails due to a network/server error (null), retain
+        // loginData so a temporary outage does not sign the user out.
+    } else if (cameFromExpiredRedirect) {
+        showToast("Sesi login telah berakhir. Silakan login kembali.", "warning", 5000);
     }
 });
+
+async function confirmSessionCookie(token) {
+    try {
+        const response = await fetch("Login.aspx/ConfirmSessionCookie", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: token })
+        });
+        if (!response.ok) return null;
+        const result = await response.json();
+        return result.d === true;
+    } catch (err) {
+        console.error("confirmSessionCookie error:", err);
+        return null;
+    }
+}
 
 // Toggle Password Visibility
 passwordToggle.addEventListener('click', function() {
@@ -89,7 +170,7 @@ passwordInput.addEventListener('keydown', function (e) {
 function F_LoginByPortal(infoID) {
     loginButton.classList.add('btn-loading');
     loginButton.disabled = true;
-    var browserGuid = generateGUID();
+    var browserGuid = getBrowserGuid();
     var deviceName = navigator.userAgent;
 
     fetch('Login.aspx/F_LoginByInfoID', {
@@ -133,8 +214,15 @@ function F_LoginByPortal(infoID) {
                 const parts = data.curcompany.split(';');
                 if (parts.length === 2) await setLastSyncData(parts[0], parts[1]);
             }
+            var cookieReady = await confirmSessionCookie(data.token);
+            if (!cookieReady) {
+                showToast("Login berhasil, tetapi cookie sesi belum diterima browser. Silakan coba lagi.", "warning", 6000);
+                F_PS();
+                return;
+            }
+            try { sessionStorage.removeItem("INSPEC_LOGIN_BLOCK_AUTO"); } catch (e) { }
             showToast(data.message || "Login successful");
-            window.location.href = "Secure/dashboard.aspx";
+            redirectAfterLogin();
         } else {
             showToast(data.message || "Portal login failed", 'error');
             F_PS();
@@ -170,6 +258,22 @@ function generateGUID() {
         });
 }
 
+// Keep a stable ID for this browser profile so its sync watermarks remain
+// independent from the same NIK logged in on another PC/browser.
+function getBrowserGuid() {
+    var key = "INSPEC_BROWSER_GUID";
+    try {
+        var value = localStorage.getItem(key);
+        if (!value) {
+            value = generateGUID();
+            localStorage.setItem(key, value);
+        }
+        return value;
+    } catch (ignore) {
+        return generateGUID();
+    }
+}
+
 function F_Login() {
     const userid = txt_Login_UserID.value.trim();
     const password = passwordInput.value.trim();
@@ -190,7 +294,7 @@ function F_Login() {
     loginButton.classList.add('btn-loading');
     loginButton.disabled = true;
     //var browserGuid = crypto.randomUUID();
-    var browserGuid = generateGUID();
+    var browserGuid = getBrowserGuid();
     var deviceName = navigator.userAgent;
     
     fetch('Login.aspx/F_Login', {
@@ -245,8 +349,15 @@ function F_Login() {
             await setLastSyncData(companyId, locationId);
 
             //await getEmployees();
+            var cookieReady = await confirmSessionCookie(data.token);
+            if (!cookieReady) {
+                showToast("Login berhasil, tetapi cookie sesi belum diterima browser. Silakan coba lagi.", "warning", 6000);
+                F_PS();
+                return;
+            }
+            try { sessionStorage.removeItem("INSPEC_LOGIN_BLOCK_AUTO"); } catch (e) { }
             showToast(data.message);
-            window.location.href = "Secure/dashboard.aspx";
+            redirectAfterLogin();
         } else {
                         
             showToast(data.message, 'error');

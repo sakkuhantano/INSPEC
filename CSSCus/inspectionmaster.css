@@ -1,0 +1,321 @@
+.inspection-master-heading{display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:.5rem!important}
+.inspection-master-heading h4{font-size:1.05rem;font-weight:600;margin:0}
+.inspection-master-tabs{border-bottom:1px solid #dee2e6;gap:.15rem}
+.inspection-master-tabs .nav-link{font-size:.84rem;font-weight:600;color:#596579;padding:.45rem .8rem;border-radius:.35rem .35rem 0 0}
+.inspection-master-tabs .nav-link.active{color:var(--bs-primary);background:#fff}
+.inspection-master-content{padding-top:.55rem}
+.inspection-master-content .card{border:1px solid #dee2e6!important;border-radius:.4rem!important;box-shadow:0 1px 3px rgba(0,0,0,.07)!important}
+.inspection-master-content .card-header{min-height:31px;padding:.35rem .65rem;background:#f5f6f8!important;border-bottom:1px solid #dee2e6;font-size:.82rem}
+.inspection-master-content .card-body{padding:.55rem .65rem}
+.inspection-master-content .form-label{font-size:.76rem;margin-bottom:.15rem;color:#394150}
+.inspection-master-content .form-control,.inspection-master-content .form-select{font-size:.8rem;min-height:29px;padding:.22rem .45rem;border-radius:.25rem}
+.inspection-master-content textarea.form-control{min-height:48px}
+.inspection-master-content .form-text{font-size:.7rem;margin-top:.15rem}
+.inspection-master-content .btn{font-size:.78rem;padding:.25rem .6rem;border-radius:.25rem}
+.inspection-master-content .btn-primary{background-color:var(--bs-primary)}
+.inspection-master-content .table{font-size:.78rem}
+.inspection-master-grid th{font-size:.72rem;text-transform:uppercase;letter-spacing:.035em;color:#596579;font-weight:700;white-space:nowrap;background:#f5f6f8}
+.inspection-master-grid td{font-size:.78rem;padding:.32rem .45rem;vertical-align:middle}
+.inspection-master-grid .btn{margin:.05rem}
+.inspection-master-content .row.g-3{--bs-gutter-x:.65rem;--bs-gutter-y:.55rem}
+.inspection-master-content .mb-3{margin-bottom:.5rem!important}
+.inspection-master-content .mt-3{margin-top:.5rem!important}
+.inspection-master-content .p-3{padding:.55rem!important}
+.inspection-master-content .card-body.p-0{padding:0!important}
+.inspection-map-toolbar .btn{min-width:32px}
+.inspection-coordinate-board{position:relative;width:100%;min-height:420px;aspect-ratio:16/10;border:1px solid var(--bs-border-color);border-radius:.4rem;overflow:hidden;background:#f8fafc;background-image:linear-gradient(45deg,#e9edf2 25%,transparent 25%),linear-gradient(-45deg,#e9edf2 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e9edf2 75%),linear-gradient(-45deg,transparent 75%,#e9edf2 75%);background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0;cursor:crosshair;touch-action:none;isolation:isolate;-webkit-user-select:none;user-select:none}
+.inspection-coordinate-content{position:absolute;left:0;top:0;transform-origin:50% 50%;will-change:transform}
+.inspection-coordinate-grid{position:absolute;inset:0;z-index:1;pointer-events:none;background-image:linear-gradient(to right,rgba(100,116,139,.10) 1px,transparent 1px),linear-gradient(to bottom,rgba(100,116,139,.10) 1px,transparent 1px);background-size:10% 10%}
+.inspection-coordinate-pdf{position:absolute;inset:0;width:100%;height:100%;z-index:0;background:#fff;pointer-events:none}
+.inspection-coordinate-marker{position:absolute;z-index:2;transform:translate(-50%,-50%);width:12px;height:12px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#0d6efd;color:#fff;border:2px solid #fff;box-shadow:0 1px 4px #334155;font-size:.48rem;font-weight:700;padding:0;line-height:1;cursor:pointer}
+.inspection-coordinate-marker-current{width:16px;height:16px;background:#fd7e14!important;border-color:#fff;z-index:3}
+.inspection-coordinate-preview{position:absolute;z-index:4;transform:translate(-50%,-50%);width:16px;height:16px;border:1px solid #fff;border-radius:50%;background:#0d6efd;box-shadow:0 1px 4px rgba(15,23,42,.4);pointer-events:none}
+.inspection-coordinate-hint{position:absolute;left:.5rem;bottom:.45rem;z-index:3;padding:.2rem .4rem;background:rgba(255,255,255,.9);border-radius:.25rem;color:#475569;font-size:.68rem;pointer-events:none}
+.inspection-pdf-preview{display:block;width:100%;height:65vh;min-height:360px;border:1px solid var(--bs-border-color);border-radius:.35rem;background:#f8fafc}
+.inspection-pdf-status{position:absolute;z-index:6;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(255,255,255,.92);color:#475569;text-align:center;font-size:.85rem;pointer-events:none}
+.inspection-coordinate-board.inspection-map-zoomed{cursor:grab;touch-action:none}
+.inspection-coordinate-board.inspection-map-zoomed:active{cursor:grabbing}
+.inspection-master-content .table-responsive{max-width:100%;overflow-x:auto}
+.inspection-master-content .pagination-tools{font-size:.75rem}
+.inspection-master-content .point-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem .6rem}
+.inspection-master-content .point-form-grid .span-2{grid-column:1/-1}
+.inspection-master-content .map-form-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.45rem .6rem}
+.inspection-master-content .map-form-grid .col-6{grid-column:span 6}
+.inspection-master-content .map-form-grid .col-12{grid-column:span 12}
+@media(max-width:767.98px){
+ .inspection-master-heading{align-items:flex-start}
+ .inspection-master-tabs{flex-wrap:nowrap;overflow-x:auto}
+ .inspection-master-tabs .nav-link{white-space:nowrap;padding:.42rem .65rem;font-size:.78rem}
+ .inspection-coordinate-board{min-height:290px}
+ .inspection-master-content .point-form-grid{grid-template-columns:1fr}
+ .inspection-master-content .point-form-grid .span-2{grid-column:auto}
+ .inspection-master-content .map-form-grid .col-6{grid-column:span 12}
+ .inspection-master-content .card-body{padding:.45rem}
+ .inspection-master-content .d-flex.flex-wrap{row-gap:.35rem}
+}
+
+/* Map-centric screen: legacy registered-map list is intentionally not rendered. */
+.inspection-master-content .map-legacy-list{display:none!important}
+.inspection-master-content #tab-map>.row{display:block}
+.inspection-master-content #tab-map>.row>[class*="col-"]{width:100%;max-width:100%}
+.inspection-master-content #tab-map .card-body>.mb-3{display:inline-block;vertical-align:top;width:32%;padding-right:.45rem}
+.inspection-master-content #tab-map .card-body>.mb-3:nth-of-type(3){width:32%}
+.inspection-master-content #tab-map .card-body>.mb-3:nth-of-type(4){width:32%}
+.inspection-master-content #tab-map .card-body>.d-flex{margin-top:.25rem}
+@media(max-width:767.98px){
+ .inspection-master-content #tab-map .card-body>.mb-3,
+ .inspection-master-content #tab-map .card-body>.mb-3:nth-of-type(3),
+ .inspection-master-content #tab-map .card-body>.mb-3:nth-of-type(4){display:block;width:100%;padding-right:0}
+}
+
+/* Horizontal label/input rhythm follows M_InspectionType.aspx. */
+#tab-point .col-xl-4 .card-body>.mb-3{display:flex;align-items:center;gap:.45rem;margin-bottom:.38rem!important}
+#tab-point .col-xl-4 .card-body>.mb-3>.form-label{flex:0 0 36%;width:36%;margin:0}
+#tab-point .col-xl-4 .card-body>.mb-3>.form-control,
+#tab-point .col-xl-4 .card-body>.mb-3>.form-select{flex:1 1 auto;min-width:0}
+#tab-point .col-xl-4 .card-body>.mb-3 .form-text{display:none}
+#tab-point .col-xl-4 .card-body>.row.g-2{margin-top:.25rem}
+#tab-point .col-xl-4 .card-body>.d-flex{margin-top:.45rem!important}
+#tab-point .card-header{padding:.35rem .55rem}
+#tab-point .card-header .input-group{max-width:260px}
+#tab-point .card-body.p-0 .table{margin-bottom:0}
+#tab-point .card-body.p-0 .border-top{background:#fafbfc}
+#tab-editor .card-header .small{font-size:.72rem}
+#tab-editor .border.rounded-3{border-radius:.35rem!important}
+@media(max-width:767.98px){
+ #tab-point .col-xl-4 .card-body>.mb-3>.form-label{flex-basis:34%;width:34%}
+ #tab-point .col-xl-4 .card-body>.mb-3{gap:.35rem}
+}
+
+/* Inspection map media preview: PDF and JPEG */
+.inspection-image-preview{display:block;width:100%;max-height:70vh;object-fit:contain;background:#f8f9fa;border:1px solid #dee2e6;border-radius:.35rem}
+.inspection-coordinate-pdf{display:block;max-width:100%}
+
+/* Main Inspection Map and point grid share the available desktop width. */
+.inspection-master-map-points-layout{align-items:stretch}
+.inspection-master-map-column,.inspection-master-points-column{min-width:0}
+.inspection-master-map-column .inspection-map-preview-panel{height:100%}
+.inspection-master-points-column .inspection-master-point-table{max-height:min(75vh,720px);overflow:auto;border:1px solid #e2e8f0;border-radius:.35rem}
+.inspection-master-points-column .inspection-master-grid{min-width:480px;margin-bottom:0}
+.inspection-master-points-column .inspection-master-grid thead th{position:sticky;top:0;z-index:2}
+.inspection-master-points-column .inspection-master-grid tbody tr{cursor:pointer}
+.inspection-master-points-column .inspection-master-grid tbody tr:hover>td{background:rgba(253,126,20,.09)}
+.inspection-master-points-column .inspection-master-grid tbody tr.inspection-point-row-selected>td{background:rgba(13,110,253,.12)!important}
+.inspection-point-row-target{display:none}
+@media(max-width:991.98px){
+ .inspection-master-points-column .inspection-master-point-table{max-height:55vh}
+ .inspection-master-map-column .inspection-map-preview-stage{height:min(60vh,560px)}
+}
+@media(max-width:575.98px){
+ .inspection-master-map-column .inspection-map-preview-stage{height:55vh;min-height:220px}
+ .inspection-master-points-column .inspection-master-point-table{max-height:50vh}
+}
+
+
+/* Fix New Map layout: hidden preview must not reserve the left half of the page. */
+.inspection-master-map-points-layout{width:100%;margin-left:0;margin-right:0}
+.inspection-master-map-column[style*="display: none"]{display:none!important}
+
+/* Inspection Point toolbar has variable height and wraps instead of overlapping. */
+.inspection-master-point-toolbar{
+    height:auto!important;
+    min-height:42px;
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:.4rem;
+    padding:.45rem .55rem;
+}
+.inspection-master-point-toolbar-title{
+    flex:0 0 auto;
+    width:auto;
+    max-width:none;
+    padding-left:0;
+    padding-right:.5rem;
+    white-space:nowrap;
+}
+.inspection-master-point-toolbar-actions{
+    flex:1 1 100%;
+    width:100%;
+    max-width:100%;
+    min-width:0;
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-start!important;
+    align-items:center;
+    gap:.35rem;
+    padding-left:0;
+    padding-right:0;
+}
+.inspection-master-point-toolbar-actions>.input-group{
+    flex:1 1 210px;
+    width:auto!important;
+    min-width:170px;
+    max-width:260px;
+    margin:0!important;
+}
+.inspection-master-point-toolbar-actions>.input-group .form-control{
+    min-width:0;
+}
+.inspection-master-point-toolbar-actions>.inspection-master-point-page-size{
+    flex:0 0 72px;
+    width:72px!important;
+    min-width:72px;
+    margin:0!important;
+}
+.inspection-master-point-toolbar-actions>.inspection-master-point-add{
+    flex:0 0 auto;
+    width:auto!important;
+    min-width:88px;
+    min-height:32px;
+    white-space:nowrap;
+    line-height:1.2;
+    padding:.3rem .65rem!important;
+    margin:0!important;
+}
+.inspection-master-points-column>.row,
+.inspection-master-map-column>.row{margin-left:0;margin-right:0}
+.inspection-master-points-column>.row>.col{min-width:0}
+.inspection-master-points-column .inspection-master-point-table{width:100%;max-width:100%}
+@media(min-width:992px){
+ .inspection-master-point-toolbar-actions{flex:1 1 390px;width:auto;max-width:none;justify-content:flex-end!important}
+ .inspection-master-point-toolbar-actions>.input-group{flex:0 1 230px}
+}
+@media(max-width:575.98px){
+ .inspection-master-point-toolbar-actions>.input-group{flex:1 1 100%;max-width:none}
+ .inspection-master-point-toolbar-actions>.inspection-master-point-page-size{flex:0 0 68px;width:68px!important;min-width:68px}
+}
+
+/* Map preview and Inspection Point grid are presented side by side on desktop. */
+.inspection-map-preview-toolbar .btn{min-width:32px}
+.inspection-map-preview-stage{position:relative;width:100%;height:min(75vh,720px);min-height:260px;overflow:hidden;border:1px solid var(--bs-border-color);border-radius:.4rem;background:#f8fafc;touch-action:pan-y;cursor:default}
+.inspection-map-preview-stage.inspection-map-preview-zoomed{cursor:grab;touch-action:none}
+.inspection-map-preview-stage.inspection-map-preview-zoomed:active{cursor:grabbing}
+.inspection-map-preview-media{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;line-height:0}
+.inspection-map-preview-canvas,.inspection-map-preview-media .inspection-image-preview{display:block;width:100%;height:auto;max-width:none;max-height:none;object-fit:fill;border:0;background:#fff}
+.inspection-map-preview-markers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.inspection-map-preview-svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.inspection-map-preview-svg .inspection-map-preview-path{stroke-width:2!important;stroke-linecap:round;stroke-linejoin:round}
+.inspection-map-preview-svg .inspection-map-preview-path-hit{fill:none!important;stroke:#000!important;stroke-opacity:.001!important;stroke-width:14!important;pointer-events:stroke!important}
+.inspection-map-preview-svg .inspection-map-preview-path-hit-closed{fill:#000!important;fill-opacity:.001!important;pointer-events:all!important}
+.inspection-map-preview-svg [data-point-id]{pointer-events:visiblePainted;cursor:pointer}
+.inspection-map-preview-svg .inspection-map-preview-circle{fill:#fd7e14;stroke:#fff;stroke-width:1.05;vector-effect:non-scaling-stroke}
+.inspection-map-preview-svg .inspection-map-preview-rectangle{fill:rgba(253,126,20,.20)!important;stroke:#fd7e14!important;stroke-width:.85}
+.inspection-map-preview-svg .inspection-map-preview-path{stroke:#fd7e14!important}
+.inspection-map-preview-svg .inspection-map-preview-circle.inspection-map-preview-shape-selected{fill:#0d6efd!important;stroke:#fff!important;stroke-width:1.5!important}
+.inspection-map-preview-svg .inspection-map-preview-rectangle.inspection-map-preview-shape-selected{fill:rgba(13,110,253,.30)!important;stroke:#0d6efd!important;stroke-width:1.5!important}
+.inspection-map-preview-svg .inspection-map-preview-path.inspection-map-preview-shape-selected{stroke:#0d6efd!important;stroke-width:3.5!important;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 3px rgba(13,110,253,.9))}
+.inspection-map-preview-marker{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;border:1.5px solid #fff;border-radius:50%;background:#0d6efd;box-shadow:0 1px 4px rgba(0,0,0,.55)}
+.inspection-point-pager{padding:.2rem .35rem;border:1px solid #e2e8f0;border-radius:.45rem;background:#f8fafc}
+.inspection-point-pager .btn{min-width:32px;border-radius:.3rem!important;font-size:.78rem}
+.inspection-point-pager .btn:disabled,.inspection-point-pager .btn[disabled]{opacity:.4}
+.inspection-point-goto{width:142px}
+.inspection-point-goto .input-group-text{padding:.2rem .45rem;font-size:.72rem;background:#fff;color:#64748b}
+.inspection-point-goto .form-control{max-width:42px;padding:.2rem .25rem;font-size:.78rem}
+.inspection-point-goto .btn{padding:.2rem .55rem}
+@media(max-width:575.98px){
+ .inspection-point-pager{gap:.35rem!important;padding:.15rem}
+ .inspection-point-pager .btn{min-width:29px;padding:.22rem .4rem}
+ .inspection-point-goto{width:126px}
+ .inspection-map-preview-stage{min-height:200px}
+}
+
+/* Inspection Point modal: keep the action bar visible and prevent the map from pushing it off-screen. */
+.inspection-point-dialog{max-width:min(1400px,97vw);height:calc(100% - .5rem);max-height:97vh}
+.inspection-point-modal-content{display:flex;flex-direction:column;max-height:97vh;overflow:hidden;border:0;border-radius:.65rem;box-shadow:0 1rem 3rem rgba(15,23,42,.22)}
+.inspection-point-modal-body{overflow-y:auto;overscroll-behavior:contain;padding:.55rem .7rem}
+.inspection-point-modal-body>.row:first-child{margin-top:0!important}
+.inspection-point-modal-body .inspection-coordinate-board{height:clamp(360px,55vh,650px);min-height:360px;max-height:650px;aspect-ratio:auto}
+.inspection-point-modal-body .inspection-coordinate-board{border-radius:.35rem}
+.inspection-point-modal-footer{position:sticky;bottom:0;z-index:8;flex:0 0 auto;background:#fff;border-top:1px solid #dee2e6;box-shadow:0 -3px 10px rgba(15,23,42,.05)}
+.inspection-point-modal-body .inspection-coordinate-content{width:100%;height:100%}
+.inspection-point-modal-body .inspection-coordinate-pdf{object-fit:fill}
+.inspection-point-modal-footer .btn{min-height:36px;font-weight:600}
+@media(max-width:767.98px){
+ .inspection-point-dialog{max-width:100%;height:100%;max-height:100%;margin:0}
+ .inspection-point-modal-content{height:100%;max-height:100%;border-radius:0}
+ .inspection-point-modal-body{padding:.5rem}
+ .inspection-point-modal-body .inspection-coordinate-board{height:clamp(300px,43vh,480px);min-height:300px;max-height:480px}
+ .inspection-point-modal-footer{padding:.55rem!important}
+ .inspection-point-modal-footer .btn{min-height:40px}
+}
+
+/* Keep the point-map legend outside the drawing so it never covers floor-plan details. */
+.inspection-coordinate-hint{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .9rem;padding:.4rem .15rem 0;color:#596579;font-size:.72rem;line-height:1.35;background:transparent;pointer-events:auto}
+.inspection-coordinate-hint>span{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
+.inspection-coordinate-hint>span i{font-size:.55rem}
+.inspection-coordinate-hint-action{color:#6c757d}
+.inspection-point-modal-body .inspection-coordinate-board{height:min(75vh,720px);min-height:260px;max-height:720px}
+@media(max-width:767.98px){.inspection-coordinate-hint{gap:.3rem .65rem;font-size:.68rem}.inspection-coordinate-hint-action{flex-basis:100%}}
+
+/* Saved inspection points on the lower floor-plan preview. */
+.inspection-map-preview-media{position:relative;width:100%;display:block;line-height:0}
+.inspection-map-preview-media .inspection-map-preview-canvas,
+.inspection-map-preview-media .inspection-image-preview{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:fill}
+.inspection-map-preview-markers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.inspection-map-preview-marker{position:absolute;transform:translate(-50%,-50%);width:6px;height:6px;min-width:6px;padding:0;border:1px solid #fff;border-radius:50%;background:#0d6efd;box-shadow:0 0 2px rgba(0,0,0,.7);cursor:help;pointer-events:auto}
+
+
+/* SVG point geometry overlays use the same normalized coordinate plane as MapX/MapY. */
+.inspection-coordinate-svg-overlay{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:2}
+.inspection-coordinate-path{pointer-events:visiblePainted;cursor:pointer;stroke-linejoin:round;stroke-linecap:round}
+.inspection-coordinate-path-current{stroke:#0d6efd!important;stroke-width:1.8!important;filter:drop-shadow(0 0 2px rgba(13,110,253,.55))}
+.inspection-coordinate-circle{pointer-events:visiblePainted;cursor:pointer;fill:#fd7e14;stroke:#fff;stroke-width:.9}
+.inspection-coordinate-circle-current{fill:#0d6efd;stroke:#fff;stroke-width:1.1}
+.inspection-coordinate-rectangle{fill:rgba(253,126,20,.20);stroke:#fd7e14;stroke-width:.85;pointer-events:visiblePainted;cursor:pointer;vector-effect:non-scaling-stroke}
+.inspection-coordinate-rectangle-current{fill:rgba(13,110,253,.30);stroke:#0d6efd;stroke-width:1.4}
+.inspection-coordinate-rectangle:hover{stroke:#fd7e14;stroke-width:.85}
+.inspection-map-preview-circle{fill:#0d6efd;stroke:#fff;stroke-width:.9;vector-effect:non-scaling-stroke}
+.inspection-map-svg-circle{pointer-events:visiblePainted;cursor:pointer;fill:#0d6efd;fill-opacity:1;stroke:#fff;stroke-width:.65}
+.inspection-coordinate-path:hover{stroke:#fd7e14;stroke-width:1.5}
+.inspection-coordinate-board.path-drawing{cursor:crosshair;touch-action:none}
+.inspection-coordinate-board.rectangle-drawing{cursor:crosshair;touch-action:none}
+.inspection-map-preview-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+
+/* Mobile Inspection Points toolbar: let the toolbar grow instead of colliding with the grid. */
+@media(max-width:767.98px){
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20{
+     height:auto!important;
+     min-height:30px;
+     padding:.35rem .15rem;
+ }
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20>.col-sm-5{
+     width:100%;
+     max-width:100%;
+     flex:0 0 100%;
+     padding-bottom:.25rem;
+ }
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20>.col-sm-7{
+     width:100%;
+     max-width:100%;
+     flex:0 0 100%;
+     display:flex;
+     flex-wrap:wrap;
+     justify-content:flex-start!important;
+     align-items:center;
+     gap:.3rem;
+ }
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20 .input-group{
+     width:100%!important;
+     flex:0 0 100%;
+     margin-left:0!important;
+ }
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20 #btnNewPointGrid{
+     white-space:nowrap;
+     flex:0 0 auto;
+     min-width:0;
+ }
+ .inspection-master-content #tab-point .row.font-weight-bold.bg-custom20 select{
+     flex:0 0 75px;
+     width:75px!important;
+ }
+}
+
+.inspection-coordinate-board{position:relative}
+.inspection-map-toolbar-floating{position:absolute;top:.5rem;right:.5rem;z-index:30;padding:.25rem .4rem;background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:.45rem;box-shadow:0 .15rem .5rem rgba(0,0,0,.14);backdrop-filter:blur(4px)}
+.inspection-map-toolbar-floating .btn{min-width:32px}
+.inspection-map-toolbar-floating #lblMapZoom{min-width:3.2rem;text-align:center}
+
+
+.inspection-coordinate-rectangle-resize-handle{cursor:pointer;pointer-events:all}
+.inspection-coordinate-board.inspection-map-pinching{cursor:grabbing}

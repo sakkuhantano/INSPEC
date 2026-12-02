@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,14 +10,21 @@ using System.Data.SqlClient;
 using System.Data;
 using System.Text;
 using System.Text.RegularExpressions;
-using Newtonsoft.Json.Linq;
+using INSPEC.Json;
 using WAL;
-using UTL1;
+//using UTL1;
 
 namespace INSPEC.Secure
 {
     public partial class workorder : System.Web.UI.Page
     {
+        private static string GetCurrentSessionToken()
+        {
+            HttpContext context = HttpContext.Current;
+            HttpCookie cookie = context == null ? null : context.Request.Cookies[GFC.CookieName];
+            return cookie == null ? String.Empty : Convert.ToString(cookie.Value).Trim();
+        }
+
         private static DateTime ParseLastSync(string value)
         {
             DateTime parsed;
@@ -52,9 +59,9 @@ WHERE W.KeyHD=@KeyHD
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=W.SectionID)
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-               WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+               WHERE C.UserID=SU.EmployeeID AND C.AppID='inspec'
                  AND C.CompanyID=W.CompanyID AND C.LocationID=W.LocationID)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('inspec', SU.EmployeeID, '') L
                   WHERE L.CompanyID=W.CompanyID AND L.LocationID=W.LocationID)
   )
   AND EXISTS (
@@ -88,7 +95,7 @@ WHERE W.KeyHD=@KeyHD
                     success = false,
                     message = ex.ToString()
                 };
-                
+
             }
         }
         [WebMethod]
@@ -105,7 +112,7 @@ WHERE W.KeyHD=@KeyHD
                 DataTable dt = br.EQuery("SELECT Pending=SUM(CASE WHEN isRespondDC=0 AND ISNULL(RemarkTechnician,'')<>'' AND ReasonRespondDC='' THEN 1 ELSE 0 END), " +
                                        "[Void]=SUM(CASE WHEN isRespondDC=0 AND ReasonRespondDC<>'' THEN 1 ELSE 0 END), " +
                                        "[Approved]=SUM(CASE WHEN ISNULL(RemarkTechnician,'')<>'' AND isCompleteDC=1 AND CONVERT(VARCHAR(8),ApprovedRespondDCDate,112)=CONVERT(VARCHAR(8),GETDATE(),112) THEN 1 ELSE 0 END) " +
-                                       "FROM PIP_T_WO a WHERE WOType='p' AND a.CompanyID+';'+a.LocationID=@CompanyLocation " +
+                                       "FROM PIP_T_WO a WHERE WOType='p' AND ISNULL(a.TemplateWOPM,'')<>'' AND ISNULL(a.TemplateVersion,'')<>'' AND a.CompanyID+';'+a.LocationID=@CompanyLocation " +
                                        "AND EXISTS (SELECT * FROM dbo.SplitStringConvertToTable(@sectionlist,';') b WHERE b.val=a.sectionid) " +
                                        "AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.TemplateNo=a.TemplateWOPM AND T.SectionID=a.SectionID " +
                                        "AND ISNULL(T.TemplateType,'W')='W' AND (ISNULL(T.CompanyScope,'S')='A' " +
@@ -122,9 +129,9 @@ WHERE W.KeyHD=@KeyHD
         }
 
         [WebMethod]
-        public static object getWorkOrders(string companyLocation, 
-                                           string section, 
-                                           string lastSync, 
+        public static object getWorkOrders(string companyLocation,
+                                           string section,
+                                           string lastSync,
                                            bool isApprovalMode = false,
                                            string status = "",  // PENDING,APPROVED,VOID
                                            int keyhd = 0, object unused = null)
@@ -132,6 +139,9 @@ WHERE W.KeyHD=@KeyHD
             string employeeID = isApprovalMode
                 ? GFC.RequireMenuEmployee("20012")
                 : GFC.RequireMenuEmployee("20011");
+            string sessionToken = GetCurrentSessionToken();
+            if (String.IsNullOrWhiteSpace(sessionToken))
+                throw new HttpException(401, "INSPEC device session is missing.");
             string[] scope = (companyLocation ?? "").Split(';');
             if (scope.Length != 2) throw new HttpException(400, "Invalid company/location.");
             GFC.RequireCompanyLocation(employeeID, scope[0], scope[1]);
@@ -177,7 +187,8 @@ WHERE W.KeyHD=@KeyHD
                 string selectedLocationID = companyLocationParts.Length > 1 ? companyLocationParts[1] : "";
                 DataTable dt = br.EQueryP(
 @"DECLARE @V_GetDate DATETIME = GETDATE()
-UPDATE UserSession SET LastSyncWO=@V_GetDate WHERE IsActive=1 AND UserID=@EmployeeID
+UPDATE UserSession SET LastSyncWO=@V_GetDate
+ WHERE IsActive=1 AND UserID=@EmployeeID AND Token=@SessionToken AND ExpireTime>GETDATE()
 SELECT TOP 10 a.KeyHD,a.WONo,a.WODate,a.EquipmentCode,a.LocationNo,a.[Description], a.SectionID, 
 Status=CASE WHEN ReasonRespondDC<>'' THEN 'DRAFT' WHEN ISNULL(a.RemarkTechnician,'')<>'' THEN 'SYNCED' ELSE 'PENDING' END, 
 ISNULL(a.TemplateWOPM,'') TemplateWOPM, a.ReasonRespondDC ReasonVoid, LastUpdated=@V_GetDate, a.CompanyID, a.LocationID,a.RemarkTechnician,a.IsCompleteDC, ISNULL(a.TemplateVersion,'') TemplateVersion,
@@ -206,7 +217,7 @@ StartTime=(SELECT TOP 1 NULLIF(AA.StartDate,'') FROM PIP_T_H_WO_Employee AA WHER
 EndTime=(SELECT TOP 1 NULLIF(AA.EndDate,'') FROM PIP_T_H_WO_Employee AA WHERE AA.KeyHD=a.KeyHD), ISNULL(eqp.ModelCode,'') ModelCode
 FROM pip_t_wo a JOIN PIP_M_D_SchedulePM d JOIN PIP_M_H_SchedulePM h ON d.KeyHD=h.KeyHD ON h.CompanyID=a.CompanyID AND h.LocationID=a.LocationID 
 JOIN PIP_M_Equipment eqp ON eqp.CompanyID=a.CompanyID AND eqp.LocationID=a.LocationID AND eqp.EquipmentCode=h.EquipmentCode AND a.WONo=d.WONo
-WHERE a.WOType='p' AND a.CompanyID+';'+a.LocationID=@CompanyLocation 
+WHERE a.WOType='p' AND a.CompanyID+';'+a.LocationID=@CompanyLocation and ISNULL(a.TemplateWOPM,'')<>'' AND ISNULL(a.TemplateVersion,'')<>''
 AND EXISTS (SELECT * FROM dbo.SplitStringConvertToTable(@sectionlist,';') b WHERE b.val=a.sectionid)
 AND EXISTS
 (
@@ -225,12 +236,14 @@ AND " + _condition +
                                 new SqlParameter[] 
                                 {
                                     new SqlParameter("@EmployeeID", employeeID),
+                                     new SqlParameter("@SessionToken", sessionToken),
                                     new SqlParameter("@CompanyLocation", companyLocation),
                                     new SqlParameter("@sectionlist", section),
                                     new SqlParameter("@CompanyID", selectedCompanyID),
                                     new SqlParameter("@LocationID", selectedLocationID),
                                     new SqlParameter("@LastSync", ParseLastSync(lastSync))
                                 });
+                var templateSnapshotCache = new Dictionary<string, object>(StringComparer.Ordinal);
                 foreach (DataRow row in dt.Rows)
                 {
                     var dict = new Dictionary<object, object>();
@@ -278,23 +291,23 @@ WHERE h.CompanyID+';'+h.LocationID=@CompanyLocation AND h.WONo=@WONo",
 
                     //string sEmployee = "";
                     int colorIndex = 0;
-//                    sEmployee = string.Format(@"
-//<div class='modal-dialog modal-dialog-centered modal-dialog-scrollable'>
-//<div class='modal-content border-0 rounded-4 shadow-lg overflow-hidden'>
-//<div class='modal-header border-0 bg-primary text-white py-3'>
-//	<div>
-//		<h5 class='modal-title fw-bold mb-1'>
-//			Assigned Employee
-//		</h5>
-//		<div class='small opacity-75'>
-//			Work Order #{0}
-//		</div>
-//	</div>
-//	<button type='button' class='btn-close btn-close-white' data-bs-dismiss='modal'>
-//	</button>
-//</div>
-//<div class='modal-body bg-light'>
-//", row["WONo"].ToString());
+                    //                    sEmployee = string.Format(@"
+                    //<div class='modal-dialog modal-dialog-centered modal-dialog-scrollable'>
+                    //<div class='modal-content border-0 rounded-4 shadow-lg overflow-hidden'>
+                    //<div class='modal-header border-0 bg-primary text-white py-3'>
+                    //	<div>
+                    //		<h5 class='modal-title fw-bold mb-1'>
+                    //			Assigned Employee
+                    //		</h5>
+                    //		<div class='small opacity-75'>
+                    //			Work Order #{0}
+                    //		</div>
+                    //	</div>
+                    //	<button type='button' class='btn-close btn-close-white' data-bs-dismiss='modal'>
+                    //	</button>
+                    //</div>
+                    //<div class='modal-body bg-light'>
+                    //", row["WONo"].ToString());
                     if (dt1.Rows.Count > 0)
                     {
                         List<Dictionary<string, object>> listItems = new List<Dictionary<string, object>>();
@@ -326,66 +339,66 @@ WHERE h.CompanyID+';'+h.LocationID=@CompanyLocation AND h.WONo=@WONo",
                         dict["EmployeeJSON"] = null;
                     }
 
-//                    foreach (DataRow emp in dt1.Rows)
-//                    {
-//                        string name = emp["Name"].ToString();
-//                        string employeeID = emp["EmployeeID"].ToString();
-//                        string sectionName = emp["SectionName"].ToString();
+                    //                    foreach (DataRow emp in dt1.Rows)
+                    //                    {
+                    //                        string name = emp["Name"].ToString();
+                    //                        string employeeID = emp["EmployeeID"].ToString();
+                    //                        string sectionName = emp["SectionName"].ToString();
 
-//                        // ambil initial
-//                        string initial = "";
+                    //                        // ambil initial
+                    //                        string initial = "";
 
-//                        var splitName = name.Split(' ');
+                    //                        var splitName = name.Split(' ');
 
-//                        foreach (var s in splitName)
-//                        {
-//                            if (!string.IsNullOrWhiteSpace(s))
-//                                initial += s.Substring(0, 1).ToUpper();
-//                        }
+                    //                        foreach (var s in splitName)
+                    //                        {
+                    //                            if (!string.IsNullOrWhiteSpace(s))
+                    //                                initial += s.Substring(0, 1).ToUpper();
+                    //                        }
 
-//                        if (initial.Length > 2)
-//                            initial = initial.Substring(0, 2);
+                    //                        if (initial.Length > 2)
+                    //                            initial = initial.Substring(0, 2);
 
-//                        string color = badgeColors[colorIndex % badgeColors.Length];
+                    //                        string color = badgeColors[colorIndex % badgeColors.Length];
 
-//                        sEmployee += string.Format(@"
-//<div class='card border-0 shadow-sm rounded-4 mb-3'>
-//    <div class='card-body'>
-//        <div class='d-flex align-items-start'>
-//            <div class='me-3'>
-//                <div class='rounded-circle bg-{0} text-white d-flex align-items-center justify-content-center fw-bold'
-//                        style='width:50px;height:50px;'>
-//                    {1}
-//                </div>
-//            </div>
-//            <div class='flex-grow-1'>
-//                <div class='fw-bold fs-6'>
-//                    {2}
-//                </div>
-//                <div class='small text-muted mb-2'>
-//                    {3}
-//                </div>
-//                <span class='badge rounded-pill bg-{0}-subtle text-{0} px-3 py-2'>
-//                    {4}
-//                </span>
-//            </div>
-//        </div>
-//    </div>
-//</div>", color, initial, name, employeeID, sectionName);
+                    //                        sEmployee += string.Format(@"
+                    //<div class='card border-0 shadow-sm rounded-4 mb-3'>
+                    //    <div class='card-body'>
+                    //        <div class='d-flex align-items-start'>
+                    //            <div class='me-3'>
+                    //                <div class='rounded-circle bg-{0} text-white d-flex align-items-center justify-content-center fw-bold'
+                    //                        style='width:50px;height:50px;'>
+                    //                    {1}
+                    //                </div>
+                    //            </div>
+                    //            <div class='flex-grow-1'>
+                    //                <div class='fw-bold fs-6'>
+                    //                    {2}
+                    //                </div>
+                    //                <div class='small text-muted mb-2'>
+                    //                    {3}
+                    //                </div>
+                    //                <span class='badge rounded-pill bg-{0}-subtle text-{0} px-3 py-2'>
+                    //                    {4}
+                    //                </span>
+                    //            </div>
+                    //        </div>
+                    //    </div>
+                    //</div>", color, initial, name, employeeID, sectionName);
 
-//                        colorIndex++;
-//                    }
-//                    sEmployee += string.Format(@"
-//    </div>
-//	<div class='modal-footer border-0 bg-white'>
-//		<button type='button' class='btn btn-light rounded-pill px-4' data-bs-dismiss='modal'>
-//			Close
-//		</button>
-//	</div>
-//</div>
-//</div>");
+                    //                        colorIndex++;
+                    //                    }
+                    //                    sEmployee += string.Format(@"
+                    //    </div>
+                    //	<div class='modal-footer border-0 bg-white'>
+                    //		<button type='button' class='btn btn-light rounded-pill px-4' data-bs-dismiss='modal'>
+                    //			Close
+                    //		</button>
+                    //	</div>
+                    //</div>
+                    //</div>");
 
-//                    dict["EmployeeHTML"] = (dt1.Rows.Count > 0 ? sEmployee.ToString() : "");
+                    //                    dict["EmployeeHTML"] = (dt1.Rows.Count > 0 ? sEmployee.ToString() : "");
                     /*
                     dict["HeaderHTML"] = string.Format(@"
 <div class='d-flex align-items-center justify-content-between gap-2 mt-2 shadow-sm w-100'>
@@ -810,19 +823,35 @@ string.Format(@"
                     */
                     dict["ReasonVoid"] = row["ReasonVoid"];
                     dict["IsCompleteDC"] = row["IsCompleteDC"];
-                    
+
                     // Pin every WorkOrder to the exact version selected when it was created.
                     // This snapshot is cached with the WorkOrder on the client so a later
                     // publish/archive cannot silently replace the checklist with a newer version.
-                    var _checkList = Secure.dashboard.getCheckList(row["SectionID"].ToString(),
-                                                                    row["TemplateWOPM"].ToString(),
-                                                                    row["TemplateVersion"].ToString(),
-                                                                    _modelCode,
-                                                                    row["CompanyID"].ToString(),
-                                                                    row["LocationID"].ToString(),
-                                                                    "W");
-                    var listData = _checkList as List<Dictionary<string, object>>;
-                    dict["TemplateJSON"] = listData != null && listData.Count > 0 ? listData[0] : null;
+                    string templateCacheKey = String.Join("|", new[]
+                    {
+                        row["SectionID"].ToString(),
+                        row["TemplateWOPM"].ToString(),
+                        row["TemplateVersion"].ToString(),
+                        _modelCode,
+                        row["CompanyID"].ToString(),
+                        row["LocationID"].ToString(),
+                        "W"
+                    });
+                    object cachedTemplate;
+                    if (!templateSnapshotCache.TryGetValue(templateCacheKey, out cachedTemplate))
+                    {
+                        var _checkList = Secure.dashboard.getCheckList(row["SectionID"].ToString(),
+                                                                        row["TemplateWOPM"].ToString(),
+                                                                        row["TemplateVersion"].ToString(),
+                                                                        _modelCode,
+                                                                        row["CompanyID"].ToString(),
+                                                                        row["LocationID"].ToString(),
+                                                                        "W");
+                        var listData = _checkList as List<Dictionary<string, object>>;
+                        cachedTemplate = listData != null && listData.Count > 0 ? listData[0] : null;
+                        templateSnapshotCache[templateCacheKey] = cachedTemplate;
+                    }
+                    dict["TemplateJSON"] = cachedTemplate;
 
                     // data saved checklist
                     dt1 = br.EQuery("SELECT A.IDItem, A.Value, A.Remark1, A.Remark2, B.ItemType, A.IDResult, A.IsAnomali " +
@@ -854,16 +883,33 @@ string.Format(@"
                             if (itemType == "GROUP")
                             {
                                 Dictionary<string, object> groupValues = new Dictionary<string, object>();
-                                foreach (DataRow r1 in br.EQuery("SELECT * FROM PIP_T_WO_CheckList_subvalue WHERE IDResult=@IDResult",
+                                foreach (DataRow r1 in br.EQuery("SELECT * FROM PIP_T_WO_CheckList_subvalue WHERE IDResult=@IDResult AND ISNULL(ObjectIndex,0)=0",
                                     "@IDResult=" + r["IDResult"].ToString()).Rows)
-                                {
                                     groupValues[r1["FieldName"].ToString()] = r1["Value"];
-                                }
                                 itemRow["Values"] = groupValues;
+                            }
+                            else if (itemType == "REPEAT")
+                            {
+                                var repeatValues = new List<Dictionary<string, object>>();
+                                DataTable repeatRows = br.EQuery("SELECT ObjectIndex,FieldName,Value FROM PIP_T_WO_CheckList_SubValue WHERE IDResult=@IDResult ORDER BY ObjectIndex,FieldName",
+                                    "@IDResult=" + r["IDResult"].ToString());
+                                foreach (DataRow repeatValue in repeatRows.Rows)
+                                {
+                                    int objectIndex = repeatValue["ObjectIndex"] == DBNull.Value ? 0 : Convert.ToInt32(repeatValue["ObjectIndex"]);
+                                    var objectRow = repeatValues.FirstOrDefault(x => Convert.ToInt32(x["ObjectIndex"]) == objectIndex);
+                                    if (objectRow == null)
+                                    {
+                                        objectRow = new Dictionary<string, object> { { "ObjectIndex", objectIndex }, { "Values", new Dictionary<string, object>() } };
+                                        repeatValues.Add(objectRow);
+                                    }
+                                    ((Dictionary<string, object>)objectRow["Values"])[Convert.ToString(repeatValue["FieldName"])] = repeatValue["Value"] == DBNull.Value ? "" : Convert.ToString(repeatValue["Value"]);
+                                }
+                                itemRow["RepeatValues"] = repeatValues;
+                                itemRow["Values"] = null;
                             }
                             else
                             {
-                                itemRow["Values"] = null; 
+                                itemRow["Values"] = null;
                             }
                             listItems.Add(itemRow);
                         }
@@ -874,7 +920,7 @@ string.Format(@"
                         outputJson = null;
                     }
                     dict["DataCheckListJSON"] = outputJson;
-                    
+
                     // saved foto 
                     outputJson = new Dictionary<string, object>();
                     dt1 = br.EQuery("SELECT * FROM PIP_T_DocumentAttachment WHERE type IN ('WO1','WO2') AND CompanyID=@CompanyID AND LocationID=@LocationID AND DocNo=@DocNo",
@@ -915,7 +961,7 @@ string.Format(@"
                     dict["DataPhotoJSON"] = outputJson;
 
                     result.Add(dict);
-                    
+
                 }
                 return new
                 {
@@ -925,7 +971,7 @@ string.Format(@"
             }
         }
         [WebMethod]
-        public static object SyncWO(object checklists, object checklistgroups, object photos, string userid, object checklistsummarys, string companyLocation)
+        public static object SyncWO(object checklists, object checklistgroups, object checklistrepeats, object photos, string userid, object checklistsummarys, string companyLocation)
         {
             userid = GFC.RequireAnyMenuEmployee("20011", "20012");
             try
@@ -940,6 +986,7 @@ string.Format(@"
                 JArray arrChecklist = JArray.FromObject(checklists);
                 JArray arrPhotos = JArray.FromObject(photos);
                 JArray arrChecklistgroups = JArray.FromObject(checklistgroups);
+                JArray arrChecklistrepeats = JArray.FromObject(checklistrepeats);
                 JArray arrChecklistsummarys = JArray.FromObject(checklistsummarys);
 
                 // =====================================
@@ -948,8 +995,43 @@ string.Format(@"
                 DataTable dtChecklist = GFC.JsonToDataTable(arrChecklist);
                 DataTable dtPhotos = GFC.JsonToDataTable(arrPhotos);
                 DataTable dtChecklistgroups = GFC.JsonToDataTable(arrChecklistgroups);
+                DataTable dtChecklistrepeats = GFC.JsonToDataTable(arrChecklistrepeats);
                 DataTable dtChecklistsummarys = GFC.JsonToDataTable(arrChecklistsummarys);
 
+                // Enforce the selected template-version Follow Up rule on the server too.
+                // Follow Up is carried in the checklistsummarys payload, not the item checklist rows.
+                if (dtChecklistsummarys.Columns.Contains("KeyHD") && dtChecklistsummarys.Columns.Contains("FollowUp"))
+                {
+                    var followUpRuleByWO = new Dictionary<int, bool>();
+                    foreach (DataRow summaryRow in dtChecklistsummarys.Rows)
+                    {
+                        int followUpKey;
+                        if (!Int32.TryParse(Convert.ToString(summaryRow["KeyHD"]), out followUpKey)) continue;
+                        bool followUpRequired;
+                        if (!followUpRuleByWO.TryGetValue(followUpKey, out followUpRequired))
+                        {
+                            using (var followUpBr = new WAL.BR.CF())
+                            {
+                                DataTable followUpRule = followUpBr.EQueryP(@"
+SELECT ISNULL(V.IsFollowUpRequired,1) IsFollowUpRequired
+FROM dbo.PIP_T_WO W
+JOIN dbo.PIP_M_CheckListWOPM T ON T.TemplateNo=W.TemplateWOPM AND T.SectionID=W.SectionID
+LEFT JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate AND V.Version=W.TemplateVersion
+WHERE W.KeyHD=@KeyHD AND ISNULL(T.TemplateType,'W')='W'",
+                                    new SqlParameter[] { new SqlParameter("@KeyHD", followUpKey) });
+                                followUpRequired = followUpRule == null || followUpRule.Rows.Count == 0 ||
+                                    Convert.ToBoolean(followUpRule.Rows[0]["IsFollowUpRequired"]);
+                            }
+                            followUpRuleByWO[followUpKey] = followUpRequired;
+                        }
+                        if (!followUpRequired)
+                        {
+                            summaryRow["FollowUp"] = "No Follow Up";
+                            if (dtChecklistsummarys.Columns.Contains("FollowUpSection")) summaryRow["FollowUpSection"] = "";
+                            if (dtChecklistsummarys.Columns.Contains("FollowUpRemark")) summaryRow["FollowUpRemark"] = "";
+                        }
+                    }
+                }
                 // Server-side section/role validation protects against a client attempting
                 // to upload a cached WO belonging to another division.
                 var actionByKey = new Dictionary<int, string>();
@@ -974,7 +1056,7 @@ string.Format(@"
                     throw new Exception("Company/location is required for WO sync.");
 
                 var incomingKeys = new HashSet<int>();
-                DataTable[] incomingTables = new DataTable[] { dtChecklist, dtChecklistgroups, dtPhotos, dtChecklistsummarys };
+                DataTable[] incomingTables = new DataTable[] { dtChecklist, dtChecklistgroups, dtChecklistrepeats, dtPhotos, dtChecklistsummarys };
                 foreach (DataTable incomingTable in incomingTables)
                 {
                     if (!incomingTable.Columns.Contains("KeyHD")) continue;
@@ -998,7 +1080,7 @@ JOIN dbo.SysWebUser SU ON SU.EmployeeID=@EmployeeID AND SU.IsActive=1
 
 WHERE W.KeyHD=@KeyHD
   AND W.CompanyID=@CompanyID
-  AND W.LocationID=@LocationID
+  AND W.LocationID=@LocationID AND ISNULL(W.TemplateWOPM,'')<>'' AND ISNULL(W.TemplateVersion,'')<>''
   AND EXISTS
       (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList, ';') S
        WHERE S.val=W.SectionID)
@@ -1006,11 +1088,11 @@ WHERE W.KeyHD=@KeyHD
       (
           EXISTS (
               SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-              WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+              WHERE C.UserID=SU.EmployeeID AND C.AppID='inspec'
                 AND C.CompanyID=@CompanyID AND C.LocationID=@LocationID
           )
           OR EXISTS (
-              SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+              SELECT 1 FROM dbo.F_SelectOneLogin('inspec', SU.EmployeeID, '') L
               WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID
           )
       )
@@ -1042,10 +1124,10 @@ WHERE W.KeyHD=@KeyHD
                     }
                 }
 
-                using (var br=new BRC.PIP_T_WO())
+                using (var br = new BRC.PIP_T_WO())
                 {
                     br.UpdateUser = userid;
-                    br.UpdateWO(dtChecklist, dtChecklistgroups, dtPhotos, dtChecklistsummarys);
+                    br.UpdateWO(dtChecklist, dtChecklistgroups, dtChecklistrepeats, dtPhotos, dtChecklistsummarys);
                 }
                 return new
                 {

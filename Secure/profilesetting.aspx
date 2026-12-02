@@ -162,7 +162,12 @@
                 );
 
         }
-    </style>
+    .profile-org-value {
+ background-color:#f2f4f4; border-radius:.5rem; padding:.75rem 1rem;
+ min-height:46px; color:#343a40; font-weight:600; overflow-wrap:anywhere;
+}
+[data-bs-theme="dark"] .profile-org-value { background-color:#2b2f36; color:#e9ecef; }
+</style>
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <uc1:toast runat="server" />
@@ -200,6 +205,14 @@
 <div class="mb-4">
 <label class="font-label form-label d-block mb-2">Email Address</label>
 <input class="form-control" type="email" id="txtEmail" readonly="readonly"/>
+</div>
+<div class="mb-4">
+<label class="font-label form-label d-block mb-2">Section ID</label>
+<div class="profile-org-value"><asp:Literal ID="litSectionID" runat="server" /></div>
+</div>
+<div class="mb-0">
+<label class="font-label form-label d-block mb-2">ProfitCenter</label>
+<div class="profile-org-value"><asp:Literal ID="litProfitCenter" runat="server" /></div>
 </div>
 <%--<div class="mb-0">
 <label class="font-label form-label d-block mb-2">Phone Number</label>
@@ -292,11 +305,21 @@
         btnSaveSetting.addEventListener("click", async function () {
             var newpass = document.getElementById('txtPassNew').value;
             var oldpass = document.getElementById('txtPass').value;
-            var userid =  document.getElementById('lblUserID').innerText;
-            if (newpass != document.getElementById('txtPassNew1').value)
-            {
-                showToast('Retype new password is different...');
+            var loginData = getLoginData();
+            var employeeID = loginData && loginData.employeeid
+                ? String(loginData.employeeid).trim()
+                : "";
+
+            if (!employeeID) {
+                showToast('Login employee ID could not be resolved.', 'error');
+                return;
             }
+
+            if (newpass != document.getElementById('txtPassNew1').value) {
+                showToast('Retype new password is different...', 'error');
+                return;
+            }
+
             var theme = (btnLight.classList.contains("active") ? "L" : "D");
             let response =
                 await fetch(
@@ -305,7 +328,7 @@
                         method: "POST",
                         headers: {"Content-Type": "application/json"},
                         body: JSON.stringify({ 
-                            p_userid: userid,
+                            p_employeeid: employeeID,
                             p_oldpassword: oldpass,
                             p_newpassword: newpass,
                             p_theme: theme

@@ -1,4 +1,4 @@
-/* Global SPV inspection approval sync: queued actions first, then cache Outstanding details/photos. */
+/* Approval actions are online-only. This module only caches Outstanding details/photos for read-only offline review. */
 (function () {
 "use strict";
 const C="inspection_approval_cache", A="inspection_approval_queue", P="inspection_photos";
@@ -9,8 +9,29 @@ async function post(method,args){const r=await fetch("inspection.aspx/"+method,{
 async function all(store){return req(db.transaction(store,"readonly").objectStore(store).getAll());}
 async function putCache(row){const tx=db.transaction(C,"readwrite");tx.objectStore(C).put(row);await done(tx,"Cache approval gagal.");}
 async function removePhotoPartition(id){if(!id)return;const tx=db.transaction(P,"readwrite"),r=tx.objectStore(P).index("LocalInspectionID").openCursor(IDBKeyRange.only(id));r.onsuccess=()=>{const c=r.result;if(c){c.delete();c.continue();}};await done(tx,"Hapus foto cache gagal.");}
-async function cacheDetail(s,id,d){if(!d||!d.header)return;const local="SPVAPPROVAL|"+s.e+"|"+s.c+"|"+s.l+"|"+id, photos=[];for(const p of (d.photos||[])){if(!p||!p.Data)continue;photos.push({LocalInspectionID:local,Type:String(p.Type||"").toUpperCase(),FileName:p.FileName||"",Blob:await(await fetch(p.Data)).blob(),SeqNo:Number(p.SeqNo||p.OrderNo||0),CreatedAt:new Date().toISOString(),ApprovalCachePhoto:true});}
-const tx=db.transaction(P,"readwrite"),st=tx.objectStore(P),r=st.index("LocalInspectionID").openCursor(IDBKeyRange.only(local));r.onsuccess=()=>{const c=r.result;if(c){c.delete();c.continue();return;}photos.forEach(p=>st.add(p));};await done(tx,"Simpan foto approval gagal.");const safe=Object.assign({},d);delete safe.photos;await putCache({CacheKey:key(s,"DETAIL",id),CacheType:"DETAIL",EmployeeID:s.e,CompanyID:s.c,LocationID:s.l,InspectionID:Number(id),PhotoLocalInspectionID:local,Data:safe,CachedAt:new Date().toISOString()});}
+async function mapLimit(items,limit,worker){const list=Array.isArray(items)?items:[],results=new Array(list.length);let next=0;const workers=Array.from({length:Math.min(Math.max(1,limit|0),list.length)},async()=>{while(next<list.length){const index=next++;results[index]=await worker(list[index],index);}});await Promise.all(workers);return results;}
+async function cacheDetail(s,id,d){
+ if(!d||!d.header)return;
+ const local="SPVAPPROVAL|"+s.e+"|"+s.c+"|"+s.l+"|"+id;
+ const createdAt=new Date().toISOString();
+ // Convert photo data URLs concurrently, but cap per-detail work to avoid
+ // creating too many simultaneous Blobs on mobile devices.
+ const photos=(await mapLimit(d.photos||[],3,async p=>{
+  if(!p||!p.Data)return null;
+  return {LocalInspectionID:local,Type:String(p.Type||"").toUpperCase(),FileName:p.FileName||"",Blob:await(await fetch(p.Data)).blob(),SeqNo:Number(p.SeqNo||p.OrderNo||0),CreatedAt:createdAt,ApprovalCachePhoto:true};
+ })).filter(Boolean);
+ const safe=Object.assign({},d);delete safe.photos;
+ // Store photo replacement and detail metadata atomically. Previously these
+ // were three serial IDB transactions (delete photos, write photos, cache detail).
+ const tx=db.transaction([P,C],"readwrite"),st=tx.objectStore(P),r=st.index("LocalInspectionID").openCursor(IDBKeyRange.only(local));
+ r.onsuccess=()=>{
+  const c=r.result;
+  if(c){c.delete();c.continue();return;}
+  photos.forEach(p=>st.add(p));
+  tx.objectStore(C).put({CacheKey:key(s,"DETAIL",id),CacheType:"DETAIL",EmployeeID:s.e,CompanyID:s.c,LocationID:s.l,InspectionID:Number(id),PhotoLocalInspectionID:local,Data:safe,CachedAt:createdAt});
+ };
+ await done(tx,"Simpan detail/foto approval gagal.");
+}
 async function deleteConfirmed(s,a){let tx=db.transaction(A,"readwrite");tx.objectStore(A).delete(a.ActionID);await done(tx,"Hapus approval pending gagal.");tx=db.transaction(C,"readwrite");tx.objectStore(C).delete(key(s,"DETAIL",a.InspectionID));await done(tx,"Hapus detail cache gagal.");await removePhotoPartition("SPVAPPROVAL|"+s.e+"|"+s.c+"|"+s.l+"|"+a.InspectionID);}
 async function cleanupStaleCache(s,currentIds){
  const actions=(await all(A)).filter(a=>a.EmployeeID===s.e&&a.CompanyID===s.c&&a.LocationID===s.l&&(a.Status==="PENDING"||a.Status==="CONFLICT"));
@@ -28,15 +49,36 @@ window.syncInspectionApprovalOffline=async function(){
  const l=getLoginData();if(!l||typeof hasAuthorizedMenu!=="function"||!hasAuthorizedMenu(20022))return{synced:0,cached:0,conflicts:0};if(!navigator.onLine)throw new Error("Koneksi internet diperlukan untuk sync approval SPV.");
  if(!db||![C,A,P].every(n=>db.objectStoreNames.contains(n)))throw new Error("IndexedDB approval belum siap.");
  const parts=String(l.curcompany||"").split(";"),s={e:String(l.employeeid),c:String(parts[0]||""),l:String(parts[1]||"")};let synced=0,conflicts=0;
- for(const a of (await all(A)).filter(x=>x.EmployeeID===s.e&&x.CompanyID===s.c&&x.LocationID===s.l&&x.Status==="PENDING").sort((x,y)=>String(x.CreatedAt||"").localeCompare(String(y.CreatedAt||"")))){
-  try{await post("ProcessInspectionApproval",{inspectionId:a.InspectionID,action:a.Action,employeeId:a.EmployeeID,companyId:a.CompanyID,locationId:a.LocationID,remark:a.Remark||""});await deleteConfirmed(s,a);synced++;}
-  catch(e){if(!navigator.onLine)throw e;let applied=false;try{const d=await post("GetInspectionApprovalDetail",{inspectionId:a.InspectionID,employeeId:a.EmployeeID}),h=d.header||{};applied=String(h.ApprovedBy||"")===a.EmployeeID&&(a.Action==="APPROVE"?Number(h.IsApprove)===1:String(h.ReasonVoid||"").trim()!==""&&Number(h.IsApprove||0)===0);}catch(_){}
-   if(applied){await deleteConfirmed(s,a);synced++;continue;}a.LastError=String(e.message||e);a.LastAttemptAt=new Date().toISOString();if(/awaiting approval|state changed|not authorized|not found|authorization|template|supervisor/i.test(a.LastError)){a.Status="CONFLICT";conflicts++;}const tx=db.transaction(A,"readwrite");tx.objectStore(A).put(a);await done(tx,"Simpan error approval gagal.");}
- }
- const now=new Date(),date=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
- const q=await post("GetInspectionApprovalQueue",{employeeId:s.e,companyId:s.c,locationId:s.l,approvalTab:"OUTSTANDING",dateFrom:date,dateThru:date,inspectionTypeCode:"",inspectionTypeDetailCode:"",templateId:""});
+  const now=new Date(),date=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+ const q=await post("GetInspectionApprovalQueue",{employeeId:s.e,companyId:s.c,locationId:s.l,approvalTab:"OUTSTANDING",dateFrom:date,dateThru:date,inspectionTypeCode:"",inspectionTypeDetailCode:"",templateId:"",scheduleTime:"",inspectionDateFrom:"",inspectionDateThru:"",sectionId:""});
  await putCache({CacheKey:key(s,"QUEUE","","OUTSTANDING"),CacheType:"QUEUE",EmployeeID:s.e,CompanyID:s.c,LocationID:s.l,ApprovalTab:"OUTSTANDING",Data:q.data||[],Filters:q.filters||[],CachedAt:new Date().toISOString()});
- let cached=0;const currentIds=new Set((q.data||[]).map(row=>Number(row.InspectionID)));for(const row of(q.data||[])){if(!navigator.onLine)throw new Error("Koneksi terputus saat cache detail approval.");const d=await post("GetInspectionApprovalDetail",{inspectionId:row.InspectionID,employeeId:s.e});await cacheDetail(s,row.InspectionID,d);cached++;}
+ const queueRows=Array.isArray(q.data)?q.data:[],currentIds=new Set(queueRows.map(row=>Number(row.InspectionID)));
+ // Submitted inspection details are immutable while they remain in Outstanding.
+ // Reuse a complete local detail/photo partition instead of downloading and
+ // decoding the same detail again on every Sync All Data run.
+ const existingDetails=(await all(C)).filter(row=>
+  row.EmployeeID===s.e&&row.CompanyID===s.c&&row.LocationID===s.l&&
+  row.CacheType==="DETAIL"&&row.Data&&row.Data.header);
+ const existingIds=new Set(existingDetails.map(row=>Number(row.InspectionID)));
+ const pendingRows=queueRows.filter(row=>!existingIds.has(Number(row.InspectionID)));
+ let cached=queueRows.length-pendingRows.length,nextIndex=0;const failures=[];
+ // Keep concurrency bounded: each detail still reads multiple SQL result sets and photos.
+ const workerCount=Math.min(3,pendingRows.length);
+ const workers=Array.from({length:workerCount},async function(){
+  while(nextIndex<pendingRows.length){
+   const row=pendingRows[nextIndex++];
+   if(!navigator.onLine){failures.push({id:row.InspectionID,message:"Koneksi terputus."});continue;}
+   try{
+    const d=await post("GetInspectionApprovalDetail",{inspectionId:row.InspectionID,employeeId:s.e});
+    await cacheDetail(s,row.InspectionID,d);cached++;
+   }catch(error){
+    failures.push({id:row.InspectionID,message:error&&error.message?error.message:String(error)});
+    console.warn("Approval detail cache failed:",row.InspectionID,error);
+   }
+  }
+ });
+ await Promise.all(workers);
+ if(failures.length)throw new Error(failures.length+" dari "+pendingRows.length+" detail approval baru gagal di-cache. Contoh inspeksi #"+failures[0].id+": "+failures[0].message);
  await cleanupStaleCache(s,currentIds);
  return{synced,cached,conflicts};
 };

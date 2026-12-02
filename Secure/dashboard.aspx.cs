@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
@@ -13,6 +13,13 @@ namespace INSPEC.Secure
 {
     public partial class dashboard : System.Web.UI.Page
     {
+        private static string GetCurrentSessionToken()
+        {
+            HttpContext context = HttpContext.Current;
+            HttpCookie cookie = context == null ? null : context.Request.Cookies[GFC.CookieName];
+            return cookie == null ? String.Empty : Convert.ToString(cookie.Value).Trim();
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             try
@@ -63,11 +70,11 @@ namespace INSPEC.Secure
                             AND (
                                 EXISTS (
                                     SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-                                    WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                                    WHERE C.UserID=SU.EmployeeID AND C.AppID='inspec'
                                       AND C.CompanyID=@CompanyID AND C.LocationID=@LocationID
                                 )
                                 OR EXISTS (
-                                    SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+                                    SELECT 1 FROM dbo.F_SelectOneLogin('inspec', SU.EmployeeID, '') L
                                     WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID
                                 )
                             )",
@@ -107,7 +114,7 @@ namespace INSPEC.Secure
                     section = String.Join(";", requestedSections);
                 }
                 DataTable dt = br.EQuery(
-@"SELECT B.IDTemplate, B.TemplateNo, B.TemplateName, B.SectionID, ISNULL(B.TemplateType,'W') TemplateType, ISNULL(B.InspectionTypeCode,'') InspectionTypeCode, ISNULL(B.InspectionTypeDetailCode,'') InspectionTypeDetailCode, a.IDVersion, a.Version, a.StatusOption, ISNULL(a.RemarkRequiredOptions,'') VersionRemarkRequiredOptions, ISNULL(a.SummarySampleText,'') SummarySampleText, a.IsRemark1Required VersionIsRemark1Required, a.Remark1Text VersionRemark1Text, a.IsRemark2Required VersionIsRemark2Required, a.Remark2Text VersionRemark2Text, ISNULL(a.PhotoRequirement,'BOTH') PhotoRequirement FROM PIP_M_CheckListWOPM_Version a 
+@"SELECT B.IDTemplate, B.TemplateNo, B.TemplateName, B.SectionID, ISNULL(B.TemplateType,'W') TemplateType, ISNULL(B.InspectionTypeCode,'') InspectionTypeCode, ISNULL(B.InspectionTypeDetailCode,'') InspectionTypeDetailCode, ISNULL(B.CompanyScope,'S') CompanyScope, ISNULL(B.CompanyLocationList,'') CompanyLocationList, ISNULL(B.EmployeeList,'') EmployeeList, a.IDVersion, a.Version, a.StatusOption, ISNULL(a.RemarkRequiredOptions,'') VersionRemarkRequiredOptions, ISNULL(a.SummarySampleText,'') SummarySampleText, ISNULL(a.IsSummaryRequired,1) VersionIsSummaryRequired, ISNULL(a.IsFollowUpRequired,1) VersionIsFollowUpRequired, a.IsRemark1Required VersionIsRemark1Required, a.Remark1Text VersionRemark1Text, a.IsRemark2Required VersionIsRemark2Required, a.Remark2Text VersionRemark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement FROM PIP_M_CheckListWOPM_Version a 
 JOIN PIP_M_CheckListWOPM b on A.IDTemplate=B.IDTemplate 
 WHERE b.IsActive=1
 AND ISNULL(b.TemplateType,'W')=@TemplateType
@@ -146,16 +153,22 @@ ORDER BY CASE WHEN ISNULL(b.CompanyScope,'S')='S' THEN 0 ELSE 1 END, B.IDTemplat
                     dict["TemplateType"] = row["TemplateType"].ToString();
                     dict["InspectionTypeCode"] = row["InspectionTypeCode"].ToString();
                     dict["InspectionTypeDetailCode"] = row["InspectionTypeDetailCode"].ToString();
+                    // Keep the current master assignment fields in the offline template row too.
+                    dict["CompanyScope"] = row["CompanyScope"].ToString();
+                    dict["CompanyLocationList"] = row["CompanyLocationList"].ToString();
+                    dict["EmployeeList"] = row["EmployeeList"].ToString();
                     dict["TemplateNo"] = row["TemplateNo"].ToString();
                     dict["TemplateName"] = row["TemplateName"].ToString();
                     dict["StatusOption"] = row["StatusOption"].ToString();
                     dict["SummarySampleText"] = GF.GetString(row["SummarySampleText"]);
+                    dict["IsSummaryRequired"] = row["VersionIsSummaryRequired"] == DBNull.Value || Convert.ToBoolean(row["VersionIsSummaryRequired"]);
+                    dict["IsFollowUpRequired"] = row["VersionIsFollowUpRequired"] == DBNull.Value || Convert.ToBoolean(row["VersionIsFollowUpRequired"]);
                     dict["RemarkRequiredOptions"] = String.IsNullOrWhiteSpace(GF.GetString(row["VersionRemarkRequiredOptions"])) ? new string[0] : GF.GetString(row["VersionRemarkRequiredOptions"]).Split(';');
                     dict["IsRemark1Required"] = Convert.ToBoolean(row["VersionIsRemark1Required"]);
                     dict["Remark1Text"] = GF.GetString(row["VersionRemark1Text"]);
                     dict["IsRemark2Required"] = Convert.ToBoolean(row["VersionIsRemark2Required"]);
                     dict["Remark2Text"] = GF.GetString(row["VersionRemark2Text"]);
-                    dict["PhotoRequirement"] = new[] { "NONE", "BEFORE", "AFTER", "BOTH" }.Contains(GF.GetString(row["PhotoRequirement"]).ToUpperInvariant()) ? GF.GetString(row["PhotoRequirement"]).ToUpperInvariant() : "BOTH";
+                    dict["PhotoRequirement"] = new[] { "NONE", "BEFORE", "AFTER", "BOTH" }.Contains(GF.GetString(row["PhotoRequirement"]).ToUpperInvariant()) ? GF.GetString(row["PhotoRequirement"]).ToUpperInvariant() : "NONE";
                     DataTable dt1 = br.EQuery(
 @"SELECT  
 s.IDSection,
@@ -171,6 +184,7 @@ ISNULL(i.OptionList,'') OptionList,
 i.MinValue,
 i.MaxValue,
 ISNULL(i.Unit,'') Unit,
+ISNULL(i.ShowUnitInRange,0) ShowUnitInRange,
 i.IsValueRequired,
 i.IsRemark1Required, i.IsRemark2Required, i.IsRemark1Mandatory, i.IsRemark2Mandatory, i.Remark1Text, i.Remark2Text, i.IsUseDefaultRemark1, i.IsUseDefaultRemark2, ISNULL(i.RemarkRequiredOptions,'') ItemRemarkRequiredOptions,
 i.DisplayOrder AS ItemOrder,
@@ -196,6 +210,22 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                                         "@IDVersion=" + row["IDVersion"].ToString());
                     DataTable dt2 = br.EQuery("SELECT IDItem, GroupName, FieldList, Unit, DisplayOrder " +
                                               "FROM PIP_M_CheckListWOPM_ItemGroup");
+                    DataTable dtRepeat = br.EQuery(@"
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
+JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
+JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+WHERE S.IDVersion=@IDVersion",
+                        "@IDVersion=" + row["IDVersion"].ToString());
+                    DataTable dtRepeatFields = br.EQuery(@"
+SELECT F.IDItem,F.IDRepeat,F.FieldLabel,F.FieldType,F.OptionList,F.Unit,F.MinValue,F.MaxValue,
+       F.IsRequired,F.GroupName,F.DisplayOrder,F.MinInclusive,F.MaxInclusive
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem
+JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+WHERE S.IDVersion=@IDVersion
+ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
+                        "@IDVersion=" + row["IDVersion"].ToString());
                     var sections = dt1.AsEnumerable()
                         .GroupBy(r => new
                         {
@@ -248,6 +278,7 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                                     min = item["MinValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(item["MinValue"]),
                                     max = item["MaxValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(item["MaxValue"]),
                                     unit = item["Unit"].ToString(),
+                                    showUnitInRange = Convert.ToBoolean(item["ShowUnitInRange"]),
                                     isValueRequired = Convert.ToBoolean(item["IsValueRequired"]),
                                     versionIsRemark1Required = Convert.ToBoolean(row["VersionIsRemark1Required"]),
                                     versionIsRemark2Required = Convert.ToBoolean(row["VersionIsRemark2Required"]),
@@ -257,6 +288,8 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                                     isRemark2Required = Convert.ToBoolean(row["VersionIsRemark2Required"]) && (Convert.ToBoolean(item["IsUseDefaultRemark2"]) || Convert.ToBoolean(item["IsRemark2Required"])),
                                     isRemark1Mandatory = Convert.ToBoolean(item["IsRemark1Mandatory"]),
                                     isRemark2Mandatory = Convert.ToBoolean(item["IsRemark2Mandatory"]),
+                                    isUseDefaultRemark1 = Convert.ToBoolean(item["IsUseDefaultRemark1"]),
+                                    isUseDefaultRemark2 = Convert.ToBoolean(item["IsUseDefaultRemark2"]),
                                     // Default OPTION list inherits the version-level rule.
                                     // Custom OPTION list uses the item's own selected required options.
                                     remarkRequiredOptions = !(Convert.ToBoolean(row["VersionIsRemark1Required"]) || Convert.ToBoolean(row["VersionIsRemark2Required"]))
@@ -270,7 +303,37 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                                     mintol = item["MinTolerance"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(item["MinTolerance"]),
                                     maxtol = item["MaxTolerance"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(item["MaxTolerance"]),
                                     modelcode = GF.GetString(item["ModelCode"]),
-                                    groups = groups.Count > 0 ? groups : null
+                                    groups = groups.Count > 0 ? groups : null,
+                                    repeat = dtRepeat.AsEnumerable()
+                                        .Where(r => r["IDItem"].ToString() == item["IDItem"].ToString())
+                                        .Select(r => new
+                                        {
+                                            repeatMode = r["RepeatMode"].ToString(),
+                                            columnCount = Convert.ToInt32(r["ColumnCount"]),
+                                            objectLabel = GF.GetString(r["ObjectLabel"]),
+                                            countMode = r["CountMode"].ToString(),
+                                            fixedCount = r["FixedCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["FixedCount"]),
+                                            minCount = r["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["MinCount"]),
+                                            maxCount = r["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["MaxCount"])
+                                        }).FirstOrDefault(),
+                                    repeatFields = dtRepeatFields.AsEnumerable()
+                                        .Where(f => f["IDItem"].ToString() == item["IDItem"].ToString())
+                                        .OrderBy(f => f["DisplayOrder"])
+                                        .Select(f => new
+                                        {
+                                            idRepeat = Convert.ToInt32(f["IDRepeat"]),
+                                            fieldLabel = f["FieldLabel"].ToString(),
+                                            fieldType = f["FieldType"].ToString(),
+                                            optionList = String.IsNullOrWhiteSpace(GF.GetString(f["OptionList"])) ? new string[0] : GF.GetString(f["OptionList"]).Split(';'),
+                                            unit = GF.GetString(f["Unit"]),
+                                            min = f["MinValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(f["MinValue"]),
+                                            max = f["MaxValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(f["MaxValue"]),
+                                            minInclusive = f["MinInclusive"] == DBNull.Value || Convert.ToBoolean(f["MinInclusive"]),
+                                            maxInclusive = f["MaxInclusive"] == DBNull.Value || Convert.ToBoolean(f["MaxInclusive"]),
+                                            isRequired = Convert.ToBoolean(f["IsRequired"]),
+                                            groupName = GF.GetString(f["GroupName"]),
+                                            displayOrder = Convert.ToInt32(f["DisplayOrder"])
+                                        }).ToList()
                                 };
 
                             }).ToList()
@@ -278,7 +341,7 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                     dict["sections"] = sections;
                     result.Add(dict);
                 }
-                
+
                 //DataSet ds = new DataSet();
                 //dt.TableName = "templates";
                 //ds.Tables.Add(dt);
@@ -346,9 +409,9 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                           WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
                         AND (
                             EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-                                    WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                                    WHERE C.UserID=SU.EmployeeID AND C.AppID='inspec'
                                       AND C.CompanyID=@CompanyID AND C.LocationID=@LocationID)
-                            OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+                            OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('inspec', SU.EmployeeID, '') L
                                        WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID)
                         )",
                     new SqlParameter[] {
@@ -360,7 +423,12 @@ new SqlParameter("@CompanyID", companyId),
                     throw new HttpException(403, "Employee is not authorized for this company/location.");
 
                 DataTable types = br.EQuery(@"
-SELECT DISTINCT T.InspectionTypeCode, T.InspectionTypeName, T.SectionID
+SELECT DISTINCT T.InspectionTypeCode, T.InspectionTypeName, T.SectionID,
+       ISNULL(NULLIF(T.InspectionMode,''),'STANDARD') AS InspectionMode,
+       CASE WHEN ISNULL(T.InspectionPointMode,'')='DYNAMIC' THEN 'DYNAMIC_LIST'
+            WHEN ISNULL(T.InspectionPointMode,'')='MAP' THEN 'MAP' ELSE 'STANDARD' END AS InspectionLayoutCode,
+       ISNULL(T.InspectionPointMode,'') AS InspectionPointMode,
+       ISNULL(T.ScheduleSelectionMode,'PARAM') AS ScheduleSelectionMode
 FROM dbo.PIP_M_InspectionType T
 WHERE T.IsActive=1
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList, ';') S WHERE S.val=T.SectionID)
@@ -388,7 +456,7 @@ ORDER BY T.SectionID, T.InspectionTypeName",
 
                 DataTable details = br.EQuery(@"
 SELECT D.InspectionTypeCode, D.InspectionTypeDetailCode,
-       D.InspectionTypeDetailName, D.ScheduleTime
+       D.InspectionTypeDetailName, D.ScheduleTime, ISNULL(D.IsTenantInspection,0) IsTenantInspection
 FROM dbo.PIP_M_InspectionType T
 JOIN dbo.PIP_M_InspectionTypeDetail D ON D.InspectionTypeCode=T.InspectionTypeCode
 WHERE T.IsActive=1 AND D.IsActive=1
@@ -404,6 +472,10 @@ ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     InspectionTypeCode = GF.GetString(row["InspectionTypeCode"]),
                     InspectionTypeName = GF.GetString(row["InspectionTypeName"]),
                     SectionID = GF.GetString(row["SectionID"]),
+                    InspectionMode = GF.GetString(row["InspectionMode"]),
+                    InspectionLayoutCode = GF.GetString(row["InspectionLayoutCode"]),
+                    InspectionPointMode = GF.GetString(row["InspectionPointMode"]),
+                    ScheduleSelectionMode = GF.GetString(row["ScheduleSelectionMode"]),
                     CompanyID = companyId,
                     LocationID = locationId
                 }).ToList();
@@ -414,7 +486,8 @@ ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     InspectionTypeCode = GF.GetString(row["InspectionTypeCode"]),
                     InspectionTypeDetailCode = GF.GetString(row["InspectionTypeDetailCode"]),
                     InspectionTypeDetailName = GF.GetString(row["InspectionTypeDetailName"]),
-                    ScheduleTime = GF.GetString(row["ScheduleTime"])
+                    ScheduleTime = GF.GetString(row["ScheduleTime"]),
+                    IsTenantInspection = Convert.ToBoolean(row["IsTenantInspection"])
                 }).ToList();
                 return new { types = typeRows, details = detailRows };
             }
@@ -424,11 +497,15 @@ ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
         public static object getEmployees(string employeeid, string lastSync)
         {
             employeeid = GFC.RequireMenuEmployee("20011");
-            using (var br=new WAL.BR.CF())
+            string sessionToken = GetCurrentSessionToken();
+            if (String.IsNullOrWhiteSpace(sessionToken))
+                throw new HttpException(401, "INSPEC device session is missing.");
+            using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQueryP(
 @"DECLARE @V_GetDate DATETIME = GETDATE()
-UPDATE UserSession SET LastSyncMaster=@V_GetDate WHERE IsActive=1 AND UserID=@EmployeeID
+UPDATE UserSession SET LastSyncMaster=@V_GetDate
+ WHERE IsActive=1 AND UserID=@EmployeeID AND Token=@SessionToken AND ExpireTime>GETDATE()
 SELECT e.EmployeeID, e.Name, @V_GetDate LastSync   --, e.CompanyID, e.LocationID, e.ProfitCenterNo
 FROM M_HRD_Employee e
 WHERE EXISTS (
@@ -447,6 +524,7 @@ ORDER BY e.CompanyID, e.LocationID, e.EmployeeID",
 new SqlParameter[] 
 { 
     new SqlParameter("@EmployeeID", employeeid),
+     new SqlParameter("@SessionToken", sessionToken),
     new SqlParameter("@LastSync", Convert.ToDateTime(lastSync))
 });
                 return GFC.getData(dt);
@@ -458,5 +536,5 @@ new SqlParameter[]
             return new { status = "OK" };
         }
     }
-    
+
 }

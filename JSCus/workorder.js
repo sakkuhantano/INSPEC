@@ -739,6 +739,17 @@ function renderHeaderWO(wo) {
     }
     // document.getElementById("woEmployeeModal").innerHTML = currentWO.EmployeeHTML;
 }
+function isWOItemValueRequired(item) {
+    if (!item) return false;
+    const isEnabled = value => {
+        if (value === true || value === 1) return true;
+        const normalized = String(value == null ? "" : value).trim().toUpperCase();
+        return normalized === "1" || normalized === "TRUE" || normalized === "Y" || normalized === "YES";
+    };
+    // Treat either serializer casing as authoritative. A stale false in one
+    // property must not mask a true Required flag in the other property.
+    return isEnabled(item.isValueRequired) || isEnabled(item.IsValueRequired);
+}
 function isWorkOrderVersionRemarkEnabled(item, remarkNumber, templateOverride) {
     const itemKey = remarkNumber === 1 ? "versionIsRemark1Required" : "versionIsRemark2Required";
     if (item && item[itemKey] != null) return !!item[itemKey];
@@ -791,11 +802,62 @@ function updateWorkOrderRemarkPanels(template) {
     });
 }
 
+function workOrderRequiresFollowUp(template) {
+    const raw = template && (template.IsFollowUpRequired !== undefined ? template.IsFollowUpRequired : template.isFollowUpRequired);
+    return raw === undefined || raw === null ? true :
+        !(raw === false || raw === 0 || raw === "0" || String(raw).toLowerCase() === "false");
+}
+
 function normalizeWOPhotoRequirement(value) {
     const requirement = String(value || "BOTH").toUpperCase();
     return ["NONE", "BEFORE", "AFTER", "BOTH"].includes(requirement) ? requirement : "BOTH";
 }
 
+function renderWORepeatItem(item, saved, isEntryMode) {
+    const cfg=item.repeat||{};
+    const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
+    const mode=String(cfg.repeatMode||"FIELDS").toUpperCase();
+    const oldValues=Array.isArray(saved.RepeatValues)?saved.RepeatValues:[];
+    const configuredMin=cfg.minCount==null?0:Math.max(0,Number(cfg.minCount));
+    let count=mode==="FIELDS"?1:(String(cfg.countMode||"FLEX").toUpperCase()==="FIXED"?Number(cfg.fixedCount||1):Math.max(configuredMin,oldValues.length));
+    if(mode==="OBJECTS" && cfg.maxCount) count=Math.min(count,Number(cfg.maxCount));
+    const objects=[];
+    for(let oi=0;oi<count;oi++){
+        const old=oldValues.find(x=>Number(x.ObjectIndex)===oi);
+        const values=old&&old.Values?old.Values:{};
+        let lastGroup=null;
+        const controls=fields.map(f=>{
+            const key=String(f.idRepeat||"");
+            const label=String(f.fieldLabel||key);
+            const group=String(f.groupName||"");
+            const heading=group&&group!==lastGroup?'<div class="col-12 mt-2 small fw-bold text-secondary" style="flex:0 0 100%;width:100%;max-width:100%">'+escapeHtmlAttribute(group)+'</div>':"";
+            lastGroup=group;
+            const value=values[key]==null?"":values[key];
+            const required=f.isRequired?' required aria-required="true"':"";
+            const fieldType=String(f.fieldType||f.FieldType||"").toUpperCase();
+            const minValue=f.min!=null?f.min:f.MinValue;
+            const maxValue=f.max!=null?f.max:f.MaxValue;
+            const minInclusive=f.minInclusive!==undefined?f.minInclusive!==false:f.MinInclusive!==false;
+            const maxInclusive=f.maxInclusive!==undefined?f.maxInclusive!==false:f.MaxInclusive!==false;
+            let input="";
+            if(fieldType==="OPTION"){
+                const opts=Array.isArray(f.optionList)?f.optionList:String(f.optionList||"").split(";");
+                input='<select class="form-select form-select-sm" data-role="repeat-value" data-repeat-id="'+escapeHtmlAttribute(key)+'"'+required+(!isEntryMode?' disabled':'')+'><option value="">-- Select --</option>'+opts.map(o=>'<option value="'+escapeHtmlAttribute(o)+'" '+(String(value)===String(o)?'selected':'')+'>'+escapeHtmlAttribute(o)+'</option>').join("")+'</select>';
+            } else {
+                const type=fieldType==="TEXT"?"text":"number";
+                const constraints=type==="number"?
+                    (minValue!=null?' data-min-value="'+escapeHtmlAttribute(minValue)+'" data-min-inclusive="'+(minInclusive?'1':'0')+'"':'')+
+                    (maxValue!=null?' data-max-value="'+escapeHtmlAttribute(maxValue)+'" data-max-inclusive="'+(maxInclusive?'1':'0')+'"':''):'maxlength="500"';
+                input='<input class="form-control form-control-sm" type="'+type+'" '+(type==="number"?'step="any" '+constraints:constraints)+' data-role="repeat-value" data-repeat-id="'+escapeHtmlAttribute(key)+'" value="'+escapeHtmlAttribute(value)+'"'+required+(!isEntryMode?' disabled':'')+'>';
+            }
+            return heading+'<div class="'+(mode==="FIELDS"?'col':'col-12 col-md-6')+'"><label class="small text-muted">'+escapeHtmlAttribute(label)+(f.unit?' ('+escapeHtmlAttribute(f.unit)+')':'')+'</label>'+input+'</div>';
+        }).join("");
+        objects.push('<div class="repeat-object border rounded p-2 mb-2" data-object-index="'+oi+'">'+(mode==="OBJECTS"?'<div class="small fw-semibold mb-2">'+escapeHtmlAttribute(cfg.objectLabel||"Object")+' '+(oi+1)+'</div>':"")+'<div class="row g-2 '+(mode==="FIELDS"?'row-cols-1 row-cols-md-'+Math.max(1,Math.min(6,Number(cfg.columnCount||3))):'')+'">'+controls+'</div></div>');
+    }
+    const actions=mode==="OBJECTS"&&String(cfg.countMode||"FLEX").toUpperCase()==="FLEX"&&isEntryMode
+        ?'<div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-repeat-action="add" data-item-id="'+item.idItem+'">+ Add '+escapeHtmlAttribute(cfg.objectLabel||"Object")+'</button>'+(count>Number(cfg.minCount||0)?'<button type="button" class="btn btn-sm btn-outline-secondary" data-repeat-action="remove" data-item-id="'+item.idItem+'">Remove last</button>':"")+'</div>':"";
+    return objects.join("")+actions;
+}
 async function renderChecklist(template, isEntryMode) {
     
     let html = `
@@ -932,8 +994,9 @@ async function renderChecklist(template, isEntryMode) {
                            id="opt_${item.idItem}_${i}" value="${opt.trim()}"
                            ${opt.trim() === V_Value ? "checked" : ""}
                            ${!isEntryMode ? "disabled" : ""}
+                           ${isWOItemValueRequired(item) ? 'required aria-required="true"' : ""}
                            type="radio">
-                    <label class="btn btn-outline-primary" 
+                    <label class="btn btn-outline-primary wo-option-choice" 
                            for="opt_${item.idItem}_${i}">
                         ${opt.trim()}
                     </label>
@@ -969,21 +1032,21 @@ async function renderChecklist(template, isEntryMode) {
                 const rangeOptions = [
                     {
                         id: "1",
-                        label: `&lt; ${item.min}`,
+                        label: `&lt; ${item.min}` + (item.showUnitInRange && item.unit ? ` ${item.unit}` : ''),
                         // value: item.min,
                         value: "1",
                         isChecked: Number(V_Value) < Number(item.min) && V_Value != ""
                     },
                     {
                         id: "2",
-                        label: item.min === item.max ? `${item.min}` : `${item.min} - ${item.max}`,
+                        label: (item.min === item.max ? `${item.min}` : `${item.min} - ${item.max}`) + (item.showUnitInRange && item.unit ? ` ${item.unit}` : ''),
                         //value: `${item.min}-${item.max}`, 
                         value: "2",
                         isChecked: Number(V_Value) >= Number(item.min) && Number(V_Value) <= Number(item.max) && V_Value != ""
                     },
                     {
                         id: "3",
-                        label: `&gt; ${item.max}`,
+                        label: `&gt; ${item.max}` + (item.showUnitInRange && item.unit ? ` ${item.unit}` : ''),
                         //value: item.max,
                         value: "3",
                         isChecked: Number(V_Value) > Number(item.max) && V_Value != ""
@@ -1013,7 +1076,7 @@ async function renderChecklist(template, isEntryMode) {
                         <div class="col-md-6">
                             <div class="input-group input-group-sm" style="width:30%;">
                                 <input type="number" data-role="value" class="form-control form-control-sm" 
-                                ${item.isValueRequired ? "required" : ""} value="${V_Value}"
+                                ${isWOItemValueRequired(item) ? "required" : ""} value="${V_Value}"
                                 ${!isEntryMode ? "disabled" : ""}/>
                                 ${item.unit ? `<span class="input-group-text">${item.unit}</span>` : ""}
                             </div>
@@ -1089,7 +1152,16 @@ async function renderChecklist(template, isEntryMode) {
             }
 
             // =========================
-            // GROUP
+            // REPEAT
+            // =========================
+            else if (item.type === "REPEAT") {
+                html += '<div class="col-12" data-item-id="'+item.idItem+'"><label class="compact-label">'+escapeHtmlAttribute(item.label)+'</label>' +
+                    renderWORepeatItem(item, (currentWO.DataCheckListJSON?.Items||[]).find(x=>Number(x.IDItem)===Number(item.idItem))||{}, isEntryMode) +
+                    '<div class="row mt-1" data-role="remark-panel"><div class="col-12"><input class="form-control form-control-sm" data-role="remark1" maxlength="500" placeholder="Remark" value="'+escapeHtmlAttribute(V_Remark1)+'" '+(!isEntryMode?'disabled':'')+'><input class="form-control form-control-sm mt-1" data-role="remark2" maxlength="500" placeholder="Remark" value="'+escapeHtmlAttribute(V_Remark2)+'" '+(!isEntryMode?'disabled':'')+'></div></div></div>';
+            }
+
+            // =========================
+            // GROUP (legacy)
             // =========================
             else if (item.type === "GROUP") {
 
@@ -1230,8 +1302,9 @@ let radiosFollowUp = optionsFollowUp.map((opt, i) => `
 //         </div>
 //     </div>
 // </div>`;
+const workOrderFollowUpRequired = workOrderRequiresFollowUp(currentTemplate);
 html += `
-<div class="accordion-item border-warning shadow-sm" id="section_${nextId + 1}">
+<div class="accordion-item border-warning shadow-sm" id="section_${nextId + 1}" style="${workOrderFollowUpRequired ? '' : 'display:none;'}">
     <div class="accordion-header">
         <div class="accordion-button bg-warning-subtle text-dark fw-bold">
             <i class="bi bi-lightbulb-fill fs-5 me-2 text-warning"></i>
@@ -1337,8 +1410,13 @@ html += `
 //     </div>
 // </div>
 // `;
+const woSummaryFlag = currentTemplate.isSummaryRequired !== undefined
+    ? currentTemplate.isSummaryRequired : currentTemplate.IsSummaryRequired;
+const workOrderSummaryRequired = woSummaryFlag === undefined || woSummaryFlag === null
+    ? true
+    : !(woSummaryFlag === false || woSummaryFlag === 0 || woSummaryFlag === "0" || String(woSummaryFlag).toLowerCase() === "false");
 html += `
-<div class="accordion-item border-info shadow-sm" id="section_${nextId + 2}">
+<div class="accordion-item border-info shadow-sm" id="section_${nextId + 2}" style="${workOrderSummaryRequired ? '' : 'display:none;'}">
 
     <div class="accordion-header">
 
@@ -1374,6 +1452,7 @@ html += `
         <textarea
             class="form-control"
             data-role="summary"
+            data-summary-required="${workOrderSummaryRequired ? '1' : '0'}"
             maxlength="500"
             rows="5"
             ${!isEntryMode ? "disabled" : ""}
@@ -1628,6 +1707,30 @@ if (currentWO.ReasonVoid != "") {
 }
 
     document.getElementById("containerCheckList").innerHTML = html;
+    const repeatHost=document.getElementById("containerCheckList");
+    if(repeatHost && !repeatHost.dataset.repeatActionsBound){
+        repeatHost.dataset.repeatActionsBound="1";
+        repeatHost.addEventListener("click",async function(e){
+            const btn=e.target.closest("[data-repeat-action]");
+            if(!btn || currentMode!=="entry")return;
+            const itemId=Number(btn.dataset.itemId);
+            const data=collectData(currentTemplate,currentWO);
+            const saved=data.Items.find(x=>Number(x.IDItem)===itemId);
+            if(!saved)return;
+            const item=currentTemplate.sections.flatMap(x=>x.items||[]).find(x=>Number(x.idItem)===itemId);
+            if(!item)return;
+            const cfg=item.repeat||{};
+            let rows=Array.isArray(saved.RepeatValues)?saved.RepeatValues:[];
+            if(btn.dataset.repeatAction==="add"){
+                const max=cfg.maxCount?Number(cfg.maxCount):99;
+                if(rows.length>=max)return;
+                rows.push({ObjectIndex:rows.length,Values:{}});
+            } else if(rows.length>Number(cfg.minCount||0)) rows.pop();
+            saved.RepeatValues=rows;
+            currentWO.DataCheckListJSON=data;
+            await renderChecklist(currentTemplate,true);
+        });
+    }
     const remarkRoot = document.getElementById("containerCheckList");
     remarkRoot.onchange = function(event) { if (event.target && event.target.matches('[data-role="option"]')) updateWorkOrderRemarkPanels(template); };
     updateWorkOrderRemarkPanels(template);
@@ -2015,47 +2118,51 @@ function removeWOFromList(keyHD) {
     }, 300);
 }
 async function confirmSaveDone(t) {
-    let ok = await showConfirmation({
-        title: "Konfirmasi",
-        message: (t === 1 ? "Save" : "Done") + " Work Order ini?"
-    });
-
-    if (!ok) return;
-
+    const previousSaveDone = isSaveDone;
     isSaveDone = (t === 2);
+
+    // Validate before opening the confirmation dialog. A required OPTION left
+    // unanswered must stop Done immediately, just like Inspection Submit.
     const result = validateChecklist();
     if (!result.valid) {
         showToast('Masih ada data yang belum valid / belum diisi.');
-        let target = result.firstErrorElement;
-
-        target.scrollIntoView({
-            behavior: "smooth",
-            block: "center"
-        });
-
-        setTimeout(() => {
-            target.querySelector(".is-invalid")?.focus();
-        }, 350);
-
+        const target = result.firstErrorElement;
+        if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "center" });
+            setTimeout(() => {
+                const invalidControl = target.querySelector(".is-invalid") ||
+                    target.querySelector('input[type="radio"][data-role="option"]');
+                if (invalidControl) invalidControl.focus();
+            }, 350);
+        }
         return;
     }
 
-    let buttons = document.querySelectorAll(".wo-action-btn");
+    const ok = await showConfirmation({
+        title: "Konfirmasi",
+        message: (t === 1 ? "Save" : "Done") + " Work Order ini?"
+    });
+    if (!ok) {
+        isSaveDone = previousSaveDone;
+        clearValidationUI();
+        return;
+    }
+
+    const buttons = document.querySelectorAll(".wo-action-btn");
     buttons.forEach(btn => btn.disabled = true);
 
     try {
         if (t === 1) {
             await onSaveDraft();
-        }
-        else {
+        } else {
             await onDone();
-            //backToList();
         }
     } finally {
         buttons.forEach(btn => btn.disabled = false);
         clearValidationUI();
+        isSaveDone = previousSaveDone;
         initWorkOrderPage();
-   }
+    }
 }
 function getHeaderOffset() {
 
@@ -2491,22 +2598,19 @@ async function getTemplate(templateNo, modelCode, sectionID, companyID, location
 //     });
 // }
 function collectData(template, wo) {
-    let checkedFollowUp =
-        document.querySelector(
-            "[data-role='followup'] input[data-role='followup']:checked"
-        )?.value || "";
+    let checkedFollowUp = workOrderRequiresFollowUp(template)
+        ? (document.querySelector("[data-role='followup'] input[data-role='followup']:checked")?.value || "")
+        : "No Follow Up";
     let data = {
         KeyHD: wo.KeyHD,
         Items: [],
         Summary:
             document.querySelector("[data-role='summary']")?.value || "",
         FollowUp: checkedFollowUp,
-        FollowUpSection:
-            document.querySelector(
-                'input[name="followupSection"]:checked'
-            )?.value ?? "",
-        FollowUpRemark:
-            document.querySelector('#txtFollowupRemark')?.value || "",
+        FollowUpSection: workOrderRequiresFollowUp(template)
+            ? (document.querySelector('input[name="followupSection"]:checked')?.value ?? "") : "",
+        FollowUpRemark: workOrderRequiresFollowUp(template)
+            ? (document.querySelector('#txtFollowupRemark')?.value || "") : "",
         Photos: {},
         Status: "",
         UpdatedAt: null
@@ -2574,8 +2678,8 @@ function collectData(template, wo) {
                         let maxTolerance =
                             parseFloat(item.maxtol);
                         if (
-                            !isNaN(minTolerance) &&
-                            !isNaN(maxTolerance)
+                            item.type === "INPUT" ||
+                            (!isNaN(minTolerance) && !isNaN(maxTolerance))
                         ) {
                             let lowerLimit;
                             let upperLimit;
@@ -2598,23 +2702,26 @@ function collectData(template, wo) {
                                 }
                             }
                             else if (item.type === "INPUT") {
-                                // INPUT:
-                                // tolerance menjadi batas langsung
-                                lowerLimit =
-                                    minTolerance;
-                                upperLimit =
-                                    maxTolerance;
+                                // INPUT: non-zero Min/Max are the configured normal limits.
+                                // Non-zero tolerance expands the corresponding configured limit.
+                                let minValue = parseFloat(item.min);
+                                let maxValue = parseFloat(item.max);
+                                if (!isNaN(minValue) && minValue !== 0)
+                                    lowerLimit = minValue - (!isNaN(minTolerance) && minTolerance !== 0 ? minTolerance : 0);
+                                if (!isNaN(maxValue) && maxValue !== 0)
+                                    upperLimit = maxValue + (!isNaN(maxTolerance) && maxTolerance !== 0 ? maxTolerance : 0);
                             }
-                            if (
-                                lowerLimit !== undefined &&
-                                upperLimit !== undefined
-                            ) {
-                                if (
-                                    obj.Value <= lowerLimit ||
-                                    obj.Value >= upperLimit
-                                ) {
+                            if (item.type === "INPUT") {
+                                if ((lowerLimit !== undefined && obj.Value < lowerLimit) ||
+                                    (upperLimit !== undefined && obj.Value > upperLimit)) {
                                     obj.IsAnomali = true;
                                 }
+                            } else if (
+                                lowerLimit !== undefined &&
+                                upperLimit !== undefined &&
+                                (obj.Value <= lowerLimit || obj.Value >= upperLimit)
+                            ) {
+                                obj.IsAnomali = true;
                             }
                         }
                     }
@@ -2622,6 +2729,15 @@ function collectData(template, wo) {
                 // =====================================
                 // GROUP
                 // =====================================
+                case "REPEAT":
+                    obj.RepeatValues = Array.from(container.querySelectorAll(".repeat-object")).map(objectEl => {
+                        const values = {};
+                        objectEl.querySelectorAll("[data-role='repeat-value']").forEach(input => {
+                            values[input.dataset.repeatId] = input.value === "" ? null : input.value;
+                        });
+                        return { ObjectIndex:Number(objectEl.dataset.objectIndex||0), Values:values };
+                    });
+                    break;
                 case "GROUP":
                     let values = {};
                     let inputs =
@@ -2898,7 +3014,7 @@ function validateItem(item, container) {
                     "input[type=radio]:checked"
                 );
 
-            if (!checked && item.isValueRequired && isSaveDone) {
+            if (!checked && isWOItemValueRequired(item) && isSaveDone) {
                 error = "Required";
             }
 
@@ -2916,7 +3032,7 @@ function validateItem(item, container) {
 
             val = valueEl?.value?.trim();
 
-            if (item.isValueRequired && isSaveDone) {
+            if (isWOItemValueRequired(item) && isSaveDone) {
 
                 if (!checked) {
                     error = "Range required";
@@ -2965,7 +3081,7 @@ function validateItem(item, container) {
             if (val === "") {
 
                 // kalau required
-                if (item.isValueRequired && isSaveDone) {
+                if (isWOItemValueRequired(item) && isSaveDone) {
                     error = "Required";
                 }
 
@@ -2980,25 +3096,58 @@ function validateItem(item, container) {
                 break;
             }
 
-            if (item.min != null && num < item.min) {
-                error = `< ${item.min}`;
+            const minValue = item.min == null || String(item.min).trim() === "" ? NaN : Number(item.min);
+            const maxValue = item.max == null || String(item.max).trim() === "" ? NaN : Number(item.max);
+
+            // For INPUT, zero / NULL / empty means the boundary is not configured.
+            if (Number.isFinite(minValue) && minValue !== 0 && num < minValue) {
+                error = `< ${minValue}`;
                 break;
             }
 
-            if (item.max != null && num > item.max) {
-                error = `> ${item.max}`;
+            if (Number.isFinite(maxValue) && maxValue !== 0 && num > maxValue) {
+                error = `> ${maxValue}`;
                 break;
             }
 
             break;
 
         // =========================
-        // GROUP
+        // REPEAT
+        // =========================
+        case "REPEAT": {
+            const repeatObjects=Array.from(container.querySelectorAll(".repeat-object"));
+            for(const objectEl of repeatObjects){
+                const inputs=Array.from(objectEl.querySelectorAll("[data-role='repeat-value']"));
+                for(const input of inputs){
+                    const raw=String(input.value||"").trim();
+                    if(input.required && raw===""){error="Required: "+(input.dataset.repeatId||"REPEAT field");break;}
+                    if(raw!=="" && input.type==="number" && !Number.isFinite(Number(raw))){error="Invalid number: "+input.dataset.repeatId;break;}
+                    if(raw!=="" && input.type==="number" && input.dataset.minValue!==undefined &&
+                        (Number(raw)<Number(input.dataset.minValue) ||
+                         (input.dataset.minInclusive==="0" && Number(raw)===Number(input.dataset.minValue)))){error="Below minimum: "+input.dataset.repeatId;break;}
+                    if(raw!=="" && input.type==="number" && input.dataset.maxValue!==undefined &&
+                        (Number(raw)>Number(input.dataset.maxValue) ||
+                         (input.dataset.maxInclusive==="0" && Number(raw)===Number(input.dataset.maxValue)))){error="Above maximum: "+input.dataset.repeatId;break;}
+                }
+                if(error)break;
+            }
+            if(!error && item.repeat && String(item.repeat.repeatMode||"").toUpperCase()==="OBJECTS"){
+                const cfg=item.repeat, count=repeatObjects.length;
+                if(String(cfg.countMode||"").toUpperCase()==="FIXED" && count!==Number(cfg.fixedCount||0))error="Object count must be "+cfg.fixedCount;
+                if(cfg.minCount!=null && count<Number(cfg.minCount))error="Minimum object count is "+cfg.minCount;
+                if(cfg.maxCount!=null && count>Number(cfg.maxCount))error="Maximum object count is "+cfg.maxCount;
+            }
+            break;
+        }
+
+        // =========================
+        // GROUP (legacy)
         // =========================
         case "GROUP": {
 
             const groupSets = Array.from(container.querySelectorAll(".group-value-set"));
-            if (item.isValueRequired && isSaveDone) {
+            if (isWOItemValueRequired(item) && isSaveDone) {
                 for (const groupSet of groupSets) {
                     const inputs = Array.from(groupSet.querySelectorAll("input[data-role='value']"));
                     const filledCount = inputs.filter(input => input.value.trim() !== "").length;
@@ -3016,6 +3165,14 @@ function validateItem(item, container) {
                 }
             }
 
+            break;
+        }
+        case "REPEAT": {
+            if (isWOItemValueRequired(item) && isSaveDone) {
+                const hasRepeatValue = Array.from(container.querySelectorAll(".repeat-object")).some(objectEl =>
+                    Array.from(objectEl.querySelectorAll("[data-role='repeat-value']")).some(input => String(input.value || "").trim() !== ""));
+                if (!hasRepeatValue) error = "Minimal satu nilai pada REPEAT wajib diisi";
+            }
             break;
         }
     }
@@ -3096,7 +3253,9 @@ function validateItem(item, container) {
     return error;
 }
 async function validateExtra() {
-    let summary = document.querySelector("[data-role='summary']").value;
+    const summaryElement = document.querySelector("[data-role='summary']");
+    let summary = summaryElement ? summaryElement.value : "";
+    const summaryRequired = !!summaryElement && summaryElement.dataset.summaryRequired === "1";
     let checkedFollowUp = (document.querySelector("[data-role='followup'] input[data-role='followup']:checked")?.value) || '';
     let followup = checkedFollowUp ?? ''
 
@@ -3108,11 +3267,11 @@ async function validateExtra() {
 
     let valid = true;
 
-    if (valid && (!followup || followup.trim() === "")) {
+    if (valid && workOrderRequiresFollowUp(currentTemplate) && (!followup || followup.trim() === "")) {
         showToast('Follow Up recommendation must be choosed');
         valid = false;
     }
-    if (valid && (!summary || summary.trim() === "")) {
+    if (valid && summaryRequired && (!summary || summary.trim() === "")) {
         showToast('Final Summary wajib diisi');
         valid = false;
     }
@@ -3120,7 +3279,7 @@ async function validateExtra() {
         showToast('Final Summary maximum 500 characters');
         valid = false;
     }
-    if (valid && followup.toUpperCase() === "RECOMMEND FOLLOW UP") {
+    if (valid && workOrderRequiresFollowUp(currentTemplate) && followup.toUpperCase() === "RECOMMEND FOLLOW UP") {
         const sectionFollowUp = (document.querySelector('input[name="followupSection"]:checked')?.value) || "";
         if (!sectionFollowUp || sectionFollowUp.trim() === "") {
             showToast('Follow Up Section must be choosed');
@@ -3191,6 +3350,16 @@ function applyValidationUI(container, error, highlightContainer = true) {
 // fungsi2 foto
 // ------------------------------------------
 document.addEventListener("click", function (e) {
+    const optionLabel = e.target && e.target.closest("label.wo-option-choice");
+    if (optionLabel) {
+        const optionInput = document.getElementById(optionLabel.getAttribute("for"));
+        if (optionInput && !optionInput.disabled && optionInput.checked) {
+            e.preventDefault();
+            optionInput.checked = false;
+            optionInput.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return;
+    }
     let container = e.target.closest(".photo-upload");
     if (!container) return;
 

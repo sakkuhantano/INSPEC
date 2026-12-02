@@ -10,7 +10,7 @@ using System.Data.SqlClient;
 using System.Collections.Generic;
 using WAL;
 
-namespace UTL1.BRC
+namespace INSPEC.BRC
 {
     public class PIP_T_WO : WAL.BR.BRInteractionBase
     {
@@ -164,6 +164,11 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                 {
                     V_tblTmp_2.Columns.Add("C" + i + "", typeof(System.String));
                 }
+                DataTable V_tblTmp_Repeat = new DataTable();
+                for (int i = 1; i <= 5; i++)
+                {
+                    V_tblTmp_Repeat.Columns.Add("C" + i + "", typeof(System.String));
+                }
                 DataTable V_tblTmp_3 = new DataTable();
                 for (int i = 1; i <= 4; i++)
                 {
@@ -189,6 +194,7 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
 
                 cmdToExecute.Parameters.AddWithValue("@p_dt1", V_tblTmp_1);
                 cmdToExecute.Parameters.AddWithValue("@p_dt2", V_tblTmp_2);
+                cmdToExecute.Parameters.AddWithValue("@p_DtRepeat", V_tblTmp_Repeat);
                 cmdToExecute.Parameters.AddWithValue("@p_dt3", V_tblTmp_3);
                 cmdToExecute.Parameters.AddWithValue("@p_dt4", V_tblTmp_4);
                 cmdToExecute.Parameters.AddWithValue("@p_UpdateUser", userId);
@@ -215,7 +221,7 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
             }
 
         }
-        public bool UpdateWO(DataTable dtCheckLists, DataTable dtCheckListGroups, DataTable dtPhotos, DataTable dtSummary)
+        public bool UpdateWO(DataTable dtCheckLists, DataTable dtCheckListGroups, DataTable dtCheckListRepeats, DataTable dtPhotos, DataTable dtSummary)
         {
             _mainConnection.Open();
             Begintrans();
@@ -228,6 +234,7 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
             var backupFilesByOriginalPath = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var filesWrittenByThisSync = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             bool commitAttempted = false;
+            DataTable emailRows = null;
 
             try
             {
@@ -260,6 +267,19 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                     row["C3"] = r["FieldName"].ToString();
                     row["C4"] = r["Value"].ToString();
                     V_tblTmp_2.Rows.Add(row);
+                }
+                DataTable V_tblTmp_Repeat = new DataTable();
+                for (int i = 1; i <= 5; i++)
+                    V_tblTmp_Repeat.Columns.Add("C" + i, typeof(System.String));
+                foreach (DataRow r in dtCheckListRepeats.Rows)
+                {
+                    DataRow row = V_tblTmp_Repeat.NewRow();
+                    row["C1"] = r["KeyHD"].ToString();
+                    row["C2"] = r["IDItem"].ToString();
+                    row["C3"] = r["ObjectIndex"].ToString();
+                    row["C4"] = r["IDRepeat"].ToString();
+                    row["C5"] = r["Value"].ToString();
+                    V_tblTmp_Repeat.Rows.Add(row);
                 }
                 DataTable V_tblTmp_3 = new DataTable();
                 for (int i = 1; i <= 4; i++)
@@ -304,10 +324,12 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                         { 
                             new SqlParameter("@p_dt1", V_tblTmp_1), 
                             new SqlParameter("@p_dt2", V_tblTmp_2), 
+                            new SqlParameter("@p_DtRepeat", V_tblTmp_Repeat),
                             new SqlParameter("@p_dt3", V_tblTmp_3), 
                             new SqlParameter("@p_dt4", V_tblTmp_4), 
                             new SqlParameter("@p_UpdateUser", UpdateUser)
                         }, true, ref _mainConnection, ref _transaction);
+                    emailRows = v_ds != null && v_ds.Tables.Count > 1 ? v_ds.Tables[1] : null;
                     DataTable v_dt = v_ds.Tables[0];
                     var distinctQuery = (from row in v_dt.AsEnumerable()
                                          select new
@@ -380,7 +402,7 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                         var joinMethod = v_dt.AsEnumerable().Join(
                                                     dtPhotos.AsEnumerable(),
                                                     t1 => new { Key1 = t1.Field<int>("KeyHD").ToString(), Key2 = t1.Field<string>("Type"), Key3 = t1.Field<string>("Alias") + "." + t1.Field<string>("FileType") },
-                                                    t2 => new { Key1 = t2.Field<string>("KeyHD"), Key2 = t2.Field<string>("Type"), Key3 = t2.Field<string>("FileName") }, 
+                                                    t2 => new { Key1 = t2.Field<string>("KeyHD"), Key2 = t2.Field<string>("Type"), Key3 = t2.Field<string>("FileName") },
                                                     (t1, t2) => new { t1, t2 })
                                                     .Where(a => a.t1.Field<string>("CompanyID").Equals(item.CompanyID) &&
                                                                 a.t1.Field<string>("LocationID").Equals(item.LocationID) &&
@@ -422,30 +444,41 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                             }
                         }
 
-                        v_dt = v_ds.Tables[1];
-                        for (int i = 0; i <= v_dt.Rows.Count - 1; i++)
-                        {
-                            if (!GF.SendEmail(Convert.ToString(v_dt.Rows[i]["EmailAddressFrom"]),
-                                              Convert.ToString(v_dt.Rows[i]["From"]),
-                                              Convert.ToString(v_dt.Rows[i]["EmailAddressTo"]),
-                                              Convert.ToString(v_dt.Rows[i]["Subject"]),
-                                              Convert.ToString(v_dt.Rows[i]["FormEmail"]),
-                                              "",
-                                              Convert.ToString(v_dt.Rows[i]["BCC_EmailAddress"])))
-                            {
-                                if (i == 0)
-                                {
-                                    throw new Exception("Sent email Failed.");
-                                }
-                            }
-                            
-                        }
-
                     }
 
                 }
                 commitAttempted = true;
                 CommitTrans();
+
+                // Email is returned by spUTL_WO_CheckList only for eligible anomalous WOs
+                // with the required WORK ORDER email switch, SPV mapping and recipient addresses.
+                // Dispatch once per sync batch, after commit, so SMTP failures never roll back WO data.
+                if (emailRows != null)
+                {
+                    foreach (DataRow emailRow in emailRows.Rows)
+                    {
+                        try
+                        {
+                            bool sent = GF.SendEmail(
+                                Convert.ToString(emailRow["EmailAddressFrom"]),
+                                Convert.ToString(emailRow["From"]),
+                                Convert.ToString(emailRow["EmailAddressTo"]),
+                                Convert.ToString(emailRow["Subject"]),
+                                Convert.ToString(emailRow["FormEmail"]),
+                                "",
+                                Convert.ToString(emailRow["BCC_EmailAddress"]));
+
+                            if (!sent)
+                                Trace.TraceWarning("WO sync committed, but an anomaly notification email could not be sent. Subject: {0}",
+                                    Convert.ToString(emailRow["Subject"]));
+                        }
+                        catch (Exception emailError)
+                        {
+                            Trace.TraceError("WO sync committed, but an anomaly notification email failed. Subject: {0}. Error: {1}",
+                                Convert.ToString(emailRow["Subject"]), emailError.Message);
+                        }
+                    }
+                }
 
                 // Once SQL and photo writes are committed, backup cleanup is best-effort only.
                 try
@@ -538,6 +571,292 @@ FROM PIP_T_WO A WHERE A.KeyHD = @KeyHD AND A.IsDelete = 0
                 Dispose();
             }
         }
+
+        /// <summary>
+        /// Executes one Inspection sync as a single SQL transaction and owns the physical photo writes.
+        /// The auto number, inspection procedure, and photo metadata therefore commit or roll back together.
+        /// </summary>
+        public DataTable SyncInspection(
+            string procedureName,
+            SqlParameter[] parameters,
+            string companyId,
+            string locationId,
+            DateTime inspectionDate,
+            string existingInspectionNo,
+            string clientInspectionId,
+            List<Tuple<string, int, string, byte[]>> incomingPhotos,
+            List<Tuple<string, string, int, string, byte[]>> incomingBatchPhotos,
+            out string inspectionNo)
+        {
+            inspectionNo = existingInspectionNo ?? "";
+            string photoFolder = "";
+            var writtenFiles = new List<string>();
+            bool commitAttempted = false;
+
+            _mainConnection.Open();
+            Begintrans();
+            try
+            {
+                // Reject an already-occupied STANDARD inspection slot before generating an
+                // InspectionNo or writing any physical photo files. Keep the SQL procedure's
+                // duplicate check as the final concurrency guard.
+                if (String.Equals(procedureName, "spUTL_PIP_T_Inspection_Sync", StringComparison.OrdinalIgnoreCase))
+                {
+                    Func<string, object> getSyncParameter = delegate(string parameterName)
+                    {
+                        if (parameters != null)
+                        {
+                            foreach (SqlParameter parameter in parameters)
+                            {
+                                if (parameter != null &&
+                                    String.Equals(parameter.ParameterName, parameterName, StringComparison.OrdinalIgnoreCase))
+                                    return parameter.Value ?? DBNull.Value;
+                            }
+                        }
+                        throw new InvalidOperationException("Inspection sync is missing required parameter " + parameterName + ".");
+                    };
+
+                    string inspectionMode = Convert.ToString(getSyncParameter("@p_InspectionMode")).Trim();
+                    if (!String.Equals(inspectionMode, "BATCH", StringComparison.OrdinalIgnoreCase))
+                    {
+                        DataTable duplicateInspection = null;
+                        using (WAL.BR.CF duplicateCommon = new WAL.BR.CF())
+                        {
+                            duplicateInspection = duplicateCommon.EQueryP(@"
+SELECT TOP 1 InspectionID, InspectionNo
+FROM dbo.PIP_T_Inspection WITH (UPDLOCK, HOLDLOCK)
+WHERE ClientInspectionID <> @p_ClientInspectionID
+  AND ISNULL(IsActive,1)=1
+  AND CompanyID=@p_CompanyID
+  AND LocationID=@p_LocationID
+  AND SectionID=@p_SectionID
+  AND InspectionTypeCode=@p_InspectionTypeCode
+  AND InspectionTypeDetailCode=@p_InspectionTypeDetailCode
+  AND ISNULL(ScheduledTime,'')=ISNULL(@p_ScheduledTime,'')
+  AND IDTemplate=@p_IDTemplate
+  AND ISNULL(TenantID,'')=ISNULL(@p_TenantID,'')
+  AND ISNULL(SuiteNo,'')=ISNULL(@p_SuiteNo,'')
+  AND InspectionDate>=CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120)
+  AND InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120));",
+                                new SqlParameter[]
+                                {
+                                    new SqlParameter("@p_ClientInspectionID", getSyncParameter("@p_ClientInspectionID")),
+                                    new SqlParameter("@p_CompanyID", getSyncParameter("@p_CompanyID")),
+                                    new SqlParameter("@p_LocationID", getSyncParameter("@p_LocationID")),
+                                    new SqlParameter("@p_SectionID", getSyncParameter("@p_SectionID")),
+                                    new SqlParameter("@p_InspectionTypeCode", getSyncParameter("@p_InspectionTypeCode")),
+                                    new SqlParameter("@p_InspectionTypeDetailCode", getSyncParameter("@p_InspectionTypeDetailCode")),
+                                    new SqlParameter("@p_ScheduledTime", getSyncParameter("@p_ScheduledTime")),
+                                    new SqlParameter("@p_IDTemplate", getSyncParameter("@p_IDTemplate")),
+                                    new SqlParameter("@p_TenantID", getSyncParameter("@p_TenantID")),
+                                    new SqlParameter("@p_SuiteNo", getSyncParameter("@p_SuiteNo")),
+                                    new SqlParameter("@p_InspectionDate", getSyncParameter("@p_InspectionDate"))
+                                }, false, ref _mainConnection, ref _transaction);
+                        }
+
+                        if (duplicateInspection != null && duplicateInspection.Rows.Count > 0)
+                        {
+                            throw new InvalidOperationException(
+                                "An inspection already exists for this date, company/location, section, type, detail, schedule, and template.");
+                        }
+                    }
+                }
+
+                if (String.IsNullOrWhiteSpace(inspectionNo))
+                {
+                    using (WAL.BR.CF autoNumCommon = new WAL.BR.CF())
+                    {
+                        SqlParameter[] autoNumParameters = new SqlParameter[]
+                        {
+                            new SqlParameter("@AutoNum", "PIPINS" + companyId + locationId)
+                        };
+
+                        // Use the same EQueryP gateway, connection and transaction as the
+                        // inspection sync procedure. Do not let EQueryP create its own transaction.
+                        DataTable autoNumResult = autoNumCommon.EQueryP(@"
+DECLARE @AutoNumResult TABLE (ID VARCHAR(10), SeqNo INT);
+INSERT INTO @AutoNumResult EXECUTE dbo.sp_GetGenerateAutoNumID 'pip', @AutoNum, 1;
+SELECT ID FROM @AutoNumResult;",
+                            autoNumParameters, false, ref _mainConnection, ref _transaction);
+
+                        if (autoNumResult == null || autoNumResult.Rows.Count == 0 ||
+                            autoNumResult.Rows[0]["ID"] == DBNull.Value)
+                            inspectionNo = "";
+                        else
+                            inspectionNo = Convert.ToString(autoNumResult.Rows[0]["ID"]);
+                    }
+                    if (String.IsNullOrWhiteSpace(inspectionNo))
+                        throw new Exception("Failed to generate InspectionNo inside the inspection sync transaction.");
+                }
+
+                if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId) ||
+                    !String.Equals(System.IO.Path.GetFileName(companyId), companyId, StringComparison.Ordinal) ||
+                    !String.Equals(System.IO.Path.GetFileName(locationId), locationId, StringComparison.Ordinal) ||
+                    !String.Equals(System.IO.Path.GetFileName(inspectionNo), inspectionNo, StringComparison.Ordinal))
+                    throw new Exception("Invalid Inspection photo folder identity.");
+
+                System.Web.HttpContext context = System.Web.HttpContext.Current;
+                if (context == null || context.Request == null)
+                    throw new InvalidOperationException("HTTP request context is unavailable while preparing Inspection photo storage.");
+                string appPath = context.Request.ApplicationPath ?? "";
+                string appId = PB.AppID ?? "";
+                string root = appPath.Replace("/", "");
+                if (!String.IsNullOrEmpty(appId)) root = root.Replace(appId, "PIP");
+                string webFolder = PB.Path_WebFolder1;
+                if (String.IsNullOrWhiteSpace(webFolder))
+                    throw new InvalidOperationException("PB.Path_WebFolder1 is empty; Inspection photo storage root is not configured.");
+                photoFolder = System.IO.Path.Combine(webFolder, root, "PIP_T_Inspection",
+                    companyId + "_" + locationId,
+                    inspectionDate.ToString("yyyyMM", System.Globalization.CultureInfo.InvariantCulture),
+                    inspectionNo);
+
+                DataTable photoTable = new DataTable();
+                for (int i = 1; i <= 5; i++) photoTable.Columns.Add("C" + i, typeof(string));
+                string clientPrefix = (clientInspectionId ?? "").Replace("-", "");
+                if (clientPrefix.Length > 12) clientPrefix = clientPrefix.Substring(0, 12);
+                if (incomingPhotos != null)
+                {
+                    foreach (Tuple<string, int, string, byte[]> photo in incomingPhotos)
+                    {
+                        string fileName = "INS" + clientPrefix + "_" +
+                            photo.Item2.ToString(System.Globalization.CultureInfo.InvariantCulture) + "_" +
+                            Guid.NewGuid().ToString("N").Substring(0, 8);
+                        string fullPath = System.IO.Path.Combine(photoFolder, fileName + "." + photo.Item3);
+                        if (!System.IO.Directory.Exists(photoFolder)) System.IO.Directory.CreateDirectory(photoFolder);
+                        writtenFiles.Add(fullPath);
+                        System.IO.File.WriteAllBytes(fullPath, photo.Item4);
+                        photoTable.Rows.Add(photo.Item1, fileName, photo.Item3,
+                            photo.Item2.ToString(System.Globalization.CultureInfo.InvariantCulture), "");
+                    }
+                }
+                if (incomingBatchPhotos != null)
+                {
+                    foreach (Tuple<string, string, int, string, byte[]> photo in incomingBatchPhotos)
+                    {
+                        string safePoint = new string((photo.Item1 ?? "").Where(Char.IsLetterOrDigit).ToArray());
+                        string fileName = "INS" + clientPrefix + "_" +
+                            safePoint.Substring(0, Math.Min(8, safePoint.Length)) + "_" +
+                            photo.Item3.ToString(System.Globalization.CultureInfo.InvariantCulture) + "_" +
+                            Guid.NewGuid().ToString("N").Substring(0, 8);
+                        string fullPath = System.IO.Path.Combine(photoFolder, fileName + "." + photo.Item4);
+                        if (!System.IO.Directory.Exists(photoFolder)) System.IO.Directory.CreateDirectory(photoFolder);
+                        writtenFiles.Add(fullPath);
+                        System.IO.File.WriteAllBytes(fullPath, photo.Item5);
+                        photoTable.Rows.Add(photo.Item1, photo.Item2, fileName, photo.Item4,
+                            photo.Item3.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                }
+
+                // Do not allow a successful SQL sync when a staged photo disappeared or was written as an empty file.
+                // This is especially important for STANDARD inspections because the client treats the whole
+                // inspection as synced after the server returns success.
+                foreach (string stagedPhotoPath in writtenFiles)
+                {
+                    if (!System.IO.File.Exists(stagedPhotoPath))
+                        throw new Exception("Inspection photo was not written to the server: " + stagedPhotoPath);
+                    System.IO.FileInfo stagedPhotoInfo = new System.IO.FileInfo(stagedPhotoPath);
+                    if (stagedPhotoInfo.Length <= 0)
+                        throw new Exception("Inspection photo was written as an empty file: " + stagedPhotoPath);
+                }
+
+                var procParameters = new List<SqlParameter>();
+                if (parameters != null) procParameters.AddRange(parameters);
+                procParameters.Add(new SqlParameter("@p_InspectionNo", inspectionNo));
+                procParameters.Add(new SqlParameter("@p_Photos", photoTable));
+
+                using (WAL.BR.CF common = new WAL.BR.CF())
+                {
+                    DataSet result = common.EQueryP_DS(procedureName, procParameters.ToArray(),
+                        true, ref _mainConnection, ref _transaction);
+                    if (result == null || result.Tables.Count == 0)
+                        throw new Exception("Inspection sync procedure returned no saved header.");
+                    DataTable saved = result.Tables[0];
+                    if (saved.Rows.Count == 0 || !saved.Columns.Contains("InspectionID") ||
+                        saved.Rows[0]["InspectionID"] == DBNull.Value ||
+                        Convert.ToInt64(saved.Rows[0]["InspectionID"]) <= 0)
+                        throw new Exception("Inspection sync procedure returned no valid saved header.");
+                    if (saved.Columns.Contains("InspectionNo") && saved.Rows[0]["InspectionNo"] != DBNull.Value)
+                        inspectionNo = Convert.ToString(saved.Rows[0]["InspectionNo"]);
+
+                    // Lightning retries may be acknowledged by SQL as ALREADY_SUBMITTED.
+                    // In that case the procedure intentionally performs no writes, so
+                    // discard the photo files staged for this no-op retry before commit.
+                    bool alreadySubmitted = saved.Columns.Contains("WorkflowStatus") &&
+                        String.Equals(Convert.ToString(saved.Rows[0]["WorkflowStatus"]),
+                            "ALREADY_SUBMITTED", StringComparison.OrdinalIgnoreCase);
+                    if (alreadySubmitted)
+                    {
+                        foreach (string path in writtenFiles)
+                        {
+                            try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+                            catch (Exception cleanupError)
+                            {
+                                System.Diagnostics.Trace.TraceWarning(
+                                    "Could not remove staged photo for already-submitted Inspection: {0}", cleanupError.Message);
+                            }
+                        }
+                        writtenFiles.Clear();
+                    }
+                    else
+                    {
+                        // Verify the database photo metadata count against the exact files staged above
+                        // before committing the BRC-owned transaction. A mismatch must make the whole sync fail.
+                        DataTable savedPhotoCount = common.EQueryP(@"
+SELECT COUNT(*) AS PhotoCount
+FROM dbo.PIP_T_InspectionPhoto
+WHERE InspectionID=@InspectionID",
+                            new SqlParameter[] {
+                                new SqlParameter("@InspectionID", Convert.ToInt64(saved.Rows[0]["InspectionID"]))
+                            }, false, ref _mainConnection, ref _transaction);
+                        int persistedPhotoCount = savedPhotoCount == null || savedPhotoCount.Rows.Count == 0
+                            ? -1
+                            : Convert.ToInt32(savedPhotoCount.Rows[0]["PhotoCount"]);
+                        if (persistedPhotoCount != photoTable.Rows.Count)
+                            throw new Exception("Inspection photo count mismatch after SQL save. Expected " +
+                                photoTable.Rows.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                                ", persisted " + persistedPhotoCount.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".");
+                    }
+
+                    commitAttempted = true;
+                    CommitTrans();
+                    return saved;
+                }
+            }
+            catch (Exception ex)
+            {
+                Exception rollbackError = null;
+                try { RollBackTrans(); }
+                catch (Exception error) { rollbackError = error; }
+
+                if (rollbackError == null && !commitAttempted)
+                {
+                    foreach (string path in writtenFiles)
+                    {
+                        try { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+                        catch { }
+                    }
+                }
+
+                if (rollbackError == null)
+                {
+                    ex.Data["InspectionTransactionStatus"] = commitAttempted
+                        ? "COMMIT_FAILED_ROLLBACK_CONFIRMED"
+                        : "ROLLED_BACK";
+                    throw;
+                }
+
+                var transactionError = new Exception(
+                    "Inspection sync failed and SQL rollback could not be confirmed. Photo files were retained for safety.",
+                    new AggregateException(ex, rollbackError));
+                transactionError.Data["InspectionTransactionStatus"] = "ROLLBACK_UNCONFIRMED";
+                throw transactionError;
+            }
+            finally
+            {
+                Dispose();
+            }
+        }
+
         #endregion
 
         #region " Class Property Declarations "

@@ -1,4 +1,6 @@
-﻿using System;
+using System;
+using System.Configuration;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
@@ -14,6 +16,9 @@ using System.Web.UI.HtmlControls;
 
 using System.Data.SqlClient;
 using System.Web.Services;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web.Script.Serialization;
 
 namespace INSPEC
 {
@@ -22,6 +27,11 @@ namespace INSPEC
         #region Control Event
         protected void Page_Load(object sender, System.EventArgs e)
         {
+            if (String.Equals((Request.QueryString["task"] ?? String.Empty).Trim(), "scheduledChiefBatch", StringComparison.OrdinalIgnoreCase))
+            {
+                HandleScheduledChiefBatchRequest();
+                return;
+            }
             if (!IsPostBack)
             {
                 using (var ocf = new WAL.BR.CF())
@@ -35,7 +45,7 @@ namespace INSPEC
                 //lit_Title.Text = WAL.PB.AppID + " -> Login";
 
                 _PrepareScreen();
-                
+
             }
 
             //if (!Page.ClientScript.IsClientScriptBlockRegistered("openfullscreen"))
@@ -48,6 +58,96 @@ namespace INSPEC
             //                                                "} " +
             //                                                "</script>");
             //}
+        }
+
+        private void HandleScheduledChiefBatchRequest()
+        {
+            HttpContext context = HttpContext.Current;
+            HttpResponse response = context.Response;
+            response.Clear();
+            response.ContentType = "application/json";
+            response.ContentEncoding = Encoding.UTF8;
+            response.TrySkipIisCustomErrors = true;
+            int statusCode = 200;
+            object payload;
+            try
+            {
+                ValidateScheduledChiefBatchRequest();
+                payload = new { success = true, result = Secure.inspection.RunScheduledChiefBatch() };
+            }
+            catch (HttpException ex)
+            {
+                statusCode = ex.GetHttpCode();
+                payload = new { success = false, message = ex.Message };
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("INSPEC scheduled Chief batch gateway: " + ex);
+                statusCode = 500;
+                payload = new { success = false, message = context.IsDebuggingEnabled ? ex.GetBaseException().Message : "Scheduled Chief Batch gagal. Periksa log aplikasi." };
+            }
+            JavaScriptSerializer serializer = new JavaScriptSerializer();
+            serializer.MaxJsonLength = Int32.MaxValue;
+            response.StatusCode = statusCode;
+            response.Write(serializer.Serialize(payload));
+            response.Flush();
+            response.SuppressContent = true;
+            context.ApplicationInstance.CompleteRequest();
+        }
+
+        private void ValidateScheduledChiefBatchRequest()
+        {
+            HttpRequest request = HttpContext.Current.Request;
+            if (!String.Equals(request.HttpMethod, "POST", StringComparison.OrdinalIgnoreCase))
+                throw new HttpException(405, "Scheduler endpoint hanya menerima HTTP POST.");
+            if (!request.IsSecureConnection)
+                throw new HttpException(403, "Scheduler endpoint wajib dipanggil melalui HTTPS.");
+            if (request.QueryString.Count != 1 || !String.Equals(request.QueryString["task"], "scheduledChiefBatch", StringComparison.Ordinal))
+                throw new HttpException(400, "Scheduler request tidak valid.");
+
+            string allowedIps = ConfigurationManager.AppSettings["INSPECSchedulerAllowedIPs"] ?? String.Empty;
+            if (!String.IsNullOrWhiteSpace(allowedIps))
+            {
+                string remoteIp = (request.UserHostAddress ?? String.Empty).Trim();
+                bool allowed = allowedIps.Split(new char[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(value => value.Trim()).Any(value => String.Equals(value, remoteIp, StringComparison.OrdinalIgnoreCase));
+                if (!allowed) throw new HttpException(403, "IP server scheduler tidak diizinkan.");
+            }
+
+            string secret = (ConfigurationManager.AppSettings["INSPECSchedulerHmacSecret"] ?? String.Empty).Trim();
+            if (secret.Length < 32) throw new HttpException(503, "Secret scheduler belum dikonfigurasi pada aplikasi INSPEC.");
+            string timestampText = (request.Headers["X-INSPEC-Timestamp"] ?? String.Empty).Trim();
+            string nonce = (request.Headers["X-INSPEC-Nonce"] ?? String.Empty).Trim();
+            string signature = (request.Headers["X-INSPEC-Signature"] ?? String.Empty).Trim();
+            long timestamp;
+            if (!Int64.TryParse(timestampText, NumberStyles.None, CultureInfo.InvariantCulture, out timestamp) ||
+                nonce.Length != 32 || !nonce.All(Uri.IsHexDigit) || signature.Length != 64 || !signature.All(Uri.IsHexDigit))
+                throw new HttpException(401, "Scheduler signature tidak valid.");
+
+            DateTime epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            long now = (long)(DateTime.UtcNow - epoch).TotalSeconds;
+            if (timestamp < now - 300 || timestamp > now + 300) throw new HttpException(401, "Timestamp scheduler sudah kedaluwarsa.");
+            string canonical = "POST\n" + request.Url.AbsolutePath + "?task=scheduledChiefBatch\n" + timestampText + "\n" + nonce.ToLowerInvariant();
+            string expected;
+            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes(secret)))
+                expected = BitConverter.ToString(hmac.ComputeHash(Encoding.UTF8.GetBytes(canonical))).Replace("-", "").ToLowerInvariant();
+            if (!FixedTimeEquals(expected, signature.ToLowerInvariant())) throw new HttpException(401, "Scheduler signature tidak valid.");
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable registered = br.EQueryP("spUTL_INSPEC_Scheduler_RegisterNonce",
+                    new SqlParameter[] { new SqlParameter("@p_Nonce", nonce.ToLowerInvariant()) }, true, true);
+                if (registered == null || registered.Rows.Count == 0 || !Convert.ToBoolean(registered.Rows[0]["Accepted"]))
+                    throw new HttpException(401, "Scheduler request sudah pernah digunakan (replay ditolak).");
+            }
+        }
+
+        private static bool FixedTimeEquals(string left, string right)
+        {
+            if (left == null || right == null || left.Length != right.Length) return false;
+            int difference = 0;
+            for (int i = 0; i < left.Length; i++) difference |= left[i] ^ right[i];
+            return difference == 0;
         }
 
         #endregion
@@ -95,7 +195,7 @@ namespace INSPEC
             string serverGuid,
             string token)
         {
-            using (var br=new WAL.BR.CF())
+            using (var br = new WAL.BR.CF())
             {
                 bool valid = br.EQuery(@"SELECT TOP 1 S.UserID
                     FROM UserSession S
@@ -105,24 +205,67 @@ namespace INSPEC
                       AND S.Token = @Token
                       AND S.IsActive = 1
                       AND S.ExpireTime > GETDATE()
-                      AND U.IsActive = 1
-                      AND EXISTS (
-                          SELECT 1
-                          FROM dbo.F_SelectALLMenuAuthorization('inspecfo', U.EmployeeID, '') M
-                          WHERE M.MenuID IN ('20011','20012','20021','20022','20031','20041','20042','20043')
-                      )",
+                      AND U.IsActive = 1",
                     "@BrowserGuid=" + browserGuid + GF.Str2 +
                     "@ServerGuid=" + serverGuid + GF.Str2 +
                     "@Token=" + token).Rows.Count > 0;
-                if (valid)
-                    GFC.SetCookie(token);
-                else
-                    GFC.ClearCookie();
+                if (!valid)
+                    return false;
 
-                return valid;
+                // The browser may still have a valid UserSession in localStorage
+                // while the HttpOnly cookie was lost (for example after browser
+                // cookie cleanup). Restore it only when absent. Never overwrite a
+                // different cookie here: it may belong to a newer login in another tab.
+                HttpContext context = HttpContext.Current;
+                if (context != null)
+                {
+                    HttpCookie authCookie = context.Request.Cookies[GFC.CookieName];
+                    string requestToken = authCookie == null
+                        ? String.Empty : Convert.ToString(authCookie.Value).Trim();
+
+                    if (String.IsNullOrEmpty(requestToken))
+                    {
+                        GFC.SetCookie(token);
+                    }
+                    else if (!String.Equals(requestToken, token, StringComparison.Ordinal))
+                    {
+                        // A different cookie is present; do not create a redirect
+                        // loop by claiming this browser session is ready to enter.
+                        return false;
+                    }
+                }
+
+                return true;
             }
 
         }
+        [WebMethod]
+        public static bool ConfirmSessionCookie(string token)
+        {
+            HttpContext context = HttpContext.Current;
+            if (context == null || String.IsNullOrWhiteSpace(token))
+                return false;
+
+            HttpCookie authCookie = context.Request.Cookies[GFC.CookieName];
+            string requestToken = authCookie == null
+                ? String.Empty : Convert.ToString(authCookie.Value).Trim();
+
+            if (!String.Equals(requestToken, token, StringComparison.Ordinal))
+                return false;
+
+            using (var br = new WAL.BR.CF())
+            {
+                return br.EQuery(@"SELECT TOP 1 S.UserID
+                    FROM UserSession S
+                    INNER JOIN SysWebUser U ON U.EmployeeID = S.UserID
+                    WHERE S.Token = @Token
+                      AND S.IsActive = 1
+                      AND S.ExpireTime > GETDATE()
+                      AND U.IsActive = 1",
+                    "@Token=" + token).Rows.Count > 0;
+            }
+        }
+
         [WebMethod]
         public static bool F_Logout(string browserGuid, string serverGuid, string token)
         {
@@ -231,10 +374,17 @@ namespace INSPEC
                              ISNULL(us.LastSyncWO, CAST('' AS SMALLDATETIME)) AS LastSyncWO
                       FROM SysWebUser U
                       LEFT JOIN INSPEC_User L ON L.UserID = U.employeeid
-                      LEFT JOIN UserSession us ON us.IsActive = 1 AND U.EmployeeID = us.UserID
+                      OUTER APPLY
+                      (
+                          SELECT TOP 1 LastSyncMaster, LastSyncWO
+                          FROM UserSession
+                          WHERE UserID = U.EmployeeID AND BrowserGuid = @BrowserGuid
+                          ORDER BY LoginTime DESC, ID DESC
+                      ) us
                       CROSS APPLY dbo.F_SelectOneLogin('pip', U.employeeid, '') a
                       WHERE U.employeeid = @EmployeeID AND U.IsActive = 1",
-                    "@EmployeeID=" + p_employeeid);
+                    "@EmployeeID=" + p_employeeid + GF.Str2 +
+                     "@BrowserGuid=" + p_browserGuid);
                 var _arrList = new ArrayList();
                 if (dt.Rows.Count == 0) return new { success = false, message = "user not found..." };
                 if (Convert.ToString(dt.Rows[0]["Password"]).Trim() != V_Pwd.Trim())
@@ -249,6 +399,14 @@ namespace INSPEC
                 string v_profitcenter = Convert.ToString(dt.Rows[0]["ProfitCenterNo"]);
                 string v_theme = String.IsNullOrWhiteSpace(Convert.ToString(dt.Rows[0]["Theme"])) ? "L" : Convert.ToString(dt.Rows[0]["Theme"]);
                 string V_UserID = Convert.ToString(dt.Rows[0]["UserID"]).Trim();
+                 bool v_isInspectionAdministrator = oUser.EQuery(
+                     @"SELECT TOP 1 1
+                       FROM dbo.SysWebUser SU
+                       JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+                       WHERE SU.EmployeeID=@EmployeeID
+                         AND SU.IsActive=1
+                         AND UG.UserGroupID='administrator'",
+                     "@EmployeeID=" + V_EmpID).Rows.Count > 0;
 
                 // Load the authorized INSPEC front-end menu from SysWeb2.
                 // EmployeeID is the NIK used by SysWebUserUserGroup and the authorization function.
@@ -306,22 +464,73 @@ namespace INSPEC
 @"SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 DECLARE @NewID INT;
+DECLARE @SessionID INT;
+-- Serialize session cleanup and ID allocation with concurrent logins.
 SELECT @NewID = ISNULL(MAX(ID), 0) FROM UserSession WITH (TABLOCKX, HOLDLOCK);
-UPDATE UserSession SET IsActive = 0 WHERE IsActive = 1 AND UserID = @EmployeeID;
-DELETE FROM UserSession WHERE ISNULL(IsActive, 0) = 0;
-SELECT @NewID = ISNULL(MAX(ID), 0) + 1 FROM UserSession;
-INSERT UserSession (ID, UserID, BrowserGuid, ServerGuid, Token, LoginTime, ExpireTime, IsActive, DeviceName, LastSyncMaster, LastSyncWO)
-VALUES (@NewID, @EmployeeID, @BrowserGuid, @ServerGuid, @Token, GETDATE(), DATEADD(DAY,2,GETDATE()),1,@DeviceName,'','');
+
+-- Clean stale sessions on every successful login, regardless of the logging-in user.
+-- Expired rows are removed even when IsActive is still 1 (e.g. abandoned incognito sessions).
+DELETE FROM UserSession
+WHERE ISNULL(IsActive, 0) = 0
+   OR ExpireTime <= GETDATE();
+
+-- Find this browser's reusable session only after stale rows have been removed.
+SELECT TOP 1 @SessionID = ID
+FROM UserSession
+WHERE UserID = @EmployeeID AND BrowserGuid = @BrowserGuid
+ORDER BY LoginTime DESC, ID DESC;
+
+-- A login refreshes only this browser's session. Other devices remain active.
+UPDATE UserSession
+SET IsActive = 0
+WHERE UserID = @EmployeeID AND BrowserGuid = @BrowserGuid AND IsActive = 1;
+
+IF @SessionID IS NULL
+BEGIN
+    -- New browser/device: do not inherit another device's sync watermark.
+    SELECT @NewID = ISNULL(MAX(ID), 0) + 1 FROM UserSession;
+
+    INSERT UserSession (ID, UserID, BrowserGuid, ServerGuid, Token, LoginTime, ExpireTime, IsActive, DeviceName, LastSyncMaster, LastSyncWO)
+    VALUES (@NewID, @EmployeeID, @BrowserGuid, @ServerGuid, @Token, GETDATE(), DATEADD(DAY,2,GETDATE()),1,@DeviceName,'','');
+END
+ELSE
+BEGIN
+    -- Reuse this device's row so its own sync watermarks survive re-login.
+    UPDATE UserSession
+    SET ServerGuid = @ServerGuid,
+        Token = @Token,
+        LoginTime = GETDATE(),
+        ExpireTime = DATEADD(DAY,2,GETDATE()),
+        IsActive = 1,
+        DeviceName = @DeviceName
+    WHERE ID = @SessionID;
+END
 COMMIT TRANSACTION;",
                     "@EmployeeID=" + V_EmpID + GF.Str2 + "@BrowserGuid=" + p_browserGuid + GF.Str2 +
                     "@ServerGuid=" + v_serverguid + GF.Str2 + "@Token=" + v_token + GF.Str2 + "@DeviceName=" + p_deviceName);
                     GFC.SetCookie(v_token);
-                    return new { success = true, message = "ok", token = v_token, serverguid = v_serverguid,
-                        companylist = _arrList, menus = menus, userid = V_UserID, username = v_username, curcompany = v_currcompany,
-                        curcompanyname = v_currcompanyname, employeeid = V_EmpID, jobtitle = v_jobtitle,
-                        email = v_email, profitcenter = v_profitcenter, theme = v_theme, section = v_section,
+                    return new
+                    {
+                        success = true,
+                        message = "ok",
+                        token = v_token,
+                        serverguid = v_serverguid,
+                        companylist = _arrList,
+                        menus = menus,
+                        userid = V_UserID,
+                        username = v_username,
+                        curcompany = v_currcompany,
+                        curcompanyname = v_currcompanyname,
+                        employeeid = V_EmpID,
+                        isInspectionAdministrator = v_isInspectionAdministrator,
+                        jobtitle = v_jobtitle,
+                        email = v_email,
+                        profitcenter = v_profitcenter,
+                        theme = v_theme,
+                        section = v_section,
                         lastsyncm = Convert.ToDateTime(dt.Rows[0]["LastSyncMaster"]).ToString(GF.FormatDate2),
-                        lastsyncw = Convert.ToDateTime(dt.Rows[0]["LastSyncWO"]).ToString(GF.FormatDate2) };
+                        lastsyncw = Convert.ToDateTime(dt.Rows[0]["LastSyncWO"]).ToString(GF.FormatDate2)
+                    };
                 }
                 catch (Exception ex) { return new { success = false, message = ex.Message }; }
             }

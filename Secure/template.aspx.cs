@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Web;
@@ -9,6 +9,7 @@ using System.Web.Script.Serialization;
 using System.Text;
 using System.Data;
 using System.Collections;
+using System.Globalization;
 using System.Data.SqlClient;
 using WAL;
 
@@ -194,8 +195,30 @@ FROM
             updateUser = employeeId;
         }
 
+        private static bool HasInspecSession()
+        {
+            HttpContext context = HttpContext.Current;
+            if (context == null || context.Session == null)
+                return false;
+
+            DataSet login = context.Session[GF.Key_CacheLoggedOnUser] as DataSet;
+            return login != null &&
+                login.Tables.Contains("User") &&
+                login.Tables["User"].Rows.Count == 1 &&
+                login.Tables.Contains("UserGroupMenu");
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
+            // A timed refresh or a direct page request must return the user to
+            // the application login page when the INSPEC session no longer exists.
+            if (!HasInspecSession())
+            {
+                Response.Redirect(ResolveUrl("~/default.aspx"), false);
+                HttpContext.Current.ApplicationInstance.CompleteRequest();
+                return;
+            }
+
             if (base.AllowRead(INSPEC_MENU_ID) != 1)
                 throw new Exception(WAL.GF.MSG_ACCESS_DENIED);
 
@@ -222,7 +245,7 @@ SELECT aa.val SectionID,
        TotalTemplate = ISNULL((
            SELECT COUNT(*)
            FROM PIP_M_CheckListWOPM bb
-           WHERE bb.SectionID = aa.val
+           WHERE bb.SectionID = aa.val AND bb.IsActive=1
              AND (
                  ISNULL(bb.CompanyScope, 'S') = 'A'
                  OR (';' + ISNULL(bb.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%')
@@ -273,7 +296,7 @@ WHERE 1=1
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
-SELECT a.IDVersion, a.Version, a.[Status], a.EffectiveDate, a.StatusOption, a.Remark, RuntimeVersionID=a.IDVersion, a.GroupEquipment, a.RemarkRequiredOptions, a.SummarySampleText, a.IsRemark1Required, a.Remark1Text, a.IsRemark2Required, a.Remark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement
+SELECT a.IDVersion, a.Version, a.[Status], a.EffectiveDate, a.StatusOption, a.Remark, RuntimeVersionID=a.IDVersion, a.GroupEquipment, a.RemarkRequiredOptions, a.SummarySampleText, a.IsRemark1Required, a.Remark1Text, a.IsRemark2Required, a.Remark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement, ISNULL(a.IsSummaryRequired,1) IsSummaryRequired, ISNULL(a.IsFollowUpRequired,1) IsFollowUpRequired
 FROM PIP_M_CheckListWOPM_Version a WHERE a.IDTemplate=@IDTemplate", "@IDTemplate=" + idTemplate);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
@@ -294,7 +317,9 @@ FROM PIP_M_CheckListWOPM_Version a WHERE a.IDTemplate=@IDTemplate", "@IDTemplate
                     Remark1Text = GF.GetString(row["Remark1Text"]),
                     IsRemark2Required = Convert.ToBoolean(row["IsRemark2Required"]),
                     Remark2Text = GF.GetString(row["Remark2Text"]),
-                    PhotoRequirement = new[] { "NONE", "BEFORE", "AFTER", "BOTH" }.Contains(GF.GetString(row["PhotoRequirement"]).ToUpperInvariant()) ? GF.GetString(row["PhotoRequirement"]).ToUpperInvariant() : "NONE"
+                    PhotoRequirement = new[] { "NONE", "BEFORE", "AFTER", "BOTH" }.Contains(GF.GetString(row["PhotoRequirement"]).ToUpperInvariant()) ? GF.GetString(row["PhotoRequirement"]).ToUpperInvariant() : "NONE",
+                    IsSummaryRequired = row["IsSummaryRequired"] == DBNull.Value || Convert.ToBoolean(row["IsSummaryRequired"]),
+                    IsFollowUpRequired = row["IsFollowUpRequired"] == DBNull.Value || Convert.ToBoolean(row["IsFollowUpRequired"])
                 }).ToList();
 
                 JavaScriptSerializer serializer = new JavaScriptSerializer();
@@ -310,7 +335,7 @@ FROM PIP_M_CheckListWOPM_Version a WHERE a.IDTemplate=@IDTemplate", "@IDTemplate
             using (var br = new WAL.BR.CF())
             {
                 DataSet ds = br.EQuery_DS(@"
-SELECT IDVersion, A.IDTemplate, B.TemplateNo, B.TemplateName, A.Version, A.Status, A.EffectiveDate, A.Remark, A.StatusOption StatusOptionRaw, A.GroupEquipment, A.RemarkRequiredOptions RemarkRequiredOptionsRaw, A.SummarySampleText, A.IsRemark1Required, A.Remark1Text, A.IsRemark2Required, A.Remark2Text, ISNULL(A.PhotoRequirement,'NONE') PhotoRequirement
+SELECT IDVersion, A.IDTemplate, B.TemplateNo, B.TemplateName, A.Version, A.Status, A.EffectiveDate, A.Remark, A.StatusOption StatusOptionRaw, A.GroupEquipment, A.RemarkRequiredOptions RemarkRequiredOptionsRaw, A.SummarySampleText, A.IsRemark1Required, A.Remark1Text, A.IsRemark2Required, A.Remark2Text, ISNULL(A.PhotoRequirement,'NONE') PhotoRequirement, ISNULL(A.IsSummaryRequired,1) IsSummaryRequired, ISNULL(A.IsFollowUpRequired,1) IsFollowUpRequired
 FROM PIP_M_CheckListWOPM_Version A JOIN PIP_M_CheckListWOPM B ON B.IDTemplate = A.IDTemplate 
 WHERE IDVersion = @IDVersion;
 
@@ -332,7 +357,20 @@ WHERE C.IDVersion = @IDVersion ORDER BY A.DisplayOrder;
 SELECT SS.IDSubSection, SS.IDSection, SS.SubSectionName, SS.DisplayOrder
 FROM PIP_M_CheckListWOPM_SubSection SS
 JOIN PIP_M_CheckListWOPM_Section SEC ON SEC.IDSection=SS.IDSection
-WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
+WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;
+
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
+JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
+JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+WHERE S.IDVersion=@IDVersion;
+
+SELECT F.IDItem,F.IDRepeat,F.FieldLabel,F.FieldType,F.OptionList,F.Unit,F.MinValue,F.MaxValue,F.IsRequired,F.GroupName,F.DisplayOrder,F.MinInclusive,F.MaxInclusive
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem
+JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+WHERE S.IDVersion=@IDVersion
+ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat;",
 "@IDVersion=" + idVersion);
                 if (ds.Tables[0].Rows.Count == 0) return "{}";
 
@@ -341,6 +379,21 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
                 DataTable dtItems = ds.Tables[2];
                 DataTable dtGroups = ds.Tables[3];
                 DataTable dtSubSections = ds.Tables[4];
+                DataTable dtRepeat = ds.Tables[5];
+                DataTable dtRepeatFields = ds.Tables[6];
+
+                // Build indexes once. Re-filtering every DataTable for every Section
+                // and Item made large Version structures scale like Sections x Items.
+                var subSectionsBySection = dtSubSections.AsEnumerable()
+                    .ToLookup(row => Convert.ToInt32(row["IDSection"]));
+                var itemsBySection = dtItems.AsEnumerable()
+                    .ToLookup(row => Convert.ToInt32(row["IDSection"]));
+                var groupsByItem = dtGroups.AsEnumerable()
+                    .ToLookup(row => Convert.ToInt32(row["IDItem"]));
+                var repeatsByItem = dtRepeat.AsEnumerable()
+                    .ToLookup(row => Convert.ToInt32(row["IDItem"]));
+                var repeatFieldsByItem = dtRepeatFields.AsEnumerable()
+                    .ToLookup(row => Convert.ToInt32(row["IDItem"]));
                 var result = new
                 {
                     VersionInfo = new
@@ -361,6 +414,8 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
                         IsRemark2Required = Convert.ToBoolean(versionRow["IsRemark2Required"]),
                         Remark2Text = GF.GetString(versionRow["Remark2Text"]),
                         PhotoRequirement = new[] { "NONE", "BEFORE", "AFTER", "BOTH" }.Contains(GF.GetString(versionRow["PhotoRequirement"]).ToUpperInvariant()) ? GF.GetString(versionRow["PhotoRequirement"]).ToUpperInvariant() : "NONE",
+                        IsSummaryRequired = versionRow["IsSummaryRequired"] == DBNull.Value || Convert.ToBoolean(versionRow["IsSummaryRequired"]),
+                        IsFollowUpRequired = versionRow["IsFollowUpRequired"] == DBNull.Value || Convert.ToBoolean(versionRow["IsFollowUpRequired"]),
                         RemarkRequiredOptions = String.IsNullOrWhiteSpace(GF.GetString(versionRow["RemarkRequiredOptionsRaw"])) ? new string[0] : GF.GetString(versionRow["RemarkRequiredOptionsRaw"]).Split(';'),
                         // Mengubah string koma "OK;MF;NA" dari DB menjadi array ["OK","MF","NA"]
                         StatusOption = versionRow["StatusOptionRaw"] == DBNull.Value ? new string[0] : versionRow["StatusOptionRaw"].ToString().Split(';')
@@ -375,8 +430,7 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
                             RuntimeSectionID = idSection,
                             SectionName = secRow["SectionName"].ToString(),
                             DisplayOrder = Convert.ToInt32(secRow["DisplayOrder"]),
-                            SubSections = dtSubSections.AsEnumerable()
-                                .Where(subRow => Convert.ToInt32(subRow["IDSection"]) == idSection)
+                            SubSections = subSectionsBySection[idSection]
                                 .Select(subRow => new
                                 {
                                     IDSubSection = Convert.ToInt32(subRow["IDSubSection"]),
@@ -387,8 +441,7 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
                                     DisplayOrder = Convert.ToInt32(subRow["DisplayOrder"])
                                 }).ToList(),
 
-                            Items = dtItems.AsEnumerable()
-                                .Where(itemRow => Convert.ToInt32(itemRow["IDSection"]) == idSection)
+                            Items = itemsBySection[idSection]
                                 .Select(itemRow =>
                                 {
                                     int idItem = Convert.ToInt32(itemRow["IDItem"]);
@@ -430,8 +483,7 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
 
                                         // LOGIKA PENGISIAN GROUPS BERDASARKAN ITEMTYPE
                                         Groups = itemType == "GROUP"
-                                            ? dtGroups.AsEnumerable()
-                                                .Where(gRow => Convert.ToInt32(gRow["IDItem"]) == idItem)
+                                            ? groupsByItem[idItem]
                                                 .Select(gRow => (object)new
                                                 { // <-- Tambahkan (object) di sini
                                                     GroupName = gRow["GroupName"].ToString(),
@@ -440,7 +492,38 @@ WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;",
                                                     RuntimeGroupID = Convert.ToInt32(gRow["IDGroup"]),
                                                     IDGroup = Convert.ToInt32(gRow["IDGroup"])
                                                 }).ToList()
-                                            : new List<object>() // Sekarang kedua belah pihak sama-sama menghasilkan List<object>
+                                            : new List<object>(),
+                                        Repeat = itemType == "REPEAT"
+                                            ? repeatsByItem[idItem]
+                                                .Select(rRow => new
+                                                {
+                                                    RepeatMode = rRow["RepeatMode"].ToString(),
+                                                    ColumnCount = Convert.ToInt32(rRow["ColumnCount"]),
+                                                    ObjectLabel = GF.GetString(rRow["ObjectLabel"]),
+                                                    CountMode = rRow["CountMode"].ToString(),
+                                                    FixedCount = rRow["FixedCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["FixedCount"]),
+                                                    MinCount = rRow["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MinCount"]),
+                                                    MaxCount = rRow["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MaxCount"])
+                                                }).FirstOrDefault()
+                                            : null,
+                                        RepeatFields = itemType == "REPEAT"
+                                            ? repeatFieldsByItem[idItem]
+                                                .Select(fRow => (object)new
+                                                {
+                                                    IDRepeat = Convert.ToInt32(fRow["IDRepeat"]),
+                                                    FieldLabel = fRow["FieldLabel"].ToString(),
+                                                    FieldType = fRow["FieldType"].ToString(),
+                                                    OptionList = String.IsNullOrWhiteSpace(GF.GetString(fRow["OptionList"])) ? new string[0] : GF.GetString(fRow["OptionList"]).Split(';'),
+                                                    Unit = GF.GetString(fRow["Unit"]),
+                                                    MinValue = fRow["MinValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(fRow["MinValue"]),
+                                                    MaxValue = fRow["MaxValue"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(fRow["MaxValue"]),
+                                                    MinInclusive = fRow["MinInclusive"] == DBNull.Value || Convert.ToBoolean(fRow["MinInclusive"]),
+                                                    MaxInclusive = fRow["MaxInclusive"] == DBNull.Value || Convert.ToBoolean(fRow["MaxInclusive"]),
+                                                    IsRequired = Convert.ToBoolean(fRow["IsRequired"]),
+                                                    GroupName = GF.GetString(fRow["GroupName"]),
+                                                    DisplayOrder = Convert.ToInt32(fRow["DisplayOrder"])
+                                                }).ToList()
+                                            : new List<object>()
                                     };
                                 }).ToList()
                         };
@@ -498,11 +581,22 @@ SELECT a.IDTemplate,
                SELECT 1
                FROM PIP_M_CheckListWOPM_Version aa
                WHERE aa.IDTemplate = a.IDTemplate
-                 AND aa.Status IN ('Active', 'Archieved')
+                 AND aa.Status = 'Active'
            ) THEN 1 ELSE 0 END AS BIT),
+       Revision = CONVERT(varchar(23), a.UpdateDate, 121)
+           + '|' + CONVERT(varchar(20), (
+               SELECT COUNT(*)
+               FROM PIP_M_CheckListWOPM_Version rv
+               WHERE rv.IDTemplate = a.IDTemplate
+           ))
+           + '|' + ISNULL(CONVERT(varchar(23), (
+               SELECT MAX(rv.UpdateDate)
+               FROM PIP_M_CheckListWOPM_Version rv
+               WHERE rv.IDTemplate = a.IDTemplate
+           )), ''),
        RuntimeTemplateID = a.IDTemplate
 FROM PIP_M_CheckListWOPM a
-WHERE a.SectionID = @SectionID
+WHERE a.SectionID = @SectionID AND a.IsActive=1
   AND (
       EXISTS (
           SELECT 1
@@ -544,11 +638,81 @@ WHERE a.SectionID = @SectionID
                         ? "S" : GF.GetString(row["CompanyScope"]),
                     IsActive = Convert.ToBoolean(row.Field<Boolean>("IsActive")),
                     HasActiveVersion = Convert.ToBoolean(row.Field<Boolean>("HasActiveVersion")),
-                    CanDeleted = Convert.ToBoolean(row.Field<Boolean>("CanDeleted"))
+                    CanDeleted = Convert.ToBoolean(row.Field<Boolean>("CanDeleted")),
+                    Revision = GF.GetString(row["Revision"])
                 }).ToList();
 
                 JavaScriptSerializer serializer = new JavaScriptSerializer();
                 return serializer.Serialize(versionList);
+            }
+        }
+
+        [WebMethod(EnableSession = true)]
+        public static object GetTemplateSectionRevision(string sectionId, string companyId, string locationId, string employeeId, string userId)
+        {
+            DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
+            userId = Convert.ToString(inspecUser["UserID"]).Trim();
+            employeeId = Convert.ToString(inspecUser["EmployeeID"]).Trim();
+            companyId = Convert.ToString(inspecUser["CompanyID"]).Trim();
+            locationId = Convert.ToString(inspecUser["LocationID"]).Trim();
+            RequireAllowedSection(sectionId);
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable dt = br.EQuery(@"
+SELECT
+    a.IDTemplate,
+    Revision = CONVERT(varchar(23), a.UpdateDate, 121)
+        + '|' + CONVERT(varchar(20), (
+            SELECT COUNT(*)
+            FROM PIP_M_CheckListWOPM_Version rv
+            WHERE rv.IDTemplate = a.IDTemplate
+        ))
+        + '|' + ISNULL(CONVERT(varchar(23), (
+            SELECT MAX(rv.UpdateDate)
+            FROM PIP_M_CheckListWOPM_Version rv
+            WHERE rv.IDTemplate = a.IDTemplate
+        )), '')
+FROM PIP_M_CheckListWOPM a
+WHERE a.SectionID = @SectionID
+  AND (
+      ISNULL(a.CompanyScope, 'S') = 'A'
+      OR (';' + ISNULL(a.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%')
+  )
+  AND (
+      EXISTS (
+          SELECT 1
+          FROM dbo.SysWebUserCompanyLocation perm
+          WHERE perm.AppID = 'INSPEC'
+            AND perm.UserID = @UserID
+            AND perm.CompanyID = @CompanyID
+            AND perm.LocationID = @LocationID
+      )
+      OR EXISTS (
+          SELECT 1
+          FROM dbo.F_SelectOneLogin('INSPEC', @EmployeeID, '') loginCompany
+          WHERE loginCompany.CompanyID = @CompanyID
+            AND loginCompany.LocationID = @LocationID
+      )
+  )",
+                    "@SectionID=" + sectionId
+                    + GF.Str2 + "@CompanyID=" + companyId
+                    + GF.Str2 + "@LocationID=" + locationId
+                    + GF.Str2 + "@EmployeeID=" + employeeId
+                    + GF.Str2 + "@UserID=" + userId);
+
+                var templates = dt.AsEnumerable().Select(row => new
+                {
+                    IDTemplate = Convert.ToInt32(row["IDTemplate"]),
+                    Revision = GF.GetString(row["Revision"])
+                }).ToList();
+
+                JavaScriptSerializer serializer = new JavaScriptSerializer();
+                return serializer.Serialize(new
+                {
+                    SectionID = sectionId,
+                    Templates = templates
+                });
             }
         }
 
@@ -595,17 +759,30 @@ WHERE a.SectionID = @SectionID
                     foreach (Dictionary<string, object> item in items)
                     {
                         string itemType = Convert.ToString(item["ItemType"]);
+                        if (itemType == "REPEAT")
+                        {
+                            ArrayList repeatFieldsForValidation = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
+                            if (repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2 || repeatFieldsForValidation.Count > 3)
+                            {
+                                errorDetails.Add("type", "ITEM");
+                                errorDetails.Add("field", "RepeatFields");
+                                _errMsg = "REPEAT must contain between 2 and 3 child fields.";
+                                errorDetails.Add("message", _errMsg);
+                            }
+                        }
                         bool useTolerance =
                             (itemType == "INPUT" || itemType == "RANGE")
                             &&
                             item.ContainsKey("UseTolerance")
                             &&
                             Convert.ToBoolean(item["UseTolerance"]);
-                        if (useTolerance)
+                        // INPUT limits/tolerances are optional: NULL, empty and zero mean unset.
+                        // Preserve the existing RANGE requirement when UseTolerance is enabled.
+                        if (useTolerance && itemType == "RANGE")
                         {
                             string minTol = GF.GetString(item["MinTolerance"]);
                             string maxTol = GF.GetString(item["MaxTolerance"]);
-                            if (String.IsNullOrWhiteSpace(minTol))
+                            if (String.IsNullOrWhiteSpace(minTol) && _errMsg == "")
                             {
                                 errorDetails.Add("type", "ITEM");
                                 errorDetails.Add("field", "MinTolerance");
@@ -640,6 +817,13 @@ WHERE a.SectionID = @SectionID
                     }
                 }
             }
+            if (_errMsg != "")
+            {
+                r["success"] = false;
+                r["firstError"] = errorDetails;
+                return r;
+            }
+
             RequireAllowedSection(sectionID);
             if (idTemplate > 0) RequireTemplateAccess(idTemplate.ToString());
             using (var br = new WAL.BR.CF())
@@ -810,12 +994,14 @@ WHERE a.SectionID = @SectionID
 	]
 };
             */
+            string saveStage = "Deserialize payload";
             try
             {
                 JavaScriptSerializer js = new JavaScriptSerializer();
                 js.MaxJsonLength = Int32.MaxValue;
 
                 Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(payload);
+                saveStage = "Read authenticated session and initialize save tables";
                 DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
                 string employeeID = SessionValue(inspecUser, "EmployeeID");
                 string companyId = SessionValue(inspecUser, "CompanyID");
@@ -836,9 +1022,16 @@ WHERE a.SectionID = @SectionID
                 DataTable dtItem = new DataTable();
                 for (int i = 1; i <= 25; i++)
                     dtItem.Columns.Add("C" + i + "", typeof(System.String));
+                List<Tuple<int, int, bool, bool>> versionFlags = new List<Tuple<int, int, bool, bool>>();
                 DataTable dtGroup = new DataTable();
                 for (int i = 1; i <= 7; i++)
                     dtGroup.Columns.Add("C" + i + "", typeof(System.String));
+                DataTable dtRepeatConfig = new DataTable();
+                for (int i = 1; i <= 10; i++)
+                    dtRepeatConfig.Columns.Add("C" + i, typeof(System.String));
+                DataTable dtRepeatField = new DataTable();
+                for (int i = 1; i <= 13; i++)
+                    dtRepeatField.Columns.Add("C" + i, typeof(System.String));
                 DataTable dtDeletedTemplate = new DataTable();
                 dtDeletedTemplate.Columns.Add("C1", typeof(System.String));
                 dtDeletedTemplate.Columns.Add("C2", typeof(System.String));
@@ -853,6 +1046,7 @@ WHERE a.SectionID = @SectionID
                     // Loop setiap elemen template di dalam array
                     foreach (Dictionary<string, object> templateNode in templatesArray)
                     {
+                        saveStage = "Validate and parse template/version structure";
                         int accessTemplateId = 0;
                         if (templateNode.ContainsKey("Template") && templateNode["Template"] != null)
                         {
@@ -860,7 +1054,47 @@ WHERE a.SectionID = @SectionID
                             string accessSection = Convert.ToString(accessTemplate["SectionID"]);
                             RequireAllowedSection(accessSection);
                             accessTemplateId = Convert.ToInt32(accessTemplate["IDTemplate"]);
-                            if (accessTemplateId > 0) RequireTemplateAccess(accessTemplateId.ToString());
+                            if (accessTemplateId > 0)
+                            {
+                                RequireTemplateAccess(accessTemplateId.ToString());
+
+                                // Optimistic concurrency: the browser must save against the
+                                // same persisted Template/Version revision it loaded.
+                                string clientRevision = accessTemplate.ContainsKey("Revision")
+                                    ? Convert.ToString(accessTemplate["Revision"])
+                                    : "";
+
+                                using (var revisionBr = new WAL.BR.CF())
+                                {
+                                    DataTable revisionDt = revisionBr.EQuery(@"
+SELECT Revision = CONVERT(varchar(23), T.UpdateDate, 121)
+    + '|' + CONVERT(varchar(20), (
+        SELECT COUNT(*)
+        FROM dbo.PIP_M_CheckListWOPM_Version V
+        WHERE V.IDTemplate = T.IDTemplate
+    ))
+    + '|' + ISNULL(CONVERT(varchar(23), (
+        SELECT MAX(V.UpdateDate)
+        FROM dbo.PIP_M_CheckListWOPM_Version V
+        WHERE V.IDTemplate = T.IDTemplate
+    )), '')
+FROM dbo.PIP_M_CheckListWOPM T
+WHERE T.IDTemplate=@IDTemplate",
+                                        "@IDTemplate=" + accessTemplateId);
+
+                                    string serverRevision = revisionDt.Rows.Count == 0
+                                        ? ""
+                                        : Convert.ToString(revisionDt.Rows[0]["Revision"]);
+
+                                    if (String.IsNullOrWhiteSpace(clientRevision) ||
+                                        !String.Equals(clientRevision, serverRevision, StringComparison.Ordinal))
+                                    {
+                                        throw new HttpException(
+                                            409,
+                                            "Template changed by another user. Reload the latest Template before saving.");
+                                    }
+                                }
+                            }
                         }
                         if (templateNode.ContainsKey("Version") && templateNode["Version"] != null)
                         {
@@ -947,6 +1181,9 @@ WHERE a.SectionID = @SectionID
                                 var vInfo = (Dictionary<string, object>)versionRoot["VersionInfo"];
                                 idVersion = Convert.ToInt32(vInfo["IDVersion"]);
                                 runtimeVersionID = Convert.ToInt32(vInfo["RuntimeVersionID"]);
+                                bool isSummaryRequired = !vInfo.ContainsKey("IsSummaryRequired") || vInfo["IsSummaryRequired"] == null || Convert.ToBoolean(vInfo["IsSummaryRequired"]);
+                                bool isFollowUpRequired = !vInfo.ContainsKey("IsFollowUpRequired") || vInfo["IsFollowUpRequired"] == null || Convert.ToBoolean(vInfo["IsFollowUpRequired"]);
+                                versionFlags.Add(Tuple.Create(idVersion, runtimeVersionID, isSummaryRequired, isFollowUpRequired));
                                 string statusOptionStr = "";
                                 if (vInfo.ContainsKey("StatusOption") && vInfo["StatusOption"] is ArrayList)
                                 {
@@ -1012,6 +1249,7 @@ WHERE a.SectionID = @SectionID
                                         foreach (Dictionary<string, object> item in itemsList)
                                         {
                                             int idItem = Convert.ToInt32(item["IDItem"]);
+                                            int runtimeItemID = item.ContainsKey("RuntimeItemID") ? Convert.ToInt32(item["RuntimeItemID"]) : idItem;
 
                                             string optionListStr = "";
                                             if (item.ContainsKey("OptionList") && item["OptionList"] is ArrayList)
@@ -1031,32 +1269,36 @@ WHERE a.SectionID = @SectionID
                                             iRow["C1"] = idItem;
                                             iRow["C2"] = item["RuntimeItemID"];
                                             iRow["C3"] = section["RuntimeSectionID"];
-                                            iRow["C4"] = item["ItemName"];
+                                            // Preserve Unicode comparison symbols through the legacy VARCHAR TVP (C4).
+                                            // Control-character placeholders are restored to NVARCHAR in the stored procedure.
+                                            iRow["C4"] = Convert.ToString(item["ItemName"] ?? "")
+                                                .Replace("\u2264", "\u001E")
+                                                .Replace("\u2265", "\u001F");
                                             iRow["C5"] = item["ItemType"];
                                             iRow["C6"] = itemType == "TEXT" ? "" : item["Unit"];
-                                            iRow["C7"] = item.ContainsKey("IsRemark1Required") ? item["IsRemark1Required"] : item["IsRemarkRequired"];
+                                            iRow["C7"] = item.ContainsKey("IsRemark1Required") ? (item["IsRemark1Required"] ?? false) : (item.ContainsKey("IsRemarkRequired") ? (item["IsRemarkRequired"] ?? false) : false);
                                             iRow["C18"] = item.ContainsKey("IsRemark2Required") ? item["IsRemark2Required"] : false;
                                             iRow["C19"] = item.ContainsKey("Remark1Text") ? item["Remark1Text"] : "Remark";
                                             iRow["C20"] = item.ContainsKey("Remark2Text") ? item["Remark2Text"] : "Remark";
-                                            iRow["C8"] = item["IsValueRequired"];
-                                            iRow["C9"] = item["ShowUnitInRange"];
+                                            iRow["C8"] = item.ContainsKey("IsValueRequired") ? (item["IsValueRequired"] ?? false) : false;
+                                            iRow["C9"] = item.ContainsKey("ShowUnitInRange") ? (item["ShowUnitInRange"] ?? false) : false;
                                             iRow["C10"] = optionListStr;
-                                            if (GF.GetString(item["MinValue"]) == "")
+                                            if (Convert.ToString(item["MinValue"]) == "")
                                                 iRow["C11"] = "0";
                                             else
-                                                iRow["C11"] = GF.GetString(item["MinValue"]);
-                                            if (GF.GetString(item["MaxValue"]) == "")
+                                                iRow["C11"] = Convert.ToString(item["MinValue"]);
+                                            if (Convert.ToString(item["MaxValue"]) == "")
                                                 iRow["C12"] = "0";
                                             else
-                                                iRow["C12"] = GF.GetString(item["MaxValue"]);
-                                            if (GF.GetString(item["MinTolerance"]) == "")
+                                                iRow["C12"] = Convert.ToString(item["MaxValue"]);
+                                            if (Convert.ToString(item["MinTolerance"]) == "")
                                                 iRow["C13"] = "0";
                                             else
-                                                iRow["C13"] = GF.GetString(item["MinTolerance"]);
-                                            if (GF.GetString(item["MaxTolerance"]) == "")
+                                                iRow["C13"] = Convert.ToString(item["MinTolerance"]);
+                                            if (Convert.ToString(item["MaxTolerance"]) == "")
                                                 iRow["C14"] = "0";
                                             else
-                                                iRow["C14"] = GF.GetString(item["MaxTolerance"]);
+                                                iRow["C14"] = Convert.ToString(item["MaxTolerance"]);
                                             iRow["C15"] = item["ModelCode"];
                                             iRow["C16"] = (itemType == "INPUT" || itemType == "RANGE") && Convert.ToBoolean(item["UseTolerance"]);
                                             iRow["C17"] = itemRemarkRequiredOptionsStr;
@@ -1087,6 +1329,81 @@ WHERE a.SectionID = @SectionID
                                                     gRow["C5"] = fieldListStr;
                                                     gRow["C6"] = group["Unit"];
                                                     dtGroup.Rows.Add(gRow);
+                                                }
+                                            }
+
+                                            // Native REPEAT configuration. Child fields use stable numeric IDRepeat values;
+                                            // RuntimeItemID is resolved to the database ID inside the save procedure.
+                                            if (itemType == "REPEAT")
+                                            {
+                                                Dictionary<string, object> repeat = item.ContainsKey("Repeat") ? item["Repeat"] as Dictionary<string, object> : null;
+                                                ArrayList repeatFields = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
+                                                if (repeat == null || repeatFields == null)
+                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have configuration and child fields.");
+                                                if (repeatFields.Count < 2 || repeatFields.Count > 3)
+                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have between 2 and 3 child fields.");
+
+                                                string repeatMode = Convert.ToString(repeat.ContainsKey("RepeatMode") ? repeat["RepeatMode"] : "FIELDS").ToUpperInvariant();
+                                                string countMode = Convert.ToString(repeat.ContainsKey("CountMode") ? repeat["CountMode"] : "FLEX").ToUpperInvariant();
+                                                if (repeatMode != "FIELDS" && repeatMode != "OBJECTS")
+                                                    throw new Exception("Invalid REPEAT mode.");
+                                                if (countMode != "FIXED" && countMode != "FLEX")
+                                                    throw new Exception("Invalid REPEAT count mode.");
+
+                                                string repeatObjectLabel = repeat.ContainsKey("ObjectLabel") ? GF.GetString(repeat["ObjectLabel"]) : "Object";
+                                                if (repeatObjectLabel.Length > 100) throw new Exception("REPEAT object label is limited to 100 characters.");
+                                                DataRow repeatRow = dtRepeatConfig.NewRow();
+                                                repeatRow["C1"] = idItem.ToString(CultureInfo.InvariantCulture);
+                                                repeatRow["C2"] = runtimeItemID.ToString(CultureInfo.InvariantCulture);
+                                                repeatRow["C3"] = repeatMode;
+                                                repeatRow["C4"] = Convert.ToString(repeat.ContainsKey("ColumnCount") ? repeat["ColumnCount"] : 3);
+                                                repeatRow["C5"] = repeatObjectLabel;
+                                                repeatRow["C6"] = countMode;
+                                                repeatRow["C7"] = repeat.ContainsKey("FixedCount") && repeat["FixedCount"] != null ? Convert.ToString(repeat["FixedCount"], CultureInfo.InvariantCulture) : "";
+                                                repeatRow["C8"] = repeat.ContainsKey("MinCount") && repeat["MinCount"] != null ? Convert.ToString(repeat["MinCount"], CultureInfo.InvariantCulture) : "";
+                                                repeatRow["C9"] = repeat.ContainsKey("MaxCount") && repeat["MaxCount"] != null ? Convert.ToString(repeat["MaxCount"], CultureInfo.InvariantCulture) : "";
+                                                dtRepeatConfig.Rows.Add(repeatRow);
+
+                                                var repeatFieldIDs = new HashSet<int>();
+                                                foreach (object repeatFieldNode in repeatFields)
+                                                {
+                                                    Dictionary<string, object> repeatField = repeatFieldNode as Dictionary<string, object>;
+                                                    if (repeatField == null) throw new Exception("Invalid REPEAT child field.");
+                                                    int idRepeat = repeatField.ContainsKey("IDRepeat") && repeatField["IDRepeat"] != null ? Convert.ToInt32(repeatField["IDRepeat"], CultureInfo.InvariantCulture) : 0;
+                                                    int runtimeRepeatID = repeatField.ContainsKey("RuntimeRepeatID") && repeatField["RuntimeRepeatID"] != null ? Convert.ToInt32(repeatField["RuntimeRepeatID"], CultureInfo.InvariantCulture) : 0;
+                                                    int repeatIdentity = idRepeat > 0 ? idRepeat : runtimeRepeatID;
+                                                    string fieldType = Convert.ToString(repeatField.ContainsKey("FieldType") ? repeatField["FieldType"] : "").Trim().ToUpperInvariant();
+                                                    string fieldLabel = repeatField.ContainsKey("FieldLabel") ? GF.GetString(repeatField["FieldLabel"]) : "";
+                                                    string fieldUnit = repeatField.ContainsKey("Unit") ? GF.GetString(repeatField["Unit"]) : "";
+                                                    string fieldGroup = repeatField.ContainsKey("GroupName") ? GF.GetString(repeatField["GroupName"]) : "";
+                                                    if (repeatIdentity == 0 || (idRepeat <= 0 && runtimeRepeatID >= 0))
+                                                        throw new Exception("Every REPEAT child field requires a persisted IDRepeat or a negative RuntimeRepeatID.");
+                                                    if (!repeatFieldIDs.Add(repeatIdentity))
+                                                        throw new Exception("Duplicate IDRepeat " + repeatIdentity.ToString(CultureInfo.InvariantCulture) + " in one REPEAT item.");
+                                                    if (fieldLabel.Length == 0 || fieldLabel.Length > 100) throw new Exception("REPEAT child field label is required and limited to 100 characters.");
+                                                    if (fieldUnit.Length > 30 || fieldGroup.Length > 100) throw new Exception("REPEAT unit is limited to 30 characters and group heading to 100 characters.");
+                                                    if (fieldType != "NUMBER" && fieldType != "RANGE" && fieldType != "OPTION" && fieldType != "TEXT")
+                                                        throw new Exception("REPEAT child fields support NUMBER, RANGE, OPTION, and TEXT only.");
+
+                                                    ArrayList childOptions = repeatField.ContainsKey("OptionList") ? repeatField["OptionList"] as ArrayList : null;
+                                                    string childOptionList = childOptions == null ? Convert.ToString(repeatField.ContainsKey("OptionList") ? repeatField["OptionList"] : "") : String.Join(";", childOptions.ToArray());
+                                                    if (childOptionList.Length > 1000) throw new Exception("REPEAT OPTION list is limited to 1000 characters.");
+                                                    if (fieldType == "OPTION" && String.IsNullOrWhiteSpace(childOptionList)) throw new Exception("REPEAT OPTION child requires at least one option.");
+                                                    DataRow fieldRow = dtRepeatField.NewRow();
+                                                    fieldRow["C1"] = runtimeItemID.ToString(CultureInfo.InvariantCulture);
+                                                    fieldRow["C2"] = repeatIdentity.ToString(CultureInfo.InvariantCulture);
+                                                    fieldRow["C3"] = fieldLabel;
+                                                    fieldRow["C4"] = fieldType;
+                                                    fieldRow["C5"] = childOptionList;
+                                                    fieldRow["C6"] = fieldUnit;
+                                                    fieldRow["C7"] = repeatField.ContainsKey("MinValue") && repeatField["MinValue"] != null ? Convert.ToString(repeatField["MinValue"], CultureInfo.InvariantCulture) : "";
+                                                    fieldRow["C8"] = repeatField.ContainsKey("MaxValue") && repeatField["MaxValue"] != null ? Convert.ToString(repeatField["MaxValue"], CultureInfo.InvariantCulture) : "";
+                                                    fieldRow["C9"] = repeatField.ContainsKey("IsRequired") && Convert.ToBoolean(repeatField["IsRequired"]) ? "1" : "0";
+                                                    fieldRow["C10"] = fieldGroup;
+                                                    fieldRow["C11"] = repeatField.ContainsKey("DisplayOrder") ? Convert.ToString(repeatField["DisplayOrder"], CultureInfo.InvariantCulture) : (dtRepeatField.Rows.Count + 1).ToString(CultureInfo.InvariantCulture);
+                                                    fieldRow["C12"] = !repeatField.ContainsKey("MinInclusive") || repeatField["MinInclusive"] == null || Convert.ToBoolean(repeatField["MinInclusive"]) ? "1" : "0";
+                                                    fieldRow["C13"] = !repeatField.ContainsKey("MaxInclusive") || repeatField["MaxInclusive"] == null || Convert.ToBoolean(repeatField["MaxInclusive"]) ? "1" : "0";
+                                                    dtRepeatField.Rows.Add(fieldRow);
                                                 }
                                             }
                                         }
@@ -1135,6 +1452,7 @@ WHERE a.SectionID = @SectionID
 
                 }
 
+                saveStage = "Execute spUTL_PIP_M_CheckListWOPM";
                 using (var br = new WAL.BR.CF())
                 {
                     DataTable dt = br.EQueryP("spUTL_PIP_M_CheckListWOPM", new SqlParameter[] 
@@ -1147,24 +1465,54 @@ WHERE a.SectionID = @SectionID
                         new SqlParameter("@p_dt_SubSection", dtSubSection),
                         new SqlParameter("@p_dt_Item", dtItem),
                         new SqlParameter("@p_dt_Group", dtGroup),
+                        new SqlParameter("@p_dt_RepeatConfig", dtRepeatConfig),
+                        new SqlParameter("@p_dt_RepeatField", dtRepeatField),
                         new SqlParameter("@p_dt_DelTemplate", dtDeletedTemplate),
                         new SqlParameter("@p_dt_DelVersion", dtDeletedVersion),
                         new SqlParameter("@p_UpdateUser", employeeID),
                         new SqlParameter("@p_IsPublished", (isPublished == "Y"))
                     }, true, true);
 
+                    saveStage = "Process stored procedure result rows";
+                    if (dt == null) throw new Exception("spUTL_PIP_M_CheckListWOPM returned a null DataTable.");
                     List<object> identityMap = new List<object>();
+                    Dictionary<int, int> savedVersionIDs = new Dictionary<int, int>();
 
-                    // 2. Lakukan perulangan foreach pada DataTable (dt)
                     foreach (DataRow dr in dt.Rows)
                     {
-                        // Tambahkan objek anonim ke dalam list
-                        identityMap.Add(new
+                        string entity = dr["Entity"].ToString();
+                        int runtimeID = Convert.ToInt32(dr["RuntimeID"]);
+                        int savedID = Convert.ToInt32(dr["ID"]);
+                        identityMap.Add(new { Entity = entity, RuntimeID = runtimeID, ID = savedID });
+                        if (String.Equals(entity, "Version", StringComparison.OrdinalIgnoreCase))
+                            savedVersionIDs[runtimeID] = savedID;
+                    }
+
+                    // Persist version-level Summary and Follow Up flags after the legacy TVP/SP save,
+                    // keeping the existing stored procedure and table type compatible.
+                    // Use a fresh CF instance and explicitly mark this as a parameterized SQL command,
+                    // not a stored procedure call.
+                    saveStage = "Persist version-level Summary/Follow Up flags";
+                    using (var flagBr = new WAL.BR.CF())
+                    {
+                        foreach (Tuple<int, int, bool, bool> versionFlag in versionFlags)
                         {
-                            Entity = dr["Entity"].ToString(),
-                            RuntimeID = Convert.ToInt32(dr["RuntimeID"]),
-                            ID = Convert.ToInt32(dr["ID"])
-                        });
+                            int targetVersionID = versionFlag.Item1;
+                            if (targetVersionID <= 0 && !savedVersionIDs.TryGetValue(versionFlag.Item2, out targetVersionID))
+                                throw new Exception("Could not resolve the saved Version ID for version-level flags.");
+                            if (targetVersionID > 0)
+                            {
+                                flagBr.EQueryP(@"UPDATE dbo.PIP_M_CheckListWOPM_Version
+SET IsSummaryRequired=@IsSummaryRequired,
+    IsFollowUpRequired=@IsFollowUpRequired
+WHERE IDVersion=@IDVersion",
+                                    new SqlParameter[] {
+                                        new SqlParameter("@IsSummaryRequired", versionFlag.Item3),
+                                        new SqlParameter("@IsFollowUpRequired", versionFlag.Item4),
+                                        new SqlParameter("@IDVersion", targetVersionID)
+                                    }, false, false);
+                            }
+                        }
                     }
 
                     // 3. Kembalikan data dalam bentuk objek anonim utama
@@ -1179,10 +1527,17 @@ WHERE a.SectionID = @SectionID
             }
             catch (Exception ex)
             {
+                bool isConcurrencyConflict =
+                    ex is HttpException &&
+                    ((HttpException)ex).GetHttpCode() == 409;
+
                 return new
                 {
                     success = false,
-                    message = ex.Message
+                    conflict = isConcurrencyConflict,
+                    message = isConcurrencyConflict
+                        ? "Template changed by another user. Reload the latest Template before saving."
+                        : saveStage + ": " + ex.ToString()
                 };
             }
         }
@@ -1246,7 +1601,10 @@ ORDER BY InspectionTypeDetailName, InspectionTypeDetailCode",
             string sessionUserId = SessionValue(inspecUser, "UserID");
             companyId = SessionValue(inspecUser, "CompanyID");
             locationId = SessionValue(inspecUser, "LocationID");
-            RequireTemplateAccess(idTemplate);
+            // A newly inserted Template has not received its initial
+            // CompanyLocationList yet. Do not call RequireTemplateAccess here:
+            // this method performs its own scoped lookup below and explicitly
+            // permits an empty list so it can create the first assignment.
             int id;
             if (!Int32.TryParse(idTemplate, out id) || id <= 0)
                 return new { success = false, message = "Save the template and its first version before saving these settings." };
@@ -1307,6 +1665,10 @@ WHERE T.IDTemplate=@IDTemplate
                     return new { success = false, message = "Template was not found." };
 
                 DataRow row = dt.Rows[0];
+                // The lookup above has already enforced the caller's active
+                // company/location permission and either existing scope access
+                // or the empty-scope first-save case. Still enforce Section access.
+                RequireAllowedSection(GF.GetString(row["SectionID"]));
                 if (templateType == "I" &&
                     (row["InspectionSectionID"] == DBNull.Value ||
                      !String.Equals(GF.GetString(row["SectionID"]), GF.GetString(row["InspectionSectionID"]), StringComparison.OrdinalIgnoreCase)))
@@ -1332,6 +1694,11 @@ WHERE LTRIM(RTRIM(X.val))<>'' AND D.InspectionTypeDetailCode IS NULL",
                 br.EQuery(@"
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
+/* Normalize legacy employee assignments: EmployeeList uses semicolon delimiters only. */
+UPDATE dbo.PIP_M_CheckListWOPM
+SET EmployeeList=REPLACE(ISNULL(EmployeeList,''),':',';')
+WHERE IDTemplate=@IDTemplate AND EmployeeList LIKE '%:%';
+
 UPDATE dbo.PIP_M_CheckListWOPM
 SET TemplateType=@TemplateType,
     InspectionTypeCode=@InspectionTypeCode,
@@ -1358,7 +1725,9 @@ BEGIN
   JOIN dbo.M_HRD_Employee E ON E.EmployeeID=X.val
   WHERE (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+E.CompanyID+E.LocationID+';%')
   FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')
- FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=@IDTemplate;
+ FROM dbo.PIP_M_CheckListWOPM T
+ WHERE T.IDTemplate=@IDTemplate
+   AND ISNULL(T.EmployeeList,'')<>';';
 END;
 COMMIT TRANSACTION;",
                     "@TemplateType=" + templateType + GF.Str2 +
@@ -1523,9 +1892,9 @@ FROM dbo.SplitStringConvertToTable((SELECT ISNULL(CompanyLocationList,'') FROM d
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
 UPDATE T
-SET EmployeeList=ISNULL(STUFF((SELECT ';'+X.val FROM dbo.SplitStringConvertToTable(ISNULL(T.EmployeeList,''),';') X
+SET EmployeeList=CASE WHEN ISNULL(T.EmployeeList,'')=';' THEN ';' ELSE ISNULL(STUFF((SELECT ';'+X.val FROM dbo.SplitStringConvertToTable(ISNULL(T.EmployeeList,''),';') X
  WHERE NOT EXISTS (SELECT 1 FROM dbo.M_HRD_Employee E WHERE E.EmployeeID=X.val AND E.CompanyID=@CompanyID AND E.LocationID=@LocationID)
- FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),''),
+ FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'') END,
  CompanyLocationList=ISNULL(STUFF((SELECT ';'+X.val FROM dbo.SplitStringConvertToTable(ISNULL(T.CompanyLocationList,''),';') X
  WHERE X.val<>@CompanyID+@LocationID FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')
 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=@IDTemplate;
@@ -1576,6 +1945,129 @@ WHERE IDTemplate=@IDTemplate AND TemplateType='I'",
         }
 
         [WebMethod(EnableSession = true)]
+        public static object SoftDeleteTemplate(string idTemplate)
+        {
+            DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
+            string employeeId = SessionValue(inspecUser, "EmployeeID");
+            string companyId = SessionValue(inspecUser, "CompanyID");
+            string locationId = SessionValue(inspecUser, "LocationID");
+            int id;
+            if (!Int32.TryParse(idTemplate, out id) || id <= 0)
+                return new { success = false, message = "Invalid template ID." };
+            RequireTemplateAccess(id.ToString());
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable result = br.EQueryP(@"
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.PIP_M_CheckListWOPM WITH (UPDLOCK,HOLDLOCK)
+    WHERE IDTemplate=@IDTemplate
+)
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Template was not found.',16,1);
+    RETURN;
+END;
+IF EXISTS (
+    SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version WITH (UPDLOCK,HOLDLOCK)
+    WHERE IDTemplate=@IDTemplate AND Status='Active'
+)
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Template cannot be deactivated while it has an Active version.',16,1);
+    RETURN;
+END;
+UPDATE dbo.PIP_M_CheckListWOPM
+SET IsActive=0, UpdateUser=@UpdateUser, UpdateDate=GETDATE()
+WHERE IDTemplate=@IDTemplate;
+COMMIT TRANSACTION;
+SELECT CAST(1 AS BIT) Success;",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", id),
+                        new SqlParameter("@UpdateUser", employeeId)
+                    });
+                return new { success = true, message = "Template berhasil dinonaktifkan." };
+            }
+        }
+
+        [WebMethod(EnableSession = true)]
+        public static object RevertTemplateVersionToDraft(string idTemplate, string idVersion)
+        {
+            DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
+            string employeeId = SessionValue(inspecUser, "EmployeeID");
+            int templateId, versionId;
+            if (!Int32.TryParse(idTemplate, out templateId) || templateId <= 0 ||
+                !Int32.TryParse(idVersion, out versionId) || versionId <= 0)
+                return new { success = false, message = "Invalid template/version ID." };
+            RequireTemplateAccess(templateId.ToString());
+            RequireVersionAccess(versionId.ToString());
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable owner = br.EQueryP(@"
+SELECT T.IDTemplate, T.TemplateNo, T.TemplateType, V.Version, V.Status
+FROM dbo.PIP_M_CheckListWOPM T
+JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate
+WHERE T.IDTemplate=@IDTemplate AND V.IDVersion=@IDVersion",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@IDVersion", versionId)
+                    });
+                if (owner.Rows.Count == 0)
+                    return new { success = false, message = "Version tidak ditemukan pada template tersebut." };
+                if (!String.Equals(GF.GetString(owner.Rows[0]["Status"]), "Active", StringComparison.OrdinalIgnoreCase) &&
+                    !String.Equals(GF.GetString(owner.Rows[0]["Status"]), "Archieved", StringComparison.OrdinalIgnoreCase))
+                    return new { success = false, message = "Hanya version Active/Archived yang dapat dikembalikan ke Draft." };
+                DataRow row = owner.Rows[0];
+                br.EQueryP(@"
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF EXISTS (
+    SELECT 1
+    FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
+    JOIN dbo.PIP_M_CheckListWOPM T
+      ON T.IDTemplate=@IDTemplate AND T.TemplateType='I'
+    WHERE I.IDTemplate=@IDTemplate AND I.IDVersion=@IDVersion AND I.IsActive=1
+)
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Version sudah digunakan pada Inspection dan tidak dapat dikembalikan ke Draft.',16,1);
+    RETURN;
+END;
+IF EXISTS (
+    SELECT 1
+    FROM dbo.PIP_T_WO W WITH (UPDLOCK,HOLDLOCK)
+    WHERE LTRIM(RTRIM(CONVERT(VARCHAR(100), W.TemplateWOPM))) IN
+          (@TemplateNo, CONVERT(VARCHAR(20), @IDTemplate))
+      AND LTRIM(RTRIM(CONVERT(VARCHAR(50), W.TemplateVersion)))=@TemplateVersion AND W.IsDelete=0
+)
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Version sudah digunakan pada Work Order dan tidak dapat dikembalikan ke Draft.',16,1);
+    RETURN;
+END;
+UPDATE dbo.PIP_M_CheckListWOPM_Version
+SET Status='Draft', EffectiveDate=NULL
+WHERE IDTemplate=@IDTemplate AND IDVersion=@IDVersion
+  AND Status IN ('Active','Archieved');
+IF @@ROWCOUNT=0
+BEGIN
+    ROLLBACK TRANSACTION;
+    RAISERROR('Version status changed. Refresh the template and try again.',16,1);
+    RETURN;
+END;
+COMMIT TRANSACTION;",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@IDVersion", versionId),
+                        new SqlParameter("@TemplateNo", GF.GetString(row["TemplateNo"])),
+                        new SqlParameter("@TemplateVersion", GF.GetString(row["Version"]))
+                    }, false, false);
+                return new { success = true, message = "Version berhasil dikembalikan ke Draft." };
+            }
+        }
+
+        [WebMethod(EnableSession = true)]
         public static object GetTemplateEmployees(string idTemplate, string sectionId, string companyId, string locationId, string userId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
@@ -1597,7 +2089,7 @@ WHERE IDTemplate=@IDTemplate AND TemplateType='I'",
             {
                 DataTable dt = br.EQuery(@"
 SELECT E.EmployeeID, E.Name, E.CompanyID, E.LocationID,
-       IsAssigned=CAST(CASE WHEN ISNULL(T.EmployeeList,'')='' OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + E.EmployeeID + ';%') THEN 1 ELSE 0 END AS BIT), swc.BuildingName
+       IsAssigned=CAST(CASE WHEN ISNULL(T.EmployeeList,'')='' OR (';' + REPLACE(ISNULL(T.EmployeeList,''),':',';') + ';' LIKE '%;' + E.EmployeeID + ';%') THEN 1 ELSE 0 END AS BIT), swc.BuildingName
 FROM dbo.M_HRD_Employee E JOIN SysWebCompany swc ON swc.CompanyID=E.CompanyID
 JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=@IDTemplate
 
@@ -1689,6 +2181,11 @@ WHERE T.IDTemplate=@IDTemplate
                 br.EQuery(@"
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
+/* Repair legacy colon-separated values before any ADD/REMOVE operation. */
+UPDATE dbo.PIP_M_CheckListWOPM
+SET EmployeeList=REPLACE(ISNULL(EmployeeList,''),':',';')
+WHERE IDTemplate=@IDTemplate AND EmployeeList LIKE '%:%';
+
 DECLARE @CurrentEmployeeList VARCHAR(8000);
 SELECT @CurrentEmployeeList=ISNULL(EmployeeList,'')
 FROM dbo.PIP_M_CheckListWOPM WITH (UPDLOCK,HOLDLOCK)
@@ -1701,35 +2198,7 @@ BEGIN
     RETURN;
 END;
 
-/* The empty string means ALL eligible employees, so the UI cannot deselect the last assigned employee. */
-IF @Action='REMOVE' AND
-(
-    (@CurrentEmployeeList='' AND NOT EXISTS
-        (SELECT 1
-         FROM dbo.M_HRD_Employee E
-         WHERE E.SectionID=(SELECT SectionID FROM dbo.PIP_M_CheckListWOPM WHERE IDTemplate=@IDTemplate)
-           AND ISNULL(E.TerminationDate,'')=''
-           AND (
-               EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-                       WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
-                         AND CurrentPermission.CompanyID=@CurrentCompanyID
-                         AND CurrentPermission.LocationID=@CurrentLocationID)
-               OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
-                          WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                            AND LoginCompany.LocationID=@CurrentLocationID)
-           )
-           AND E.EmployeeID<>@EmployeeID
-           AND (ISNULL((SELECT CompanyScope FROM dbo.PIP_M_CheckListWOPM WHERE IDTemplate=@IDTemplate),'S')='A'
-                OR (';' + ISNULL((SELECT CompanyLocationList FROM dbo.PIP_M_CheckListWOPM WHERE IDTemplate=@IDTemplate),'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))))
-    OR
-    (@CurrentEmployeeList<>'' AND NOT EXISTS
-        (SELECT 1 FROM dbo.SplitStringConvertToTable(@CurrentEmployeeList,';') X WHERE X.val<>@EmployeeID))
-)
-BEGIN
-    ROLLBACK TRANSACTION;
-    RAISERROR('At least one eligible employee must remain assigned. An empty EmployeeList means all eligible employees.',16,1);
-    RETURN;
-END;
+/* An explicit ';' value represents no assigned employees. Empty string remains ALL eligible employees. */
 
 IF @Action='REMOVE'
 BEGIN
@@ -1737,7 +2206,7 @@ BEGIN
     IF @CurrentEmployeeList=''
     BEGIN
         UPDATE T
-        SET EmployeeList=ISNULL(STUFF((
+        SET EmployeeList=CASE WHEN ISNULL(STUFF((
             SELECT ';'+E.EmployeeID
             FROM dbo.M_HRD_Employee E
             WHERE E.SectionID=T.SectionID
@@ -1755,25 +2224,55 @@ BEGIN
                    OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
               AND E.EmployeeID<>@EmployeeID
             ORDER BY E.EmployeeID
-            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')
+            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')='' THEN ';' ELSE STUFF((
+            SELECT ';'+E.EmployeeID
+            FROM dbo.M_HRD_Employee E
+            WHERE E.SectionID=T.SectionID
+              AND ISNULL(E.TerminationDate,'')=''
+                          AND (
+               EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
+                       WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
+                         AND CurrentPermission.CompanyID=@CurrentCompanyID
+                         AND CurrentPermission.LocationID=@CurrentLocationID)
+               OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
+                          WHERE LoginCompany.CompanyID=@CurrentCompanyID
+                            AND LoginCompany.LocationID=@CurrentLocationID)
+           )
+              AND (ISNULL(T.CompanyScope,'S')='A'
+                   OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
+              AND E.EmployeeID<>@EmployeeID
+            ORDER BY E.EmployeeID
+            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,'')
+        END
         FROM dbo.PIP_M_CheckListWOPM T
         WHERE T.IDTemplate=@IDTemplate;
     END
     ELSE
     BEGIN
         UPDATE T
-        SET EmployeeList=ISNULL(STUFF((
+        SET EmployeeList=CASE WHEN ISNULL(STUFF((
             SELECT ';'+X.val
             FROM dbo.SplitStringConvertToTable(ISNULL(T.EmployeeList,''),';') X
             WHERE X.val<>@EmployeeID
-            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')
+            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')='' THEN ';' ELSE STUFF((
+            SELECT ';'+X.val
+            FROM dbo.SplitStringConvertToTable(ISNULL(T.EmployeeList,''),';') X
+            WHERE X.val<>@EmployeeID
+            FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,'')
+        END
         FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=@IDTemplate;
     END
 END
 ELSE
 BEGIN
-    /* Re-adding to an empty list is already satisfied (empty means all). */
-    IF @CurrentEmployeeList<>''
+    /* ';' is the explicit no-assignment state; adding the first employee starts a normal list. */
+    IF @CurrentEmployeeList=';'
+    BEGIN
+        UPDATE dbo.PIP_M_CheckListWOPM
+        SET EmployeeList=@EmployeeID, UpdateUser=@UpdateUser, UpdateDate=GETDATE()
+        WHERE IDTemplate=@IDTemplate;
+    END
+    ELSE IF @CurrentEmployeeList<>''
     BEGIN
         UPDATE dbo.PIP_M_CheckListWOPM
         SET EmployeeList=CASE
@@ -1825,18 +2324,17 @@ COMMIT TRANSACTION;",
         public static object GetGroupEquipment(string companyId, string locationId, string sectionId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
-            companyId = SessionValue(inspecUser, "CompanyID");
-            locationId = SessionValue(inspecUser, "LocationID");
+            // Group Equipment master is section-scoped. PIP_M_GroupEquipment
+            // does not contain CompanyID / LocationID columns; authorization is
+            // enforced against the caller's session and allowed SectionID.
             RequireAllowedSection(sectionId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
 SELECT GroupEquipment, Description
-FROM PIP_M_GroupEquipment B 
-WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.SectionID=@SectionID",
-"@SectionID=" + sectionId + GF.Str2 +
-"@CompanyID=" + companyId + GF.Str2 +
-"@LocationID=" + locationId);
+FROM dbo.PIP_M_GroupEquipment
+WHERE SectionID=@SectionID",
+"@SectionID=" + sectionId);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
                     GroupEquipment = row.Field<string>("GroupEquipment"),
@@ -1848,26 +2346,21 @@ WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.SectionID=@Secti
             }
         }
         [WebMethod(EnableSession = true)]
-        public static object GetModelByGroupEquipment(string companyId, string locationId, string groupEqp)
+        public static object GetModelByGroupEquipment(string companyId, string locationId, string groupEqp, string sectionId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
-            companyId = SessionValue(inspecUser, "CompanyID");
-            locationId = SessionValue(inspecUser, "LocationID");
-            using (var accessBr = new WAL.BR.CF())
-            {
-                DataTable accessDt = accessBr.EQuery("SELECT TOP 1 SectionID FROM dbo.PIP_M_GroupEquipment WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND GroupEquipment=@GroupEquipment", "@CompanyID=" + companyId + GF.Str2 + "@LocationID=" + locationId + GF.Str2 + "@GroupEquipment=" + groupEqp);
-                if (accessDt.Rows.Count == 0) return new JavaScriptSerializer().Serialize(new object[0]);
-                RequireAllowedSection(GF.GetString(accessDt.Rows[0]["SectionID"]));
-            }
+            // Use the selected Template's SectionID explicitly; GroupEquipment
+            // codes may be repeated in other Sections.
+            RequireAllowedSection(sectionId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQuery(@"
 SELECT a.ModelCode, a.Remark
-FROM PIP_M_GroupEquipment_Model a JOIN PIP_M_GroupEquipment B on A.ID=B.ID 
-WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID AND B.GroupEquipment=@GroupEquipment",
+FROM dbo.PIP_M_GroupEquipment_Model a
+INNER JOIN dbo.PIP_M_GroupEquipment B ON A.ID=B.ID
+WHERE B.SectionID=@SectionID AND B.GroupEquipment=@GroupEquipment",
 "@GroupEquipment=" + groupEqp + GF.Str2 +
-"@CompanyID=" + companyId + GF.Str2 +
-"@LocationID=" + locationId);
+"@SectionID=" + sectionId);
                 var versionList = dt.AsEnumerable().Select(row => new
                 {
                     ModelCode = row.Field<string>("ModelCode"),

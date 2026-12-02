@@ -110,6 +110,9 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.DropDownList ddlReportLayout;
+        protected global::System.Web.UI.WebControls.DropDownList ddlInspectionMode;
+        protected global::System.Web.UI.WebControls.DropDownList ddlInspectionPointMode;
+        protected global::System.Web.UI.WebControls.DropDownList ddlScheduleSelectionMode;
         
         /// <summary>
         /// ddlGroupingBy control.
@@ -173,6 +176,7 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HiddenField hidScheduleTimes;
+        protected global::System.Web.UI.WebControls.CheckBox chkTenantInspection;
         
         /// <summary>
         /// lBtnSaveDetail control.
