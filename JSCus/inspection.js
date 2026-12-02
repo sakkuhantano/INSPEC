@@ -9754,6 +9754,7 @@ async function openChiefApprovalBatchDetail(batchId) {
             formatInspectionDateDMY(currentChiefApprovalBatch.InspectionDate) + " • " +
             chiefApprovalBatchRows.length + " inspections • " + reportTypeCount + " report types • " +
             (currentChiefApprovalBatch.ChiefRole || "CHIEF") + approvedInfo;
+        document.getElementById("btnPreviewChiefBatchReports").classList.toggle("d-none", chiefApprovalBatchRows.length === 0);
         document.getElementById("btnApproveChiefBatch").classList.toggle("d-none", status !== "PENDING");
         document.getElementById("btnVoidSelectedChiefBatch").classList.toggle("d-none", status !== "PENDING");
         document.getElementById("btnVoidAllChiefBatch").classList.toggle("d-none", status !== "PENDING");
