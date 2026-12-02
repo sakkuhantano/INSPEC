@@ -5011,6 +5011,53 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             }
         }
 
+        private static string SafeInspectionPreviewFolderSegment(string value)
+        {
+            string clean = System.Text.RegularExpressions.Regex.Replace(
+                (value ?? String.Empty).Trim(), @"[\\\\/:*?""<>|\\x00-\\x1F]", "_")
+                .Trim().Trim('.');
+            if (clean.Length == 0) clean = "USER";
+            return clean.Substring(0, Math.Min(40, clean.Length));
+        }
+
+        // Replace only this employee's generated Preview workbooks.
+        // Batch snapshots live under InspectionApprovalBatch and are never touched here.
+        private static void ClearInspectionPreviewFilesForEmployee(string employeeId)
+        {
+            string exportRoot = GF.Path_FolerView();
+            if (String.IsNullOrWhiteSpace(exportRoot))
+                throw new InvalidOperationException("Folder report INSPEC belum dikonfigurasi.");
+
+            string fullRoot = Path.GetFullPath(exportRoot).TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string userFolderName = SafeInspectionPreviewFolderSegment(employeeId);
+            string userFolder = Path.GetFullPath(Path.Combine(fullRoot, userFolderName))
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+            if (!String.Equals(Path.GetDirectoryName(userFolder), fullRoot,
+                StringComparison.OrdinalIgnoreCase) ||
+                !String.Equals(Path.GetFileName(userFolder), userFolderName,
+                StringComparison.Ordinal))
+                throw new InvalidOperationException("Folder Preview NIK tidak valid.");
+
+            if (!Directory.Exists(userFolder))
+                return;
+
+            // Remove only files produced by GenerateInspectionXlsxCore; leave unrelated files untouched.
+            foreach (string file in Directory.GetFiles(userFolder))
+            {
+                string fileName = Path.GetFileName(file);
+                if (!System.Text.RegularExpressions.Regex.IsMatch(
+                    fileName,
+                    @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\\.xlsx$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                    System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                    continue;
+
+                File.Delete(file);
+            }
+        }
+
         private static void CleanupStaleInspectionExportFolders()
         {
             try
@@ -6157,7 +6204,7 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 // Never trust the employee identity supplied by the browser.
                 employeeId = GFC.RequireMenuEmployee("20022");
 
-                // Clean stale preview exports and long-retained, completed batch snapshots.
+                // Keep the global retention sweep, then validate the new request before replacing this user's Preview.
                 CleanupInspectionReportStorage(0);
 
                 // Validate every selected transaction, but allow several Inspection Type Codes.
@@ -6177,6 +6224,9 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 if (typeGroups.Any(group => String.IsNullOrWhiteSpace(group.Key)))
                     throw new InvalidOperationException(
                         "Inspection Type Code wajib tersedia pada setiap transaksi terpilih.");
+
+                // A new Preview replaces the previous Preview set for this logged-in NIK.
+                ClearInspectionPreviewFilesForEmployee(employeeId);
 
                 var generatedNames = new List<string>();
                 var generatedTypes = new List<string>();
@@ -6229,8 +6279,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     string token = Guid.NewGuid().ToString("N");
                     HttpContext.Current.Session["InspectionReport_" + token] = generatedPaths[index];
                     HttpContext.Current.Session["InspectionReportName_" + token] = generatedNames[index];
-                    // SPV Preview files are transient; Chief batch snapshots are intentionally retained.
-                    HttpContext.Current.Session["InspectionReportDeleteAfterDownload_" + token] = true;
+                    // Keep Preview files available for repeated downloads until the next Preview replaces them.
+                    HttpContext.Current.Session["InspectionReportDeleteAfterDownload_" + token] = false;
                     string downloadUrl = VirtualPathUtility.ToAbsolute(
                         "~/Secure/inspection.aspx?download=" + token);
 
@@ -6322,13 +6372,14 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             }
             Response.Flush();
 
-            // Consume the one-time token only after the response has been written.
-            Session.Remove(pathKey);
-            Session.Remove(nameKey);
-            Session.Remove(deleteKey);
-
+            // One-time tokens (if any) are consumed only after the response has been written.
+            // SPV Preview tokens remain valid so the same report can be downloaded again.
             if (deleteAfterDownload)
             {
+                Session.Remove(pathKey);
+                Session.Remove(nameKey);
+                Session.Remove(deleteKey);
+
                 try
                 {
                     if (File.Exists(filePath)) File.Delete(filePath);
@@ -6337,7 +6388,7 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 catch (Exception cleanupError)
                 {
                     System.Diagnostics.Trace.TraceWarning(
-                        "Downloaded Inspection preview cleanup skipped: " + cleanupError.Message);
+                        "Downloaded Inspection report cleanup skipped: " + cleanupError.Message);
                 }
             }
 
