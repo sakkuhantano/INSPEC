@@ -8013,6 +8013,34 @@ function wireInspectionApprovalEvents() {
                 loadInspectionApprovalQueue();
             }
         }));
+    ["inspectionApprovalFirstPage", "inspectionApprovalFirstPageTop"].forEach(id =>
+        addInspectionApprovalListener(id, "click", function () {
+            if (inspectionApprovalPage !== 1) {
+                inspectionApprovalPage = 1;
+                loadInspectionApprovalQueue();
+            }
+        }));
+    ["inspectionApprovalLastPage", "inspectionApprovalLastPageTop"].forEach(id =>
+        addInspectionApprovalListener(id, "click", function () {
+            const pageCount = getInspectionApprovalPageCount();
+            if (inspectionApprovalPage !== pageCount) {
+                inspectionApprovalPage = pageCount;
+                loadInspectionApprovalQueue();
+            }
+        }));
+    ["inspectionApprovalGoToPageButton", "inspectionApprovalGoToPageButtonTop"].forEach(id =>
+        addInspectionApprovalListener(id, "click", function () {
+            const inputId = id === "inspectionApprovalGoToPageButtonTop"
+                ? "inspectionApprovalGoToPageTop" : "inspectionApprovalGoToPage";
+            goToInspectionApprovalPage(document.getElementById(inputId));
+        }));
+    ["inspectionApprovalGoToPage", "inspectionApprovalGoToPageTop"].forEach(id =>
+        addInspectionApprovalListener(id, "keydown", function (event) {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                goToInspectionApprovalPage(this);
+            }
+        }));
     addInspectionApprovalListener("btnBatchApproveInspection", "click", () => openInspectionApprovalAction("APPROVE", true));
     addInspectionApprovalListener("btnBatchVoidInspection", "click", () => openInspectionApprovalAction("VOID", true));
     addInspectionApprovalListener("btnApproveInspection", "click", () => processInspectionApproval("APPROVE"));
@@ -8433,6 +8461,23 @@ function getInspectionApprovalPageCount() {
     return Math.max(1, Math.ceil(totalCount / pageSize));
 }
 
+function goToInspectionApprovalPage(input) {
+    if (!input) return;
+    const pageCount = getInspectionApprovalPageCount();
+    const requestedPage = Number(input.value);
+    input.setCustomValidity("");
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > pageCount) {
+        input.setCustomValidity("Masukkan nomor halaman antara 1 dan " + pageCount + ".");
+        input.reportValidity();
+        return;
+    }
+
+    if (requestedPage === inspectionApprovalPage) return;
+    inspectionApprovalPage = requestedPage;
+    loadInspectionApprovalQueue();
+}
+
 function updateInspectionApprovalPager(totalCount, pageCount) {
     totalCount = Math.max(0, Number(totalCount) || 0);
     pageCount = Math.max(1, Number(pageCount) || getInspectionApprovalPageCount());
@@ -8462,6 +8507,23 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
     ["inspectionApprovalNextPage", "inspectionApprovalNextPageTop"].forEach(id => {
         const button = document.getElementById(id);
         if (button) button.disabled = currentPage >= pageCount || totalCount === 0;
+    });
+    ["inspectionApprovalFirstPage", "inspectionApprovalFirstPageTop"].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.disabled = currentPage <= 1 || totalCount === 0;
+    });
+    ["inspectionApprovalLastPage", "inspectionApprovalLastPageTop"].forEach(id => {
+        const button = document.getElementById(id);
+        if (button) button.disabled = currentPage >= pageCount || totalCount === 0;
+    });
+    ["inspectionApprovalGoToPage", "inspectionApprovalGoToPageTop"].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) {
+            input.min = "1";
+            input.max = String(pageCount);
+            input.value = String(currentPage);
+            input.setCustomValidity("");
+        }
     });
 }
 
