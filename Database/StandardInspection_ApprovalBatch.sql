@@ -346,8 +346,10 @@ BEGIN
                         AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'))
         ) RAISERROR('One batch can contain only STANDARD and BATCH/PARAM inspections; BATCH/INSPECT is not supported.',16,1);
 
-        SET @WorkflowKey=CASE WHEN @HasStandard=1 AND @HasBatchParam=1 THEN 'MIXED'
-                              WHEN @HasBatchParam=1 THEN 'BATCH;PARAM' ELSE 'STANDARD' END;
+        IF @HasStandard=1 AND @HasBatchParam=1
+            RAISERROR('One approval batch cannot mix STANDARD and BATCH/PARAM workflow keys. Create separate batches.',16,1);
+
+        SET @WorkflowKey=CASE WHEN @HasBatchParam=1 THEN 'BATCH;PARAM' ELSE 'STANDARD' END;
         IF @HasStandard=1 AND NOT EXISTS
         (
             SELECT 1 FROM dbo.SysWebCommonValue C
@@ -426,10 +428,7 @@ BEGIN
             RAISERROR('One or more configured CHIEF approvers are inactive or lack approval access for this ProfitCenter.',16,1);
         END;
 
-        SET @EmailEnabled=CASE WHEN
-            (@HasStandard=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'STANDARD','CHIEF')=1)
-            OR (@HasBatchParam=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'BATCH;PARAM','CHIEF')=1)
-            THEN 1 ELSE 0 END;
+        SET @EmailEnabled=dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,@WorkflowKey,'CHIEF');
         /* Email is notification only. Missing recipient addresses must not block batch
            creation; the sender records EmailStatus='FAILED' and CHIEF can still approve
            the batch in the application. */
