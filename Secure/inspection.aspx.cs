@@ -4601,7 +4601,8 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        I.Status, I.Summary, I.OwnerEmployeeID,
        I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
        ISNULL(NULLIF(I.ReasonVoid,''),ISNULL(NULLIF(I.ReasonVoid1,''),ISNULL(I.ReasonVoid2,''))) AS ReasonVoid,
-       I.ReasonVoid1, I.ReasonVoid2, I.IsSubmitted, I.IsApproved, I.IsApproved1, I.Approved1By, I.Approved1Date,
+       I.ReasonVoid1, I.ReasonVoid2, I.IsSubmitted, I.SubmittedBy, I.SubmittedDate,
+       I.IsApproved, I.ApprovedBy, I.ApprovedDate, I.IsApproved1, I.Approved1By, I.Approved1Date,
        I.IsApproved2, I.Approved2By, I.Approved2Date, I.UpdateDate,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
        CASE
