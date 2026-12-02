@@ -4968,7 +4968,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return Path.Combine(root, "InspectionApprovalBatch", approvalBatchId.ToString(CultureInfo.InvariantCulture));
         }
 
-        private static bool IsGeneratedInspectionExportFolder(string folderPath, string exportRoot)
+        private static bool IsLegacyGeneratedInspectionExportFolder(string folderPath, string exportRoot)
         {
             if (String.IsNullOrWhiteSpace(folderPath) || String.IsNullOrWhiteSpace(exportRoot))
                 return false;
@@ -4981,8 +4981,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             if (!String.Equals(parent, fullRoot, StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            // R_Report creates one direct child folder per export: [UserID]timestamp_GUID8.
-            // Only folders with this exact generated-name shape are eligible for cleanup.
+            // Legacy exports used one [NIK]timestamp_GUID8 directory per generated workbook.
             return System.Text.RegularExpressions.Regex.IsMatch(
                 Path.GetFileName(fullFolder),
                 @"^\[[^\]]{1,40}\].*_[0-9A-Fa-f]{8}$",
@@ -4998,7 +4997,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 if (String.IsNullOrWhiteSpace(exportRoot)) return;
 
                 string folder = Path.GetDirectoryName(Path.GetFullPath(generatedFilePath));
-                if (!IsGeneratedInspectionExportFolder(folder, exportRoot) ||
+                if (!IsLegacyGeneratedInspectionExportFolder(folder, exportRoot) ||
                     !Directory.Exists(folder))
                     return;
 
@@ -5018,7 +5017,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             {
                 string exportRoot = GF.Path_FolerView();
                 if (String.IsNullOrWhiteSpace(exportRoot)) return;
-                string fullRoot = Path.GetFullPath(exportRoot);
+                string fullRoot = Path.GetFullPath(exportRoot).TrimEnd(
+                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                 if (!Directory.Exists(fullRoot)) return;
 
                 DateTime cutoffUtc = DateTime.UtcNow.AddHours(-InspectionPreviewReportRetentionHours);
@@ -5026,42 +5026,61 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 {
                     try
                     {
-                        if (!IsGeneratedInspectionExportFolder(folder, fullRoot) ||
-                            Directory.GetDirectories(folder).Length != 0)
+                        if (Directory.GetDirectories(folder).Length != 0)
                             continue;
 
                         string[] files = Directory.GetFiles(folder);
-                        // The generated export folder should contain only its XLSX file(s).
-                        // Never recursively remove unrelated files or nested application data.
-                        if (files.Any(file => !String.Equals(
-                            Path.GetExtension(file), ".xlsx", StringComparison.OrdinalIgnoreCase)))
-                            continue;
+                        if (IsLegacyGeneratedInspectionExportFolder(folder, fullRoot))
+                        {
+                            // Remove abandoned folders created by the old [NIK]time_GUID layout.
+                            if (files.Any(file => !String.Equals(
+                                Path.GetExtension(file), ".xlsx", StringComparison.OrdinalIgnoreCase)))
+                                continue;
 
-                        DateTime newestWriteUtc = Directory.GetLastWriteTimeUtc(folder);
+                            DateTime newestWriteUtc = Directory.GetLastWriteTimeUtc(folder);
+                            foreach (string file in files)
+                            {
+                                DateTime fileWriteUtc = File.GetLastWriteTimeUtc(file);
+                                if (fileWriteUtc > newestWriteUtc) newestWriteUtc = fileWriteUtc;
+                            }
+                            if (newestWriteUtc >= cutoffUtc) continue;
+
+                            foreach (string file in files)
+                                File.Delete(file);
+
+                            if (Directory.Exists(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
+                                Directory.Delete(folder, false);
+                            continue;
+                        }
+
+                        // New layout: ViewTmp\\<NIK>\\<report>.xlsx.
+                        // Only delete XLSX files carrying this generator's own marker and older than 24h.
+                        // The NIK directory itself is shared/reused and must never be removed.
                         foreach (string file in files)
                         {
-                            DateTime fileWriteUtc = File.GetLastWriteTimeUtc(file);
-                            if (fileWriteUtc > newestWriteUtc) newestWriteUtc = fileWriteUtc;
+                            string fileName = Path.GetFileName(file);
+                            if (!System.Text.RegularExpressions.Regex.IsMatch(
+                                fileName,
+                                @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\.xlsx$",
+                                System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                                System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                                continue;
+
+                            if (File.GetLastWriteTimeUtc(file) < cutoffUtc)
+                                File.Delete(file);
                         }
-                        if (newestWriteUtc >= cutoffUtc) continue;
-
-                        foreach (string file in files)
-                            File.Delete(file);
-
-                        if (Directory.Exists(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
-                            Directory.Delete(folder, false);
                     }
                     catch (Exception ex)
                     {
                         System.Diagnostics.Trace.TraceWarning(
-                            "Stale Inspection export folder cleanup skipped for " + folder + ": " + ex.Message);
+                            "Stale Inspection export cleanup skipped for " + folder + ": " + ex.Message);
                     }
                 }
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceWarning(
-                    "Stale Inspection export-folder cleanup failed: " + ex.Message);
+                    "Stale Inspection export cleanup failed: " + ex.Message);
             }
         }
 
