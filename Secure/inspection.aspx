@@ -2696,6 +2696,7 @@
                 </div>
             </div>
         
+        <div id="inspectionApprovalReportDownloads" class="d-none alert alert-success mt-2 mb-2" role="status" aria-live="polite"></div>
         <div id="inspectionApprovalPagerTop" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <div class="d-flex align-items-center gap-2 small text-muted">
         <span id="inspectionApprovalTotalRowsTop">0 records</span>
