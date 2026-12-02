@@ -2696,7 +2696,29 @@
                 </div>
             </div>
         
-        <div id="inspectionApprovalReportDownloads" class="d-none alert alert-success mt-2 mb-2" role="status" aria-live="polite"></div>
+        <div class="modal fade" id="inspectionReportDownloadModal" tabindex="-1" aria-labelledby="inspectionReportDownloadTitle" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <div>
+                            <h5 class="modal-title mb-1" id="inspectionReportDownloadTitle">
+                                <i class="bi bi-file-earmark-excel me-2 text-success"></i>Download Inspection Report
+                            </h5>
+                            <div class="small text-muted" id="inspectionReportDownloadSubtitle">
+                                Pilih report yang ingin di-download.
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div id="inspectionReportDownloadList" class="d-flex flex-column gap-2" aria-live="polite"></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
         <div id="inspectionApprovalPagerTop" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
     <div class="d-flex align-items-center gap-2 small text-muted">
         <span id="inspectionApprovalTotalRowsTop">0 records</span>
