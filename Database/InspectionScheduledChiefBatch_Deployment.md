@@ -5,7 +5,7 @@
 - The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
 - Grouping is by `CompanyID + LocationID + SectionID` only. It does not split a Section by `InspectionDate`, workflow mode, or a 200-transaction limit.
 - One Section produces one ApprovalBatch and one email. A Section may contain STANDARD and BATCH/PARAM rows together; BATCH/INSPECT (Lightning) remains on its dedicated workflow.
-- XLSX reports remain separated by `InspectionTypeCode`. The email has no attachments and contains one deep link to the Chief batch detail page.
+- XLSX reports remain separated by `InspectionTypeCode`. The email has no attachments and contains one deep link to the Chief batch detail page. Snapshot filenames include a signature of current batch membership, so a partial Void causes the next preview to generate XLSX for the remaining inspections rather than reusing a stale pre-Void report.
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
 
@@ -27,11 +27,12 @@ Run these scripts against the INSPEC testing database, in order:
 1. `Database/Inspection_Sync_TVP_Types.sql` — creates the two required TVP types only if missing.
 2. `Database/spUTL_PIP_T_Inspection_Sync.sql` — standard sync procedure.
 3. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
-4. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
-5. `Database/InspectionApproval_ComVal_EmailHelper.sql` — required email-enable and Section-to-Chief helper functions (run if not already deployed).
-6. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures.
-7. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status.
-8. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+4. `Database/InspectionApproval_Workflow_Procedures.sql` — workflow submit/approval procedures required by the sync path (run if not already deployed).
+5. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
+6. `Database/InspectionApproval_ComVal_EmailHelper.sql` — required email-enable and Section-to-Chief helper functions (run if not already deployed).
+7. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures.
+8. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status.
+9. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
 
 The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
 
