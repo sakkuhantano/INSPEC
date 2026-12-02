@@ -4985,7 +4985,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             // Only folders with this exact generated-name shape are eligible for cleanup.
             return System.Text.RegularExpressions.Regex.IsMatch(
                 Path.GetFileName(fullFolder),
-                @"^\\[[^\\]]{1,40}\\].*_[0-9A-Fa-f]{8}$",
+                @"^\[[^\]]{1,40}\].*_[0-9A-Fa-f]{8}$",
                 System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         }
 
@@ -6237,7 +6237,11 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             {
                 foreach (string generatedPath in generatedPaths)
                 {
-                    try { if (File.Exists(generatedPath)) File.Delete(generatedPath); }
+                    try
+                    {
+                        if (File.Exists(generatedPath)) File.Delete(generatedPath);
+                        TryDeleteEmptyInspectionExportFolder(generatedPath);
+                    }
                     catch { }
                 }
 
