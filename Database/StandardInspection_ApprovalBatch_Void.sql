@@ -116,8 +116,7 @@ BEGIN
         WHERE NOT EXISTS(SELECT 1 FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
                          WHERE I.InspectionID=X.InspectionID AND I.ApprovalBatchID=@p_ApprovalBatchID
                            AND I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
-                           AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-                           AND ISNULL(I.IsApproved1,0)=0)
+                           AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1)
       )
           RAISERROR('One or more selected inspections are not active members of this Pending batch.',16,1);
 
