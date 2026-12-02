@@ -152,6 +152,12 @@ IF COL_LENGTH('dbo.PIP_T_Inspection','ApprovalBatchID') IS NULL
     ALTER TABLE dbo.PIP_T_Inspection ADD ApprovalBatchID BIGINT NULL;
 GO
 
+/* Human-readable batch number is also stored on each inspection row. */
+IF COL_LENGTH('dbo.PIP_T_Inspection','BatchNo') IS NULL
+    ALTER TABLE dbo.PIP_T_Inspection ADD BatchNo VARCHAR(10) NOT NULL
+        CONSTRAINT DF_PIP_T_Inspection_BatchNo DEFAULT ('') WITH VALUES;
+GO
+
 IF NOT EXISTS
 (
     SELECT 1 FROM sys.foreign_keys
@@ -487,7 +493,7 @@ BEGIN
         SET @BatchID=CONVERT(BIGINT,SCOPE_IDENTITY());
 
         UPDATE I
-        SET ApprovalBatchID=@BatchID,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
+        SET ApprovalBatchID=@BatchID,BatchNo=@BatchNo,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
         FROM dbo.PIP_T_Inspection I
         JOIN @Ids X ON X.InspectionID=I.InspectionID
         WHERE I.ApprovalBatchID IS NULL;
