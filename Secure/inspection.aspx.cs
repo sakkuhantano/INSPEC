@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -50,34 +50,6 @@ WHERE SU.EmployeeID=@UserID
             return isAdministrator;
         }
 
-        protected void Page_Load(object sender, EventArgs e)
-        {
-            // Handle report downloads first. Download URLs use ?download=TOKEN.
-            string downloadToken = (Request.QueryString["download"] ?? String.Empty).Trim();
-
-            if (!String.IsNullOrWhiteSpace(downloadToken))
-            {
-                DownloadInspectionReport(downloadToken);
-                return;
-            }
-
-            // Normal inspection entry / approval page.
-            string mode = (Request.QueryString["type"] ?? String.Empty)
-                .Trim()
-                .ToLowerInvariant();
-
-            if (mode == "entry")
-                GFC.RequireMenuEmployee("20021");
-            else if (mode == "approval")
-            {
-                string currentEmployee = GFC.CurrentEmployeeID();
-                if (!IsInspectionAdministrator(currentEmployee))
-                    GFC.RequireMenuEmployee("20022");
-            }
-            else
-                throw new HttpException(400, "Invalid Inspection mode.");
-        }
-
         private const string InspectionSyncMaintenanceMessage =
             "INSPEC sedang dalam maintenance. Upload pending sync dan pengiriman approval ke Chief sementara dinonaktifkan. Silakan coba kembali setelah maintenance selesai.";
 
@@ -105,24 +77,51 @@ WHERE SU.EmployeeID=@UserID
         [WebMethod]
         public static object GetInspectionSyncUploadStatus()
         {
-            RequireSameOriginPost();
-            bool enabled = IsInspectionSyncUploadAllowed();
+            bool enabled = IsInspectionSyncUploadEnabled();
             return new
             {
-                success = true,
                 enabled = enabled,
-                maintenance = !enabled,
-                message = enabled ? "" : InspectionSyncMaintenanceMessage
+                message = enabled ? "" :
+                    "Program sedang dalam maintenance. Upload pending sync sementara dinonaktifkan. Data tetap tersimpan di perangkat dan dapat disinkronkan kembali setelah maintenance selesai."
             };
+        }
+
+    protected void Page_Load(object sender, EventArgs e)
+        {
+            // Handle report downloads first. Download URLs use ?download=TOKEN.
+            string downloadToken = (Request.QueryString["download"] ?? String.Empty).Trim();
+
+            if (!String.IsNullOrWhiteSpace(downloadToken))
+            {
+                DownloadInspectionReport(downloadToken);
+                return;
+            }
+
+            // Normal inspection entry / approval page.
+            string mode = (Request.QueryString["type"] ?? String.Empty)
+                .Trim()
+                .ToLowerInvariant();
+
+            if (mode == "entry")
+                GFC.RequireMenuEmployee("20021");
+            else if (mode == "approval")
+            {
+                string currentEmployee = GFC.CurrentEmployeeID();
+                if (!IsInspectionAdministrator(currentEmployee))
+                    GFC.RequireMenuEmployee("20022");
+            }
+            else
+                throw new HttpException(400, "Invalid Inspection mode.");
         }
 
         [WebMethod]
         public static object SyncInspections(object inspections, string userId)
         {
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
+
             userId = GFC.RequireMenuEmployee("20021");
             var outcomes = new List<object>();
-            if (!IsInspectionSyncUploadAllowed())
-                return new { success = false, message = InspectionSyncMaintenanceMessage, results = outcomes };
             if (String.IsNullOrWhiteSpace(userId))
                 return new { success = false, message = "Login employee is required.", results = outcomes };
 
@@ -1056,13 +1055,13 @@ ORDER BY F.IDItem,F.DisplayOrder",
                         {
                             if (!isDynamicPoints)
                             {
-                                syncStage = "validate batch map coverage";
-                                JArray submittedPointArray = record["Points"] as JArray ?? new JArray();
-                                var submittedPointIDs = new HashSet<long>();
-                                foreach (JObject submittedPoint in submittedPointArray.OfType<JObject>())
-                                    submittedPointIDs.Add(TokenLong(submittedPoint, "InspectionPointID"));
+                            syncStage = "validate batch map coverage";
+                            JArray submittedPointArray = record["Points"] as JArray ?? new JArray();
+                            var submittedPointIDs = new HashSet<long>();
+                            foreach (JObject submittedPoint in submittedPointArray.OfType<JObject>())
+                                submittedPointIDs.Add(TokenLong(submittedPoint, "InspectionPointID"));
 
-                                DataTable coveragePoints = br.EQueryP(@"
+                            DataTable coveragePoints = br.EQueryP(@"
 SELECT P.InspectionPointID, M.MapID, ISNULL(M.RequireAllPoints,1) AS RequireAllPoints,
        ISNULL(P.IsNormalAbnormalRequired,0) AS IsNormalAbnormalRequired, P.PointCode
 FROM dbo.PIP_M_InspectionPoint P
@@ -1072,53 +1071,53 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@InspectionTypeCode
   AND M.InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND P.IsActive=1 AND M.IsCurrentVersion=1 AND M.IsActive=1",
-                                    new SqlParameter[] {
+                                new SqlParameter[] {
                                     new SqlParameter("@CompanyID", companyId),
                                     new SqlParameter("@LocationID", locationId),
                                     new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
                                     new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
                                 });
-                                var submittedMapIDs = new HashSet<long>();
-                                foreach (DataRow coveragePoint in coveragePoints.Rows)
-                                {
-                                    long coveragePointID = Convert.ToInt64(coveragePoint["InspectionPointID"]);
-                                    if (submittedPointIDs.Contains(coveragePointID))
-                                        submittedMapIDs.Add(Convert.ToInt64(coveragePoint["MapID"]));
-                                }
-                                if (submittedMapIDs.Count == 0)
-                                    throw new Exception("Inspection Point tidak termasuk master map aktif untuk Inspection Type dan Detail ini.");
+                            var submittedMapIDs = new HashSet<long>();
+                            foreach (DataRow coveragePoint in coveragePoints.Rows)
+                            {
+                                long coveragePointID = Convert.ToInt64(coveragePoint["InspectionPointID"]);
+                                if (submittedPointIDs.Contains(coveragePointID))
+                                    submittedMapIDs.Add(Convert.ToInt64(coveragePoint["MapID"]));
+                            }
+                            if (submittedMapIDs.Count == 0)
+                                throw new Exception("Inspection Point tidak termasuk master map aktif untuk Inspection Type dan Detail ini.");
 
-                                var validMasterPointIDs = new HashSet<long>();
-                                foreach (DataRow masterPoint in coveragePoints.Rows)
-                                {
-                                    long mapID = Convert.ToInt64(masterPoint["MapID"]);
-                                    if (!submittedMapIDs.Contains(mapID))
-                                        continue;
+                            var validMasterPointIDs = new HashSet<long>();
+                            foreach (DataRow masterPoint in coveragePoints.Rows)
+                            {
+                                long mapID = Convert.ToInt64(masterPoint["MapID"]);
+                                if (!submittedMapIDs.Contains(mapID))
+                                    continue;
 
-                                    long masterPointID = Convert.ToInt64(masterPoint["InspectionPointID"]);
-                                    validMasterPointIDs.Add(masterPointID);
-                                    if (Convert.ToBoolean(masterPoint["RequireAllPoints"]) && !submittedPointIDs.Contains(masterPointID))
+                                long masterPointID = Convert.ToInt64(masterPoint["InspectionPointID"]);
+                                validMasterPointIDs.Add(masterPointID);
+                                if (Convert.ToBoolean(masterPoint["RequireAllPoints"]) && !submittedPointIDs.Contains(masterPointID))
+                                    throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
+                                        " wajib diinspeksi sesuai pengaturan master map.");
+
+                                JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
+                                    TokenLong(point, "InspectionPointID") == masterPointID);
+                                if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
+                                {
+                                    string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
+                                    string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
+                                    if (condition != "NORMAL" && condition != "ABNORMAL")
                                         throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                            " wajib diinspeksi sesuai pengaturan master map.");
-
-                                    JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
-                                        TokenLong(point, "InspectionPointID") == masterPointID);
-                                    if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
-                                    {
-                                        string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
-                                        string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
-                                        if (condition != "NORMAL" && condition != "ABNORMAL")
-                                            throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                                " wajib memilih kondisi NORMAL atau ABNORMAL.");
-                                        if (condition == "ABNORMAL" && String.IsNullOrWhiteSpace(abnormalRemark))
-                                            throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                                " wajib mengisi Abnormal Remark.");
-                                    }
+                                            " wajib memilih kondisi NORMAL atau ABNORMAL.");
+                                    if (condition == "ABNORMAL" && String.IsNullOrWhiteSpace(abnormalRemark))
+                                        throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
+                                            " wajib mengisi Abnormal Remark.");
                                 }
-                                foreach (long submittedPointID in submittedPointIDs)
-                                    if (!validMasterPointIDs.Contains(submittedPointID))
-                                        throw new Exception("Inspection Point " + submittedPointID +
-                                            " tidak termasuk master point aktif untuk Inspection Type dan Detail ini.");
+                            }
+                            foreach (long submittedPointID in submittedPointIDs)
+                                if (!validMasterPointIDs.Contains(submittedPointID))
+                                    throw new Exception("Inspection Point " + submittedPointID +
+                                        " tidak termasuk master point aktif untuk Inspection Type dan Detail ini.");
                             }
                         }
                         else if (String.Equals(inspectionMode, "STANDARD", StringComparison.OrdinalIgnoreCase))
@@ -1867,8 +1866,7 @@ WHERE S.SectionID=@SectionID
                 if (rows == null || rows.Rows.Count == 0)
                     throw new HttpException(403, "Inspection Section is not assigned to this employee.");
 
-                return new
-                {
+                return new {
                     success = true,
                     SectionID = Convert.ToString(rows.Rows[0]["SectionID"]),
                     ProfitCenterNo = Convert.ToString(rows.Rows[0]["ProfitCenterNo"])
@@ -2132,7 +2130,9 @@ new SqlParameter("@IDTemplate", TokenInt(record, "IDTemplate")),
         public static object ArchiveInspectionDelete(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
-            RequireInspectionSyncUploadEnabled();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
+
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
@@ -2203,7 +2203,9 @@ new SqlParameter("@ClientInspectionID", Limit(clientInspectionId, 36)),
         public static object DeactivateVoidedInspection(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
-            RequireInspectionSyncUploadEnabled();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
+
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
@@ -3140,21 +3142,21 @@ DROP TABLE #U;";
             }
 
             var data = new List<Dictionary<string, object>>();
-            var filters = new List<Dictionary<string, object>>();
-            int totalCount = 0;
-            foreach (DataRow row in rows.Rows)
-            {
-                if (row["TotalCount"] != DBNull.Value) totalCount = Convert.ToInt32(row["TotalCount"]);
-                var item = new Dictionary<string, object>();
-                foreach (DataColumn col in rows.Columns)
+                var filters = new List<Dictionary<string, object>>();
+                int totalCount = 0;
+                foreach (DataRow row in rows.Rows)
                 {
-                    if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" || col.ColumnName == "FilterRows") continue;
-                    item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
+                    if (row["TotalCount"] != DBNull.Value) totalCount = Convert.ToInt32(row["TotalCount"]);
+                    var item = new Dictionary<string, object>();
+                    foreach (DataColumn col in rows.Columns)
+                    {
+                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" || col.ColumnName == "FilterRows") continue;
+                        item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
+                    }
+                    data.Add(item);
+                    if (filters.Count == 0)
+                        filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
                 }
-                data.Add(item);
-                if (filters.Count == 0)
-                    filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
-            }
             return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
         }
 
@@ -5122,9 +5124,6 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             string appRoot = (HttpContext.Current.Request.ApplicationPath ?? "").TrimEnd('/');
             string origin = HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority);
             string approvalUrl = origin + appRoot + "/Secure/inspection.aspx?type=approval&view=chiefbatch&batchId=" + approvalBatchId.ToString(CultureInfo.InvariantCulture);
-            string batchNo = Convert.ToString(batch["BatchNo"]);
-            if (String.IsNullOrWhiteSpace(batchNo))
-                batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
             string workflowLabel = String.Equals(Convert.ToString(batch["WorkflowKey"]), "BATCH;PARAM", StringComparison.OrdinalIgnoreCase)
                 ? "BATCH / PARAM" : "STANDARD";
             string sectionId = Convert.ToString(batch["SectionID"]);
@@ -5135,6 +5134,9 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                 message.From = new MailAddress(fromAddress, fromName);
                 foreach (DataRow recipient in recipientRows.Rows)
                     message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
+                string batchNo = Convert.ToString(batch["BatchNo"]);
+                if (String.IsNullOrWhiteSpace(batchNo))
+                    batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
                 message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch " + batchNo;
                 var body = new StringBuilder();
                 body.Append("<p>Dear CHIEF,</p>")
@@ -5428,8 +5430,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     }, true, true);
                 if (saved == null || saved.Rows.Count == 0)
                     throw new HttpException(500, "Void batch tidak mengembalikan status hasil.");
-                return new
-                {
+                return new {
                     success = true,
                     approvalBatchId = approvalBatchId,
                     voidCount = Convert.ToInt32(saved.Rows[0]["VoidCount"]),
@@ -5457,14 +5458,10 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                         new SqlParameter("@p_CompanyID", companyId),
                         new SqlParameter("@p_LocationID", locationId)
                     }, true, true);
-                return new
-                {
-                    success = true,
-                    approvalBatchId = approvalBatchId,
+                return new { success = true, approvalBatchId = approvalBatchId,
                     approvedBy = employeeId,
                     inspectionCount = saved != null && saved.Rows.Count > 0
-                        ? Convert.ToInt32(saved.Rows[0]["InspectionCount"]) : 0
-                };
+                        ? Convert.ToInt32(saved.Rows[0]["InspectionCount"]) : 0 };
             }
         }
 
@@ -5499,12 +5496,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.TraceError("GenerateChiefApprovalBatchReports: " + ex);
-                return new
-                {
-                    success = false,
-                    message = HttpContext.Current.IsDebuggingEnabled
-                        ? ex.GetBaseException().Message : "Gagal membuat report batch CHIEF."
-                };
+                return new { success = false, message = HttpContext.Current.IsDebuggingEnabled
+                    ? ex.GetBaseException().Message : "Gagal membuat report batch CHIEF." };
             }
         }
 
@@ -5565,7 +5558,6 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string companyId, string locationId)
         {
             RequireSameOriginPost();
-            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
@@ -5594,8 +5586,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             }
 
             // Preserve the exact public WebMethod response shape used by inspection.js.
-            return new
-            {
+            return new {
                 success = result.success,
                 approvalBatchId = result.approvalBatchId,
                 batchNo = result.batchNo,
@@ -5683,12 +5674,9 @@ WHERE ApprovalBatchID=@BatchID",
             }
             return new StandardBatchProcessResult
             {
-                success = true,
-                approvalBatchId = batchId,
-                batchNo = batchNo,
+                success = true, approvalBatchId = batchId, batchNo = batchNo,
                 inspectionCount = Convert.ToInt32(created.Rows[0]["InspectionCount"]),
-                emailStatus = emailStatus,
-                emailMessage = emailMessage
+                emailStatus = emailStatus, emailMessage = emailMessage
             };
         }
 
@@ -5866,18 +5854,10 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                             new SqlParameter("@RunID", runId)
                         }, true, true);
                 }
-                return new
-                {
-                    jobRunId = runId.ToString("D"),
-                    status = runStatus,
-                    sectionsProcessed = sectionsProcessed,
-                    sectionsFailed = sectionsFailed,
-                    batchesCreated = batchesCreated,
-                    inspectionsBatched = inspectionsBatched,
-                    emailsSent = emailsSent,
-                    emailsFailed = emailsFailed,
-                    summary = summary
-                };
+                return new { jobRunId = runId.ToString("D"), status = runStatus,
+                    sectionsProcessed = sectionsProcessed, sectionsFailed = sectionsFailed,
+                    batchesCreated = batchesCreated, inspectionsBatched = inspectionsBatched,
+                    emailsSent = emailsSent, emailsFailed = emailsFailed, summary = summary };
             }
             catch (Exception runException)
             {
