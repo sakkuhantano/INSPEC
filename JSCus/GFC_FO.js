@@ -1500,6 +1500,27 @@ async function uploadPendingInspections() {
     if (!navigator.onLine || !db || !db.objectStoreNames.contains("inspection_records")) return;
     const login = getLoginData();
     if (!login || !login.employeeid) return;
+
+    // Check the server-side maintenance switch before touching queued uploads/deletes.
+    try {
+        const statusResponse = await fetch("inspection.aspx/GetInspectionSyncUploadStatus", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: "{}"
+        });
+        const statusPayload = await statusResponse.json();
+        const status = statusPayload && Object.prototype.hasOwnProperty.call(statusPayload, "d")
+            ? statusPayload.d : statusPayload;
+        if (!statusResponse.ok || !status || status.enabled !== true) {
+            showToast((status && status.message) ||
+                "Status maintenance server tidak dapat diverifikasi. Pending sync tidak dijalankan.", "warning");
+            return { synced: 0, failed: 0, conflicts: 0, maintenance: true };
+        }
+    } catch (maintenanceError) {
+        console.warn("Inspection sync blocked because maintenance status could not be verified:", maintenanceError);
+        showToast("Status maintenance server tidak dapat diverifikasi. Pending sync tidak dijalankan.", "warning");
+        return { synced: 0, failed: 0, conflicts: 0, maintenance: true };
+    }
     const companyLocation = (login.curcompany || "").split(";");
     const companyId = companyLocation[0] || "";
     const locationId = companyLocation[1] || "";
