@@ -5122,6 +5122,9 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             string appRoot = (HttpContext.Current.Request.ApplicationPath ?? "").TrimEnd('/');
             string origin = HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority);
             string approvalUrl = origin + appRoot + "/Secure/inspection.aspx?type=approval&view=chiefbatch&batchId=" + approvalBatchId.ToString(CultureInfo.InvariantCulture);
+            string batchNo = Convert.ToString(batch["BatchNo"]);
+            if (String.IsNullOrWhiteSpace(batchNo))
+                batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
             string workflowLabel = String.Equals(Convert.ToString(batch["WorkflowKey"]), "BATCH;PARAM", StringComparison.OrdinalIgnoreCase)
                 ? "BATCH / PARAM" : "STANDARD";
             string sectionId = Convert.ToString(batch["SectionID"]);
@@ -5132,12 +5135,11 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                 message.From = new MailAddress(fromAddress, fromName);
                 foreach (DataRow recipient in recipientRows.Rows)
                     message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
-                message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch #" +
-                    approvalBatchId.ToString(CultureInfo.InvariantCulture);
+                message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch " + batchNo;
                 var body = new StringBuilder();
                 body.Append("<p>Dear CHIEF,</p>")
                     .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
-                    .Append("<p><b>Batch:</b> ").Append(approvalBatchId)
+                    .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
                     .Append("<br/><b>Section:</b> ").Append(HttpUtility.HtmlEncode(sectionId))
                     .Append("<br/><b>Inspection Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
                     .Append("<br/><b>Total report:</b> ").Append(reports.Count).Append("</p>")
@@ -5273,7 +5275,7 @@ ORDER BY S.SectionID",
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
        B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        ISNULL(EC.Name,B.CreatedBy) CreatedByName,
@@ -5297,7 +5299,7 @@ WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID
         AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
                     WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
   ))
-GROUP BY B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+GROUP BY B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
          B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
          B.ApprovedBy,B.ApprovedDate,B.EmailStatus,EC.Name,EA.Name
 ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
@@ -5336,7 +5338,7 @@ ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
             using (var br = new WAL.BR.CF())
             {
                 DataTable header = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
        B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        CASE UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,'')))) WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END ChiefRole,
@@ -5510,6 +5512,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
         {
             public bool success { get; set; }
             public long approvalBatchId { get; set; }
+            public string batchNo { get; set; }
             public int inspectionCount { get; set; }
             public string emailStatus { get; set; }
             public string emailMessage { get; set; }
@@ -5595,6 +5598,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             {
                 success = result.success,
                 approvalBatchId = result.approvalBatchId,
+                batchNo = result.batchNo,
                 inspectionCount = result.inspectionCount,
                 emailStatus = result.emailStatus,
                 emailMessage = result.emailMessage
@@ -5630,6 +5634,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 throw new InvalidOperationException("Batch berhasil diproses tetapi header batch tidak dikembalikan.");
 
             long batchId = Convert.ToInt64(created.Rows[0]["ApprovalBatchID"]);
+            string batchNo = Convert.ToString(created.Rows[0]["BatchNo"]);
             bool emailEnabled = created.Rows[0]["EmailEnabled"] != DBNull.Value && Convert.ToBoolean(created.Rows[0]["EmailEnabled"]);
             string emailStatus = emailEnabled ? "FAILED" : "NOT_REQUIRED";
             string emailMessage = "";
@@ -5680,6 +5685,7 @@ WHERE ApprovalBatchID=@BatchID",
             {
                 success = true,
                 approvalBatchId = batchId,
+                batchNo = batchNo,
                 inspectionCount = Convert.ToInt32(created.Rows[0]["InspectionCount"]),
                 emailStatus = emailStatus,
                 emailMessage = emailMessage
