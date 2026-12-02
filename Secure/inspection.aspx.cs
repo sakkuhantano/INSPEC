@@ -5014,7 +5014,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
         private static string SafeInspectionPreviewFolderSegment(string value)
         {
             string clean = System.Text.RegularExpressions.Regex.Replace(
-                (value ?? String.Empty).Trim(), @"[\\\\/:*?""<>|\\x00-\\x1F]", "_")
+                (value ?? String.Empty).Trim(), @"[\\/:*?""<>|\x00-\x1F]", "_")
                 .Trim().Trim('.');
             if (clean.Length == 0) clean = "USER";
             return clean.Substring(0, Math.Min(40, clean.Length));
@@ -5049,7 +5049,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 string fileName = Path.GetFileName(file);
                 if (!System.Text.RegularExpressions.Regex.IsMatch(
                     fileName,
-                    @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\\.xlsx$",
+                    @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\.xlsx$",
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase |
                     System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                     continue;
