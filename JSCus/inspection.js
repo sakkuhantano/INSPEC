@@ -9946,9 +9946,13 @@ async function createStandardApprovalBatch() {
         showToast(maintenanceError.message || "Status maintenance server tidak dapat diverifikasi. Pengiriman ke Chief dibatalkan.", "warning");
         return;
     }
+    const inspectionTypeCodes = Array.from(new Set(rows.map(row =>
+        String(row.InspectionTypeCode || "").trim()).filter(Boolean)));
     const confirmed = await showConfirmation({
         title: "Kirim Approval Batch ke CHIEF",
-        message: "Kirim " + rows.length + " inspeksi " + workflowModes[0] + " terpilih sebagai satu approval batch ke CHIEF?",
+        message: "Kirim " + rows.length + " inspeksi dari " + inspectionTypeCodes.length +
+            " Inspection Type Code (" + inspectionTypeCodes.join(", ") + ") dengan workflow " +
+            workflowModes[0] + " sebagai satu approval batch ke CHIEF? Report Excel akan dibuat terpisah untuk setiap Inspection Type Code.",
         yesText: "Kirim"
     });
     if (!confirmed) return;
