@@ -1197,3 +1197,15 @@ body {
         margin: 4px 1px !important;
     }
 }
+
+/* Keep Inspection Detail Code checkbox scrolling isolated from the Properties panel. */
+#propInspectionDetailList.inspection-detail-code-scroll {
+    max-height: 260px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+}
