@@ -366,7 +366,10 @@ BEGIN
            redundant per-header schedule table is maintained. */
 
         /* Remove old child results/photos before rebuilding the submitted local snapshot. */
-        DELETE FROM dbo.PIP_T_InspectionResultValue WHERE InspectionID=@V_InspectionID;
+        DELETE V
+        FROM dbo.PIP_T_InspectionResultValue V
+        JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=V.InspectionResultID
+        WHERE R.InspectionID=@V_InspectionID;
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
         DELETE FROM dbo.PIP_T_InspectionPhoto WHERE InspectionID=@V_InspectionID;
