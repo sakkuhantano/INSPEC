@@ -49,7 +49,7 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 
 ## Testing checklist
 
-1. Manual SPV Send to Chief with more than 200 approved inspections from one Section and one workflow key. Confirm one batch, one email, no XLSX attachments, and one email link.
+1. Manual SPV Send to Chief with more than 200 approved inspections from one Section/date, including STANDARD and BATCH/PARAM. Confirm one combined batch, one email, no XLSX attachments, and one email link.
 2. Trigger the SQL Agent job manually with prior-day approved test data. For example, ApprovedDate on 1 December is selected by a run on 2 December.
 3. Put more than 200 eligible rows in one Section/date, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one combined batch and one email for that Section/date.
 4. Confirm a Chief mapped to multiple Sections receives one email per Section, not one email per batch chunk.
