@@ -131,7 +131,7 @@ BEGIN
       UPDATE I
       SET Status='DRAFT',IsSubmitted=0,SubmittedBy='',SubmittedDate=CONVERT(DATETIME,'19000101',112),
           IsApproved=0,ApprovedBy='',ApprovedDate=CONVERT(DATETIME,'19000101',112),
-          IsApproved1=0,Approved1By='',Approved1Date=CONVERT(DATETIME,'19000101',112),
+          IsApproved1=0,Approved1By=@p_EmployeeID,Approved1Date=GETDATE(),
           IsApproved2=0,Approved2By='',Approved2Date=CONVERT(DATETIME,'19000101',112),
           ApprovalRemark='',ReasonVoid='',ReasonVoid1=@p_Remark,ReasonVoid2='',
           ApprovalBatchID=NULL,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
