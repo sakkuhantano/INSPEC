@@ -25,8 +25,8 @@ When the technician refreshes/syncs the inspection list, the existing IndexedDB 
 Run these scripts against the INSPEC testing database, in order:
 
 1. `Database/Inspection_Sync_TVP_Types.sql` — creates the two required TVP types only if missing.
-2. `Database/InspectionApproval_Workflow_Procedures.sql` — workflow submit/approval procedures required by the sync path (run if not already deployed).
-3. `Database/InspectionApproval_ComVal_EmailHelper.sql` — email-enable and Section-to-Chief helper functions (run if not already deployed).
+2. `Database/InspectionApproval_ComVal_EmailHelper.sql` — email-enable and Section-to-Chief helper functions (run if not already deployed).
+3. `Database/InspectionApproval_Workflow_Procedures.sql` — workflow submit/approval procedures required by the sync path (run if not already deployed).
 4. `Database/spUTL_PIP_T_Inspection_Sync.sql` — standard sync procedure.
 5. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
 6. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
