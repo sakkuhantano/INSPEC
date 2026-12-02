@@ -158,6 +158,14 @@ IF COL_LENGTH('dbo.PIP_T_Inspection','BatchNo') IS NULL
         CONSTRAINT DF_PIP_T_Inspection_BatchNo DEFAULT ('') WITH VALUES;
 GO
 
+/* Backfill inspection rows already linked to a batch before this column existed. */
+UPDATE I
+SET BatchNo=B.BatchNo
+FROM dbo.PIP_T_Inspection I
+JOIN dbo.PIP_T_Inspection_ApprovalBatch B ON B.ApprovalBatchID=I.ApprovalBatchID
+WHERE ISNULL(I.BatchNo,'')<>B.BatchNo;
+GO
+
 IF NOT EXISTS
 (
     SELECT 1 FROM sys.foreign_keys
