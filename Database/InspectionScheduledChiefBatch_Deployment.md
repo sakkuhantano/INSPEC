@@ -1,0 +1,59 @@
+# INSPEC Chief Approval Batch — Deployment and Test Notes
+
+## Final batch behavior
+
+- The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
+- Grouping is by `CompanyID + LocationID + SectionID` only. It does not split a Section by `InspectionDate`, workflow mode, or a 200-transaction limit.
+- One Section produces one ApprovalBatch and one email. A Section may contain STANDARD and BATCH/PARAM rows together; BATCH/INSPECT (Lightning) remains on its dedicated workflow.
+- XLSX reports remain separated by `InspectionTypeCode`. The email has no attachments and contains one deep link to the Chief batch detail page.
+- From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
+- A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
+
+## Chief Void audit and technician return
+
+For every inspection voided by Chief, the Void procedure sets:
+
+- `Status='DRAFT'`, `IsSubmitted=0`, `IsApproved=0`
+- `IsApproved1=0`, while retaining the Chief actor in `Approved1By` and action time in `Approved1Date`
+- The Chief's remark in `ReasonVoid1`; `ReasonVoid` (SPV reason) is cleared
+- `ApprovalBatchID=NULL`
+
+When the technician refreshes/syncs the inspection list, the existing IndexedDB row is reconciled to DRAFT rather than being left as a stale DONE row beside a second server-only row. Checklist values and photos are retained.
+
+## Database deployment order
+
+Run these scripts against the INSPEC testing database, in order:
+
+1. `Database/Inspection_Sync_TVP_Types.sql` — creates the two required TVP types only if missing.
+2. `Database/spUTL_PIP_T_Inspection_Sync.sql` — standard sync procedure.
+3. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
+4. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
+5. `Database/InspectionApproval_ComVal_EmailHelper.sql` — required email-enable and Section-to-Chief helper functions (run if not already deployed).
+6. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures.
+7. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status.
+8. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+
+The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
+
+## Application and SQL Agent deployment
+
+- Deploy the current `Login.aspx.cs`, `Secure/inspection.aspx.cs`, and `JSCus/inspection.js` from `main`.
+- Merge only the scheduler appSettings into the live `Web.config`; do not overwrite production database or SMTP settings.
+- Confirm NIK `sa` is an active INSPEC administrator.
+- Confirm the Section's `PIP_M_Section.ProfitCenterNo` maps to the intended Chief role: PENG → CHIEF_ENG, PSEC → CHIEF_SEC, PHKP → CHIEF_HK.
+- Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active and have valid email addresses.
+- Configure the SQL Agent host with `RunScheduledChiefBatch.ps1` and `Prepare_INSPEC_SchedulerSecret.ps1`. Run secret preparation under the SQL Agent service/proxy account that will execute the CmdExec step.
+- Edit the HTTPS endpoint and local file paths in `Create_INSPEC_ScheduledChiefBatch_AgentJob.sql`, then execute it in `msdb`. The job is configured for daily 06:00 server-local time.
+- The scheduler gateway accepts authenticated HTTPS POST only; a browser GET is not a valid test.
+
+## Testing checklist
+
+1. Manual SPV Send to Chief with more than 200 approved inspections from one Section. Confirm one batch, one email, no XLSX attachments, and one email link.
+2. Trigger the SQL Agent job manually with prior-day approved test data. For example, ApprovedDate on 1 December is selected by a run on 2 December.
+3. Put more than 200 eligible rows in one Section, including multiple InspectionTypeCodes and (if present) both STANDARD and BATCH/PARAM. Confirm exactly one batch and one email for that Section.
+4. Confirm a Chief mapped to multiple Sections receives one email per Section, not one email per batch chunk.
+5. Open the email link as the mapped Chief. Confirm the link opens the correct batch detail; preview/download reports; approve one test batch.
+6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID.
+7. Verify each voided row has `IsApproved1=0`, `Approved1By` and `Approved1Date` populated, and the remark in `ReasonVoid1`.
+8. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
+9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and any failed Section/email.
