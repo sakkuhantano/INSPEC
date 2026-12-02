@@ -6027,7 +6027,7 @@ WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
   AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
   AND I.ApprovalBatchID IS NULL AND I.InspectionDate IS NOT NULL
-  AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2)<>'')
+  AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
            AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
@@ -6069,7 +6069,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID=@Secti
   AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
   AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
   AND I.ApprovalBatchID IS NULL
-  AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2)<>'')
+  AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
            AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
