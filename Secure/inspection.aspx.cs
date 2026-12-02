@@ -5593,7 +5593,7 @@ SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.Inspec
        COUNT(I.InspectionID) InspectionCount,
        COUNT(DISTINCT I.InspectionTypeCode) InspectionTypeCount
 FROM dbo.PIP_T_Inspection_ApprovalBatch B
-JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=B.ApprovedBy
 WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID
