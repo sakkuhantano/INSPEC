@@ -8719,7 +8719,7 @@ function updateInspectionApprovalSelectAll() {
                 (String(row.InspectionMode || "STANDARD").toUpperCase() === "BATCH" &&
                  String(row.ScheduleSelectionMode || "PARAM").toUpperCase() === "PARAM" ? "BATCH;PARAM" : "UNSUPPORTED"))));
         const canCreate = currentInspectionApprovalTab === "APPROVED" && selectedRows.length > 0 &&
-            selectedWorkflowModes.length === 1 && selectedWorkflowModes[0] !== "UNSUPPORTED" &&
+            selectedWorkflowModes.length > 0 && selectedWorkflowModes.every(mode => mode !== "UNSUPPORTED") &&
             selectedRows.every(row => !row.ApprovalBatchID);
         createBatch.classList.toggle("d-none", currentInspectionApprovalTab !== "APPROVED");
         createBatch.disabled = !canCreate;
@@ -9710,7 +9710,9 @@ async function openChiefApprovalBatchDetail(batchId) {
         chiefBatchInspectionPage = 1;
         document.getElementById("chiefBatchListView").classList.add("d-none");
         document.getElementById("chiefBatchDetailView").classList.remove("d-none");
-        document.getElementById("chiefBatchDetailTitle").textContent = "Approval Batch " + (currentChiefApprovalBatch.BatchNo || batchId) + " · " + (String(currentChiefApprovalBatch.WorkflowKey || "STANDARD").toUpperCase() === "BATCH;PARAM" ? "BATCH / PARAM" : "STANDARD");
+        const workflowKey = String(currentChiefApprovalBatch.WorkflowKey || "STANDARD").toUpperCase();
+        const workflowLabel = workflowKey === "BATCH;PARAM" ? "BATCH / PARAM" : (workflowKey === "MIXED" ? "STANDARD + BATCH / PARAM" : "STANDARD");
+        document.getElementById("chiefBatchDetailTitle").textContent = "Approval Batch " + (currentChiefApprovalBatch.BatchNo || batchId) + " · " + workflowLabel;
         const status = String(currentChiefApprovalBatch.BatchStatus || "PENDING").toUpperCase();
         const approvedInfo = status === "APPROVED"
             ? " • Approved by " + (currentChiefApprovalBatch.ApprovedByName || currentChiefApprovalBatch.ApprovedBy || "") +
