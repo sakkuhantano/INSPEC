@@ -56,7 +56,7 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 3. Put more than 200 eligible rows in one Section/date, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one combined batch and one email for that Section/date.
 4. Confirm a Chief mapped to multiple Sections receives one email per Section, not one email per batch chunk.
 5. Open the email link as the mapped Chief. Confirm the link opens the correct batch detail; preview/download reports; approve one test batch.
-6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID.
+6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID; the fully voided batch remains visible in history with zero inspections and no empty report-preview action.
 7. Verify each voided row has `Status='DRAFT'`, `IsApproved1=0`, the Chief actor/time in `Approved1By` and `Approved1Date`, and the Chief remark in `ReasonVoid1`.
 8. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
 9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and any failed Section/email. Each section log row represents one combined Section/date batch.
