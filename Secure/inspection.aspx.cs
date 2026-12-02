@@ -5257,7 +5257,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string storedSnapshotFolder = Convert.ToString(members.Rows[0]["ReportSnapshotFolder"]);
             string snapshotFolder = String.IsNullOrWhiteSpace(storedSnapshotFolder)
                 ? GetStandardBatchSnapshotFolder(approvalBatchId) : storedSnapshotFolder;
-            if ((createSnapshot || !Directory.Exists(snapshotFolder)) && !Directory.Exists(snapshotFolder))
+            if (!Directory.Exists(snapshotFolder))
                 Directory.CreateDirectory(snapshotFolder);
 
             var reports = new List<Dictionary<string, string>>();
@@ -5279,7 +5279,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 byte[] signatureBytes;
                 using (var sha = System.Security.Cryptography.SHA256.Create())
                     signatureBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(memberKey));
-                string memberSignature = BitConverter.ToString(signatureBytes, 0, 6)
+                string memberSignature = BitConverter.ToString(signatureBytes, 0, 8)
                     .Replace("-", "").ToLowerInvariant();
                 string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + memberSignature + "_";
 
