@@ -5357,7 +5357,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
 
         private static string SendStandardBatchEmail(
             long approvalBatchId, string employeeId, string companyId, string locationId,
-            DataRow batch, IList<Dictionary<string, string>> reports, bool isScheduled)
+            DataRow batch, int reportTypeCount, bool isScheduled)
         {
             string recipients = Convert.ToString(batch["ChiefRecipients"]);
             DataTable recipientRows;
@@ -5460,7 +5460,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     .Append("<br/><b>Section:</b> ").Append(HttpUtility.HtmlEncode(sectionId))
                     .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
                     .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
-                    .Append("<br/><b>XLSX report types:</b> ").Append(reports.Count).Append("</p>")
+                    .Append("<br/><b>XLSX report types:</b> ").Append(reportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>")
                     .Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
                     .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(approvalUrl))
                     .Append("\">Open INSPEC Chief Batch Approval</a></p>")
@@ -5941,6 +5941,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
 
             long batchId = Convert.ToInt64(created.Rows[0]["ApprovalBatchID"]);
             string batchNo = Convert.ToString(created.Rows[0]["BatchNo"]);
+            int reportTypeCount = Convert.ToInt32(created.Rows[0]["ReportTypeCount"]);
             bool emailEnabled = created.Rows[0]["EmailEnabled"] != DBNull.Value && Convert.ToBoolean(created.Rows[0]["EmailEnabled"]);
             string emailStatus = emailEnabled ? "FAILED" : "NOT_REQUIRED";
             string emailMessage = "";
@@ -5948,10 +5949,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             {
                 try
                 {
-                    List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
-                        batchId, employeeId, companyId, locationId, true);
                     string emailTo = SendStandardBatchEmail(batchId, employeeId, companyId, locationId,
-                        created.Rows[0], reports, isScheduled);
+                        created.Rows[0], reportTypeCount, isScheduled);
                     emailStatus = "SENT";
                     using (var br = new WAL.BR.CF())
                     {
