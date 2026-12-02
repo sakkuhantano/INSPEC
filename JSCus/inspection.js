@@ -5483,7 +5483,12 @@ async function refreshSavedInspectionList() {
         local.Status = "DRAFT";
         local.SyncStatus = "SYNCED";
         local.IsSubmitted = false;
+        local.SubmittedBy = serverRecord.SubmittedBy || "";
+        local.SubmittedDate = serverRecord.SubmittedDate || null;
         local.IsApproved = false;
+        local.ApprovedBy = serverRecord.ApprovedBy || "";
+        local.ApprovedDate = serverRecord.ApprovedDate || null;
+        local.ApprovalRemark = "";
         local.IsApproved1 = false;
         local.IsApproved2 = false;
         local.Approved1By = serverRecord.Approved1By || "";
