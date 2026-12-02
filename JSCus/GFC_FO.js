@@ -857,6 +857,52 @@ async function getInspectionData() {
             return Object.assign({}, detail, { ScheduleTime: times.join(";") });
         });
 
+        // Template detail restrictions are references to the active detail master.
+        // Remove obsolete codes from the cached template snapshot during Sync All.
+        // If every pinned code is obsolete, do not cache that template: an empty
+        // restriction means "all details" in the UI and would silently broaden access.
+        const activeDetailCodesByType = new Map();
+        details.forEach(function (detail) {
+            const typeCode = String(detail.InspectionTypeCode || "").trim().toUpperCase();
+            const detailCode = String(detail.InspectionTypeDetailCode || "").trim().toUpperCase();
+            if (!typeCode || !detailCode) return;
+            if (detail.CompanyID != null && String(detail.CompanyID) !== String(companyLocation[0] || "")) return;
+            if (detail.LocationID != null && String(detail.LocationID) !== String(companyLocation[1] || "")) return;
+            if (!activeDetailCodesByType.has(typeCode))
+                activeDetailCodesByType.set(typeCode, new Set());
+            activeDetailCodesByType.get(typeCode).add(detailCode);
+        });
+
+        let removedObsoleteTemplateDetailCodes = 0;
+        let omittedTemplatesWithoutActiveDetails = 0;
+        const templatesToCache = templates.filter(function (template) {
+            const pinnedCodes = String(template.InspectionTypeDetailCode || "")
+                .split(";")
+                .map(function (code) { return code.trim().toUpperCase(); })
+                .filter(Boolean)
+                .filter(function (code, index, all) { return all.indexOf(code) === index; });
+
+            // An empty field means the template is intentionally unrestricted.
+            if (!pinnedCodes.length) return true;
+
+            const typeCode = String(template.InspectionTypeCode || "").trim().toUpperCase();
+            const activeCodes = activeDetailCodesByType.get(typeCode) || new Set();
+            const retainedCodes = pinnedCodes.filter(function (code) {
+                return activeCodes.has(code);
+            });
+
+            removedObsoleteTemplateDetailCodes += pinnedCodes.length - retainedCodes.length;
+            template.InspectionTypeDetailCode = retainedCodes.join(";");
+
+            // Never turn a formerly restricted template into an unrestricted one
+            // merely because all of its referenced detail codes were deleted.
+            if (!retainedCodes.length) {
+                omittedTemplatesWithoutActiveDetails++;
+                return false;
+            }
+            return true;
+        });
+
         // Cache BATCH and LIGHTNING map metadata during Sync All.
         // PDF/image files are loaded lazily when the user opens the map workspace;
         // downloading every floor plan here makes mobile master sync unnecessarily slow.
@@ -1034,7 +1080,7 @@ async function getInspectionData() {
 
         await reconcileScopedInspectionTypes(masters.types || []);
         await replaceStore("inspection_type_details", details);
-        await replaceStore("inspection_templates", templates);
+        await replaceStore("inspection_templates", templatesToCache);
 
         // Cache the tenant and suite snapshots with the inspection masters so a
         // technician can choose any tenant/suite even before opening that detail online.
@@ -1102,9 +1148,11 @@ async function getInspectionData() {
         console.log("Inspection offline data sync success", {
             types: (masters.types || []).length,
             details: details.length,
-            templates: templates.length
+            templates: templatesToCache.length,
+            obsoleteTemplateDetailCodesRemoved: removedObsoleteTemplateDetailCodes,
+            templatesOmittedWithoutActiveDetails: omittedTemplatesWithoutActiveDetails
         });
-        return { types: (masters.types || []).length, details: details.length, templates: templates.length };
+        return { types: (masters.types || []).length, details: details.length, templates: templatesToCache.length };
     } catch (err) {
         console.error("Inspection offline data sync failed:", err);
         throw err;
