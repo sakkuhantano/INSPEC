@@ -755,29 +755,27 @@ BEGIN
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
 
-        DECLARE @V_ResultMap TABLE (IDItem INT NOT NULL, SeqNo INT NOT NULL);
-        ;WITH ResultRows AS
+        DECLARE @V_ResultMap TABLE
         (
-            SELECT I.*,
-                   ROW_NUMBER() OVER (ORDER BY I.IDItem) AS SeqNo
-            FROM @tbl_Items I
-        )
+            IDItem INT NOT NULL PRIMARY KEY,
+            InspectionResultID BIGINT NOT NULL
+        );
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionID, SeqNo, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
+            InspectionID, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
             DisplayOrder, EntryUser, EntryDate, UpdateUser, UpdateDate
         )
-        OUTPUT inserted.IDItem, inserted.SeqNo
-            INTO @V_ResultMap (IDItem, SeqNo)
-        SELECT @V_InspectionID, I.SeqNo, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
+        OUTPUT inserted.IDItem, inserted.InspectionResultID
+            INTO @V_ResultMap (IDItem, InspectionResultID)
+        SELECT @V_InspectionID, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
                I.IsAnomali, I.DisplayOrder, @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
-        FROM ResultRows I;
+        FROM @tbl_Items I;
 
         INSERT dbo.PIP_T_InspectionResultValue
         (
-            InspectionID, SeqNo, ObjectIndex, FieldName, Value, EntryUser, EntryDate, UpdateUser, UpdateDate
+            InspectionResultID, ObjectIndex, FieldName, Value, EntryUser, EntryDate, UpdateUser, UpdateDate
         )
-        SELECT @V_InspectionID, M.SeqNo, V.ObjectIndex, V.FieldName, V.Value,
+        SELECT M.InspectionResultID, V.ObjectIndex, V.FieldName, V.Value,
                @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
         FROM @tbl_ItemValues V
         JOIN @V_ResultMap M ON M.IDItem=V.IDItem;
