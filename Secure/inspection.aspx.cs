@@ -5865,6 +5865,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string companyId, string locationId)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                throw new HttpException(503, InspectionSyncMaintenanceMessage);
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
@@ -5907,6 +5909,9 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
         private static StandardBatchProcessResult CreateStandardApprovalBatchCore(
             long[] inspectionIds, string employeeId, string companyId, string locationId, bool isScheduled)
         {
+            if (!IsInspectionSyncUploadEnabled())
+                throw new InvalidOperationException(InspectionSyncMaintenanceMessage);
+
             if (!isScheduled)
                 CleanupInspectionReportStorage(0);
 
@@ -5994,6 +5999,8 @@ WHERE ApprovalBatchID=@BatchID",
         // System scope is equivalent to administrator NIK sa, without browser session impersonation.
         public static object RunScheduledChiefBatch()
         {
+            if (!IsInspectionSyncUploadEnabled())
+                throw new InvalidOperationException(InspectionSyncMaintenanceMessage);
             const string systemEmployeeId = "sa";
             if (!IsInspectionAdministrator(systemEmployeeId))
                 throw new UnauthorizedAccessException("NIK sa belum terdaftar sebagai INSPEC administrator.");
