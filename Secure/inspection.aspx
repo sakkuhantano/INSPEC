@@ -2852,7 +2852,7 @@
                 </div>
                 <div class="d-flex align-items-end">
                     <ul class="nav nav-tabs mb-0" id="chiefBatchStatusTabs" role="tablist">
-                        <li class="nav-item"><button type="button" class="nav-link active" id="btnChiefBatchPending" aria-selected="true">Batch Pending</button></li>
+                        <li class="nav-item"><button type="button" class="nav-link active" id="btnChiefBatchPending" aria-selected="true">Outstanding Batch</button></li>
                         <li class="nav-item"><button type="button" class="nav-link" id="btnChiefBatchApproved" aria-selected="false">Batch Approved</button></li>
                     </ul>
                 </div>
