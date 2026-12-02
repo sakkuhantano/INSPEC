@@ -8498,12 +8498,6 @@ async function selectAllInspectionApprovalRows(checked) {
 
         const selectableRows = allRows.filter(row =>
             Number(row.InspectionID) > 0 && Number(row.ApprovalBatchID || 0) <= 0);
-        if (selectableRows.length > 1000) {
-            showToast("Select All menemukan " + selectableRows.length.toLocaleString() +
-                " transaksi. Maksimal 1.000 transaksi per pilihan; persempit filter terlebih dahulu.", "warning");
-            return;
-        }
-
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         selectableRows.forEach(row => {
@@ -10008,6 +10002,7 @@ async function createStandardApprovalBatch() {
         message: "Kirim " + rows.length + " inspeksi dari " + inspectionTypeCodes.length +
             " Inspection Type Code (" + inspectionTypeCodes.join(", ") +
             ") sebagai satu approval batch untuk Section dan ApprovedDate yang sama? " +
+            "Pastikan seluruh transaksi eligible pada Section/tanggal tersebut dipilih. " +
             "Report Excel akan dibuat terpisah untuk setiap Inspection Type Code.",
         yesText: "Kirim"
     });
