@@ -2707,11 +2707,18 @@
             <option value="100">100</option>
         </select>
     </div>
-    <div class="d-flex align-items-center gap-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <span id="inspectionApprovalPageInfoTop" class="small text-muted">Page 1 of 1</span>
         <div class="btn-group btn-group-sm" role="group" aria-label="Inspection approval pagination top">
-            <button type="button" id="inspectionApprovalPrevPageTop" class="btn btn-outline-secondary" disabled aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
-            <button type="button" id="inspectionApprovalNextPageTop" class="btn btn-outline-secondary" disabled aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+            <button type="button" id="inspectionApprovalFirstPageTop" class="btn btn-outline-secondary" disabled aria-label="First page" title="First page"><i class="bi bi-chevron-bar-left"></i></button>
+            <button type="button" id="inspectionApprovalPrevPageTop" class="btn btn-outline-secondary" disabled aria-label="Previous page" title="Previous page"><i class="bi bi-chevron-left"></i></button>
+            <button type="button" id="inspectionApprovalNextPageTop" class="btn btn-outline-secondary" disabled aria-label="Next page" title="Next page"><i class="bi bi-chevron-right"></i></button>
+            <button type="button" id="inspectionApprovalLastPageTop" class="btn btn-outline-secondary" disabled aria-label="Last page" title="Last page"><i class="bi bi-chevron-bar-right"></i></button>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+            <label for="inspectionApprovalGoToPageTop" class="small text-muted mb-0">Go to</label>
+            <input type="number" id="inspectionApprovalGoToPageTop" class="form-control form-control-sm" min="1" max="1" value="1" style="width:68px" aria-label="Go to page" />
+            <button type="button" id="inspectionApprovalGoToPageButtonTop" class="btn btn-sm btn-outline-primary">Go</button>
         </div>
     </div>
 </div>
@@ -2739,11 +2746,18 @@
                     <option value="100">100</option>
                 </select>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
                 <span id="inspectionApprovalPageInfo" class="small text-muted">Page 1 of 1</span>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Inspection approval pagination">
-                    <button type="button" id="inspectionApprovalPrevPage" class="btn btn-outline-secondary" disabled aria-label="Previous page"><i class="bi bi-chevron-left"></i></button>
-                    <button type="button" id="inspectionApprovalNextPage" class="btn btn-outline-secondary" disabled aria-label="Next page"><i class="bi bi-chevron-right"></i></button>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Inspection approval pagination bottom">
+                    <button type="button" id="inspectionApprovalFirstPage" class="btn btn-outline-secondary" disabled aria-label="First page" title="First page"><i class="bi bi-chevron-bar-left"></i></button>
+                    <button type="button" id="inspectionApprovalPrevPage" class="btn btn-outline-secondary" disabled aria-label="Previous page" title="Previous page"><i class="bi bi-chevron-left"></i></button>
+                    <button type="button" id="inspectionApprovalNextPage" class="btn btn-outline-secondary" disabled aria-label="Next page" title="Next page"><i class="bi bi-chevron-right"></i></button>
+                    <button type="button" id="inspectionApprovalLastPage" class="btn btn-outline-secondary" disabled aria-label="Last page" title="Last page"><i class="bi bi-chevron-bar-right"></i></button>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    <label for="inspectionApprovalGoToPage" class="small text-muted mb-0">Go to</label>
+                    <input type="number" id="inspectionApprovalGoToPage" class="form-control form-control-sm" min="1" max="1" value="1" style="width:68px" aria-label="Go to page" />
+                    <button type="button" id="inspectionApprovalGoToPageButton" class="btn btn-sm btn-outline-primary">Go</button>
                 </div>
             </div>
         </div>
