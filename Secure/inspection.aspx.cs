@@ -6032,7 +6032,7 @@ WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
   AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
   AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
-  AND I.ApprovalBatchID IS NULL AND I.InspectionDate IS NOT NULL
+  AND I.ApprovalBatchID IS NULL
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
