@@ -5394,7 +5394,6 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string employeeId, string companyId, string locationId, string remark)
         {
             RequireSameOriginPost();
-            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
@@ -5563,6 +5562,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string companyId, string locationId)
         {
             RequireSameOriginPost();
+            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
