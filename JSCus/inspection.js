@@ -9741,6 +9741,19 @@ async function createStandardApprovalBatch() {
         showToast("Jangan campur STANDARD dan BATCH/PARAM dalam satu batch. Pilih satu workflow mode saja.", "warning");
         return;
     }
+    // Read the authoritative server switch before showing the final confirmation.
+    try {
+        const maintenanceStatus = await inspectionApprovalPost("GetInspectionSyncUploadStatus", {});
+        if (!maintenanceStatus || maintenanceStatus.enabled !== true) {
+            showToast((maintenanceStatus && maintenanceStatus.message) ||
+                "INSPEC sedang dalam maintenance. Pengiriman ke Chief sementara dinonaktifkan.", "warning");
+            return;
+        }
+    } catch (maintenanceError) {
+        showToast(maintenanceError.message || "Status maintenance server tidak dapat diverifikasi. Pengiriman ke Chief dibatalkan.", "warning");
+        return;
+    }
+
     const confirmed = await showConfirmation({
         title: "Kirim Approval Batch ke CHIEF",
         message: "Kirim " + rows.length + " inspeksi " + workflowModes[0] + " terpilih sebagai satu approval batch ke CHIEF?",
