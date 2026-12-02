@@ -134,7 +134,7 @@ BEGIN
           IsApproved1=0,Approved1By=@p_EmployeeID,Approved1Date=GETDATE(),
           IsApproved2=0,Approved2By='',Approved2Date=CONVERT(DATETIME,'19000101',112),
           ApprovalRemark='',ReasonVoid='',ReasonVoid1=@p_Remark,ReasonVoid2='',
-          ApprovalBatchID=NULL,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
+          ApprovalBatchID=NULL,BatchNo='',UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
       FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID
       WHERE I.ApprovalBatchID=@p_ApprovalBatchID;
       IF @@ROWCOUNT<>@VoidCount RAISERROR('Some inspections could not be returned to the technician. No Void was committed.',16,1);
