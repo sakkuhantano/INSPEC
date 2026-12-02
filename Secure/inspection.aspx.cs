@@ -5257,10 +5257,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string storedSnapshotFolder = Convert.ToString(members.Rows[0]["ReportSnapshotFolder"]);
             string snapshotFolder = String.IsNullOrWhiteSpace(storedSnapshotFolder)
                 ? GetStandardBatchSnapshotFolder(approvalBatchId) : storedSnapshotFolder;
-            bool emailAlreadySent = String.Equals(Convert.ToString(members.Rows[0]["EmailStatus"]), "SENT", StringComparison.OrdinalIgnoreCase);
-            if (emailAlreadySent && !Directory.Exists(snapshotFolder))
-                throw new InvalidOperationException("Snapshot folder untuk report yang sudah dikirim tidak ditemukan. Report tidak akan digenerate ulang agar isi lampiran tetap konsisten.");
-            if (createSnapshot && !Directory.Exists(snapshotFolder))
+            if ((createSnapshot || !Directory.Exists(snapshotFolder)) && !Directory.Exists(snapshotFolder))
                 Directory.CreateDirectory(snapshotFolder);
 
             var reports = new List<Dictionary<string, string>>();
@@ -5275,21 +5272,27 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 if (String.IsNullOrWhiteSpace(typeCode))
                     throw new InvalidOperationException("InspectionTypeCode kosong pada salah satu anggota batch.");
 
+                long[] memberIds = group.Select(row => Convert.ToInt64(row["InspectionID"]))
+                    .OrderBy(id => id).ToArray();
+                string memberKey = String.Join(",", memberIds.Select(id =>
+                    id.ToString(CultureInfo.InvariantCulture)).ToArray());
+                byte[] signatureBytes;
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                    signatureBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(memberKey));
+                string memberSignature = BitConverter.ToString(signatureBytes, 0, 6)
+                    .Replace("-", "").ToLowerInvariant();
+                string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + memberSignature + "_";
+
                 string existingSnapshot = null;
                 if (Directory.Exists(snapshotFolder))
-                {
-                    string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_";
                     existingSnapshot = Directory.GetFiles(snapshotFolder, prefix + "*.xlsx")
                         .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-                }
 
                 string reportPath = existingSnapshot;
                 string reportName = existingSnapshot == null ? "" : Path.GetFileName(existingSnapshot);
 
                 if (String.IsNullOrWhiteSpace(reportPath))
                 {
-                    if (emailAlreadySent)
-                        throw new InvalidOperationException("Snapshot XLSX untuk InspectionTypeCode " + typeCode + " tidak ditemukan. Report tidak akan digenerate ulang setelah email terkirim.");
                     DataTable selected = new DataTable();
                     selected.Columns.Add("InspectionID", typeof(long));
                     foreach (DataRow row in group)
@@ -5308,7 +5311,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
 
                     string generatedFileName = String.IsNullOrWhiteSpace(report.FileName)
                         ? Path.GetFileName(report.StoragePath) : Path.GetFileName(report.FileName);
-                    reportName = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + generatedFileName;
+                    reportName = prefix + generatedFileName;
                     reportPath = report.StoragePath;
 
                     if (createSnapshot || Directory.Exists(snapshotFolder))
