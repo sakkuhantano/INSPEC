@@ -10006,8 +10006,9 @@ async function createStandardApprovalBatch() {
     const confirmed = await showConfirmation({
         title: "Kirim Approval Batch ke CHIEF",
         message: "Kirim " + rows.length + " inspeksi dari " + inspectionTypeCodes.length +
-            " Inspection Type Code (" + inspectionTypeCodes.join(", ") + ") dengan workflow " +
-            workflowModes[0] + " sebagai satu approval batch ke CHIEF? Report Excel akan dibuat terpisah untuk setiap Inspection Type Code.",
+            " Inspection Type Code (" + inspectionTypeCodes.join(", ") +
+            ") sebagai satu approval batch untuk Section dan ApprovedDate yang sama? " +
+            "Report Excel akan dibuat terpisah untuk setiap Inspection Type Code.",
         yesText: "Kirim"
     });
     if (!confirmed) return;
