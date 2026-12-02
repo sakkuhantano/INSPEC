@@ -639,6 +639,7 @@
                 card.scrollIntoView({ behavior: "smooth", block: "center" });
 
                 var target = null;
+                var issueItem = null;
                 issue = issue || {};
                 if (issue.target === "photo-before" || issue.target === "photo-after") {
                     var photoType = issue.target === "photo-before" ? "BEFORE" : "AFTER";
@@ -646,18 +647,39 @@
                     if (!target) target = card.querySelector('[data-motor-photo-gallery]');
                 } else if (issue.itemId) {
                     var itemId = String(issue.itemId).replace(/[^0-9A-Za-z_-]/g, "");
-                    target = card.querySelector('[data-item-id="' + itemId + '"] input, [data-item-id="' +
-                        itemId + '"] select, [data-item-id="' + itemId + '"] textarea');
+                    issueItem = card.querySelector('.inspection-item[data-item-id="' + itemId + '"]') ||
+                        card.querySelector('[data-item-id="' + itemId + '"]');
+                    if (issueItem) {
+                        // Focus the actual failed field. In particular, a missing
+                        // Remark1/Remark2 must never focus the first OK/NOT OK radio.
+                        if (issue.role === "remark1")
+                            target = issueItem.querySelector('[data-role="remark1"]');
+                        else if (issue.role === "remark2")
+                            target = issueItem.querySelector('[data-role="remark2"]');
+                        else if (issue.role === "group-value")
+                            target = issueItem.querySelector('[data-role="group-value"]');
+                        else if (issue.role === "repeat-value")
+                            target = issueItem.querySelector('[data-role="repeat-value"]');
+                        else if (issue.role === "value")
+                            target = issueItem.querySelector('[data-role="value"]:checked') ||
+                                issueItem.querySelector('[data-role="value"]');
+                        else
+                            target = issueItem.querySelector('[data-role="remark1"], [data-role="remark2"], [data-role="value"], [data-role="group-value"], [data-role="repeat-value"]');
+                        issueItem.classList.add("inspection-validation-error", "border", "border-danger", "rounded", "p-2");
+                    }
                 }
                 if (!target && issue.target === "abnormal-remark")
                     target = card.querySelector('[data-role="abnormal-remark"], [data-role="remark"]');
                 if (!target && issue.target === "point-complete")
                     target = card.querySelector('[data-motor-nopol], [data-role="value"]');
-                if (!target) target = card.querySelector('[data-motor-nopol], [data-role="value"], [data-motor-photo-input]');
+                if (!issue.itemId && !target)
+                    target = card.querySelector('[data-motor-nopol], [data-role="value"], [data-motor-photo-input]');
                 if (target) {
                     target.scrollIntoView({ behavior: "smooth", block: "center" });
                     try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
                     if (target.classList) target.classList.add("is-invalid");
+                } else if (issueItem) {
+                    issueItem.scrollIntoView({ behavior: "smooth", block: "center" });
                 }
             }, 80);
             return true;
@@ -3404,10 +3426,8 @@
                 if (typeof showToast === "function") showToast("Submit Motor belum tersedia.", "warning");
                 return;
             }
-            if (typeof window.saveAllDynamicMotorCards === "function") {
-                var saved = await window.saveAllDynamicMotorCards();
-                if (!saved) return;
-            }
+            // submitInspectionBatch owns the single authoritative flush of the
+            // expanded Motor card before it validates every transaction point.
             await window.submitInspectionBatch();
         });
     };
