@@ -5,7 +5,7 @@
 - The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
 - Grouping is by `CompanyID + LocationID + SectionID + ApprovedDate` only. A Section's eligible STANDARD and BATCH/PARAM inspections are combined into one ApprovalBatch; BATCH/INSPECT (Lightning) remains on its dedicated workflow.
 - One Section/date group produces one ApprovalBatch and, when Chief email notification is enabled for either included workflow, one email. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
-- XLSX reports remain separated by `InspectionTypeCode`. The email has no attachments and contains one deep link to the Chief batch detail page. Snapshot filenames include a signature of current batch membership, so a partial Void causes the next preview to generate XLSX for the remaining inspections rather than reusing a stale pre-Void report.
+- XLSX reports remain separated by `InspectionTypeCode` and are generated on demand from the Chief page, so report generation does not block the notification email. The email has no attachments and contains one deep link to the Chief batch detail page. Snapshot filenames include a signature of current batch membership, so a partial Void causes the next preview to generate XLSX for the remaining inspections rather than reusing a stale pre-Void report.
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
 
