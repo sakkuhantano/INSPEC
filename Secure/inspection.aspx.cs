@@ -5441,7 +5441,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                 string batchNo = Convert.ToString(batch["BatchNo"]);
                 if (String.IsNullOrWhiteSpace(batchNo))
                     batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
-                message.Subject = "INSPEC - " + workflowLabel + " Inspection Approval Batch " + batchNo;
+                message.Subject = "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
                 var body = new StringBuilder();
                 body.Append("<p>Dear CHIEF,</p>")
                     .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
