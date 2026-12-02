@@ -4957,12 +4957,203 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
 
 
 
+        private const int InspectionPreviewReportRetentionHours = 24;
+        private const int InspectionApprovalBatchReportRetentionDays = 365;
+
         private static string GetStandardBatchSnapshotFolder(long approvalBatchId)
         {
             string root = GF.Path_FolerView();
             if (String.IsNullOrWhiteSpace(root))
                 throw new InvalidOperationException("Folder report INSPEC belum dikonfigurasi.");
             return Path.Combine(root, "InspectionApprovalBatch", approvalBatchId.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static bool IsGeneratedInspectionExportFolder(string folderPath, string exportRoot)
+        {
+            if (String.IsNullOrWhiteSpace(folderPath) || String.IsNullOrWhiteSpace(exportRoot))
+                return false;
+
+            string fullFolder = Path.GetFullPath(folderPath).TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string fullRoot = Path.GetFullPath(exportRoot).TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string parent = Path.GetDirectoryName(fullFolder);
+            if (!String.Equals(parent, fullRoot, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            // R_Report creates one direct child folder per export: [UserID]timestamp_GUID8.
+            // Only folders with this exact generated-name shape are eligible for cleanup.
+            return System.Text.RegularExpressions.Regex.IsMatch(
+                Path.GetFileName(fullFolder),
+                @"^\\[[^\\]]{1,40}\\].*_[0-9A-Fa-f]{8}$",
+                System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        }
+
+        private static void TryDeleteEmptyInspectionExportFolder(string generatedFilePath)
+        {
+            try
+            {
+                if (String.IsNullOrWhiteSpace(generatedFilePath)) return;
+                string exportRoot = GF.Path_FolerView();
+                if (String.IsNullOrWhiteSpace(exportRoot)) return;
+
+                string folder = Path.GetDirectoryName(Path.GetFullPath(generatedFilePath));
+                if (!IsGeneratedInspectionExportFolder(folder, exportRoot) ||
+                    !Directory.Exists(folder))
+                    return;
+
+                if (Directory.GetFileSystemEntries(folder).Length == 0)
+                    Directory.Delete(folder, false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Inspection report export-folder cleanup skipped: " + ex.Message);
+            }
+        }
+
+        private static void CleanupStaleInspectionExportFolders()
+        {
+            try
+            {
+                string exportRoot = GF.Path_FolerView();
+                if (String.IsNullOrWhiteSpace(exportRoot)) return;
+                string fullRoot = Path.GetFullPath(exportRoot);
+                if (!Directory.Exists(fullRoot)) return;
+
+                DateTime cutoffUtc = DateTime.UtcNow.AddHours(-InspectionPreviewReportRetentionHours);
+                foreach (string folder in Directory.GetDirectories(fullRoot))
+                {
+                    try
+                    {
+                        if (!IsGeneratedInspectionExportFolder(folder, fullRoot) ||
+                            Directory.GetDirectories(folder).Length != 0)
+                            continue;
+
+                        string[] files = Directory.GetFiles(folder);
+                        // The generated export folder should contain only its XLSX file(s).
+                        // Never recursively remove unrelated files or nested application data.
+                        if (files.Any(file => !String.Equals(
+                            Path.GetExtension(file), ".xlsx", StringComparison.OrdinalIgnoreCase)))
+                            continue;
+
+                        DateTime newestWriteUtc = Directory.GetLastWriteTimeUtc(folder);
+                        foreach (string file in files)
+                        {
+                            DateTime fileWriteUtc = File.GetLastWriteTimeUtc(file);
+                            if (fileWriteUtc > newestWriteUtc) newestWriteUtc = fileWriteUtc;
+                        }
+                        if (newestWriteUtc >= cutoffUtc) continue;
+
+                        foreach (string file in files)
+                            File.Delete(file);
+
+                        if (Directory.Exists(folder) && Directory.GetFileSystemEntries(folder).Length == 0)
+                            Directory.Delete(folder, false);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Stale Inspection export folder cleanup skipped for " + folder + ": " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Stale Inspection export-folder cleanup failed: " + ex.Message);
+            }
+        }
+
+        private static void CleanupExpiredInspectionApprovalBatchSnapshots(long preserveBatchId)
+        {
+            try
+            {
+                string exportRoot = GF.Path_FolerView();
+                if (String.IsNullOrWhiteSpace(exportRoot)) return;
+                string fullExportRoot = Path.GetFullPath(exportRoot).TrimEnd(
+                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string snapshotRoot = Path.GetFullPath(
+                    Path.Combine(fullExportRoot, "InspectionApprovalBatch")).TrimEnd(
+                        Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!Directory.Exists(snapshotRoot)) return;
+
+                DataTable expired;
+                using (var br = new WAL.BR.CF())
+                {
+                    expired = br.EQueryP(@"
+SELECT ApprovalBatchID,ReportSnapshotFolder
+FROM dbo.PIP_T_Inspection_ApprovalBatch
+WHERE ISNULL(LTRIM(RTRIM(ReportSnapshotFolder)),'')<>''
+  AND
+  (
+      (BatchStatus='APPROVED' AND ApprovedDate<DATEADD(DAY,-@RetentionDays,GETDATE()))
+      OR
+      (BatchStatus='VOID' AND VoidedDate<DATEADD(DAY,-@RetentionDays,GETDATE()))
+  )",
+                        new SqlParameter[] {
+                            new SqlParameter("@RetentionDays", InspectionApprovalBatchReportRetentionDays)
+                        });
+                }
+
+                if (expired == null) return;
+                foreach (DataRow row in expired.Rows)
+                {
+                    try
+                    {
+                        long batchId = Convert.ToInt64(row["ApprovalBatchID"]);
+                        if (batchId <= 0 || batchId == preserveBatchId) continue;
+
+                        string storedFolder = Convert.ToString(row["ReportSnapshotFolder"]);
+                        if (String.IsNullOrWhiteSpace(storedFolder)) continue;
+
+                        string expectedFolder = Path.GetFullPath(GetStandardBatchSnapshotFolder(batchId)).TrimEnd(
+                            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                        string actualFolder = Path.GetFullPath(storedFolder).TrimEnd(
+                            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                        string actualParent = Path.GetDirectoryName(actualFolder);
+                        string folderName = Path.GetFileName(actualFolder);
+
+                        // Delete only the canonical per-batch folder created by this workflow.
+                        // A changed/custom path is deliberately left untouched.
+                        if (!String.Equals(actualFolder, expectedFolder, StringComparison.OrdinalIgnoreCase) ||
+                            !String.Equals(actualParent, snapshotRoot, StringComparison.OrdinalIgnoreCase) ||
+                            !String.Equals(folderName, batchId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
+                            continue;
+
+                        if (!Directory.Exists(actualFolder) || Directory.GetDirectories(actualFolder).Length != 0)
+                            continue;
+
+                        string[] files = Directory.GetFiles(actualFolder);
+                        if (files.Any(file => !String.Equals(
+                            Path.GetExtension(file), ".xlsx", StringComparison.OrdinalIgnoreCase)))
+                            continue;
+
+                        foreach (string file in files)
+                            File.Delete(file);
+
+                        if (Directory.Exists(actualFolder) && Directory.GetFileSystemEntries(actualFolder).Length == 0)
+                            Directory.Delete(actualFolder, false);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Expired Inspection approval-batch snapshot cleanup skipped: " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Cleanup must never block Preview, batch creation, or the scheduled Chief job.
+                System.Diagnostics.Trace.TraceWarning(
+                    "Expired Inspection approval-batch snapshot cleanup failed: " + ex.Message);
+            }
+        }
+
+        private static void CleanupInspectionReportStorage(long preserveBatchId)
+        {
+            CleanupStaleInspectionExportFolders();
+            CleanupExpiredInspectionApprovalBatchSnapshots(preserveBatchId);
         }
 
         private static string SafeBatchReportSegment(string value)
@@ -5061,6 +5252,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                         // Move the generated file out of the per-user export folder immediately.
                         // This also frees the original R_Report filename before the next type is generated.
                         File.Move(report.StoragePath, snapshotPath);
+                        TryDeleteEmptyInspectionExportFolder(report.StoragePath);
                         reportPath = snapshotPath;
                     }
                 }
@@ -5520,6 +5712,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             GetChiefApprovalBatchDetail(approvalBatchId, employeeId, companyId, locationId);
             try
             {
+                // Keep the batch currently being opened even if its retention age has elapsed.
+                CleanupInspectionReportStorage(approvalBatchId);
                 List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
                     approvalBatchId, employeeId, companyId, locationId, true);
                 var links = new List<Dictionary<string, string>>();
@@ -5643,6 +5837,9 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
         private static StandardBatchProcessResult CreateStandardApprovalBatchCore(
             long[] inspectionIds, string employeeId, string companyId, string locationId, bool isScheduled)
         {
+            if (!isScheduled)
+                CleanupInspectionReportStorage(0);
+
             if (isScheduled &&
                 (!String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase) || !IsInspectionAdministrator(employeeId)))
                 throw new UnauthorizedAccessException("Scheduled batch requires the INSPEC administrator identity sa.");
@@ -5753,6 +5950,9 @@ INSERT dbo.INSPEC_SchedulerRunLog
 VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
                         new SqlParameter[] { new SqlParameter("@RunID", runId) }, true, true);
                 }
+
+                // One bounded storage sweep per scheduled run, not once per section/type.
+                CleanupInspectionReportStorage(0);
 
                 DataTable sections;
                 using (var br = new WAL.BR.CF())
@@ -5938,6 +6138,9 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 // Never trust the employee identity supplied by the browser.
                 employeeId = GFC.RequireMenuEmployee("20022");
 
+                // Clean stale preview exports and long-retained, completed batch snapshots.
+                CleanupInspectionReportStorage(0);
+
                 // Validate every selected transaction, but allow several Inspection Type Codes.
                 DataTable authorized = GetAuthorizedInspectionSelection(
                     inspectionIds, companyId, locationId, false);
@@ -6007,6 +6210,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     string token = Guid.NewGuid().ToString("N");
                     HttpContext.Current.Session["InspectionReport_" + token] = generatedPaths[index];
                     HttpContext.Current.Session["InspectionReportName_" + token] = generatedNames[index];
+                    // SPV Preview files are transient; Chief batch snapshots are intentionally retained.
+                    HttpContext.Current.Session["InspectionReportDeleteAfterDownload_" + token] = true;
                     string downloadUrl = VirtualPathUtility.ToAbsolute(
                         "~/Secure/inspection.aspx?download=" + token);
 
@@ -6058,8 +6263,11 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
 
             string pathKey = "InspectionReport_" + token;
             string nameKey = "InspectionReportName_" + token;
+            string deleteKey = "InspectionReportDeleteAfterDownload_" + token;
             string filePath = Convert.ToString(Session[pathKey]);
             string fileName = Convert.ToString(Session[nameKey]);
+            bool deleteAfterDownload = Session[deleteKey] != null &&
+                Convert.ToBoolean(Session[deleteKey]);
 
             if (String.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
                 throw new HttpException(404,
@@ -6068,21 +6276,48 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             fileName = String.IsNullOrWhiteSpace(fileName)
                 ? "Inspection_Report.xlsx"
                 : Path.GetFileName(fileName);
-
-            // A download token is valid for one request only.
-            Session.Remove(pathKey);
-            Session.Remove(nameKey);
+            long fileLength = new FileInfo(filePath).Length;
 
             Response.Clear();
-            Response.Buffer = true;
+            Response.BufferOutput = false;
             Response.ContentType =
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             Response.AddHeader("Content-Disposition",
                 "attachment; filename=\"" + fileName.Replace("\"", "") + "\"");
             Response.AddHeader("Content-Length",
-                new FileInfo(filePath).Length.ToString(CultureInfo.InvariantCulture));
-            Response.TransmitFile(filePath);
+                fileLength.ToString(CultureInfo.InvariantCulture));
+
+            // Stream in bounded chunks so large XLSX files do not need to be loaded into RAM.
+            // The file handle is closed before optional deletion. If streaming fails, the file
+            // remains on disk and the 24-hour fallback cleanup can remove it later.
+            using (FileStream input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                    Response.OutputStream.Write(buffer, 0, read);
+            }
             Response.Flush();
+
+            // Consume the one-time token only after the response has been written.
+            Session.Remove(pathKey);
+            Session.Remove(nameKey);
+            Session.Remove(deleteKey);
+
+            if (deleteAfterDownload)
+            {
+                try
+                {
+                    if (File.Exists(filePath)) File.Delete(filePath);
+                    TryDeleteEmptyInspectionExportFolder(filePath);
+                }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Downloaded Inspection preview cleanup skipped: " + cleanupError.Message);
+                }
+            }
+
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
 
