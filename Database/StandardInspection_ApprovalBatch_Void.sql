@@ -117,7 +117,7 @@ BEGIN
                          WHERE I.InspectionID=X.InspectionID AND I.ApprovalBatchID=@p_ApprovalBatchID
                            AND I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
                            AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-                           AND ISNULL(I.IsApproved1,0)=0
+                           AND ISNULL(I.IsApproved1,0)=0)
       )
           RAISERROR('One or more selected inspections are not active members of this Pending batch.',16,1);
 
