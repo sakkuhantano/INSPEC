@@ -25,7 +25,7 @@ IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Void','P') IS NULL
 GO
 ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Void
     @p_ApprovalBatchID BIGINT,
-    @p_InspectionIDs VARCHAR(4000),
+    @p_InspectionIDs VARCHAR(MAX),
     @p_EmployeeID VARCHAR(50),
     @p_CompanyID VARCHAR(10),
     @p_LocationID VARCHAR(3),
@@ -45,7 +45,7 @@ BEGIN
     IF LTRIM(RTRIM(ISNULL(@p_InspectionIDs,'')))<>''
     BEGIN
         INSERT @Raw(Value) SELECT LTRIM(RTRIM(val)) FROM dbo.SplitStringConvertToTable(@p_InspectionIDs,',') WHERE LTRIM(RTRIM(val))<>'';
-        IF EXISTS(SELECT 1 FROM @Raw WHERE Value LIKE '%[^0-9]%') OR (SELECT COUNT(*) FROM @Raw)=0 OR (SELECT COUNT(*) FROM @Raw)>200
+        IF EXISTS(SELECT 1 FROM @Raw WHERE Value LIKE '%[^0-9]%') OR (SELECT COUNT(*) FROM @Raw)=0
         BEGIN RAISERROR('Selected InspectionID list is invalid.',16,1); RETURN; END;
         INSERT @Ids SELECT CONVERT(BIGINT,Value) FROM @Raw;
         IF (SELECT COUNT(*) FROM @Ids)<>(SELECT COUNT(*) FROM @Raw)
@@ -102,10 +102,9 @@ BEGIN
         WHERE I.ApprovalBatchID=@p_ApprovalBatchID
           AND (I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S OR ISNULL(I.IsActive,1)<>1
                OR I.Status<>'DONE' OR ISNULL(I.IsSubmitted,0)<>1 OR ISNULL(I.IsApproved,0)<>1
-               OR (@WorkflowKey='STANDARD' AND (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')<>'STANDARD' OR ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')<>'STANDARD'))
-               OR (@WorkflowKey='BATCH;PARAM' AND (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')<>'BATCH' OR ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')<>'BATCH'
-                   OR ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')<>'PARAM' OR ISNULL(I.IsApproved1,0)=1))
-               OR @WorkflowKey NOT IN ('STANDARD','BATCH;PARAM'))
+               OR NOT ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+                   OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                       AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0)))
       )
           RAISERROR('Batch contains an inspection that is not in the expected SPV-approved Pending state.',16,1);
 
@@ -118,8 +117,7 @@ BEGIN
                          WHERE I.InspectionID=X.InspectionID AND I.ApprovalBatchID=@p_ApprovalBatchID
                            AND I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
                            AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-                           AND ((@WorkflowKey='STANDARD' AND ISNULL(I.IsApproved1,0)=0)
-                             OR (@WorkflowKey='BATCH;PARAM' AND ISNULL(I.IsApproved1,0)=0)))
+                           AND ISNULL(I.IsApproved1,0)=0
       )
           RAISERROR('One or more selected inspections are not active members of this Pending batch.',16,1);
 
@@ -134,9 +132,9 @@ BEGIN
       UPDATE I
       SET Status='DRAFT',IsSubmitted=0,SubmittedBy='',SubmittedDate=CONVERT(DATETIME,'19000101',112),
           IsApproved=0,ApprovedBy='',ApprovedDate=CONVERT(DATETIME,'19000101',112),
-          IsApproved1=0,Approved1By='',Approved1Date=CONVERT(DATETIME,'19000101',112),
+          IsApproved1=0,Approved1By=@p_EmployeeID,Approved1Date=GETDATE(),
           IsApproved2=0,Approved2By='',Approved2Date=CONVERT(DATETIME,'19000101',112),
-          ApprovalRemark='',ReasonVoid=@p_Remark,ReasonVoid1=@p_Remark,ReasonVoid2='',
+          ApprovalRemark='',ReasonVoid='',ReasonVoid1=@p_Remark,ReasonVoid2='',
           ApprovalBatchID=NULL,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
       FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID
       WHERE I.ApprovalBatchID=@p_ApprovalBatchID;
