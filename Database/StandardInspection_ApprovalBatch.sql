@@ -501,7 +501,8 @@ BEGIN
                @S AS SectionID,@InspectionDate AS InspectionDate,
                @ProfitCenterNo AS ProfitCenterNo,@WorkflowKey AS WorkflowKey,@ChiefRole AS ChiefRole,
                @Chief AS ChiefRecipients,@EmailEnabled AS EmailEnabled,
-               @SelectedCount AS InspectionCount;
+               @SelectedCount AS InspectionCount,
+               (SELECT COUNT(DISTINCT I.InspectionTypeCode) FROM dbo.PIP_T_Inspection I WHERE I.ApprovalBatchID=@BatchID) AS ReportTypeCount;
     END TRY
     BEGIN CATCH
         IF @TransactionStarted=1 AND XACT_STATE()<>0
