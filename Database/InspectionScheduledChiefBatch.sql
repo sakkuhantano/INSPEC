@@ -1,4 +1,4 @@
-/* INSPEC Scheduled STANDARD Chief Batch support objects. SQL Server 2008-compatible. */
+/* INSPEC scheduled Section-level Chief Batch support objects. SQL Server 2008-compatible. */
 SET NOCOUNT ON;
 GO
 IF OBJECT_ID('dbo.INSPEC_SchedulerNonce','U') IS NULL
