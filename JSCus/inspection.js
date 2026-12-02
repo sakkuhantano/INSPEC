@@ -710,6 +710,8 @@ function wireInspectionEvents() {
         }
         if (currentInspectionRecord && !currentInspectionReadOnly && !await applyInspectionParameters()) return;
         showInspectionEditorTab("checklist");
+        // Enter the checklist from a clean page position, not the previous parameter scroll offset.
+        window.setTimeout(scrollInspectionEditorToTop, 0);
     });
     document.getElementById("btnSaveInspectionDraft").addEventListener("click", () => saveInspection("DRAFT"));
     document.getElementById("btnDeleteInspectionDraft").addEventListener("click", async () => {
@@ -2165,22 +2167,9 @@ const scheduledTime = isLightning
     } else if (mapWorkspace) {
         mapWorkspace.classList.add("d-none");
     }
-    // A newly created inspection should open at FIELD DOCUMENTATION BEFORE,
-    // not at a leftover scroll position from the previous screen.
-    window.setTimeout(() => {
-        const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
-        const targetPanel = requirement === "AFTER"
-            ? document.getElementById("inspectionAfterPhotoPanel")
-            : document.getElementById("btnAddInspectionBeforePhoto")?.closest(".inspection-photo-panel");
-        if (!targetPanel || targetPanel.classList.contains("d-none")) return;
-        const stickyHeader = document.getElementById("inspectionEditorStickyHeader");
-        targetPanel.scrollIntoView({ behavior: "auto", block: "start" });
-        if (stickyHeader && stickyHeader.getClientRects().length) {
-            const offset = targetPanel.getBoundingClientRect().top - stickyHeader.getBoundingClientRect().bottom - 8;
-            if (Math.abs(offset) > 2) window.scrollBy({ top: offset, behavior: "auto" });
-        }
-        updateInspectionScrollTools();
-    }, 80);
+    // A newly created inspection opens at the very top of the checklist.
+    // Do not scroll to the photo panel; that leaves the editor slightly offset.
+    window.setTimeout(scrollInspectionEditorToTop, 80);
 }
 
 function parseInspectionDateValue(value) {
@@ -7576,6 +7565,15 @@ function localDateTimeString(date) {
 
 function getInspectionScrollTarget() {
     return window;
+}
+
+function scrollInspectionEditorToTop() {
+    // Reset the document scroller explicitly so the editor starts at the true page top.
+    window.scrollTo({ top: 0, behavior: "auto" });
+    const scrollingElement = document.scrollingElement || document.documentElement;
+    if (scrollingElement) scrollingElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    updateInspectionScrollTools();
 }
 
 function updateInspectionScrollTools() {
