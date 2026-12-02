@@ -9756,7 +9756,7 @@ async function openChiefApprovalBatchDetail(batchId) {
             : "";
         const reportTypeCount = new Set(chiefApprovalBatchRows.map(row => String(row.InspectionTypeCode || ""))).size;
         document.getElementById("chiefBatchDetailSubtitle").textContent =
-            "Section " + (currentChiefApprovalBatch.SectionID || "") + " • " +
+            "Section " + (currentChiefApprovalBatch.SectionID || "") + " • Batch date " +
             formatInspectionDateDMY(currentChiefApprovalBatch.InspectionDate) + " • " +
             chiefApprovalBatchRows.length + " inspections • " + reportTypeCount + " report types • " +
             (currentChiefApprovalBatch.ChiefRole || "CHIEF") + approvedInfo;
