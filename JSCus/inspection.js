@@ -8969,7 +8969,9 @@ async function confirmInspectionApprovalAction() {
         await processInspectionApproval("APPROVE");
         return;
     }
-    await executeInspectionApprovalAction(pending.ids, pending.action, remark);
+    if (pending.batch && !validateSelectedInspectionApprovalType(getSelectedInspectionApprovalRows()))
+        return;
+    await executeInspectionApprovalAction(pending.ids, pending.action, remark, pending.batch);
 }
 
 function getLightningApprovalEmailToken(inspectionId) {
@@ -8982,7 +8984,12 @@ function getLightningApprovalEmailToken(inspectionId) {
     return decodeURIComponent(tokenMatch[1] || "");
 }
 
-async function executeInspectionApprovalAction(ids, action, remark) {
+async function executeInspectionApprovalAction(ids, action, remark, isBatch) {
+    // Preview alone permits mixed InspectionTypeCode. Recheck batch actions immediately
+    // before dispatch so Approve/Void cannot proceed with a mixed selection.
+    if (isBatch && !validateSelectedInspectionApprovalType(getSelectedInspectionApprovalRows()))
+        return;
+
     const isSingleVoid = action === "VOID" && ids.length === 1 &&
         selectedInspectionApproval && Number(selectedInspectionApproval.InspectionID) === Number(ids[0]);
     try {
