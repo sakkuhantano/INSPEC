@@ -39,7 +39,7 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 ## Application and SQL Agent deployment
 
 - Deploy the current `Login.aspx.cs`, `Secure/inspection.aspx.cs`, and `JSCus/inspection.js` from `main`.
-- Merge only the scheduler appSettings into the live `Web.config`; do not overwrite production database or SMTP settings.
+- Merge only the scheduler appSettings into the live `Web.config`; do not overwrite production database or SMTP settings. Set `InspectionSyncUploadEnabled=true` in the testing environment before manual/scheduled batch tests. Both send paths now honor this switch; keep it disabled on production if that is the intended safeguard.
 - Confirm NIK `sa` is an active INSPEC administrator.
 - Confirm the Section's `PIP_M_Section.ProfitCenterNo` maps to the intended Chief role: PENG → CHIEF_ENG, PSEC → CHIEF_SEC, PHKP → CHIEF_HK.
 - Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active. Every configured Chief recipient must have a valid email address; the send operation fails as a whole rather than silently emailing only a subset.
