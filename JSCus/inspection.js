@@ -9753,7 +9753,6 @@ async function createStandardApprovalBatch() {
         showToast(maintenanceError.message || "Status maintenance server tidak dapat diverifikasi. Pengiriman ke Chief dibatalkan.", "warning");
         return;
     }
-
     const confirmed = await showConfirmation({
         title: "Kirim Approval Batch ke CHIEF",
         message: "Kirim " + rows.length + " inspeksi " + workflowModes[0] + " terpilih sebagai satu approval batch ke CHIEF?",
