@@ -6023,6 +6023,7 @@ VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
                 {
                     sections = br.EQueryP(@"
 SELECT DISTINCT I.CompanyID,I.LocationID,I.SectionID,
+       CASE WHEN ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' THEN 'STANDARD' ELSE 'BATCH;PARAM' END WorkflowKey,
        DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0) InspectionDate
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
@@ -6037,7 +6038,7 @@ WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
            AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
   AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
-ORDER BY I.CompanyID,I.LocationID,I.SectionID",
+ORDER BY I.CompanyID,I.LocationID,I.SectionID,WorkflowKey",
                         new SqlParameter[] { });
                 }
 
@@ -6048,6 +6049,7 @@ ORDER BY I.CompanyID,I.LocationID,I.SectionID",
                         string companyId = Convert.ToString(section["CompanyID"]).Trim();
                         string locationId = Convert.ToString(section["LocationID"]).Trim();
                         string sectionId = Convert.ToString(section["SectionID"]).Trim();
+                        string workflowKey = Convert.ToString(section["WorkflowKey"]).Trim();
                         DateTime batchDate = Convert.ToDateTime(section["InspectionDate"]);
                         int sectionBatches = 0, sectionInspections = 0;
                         int sectionEmails = 0, sectionEmailFailed = 0;
@@ -6074,6 +6076,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID=@Secti
   AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
   AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
   AND I.ApprovalBatchID IS NULL
+  AND (CASE WHEN ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' THEN 'STANDARD' ELSE 'BATCH;PARAM' END)=@WorkflowKey
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
@@ -6083,7 +6086,8 @@ ORDER BY I.InspectionID",
                                     new SqlParameter[] {
                                         new SqlParameter("@CompanyID", companyId),
                                         new SqlParameter("@LocationID", locationId),
-                                        new SqlParameter("@SectionID", sectionId)
+                                        new SqlParameter("@SectionID", sectionId),
+                                        new SqlParameter("@WorkflowKey", workflowKey)
                                     });
                             }
 
@@ -6128,14 +6132,15 @@ ORDER BY I.InspectionID",
                         {
                             br.EQueryP(@"
 INSERT dbo.INSPEC_SchedulerSectionLog
-(JobRunID,CompanyID,LocationID,SectionID,InspectionDate,RunStatus,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,ErrorMessage,LoggedDate)
-VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@RunStatus,@BatchesCreated,@InspectionsBatched,@EmailsSent,@EmailsFailed,@ErrorMessage,GETDATE())",
+(JobRunID,CompanyID,LocationID,SectionID,InspectionDate,WorkflowKey,RunStatus,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,ErrorMessage,LoggedDate)
+VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@RunStatus,@BatchesCreated,@InspectionsBatched,@EmailsSent,@EmailsFailed,@ErrorMessage,GETDATE())",
                                 new SqlParameter[] {
                                     new SqlParameter("@RunID", runId),
                                     new SqlParameter("@CompanyID", companyId),
                                     new SqlParameter("@LocationID", locationId),
                                     new SqlParameter("@SectionID", sectionId),
                                     new SqlParameter("@InspectionDate", batchDate),
+                                    new SqlParameter("@WorkflowKey", workflowKey),
                                     new SqlParameter("@RunStatus", sectionStatus),
                                     new SqlParameter("@BatchesCreated", sectionBatches),
                                     new SqlParameter("@InspectionsBatched", sectionInspections),
