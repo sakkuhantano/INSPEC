@@ -2855,6 +2855,19 @@ function renderInspectionSections(template, savedItems, readOnly, idPrefix, supp
     }
     const prefix = idPrefix || "inspectionSection";
     const navPrefix = "inspectionNav_" + prefix.replace(/[^a-zA-Z0-9_-]/g, "_");
+    const versionInfo = template.VersionInfo || template.versionInfo || template;
+    const rawVersionRemarkOptions = versionInfo && versionInfo.RemarkRequiredOptions;
+    const versionRemarkRequiredOptions = Array.isArray(rawVersionRemarkOptions)
+        ? rawVersionRemarkOptions
+        : String(rawVersionRemarkOptions || "").split(";");
+    // Radio IDs and names must be unique per rendered checklist. Previously all
+    // checklists (including hidden Motor/editor checklists) shared "inspection".
+    const itemControlPrefix = prefix === "inspectionSection" ? "inspection" :
+        (prefix === "inspectionApprovalSection" ? "approval" :
+            prefix.replace(/[^a-zA-Z0-9_-]/g, "_"));
+    const renderItem = item => renderInspectionItem(
+        item, savedItems, readOnly, itemControlPrefix, versionRemarkRequiredOptions
+    );
     const navTabs = template.sections.map((section, sectionIndex) => {
         const targetId = navPrefix + "_" + sectionIndex;
         const label = section.sectionName || section.SectionName || ("Section " + (sectionIndex + 1));
@@ -2912,10 +2925,10 @@ function renderInspectionSections(template, savedItems, readOnly, idPrefix, supp
                     '<button type="button" class="btn btn-light text-start w-100 fw-semibold text-secondary" data-bs-toggle="collapse" data-bs-target="#' + subsectionCollapseId + '" aria-expanded="true" aria-controls="' + subsectionCollapseId + '">' +
                     '<i class="bi bi-folder2-open me-2"></i>' + escInspection(element.name) + '<i class="bi bi-chevron-down float-end"></i></button>' +
                     '<div id="' + subsectionCollapseId + '" class="collapse show px-2 pb-2">' +
-                    element.items.map(item => renderInspectionItem(item, savedItems, readOnly, prefix === "inspectionApprovalSection" ? "approval" : "inspection")).join("") +
+                    element.items.map(renderItem).join("") +
                     '</div></div>';
             }
-            return renderInspectionItem(element.item, savedItems, readOnly, prefix === "inspectionApprovalSection" ? "approval" : "inspection");
+            return renderItem(element.item);
         }).join("");
         const sectionTargetId = navPrefix + "_" + sectionIndex;
         if (suppressSectionHeading) {
@@ -3008,7 +3021,7 @@ function updateInspectionSectionNavActive() {
     });
 }
 
-function renderInspectionItem(item, savedItems, readOnly, idPrefix) {
+function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemarkRequiredOptions) {
     if (!document.documentElement.dataset.inspectionRepeatActionsWired) {
         document.documentElement.dataset.inspectionRepeatActionsWired = "1";
         document.addEventListener("click", function(event) {
@@ -3159,8 +3172,12 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix) {
     }
 
     const rawRemarkOptions = item.remarkRequiredOptions || item.RemarkRequiredOptions || [];
-    const remarkOptions = Array.isArray(rawRemarkOptions) ? rawRemarkOptions.map(x => String(x).trim()) :
-        String(rawRemarkOptions || "").split(";").map(x => x.trim()).filter(Boolean);
+    const itemRemarkOptions = Array.isArray(rawRemarkOptions) ? rawRemarkOptions :
+        String(rawRemarkOptions || "").split(";");
+    const inheritedRemarkOptions = Array.isArray(versionRemarkRequiredOptions)
+        ? versionRemarkRequiredOptions : [];
+    const remarkOptions = itemRemarkOptions.concat(inheritedRemarkOptions)
+        .map(x => String(x).trim()).filter((x, index, all) => x && all.indexOf(x) === index);
     const selectedOptionRequiresRemark = type === "OPTION" && remarkOptions.includes(String(saved.Value || "").trim());
     const versionRemark1Enabled = isInspectionVersionRemarkEnabled(item, 1);
     const versionRemark2Enabled = isInspectionVersionRemarkEnabled(item, 2);
@@ -3447,8 +3464,10 @@ function validateInspectionItemsAll(items, templateSnapshot) {
         const rawRequiredOptionRemarks = templateItem.remarkRequiredOptions || templateItem.RemarkRequiredOptions || [];
         const requiredOptionRemarks = []
             .concat(Array.isArray(rawRequiredOptionRemarks) ? rawRequiredOptionRemarks : String(rawRequiredOptionRemarks || "").split(";"))
-            .concat(Array.isArray(versionInfo && versionInfo.RemarkRequiredOptions) ? versionInfo.RemarkRequiredOptions : [])
-            .map(value => String(value).trim());
+            .concat(Array.isArray(versionInfo && versionInfo.RemarkRequiredOptions)
+                ? versionInfo.RemarkRequiredOptions
+                : String(versionInfo && versionInfo.RemarkRequiredOptions || "").split(";"))
+            .map(value => String(value).trim()).filter(Boolean);
         const selectedOptionRequiresRemark = itemType === "OPTION" &&
             requiredOptionRemarks.includes(String(answer.Value || "").trim());
         const versionRemark1Enabled = isInspectionVersionRemarkEnabled(templateItem, 1);
@@ -5072,7 +5091,9 @@ window.submitInspectionBatch = async function () {
     const cachedValidationTemplate = inspectionTemplates.find(item =>
         Number(item.IDTemplate) === Number(record.IDTemplate) &&
         Number(item.IDVersion) === Number(record.IDVersion));
-    const validationTemplate = cachedValidationTemplate || record.TemplateSnapshot;
+    // A transaction must be validated against its own immutable template snapshot.
+    // The local master cache can be stale even when IDTemplate / IDVersion match.
+    const validationTemplate = record.TemplateSnapshot || cachedValidationTemplate;
 
     const errors = [];
     const requirement = getInspectionPhotoRequirement(record);
