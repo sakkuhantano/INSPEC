@@ -5932,66 +5932,117 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             string companyId,
             string locationId)
         {
+            List<string> generatedPaths = new List<string>();
             try
             {
                 // Never trust the employee identity supplied by the browser.
                 employeeId = GFC.RequireMenuEmployee("20022");
 
-                // Reuse the existing server-side authorization and single-type validation.
+                // Validate every selected transaction, but allow several Inspection Type Codes.
                 DataTable authorized = GetAuthorizedInspectionSelection(
-                    inspectionIds, companyId, locationId);
+                    inspectionIds, companyId, locationId, false);
 
                 if (authorized == null || authorized.Rows.Count == 0)
                     throw new InvalidOperationException(
                         "Tidak ada inspeksi yang dapat dibuatkan report.");
 
-                DataTable selectedInspections = new DataTable();
-                selectedInspections.Columns.Add("InspectionID", typeof(long));
+                var typeGroups = authorized.AsEnumerable()
+                    .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
+                        StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
 
-                foreach (DataRow row in authorized.Rows)
-                    selectedInspections.Rows.Add(Convert.ToInt64(row["InspectionID"]));
-
-                // Pass the scope validated by GetAuthorizedInspectionSelection.
-                // This WebMethod has no dependable Page.Master scope.
-                var report = R_Report.GenerateInspectionXlsx(
-                    selectedInspections, companyId, locationId, employeeId);
-
-                if (report == null ||
-                    !report.Success ||
-                    String.IsNullOrWhiteSpace(report.StoragePath) ||
-                    !File.Exists(report.StoragePath))
-                {
+                if (typeGroups.Any(group => String.IsNullOrWhiteSpace(group.Key)))
                     throw new InvalidOperationException(
-                        report != null && !String.IsNullOrWhiteSpace(report.Message)
-                            ? report.Message
-                            : "Gagal membuat file Excel.");
+                        "Inspection Type Code wajib tersedia pada setiap transaksi terpilih.");
+
+                var generatedNames = new List<string>();
+                var generatedTypes = new List<string>();
+                var generatedCounts = new List<int>();
+
+                foreach (var typeGroup in typeGroups)
+                {
+                    DataTable selectedInspections = new DataTable();
+                    selectedInspections.Columns.Add("InspectionID", typeof(long));
+                    foreach (DataRow row in typeGroup)
+                        selectedInspections.Rows.Add(Convert.ToInt64(row["InspectionID"]));
+
+                    // Each generator call receives only one InspectionTypeCode.
+                    var report = R_Report.GenerateInspectionXlsx(
+                        selectedInspections, companyId, locationId, employeeId);
+
+                    if (report == null ||
+                        !report.Success ||
+                        String.IsNullOrWhiteSpace(report.StoragePath) ||
+                        !File.Exists(report.StoragePath))
+                    {
+                        throw new InvalidOperationException(
+                            report != null && !String.IsNullOrWhiteSpace(report.Message)
+                                ? report.Message
+                                : "Gagal membuat file Excel untuk Inspection Type " + typeGroup.Key + ".");
+                    }
+
+                    generatedPaths.Add(report.StoragePath);
+                    string sourceName = String.IsNullOrWhiteSpace(report.FileName)
+                        ? "Inspection_Report.xlsx"
+                        : Path.GetFileName(report.FileName);
+                    string typeFilePart = new string(typeGroup.Key
+                        .Where(character => Char.IsLetterOrDigit(character) || character == '-' || character == '_')
+                        .ToArray());
+                    if (String.IsNullOrWhiteSpace(typeFilePart)) typeFilePart = "TYPE";
+                    string extension = Path.GetExtension(sourceName);
+                    if (String.IsNullOrWhiteSpace(extension)) extension = ".xlsx";
+                    string fileName = Path.GetFileNameWithoutExtension(sourceName) +
+                        "_" + typeFilePart + extension;
+
+                    generatedNames.Add(fileName);
+                    generatedTypes.Add(typeGroup.Key);
+                    generatedCounts.Add(typeGroup.Count());
                 }
 
-                string token = Guid.NewGuid().ToString("N");
-                HttpContext.Current.Session["InspectionReport_" + token] = report.StoragePath;
-                HttpContext.Current.Session["InspectionReportName_" + token] = report.FileName;
+                // Create one-time download tokens only after every type-specific workbook succeeds.
+                List<object> reports = new List<object>();
+                for (int index = 0; index < generatedPaths.Count; index++)
+                {
+                    string token = Guid.NewGuid().ToString("N");
+                    HttpContext.Current.Session["InspectionReport_" + token] = generatedPaths[index];
+                    HttpContext.Current.Session["InspectionReportName_" + token] = generatedNames[index];
+                    string downloadUrl = VirtualPathUtility.ToAbsolute(
+                        "~/Secure/inspection.aspx?download=" + token);
 
-                string downloadUrl = VirtualPathUtility.ToAbsolute(
-                    "~/Secure/inspection.aspx?download=" + token);
+                    reports.Add(new
+                    {
+                        inspectionTypeCode = generatedTypes[index],
+                        inspectionCount = generatedCounts[index],
+                        fileName = generatedNames[index],
+                        filePath = downloadUrl
+                    });
+                }
 
                 return new
                 {
                     success = true,
                     status = "SUCCESS",
-                    fileName = report.FileName,
-                    filePath = downloadUrl,
-                    message = "Report berhasil dibuat."
+                    reportCount = reports.Count,
+                    reports = reports,
+                    message = "Report berhasil dibuat untuk setiap Inspection Type Code."
                 };
             }
             catch (Exception ex)
             {
+                foreach (string generatedPath in generatedPaths)
+                {
+                    try { if (File.Exists(generatedPath)) File.Delete(generatedPath); }
+                    catch { }
+                }
+
                 System.Diagnostics.Trace.TraceError("GenerateReport: " + ex);
                 return new
                 {
                     success = false,
                     status = "FAILED",
-                    fileName = "",
-                    filePath = "",
+                    reportCount = 0,
+                    reports = new object[0],
                     message = HttpContext.Current != null &&
                               HttpContext.Current.IsDebuggingEnabled
                         ? ex.GetBaseException().Message
@@ -6035,8 +6086,15 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
 
-        // Server-side authorization and one-InspectionType validation for selected transactions.
+        // Existing callers (batch approval and legacy report page) retain one-type validation.
         public static DataTable GetAuthorizedInspectionSelection(long[] inspectionIds, string companyId, string locationId)
+        {
+            return GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId, true);
+        }
+
+        // Preview may contain multiple types; every requested transaction is still authorized individually.
+        public static DataTable GetAuthorizedInspectionSelection(long[] inspectionIds, string companyId,
+            string locationId, bool requireSingleInspectionType)
         {
             string employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -6045,8 +6103,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             if (inspectionIds == null || inspectionIds.Length == 0)
                 throw new HttpException(400, "Pilih minimal satu transaksi inspeksi.");
             inspectionIds = inspectionIds.Where(id => id > 0).Distinct().ToArray();
-            if (inspectionIds.Length == 0 || inspectionIds.Length > 200)
-                throw new HttpException(400, "Jumlah transaksi tidak valid. Maksimal 200 transaksi.");
+            if (inspectionIds.Length == 0 || inspectionIds.Length > 1000)
+                throw new HttpException(400, "Jumlah transaksi tidak valid. Maksimal 1.000 transaksi.");
 
             List<SqlParameter> parameters = new List<SqlParameter>();
             parameters.Add(new SqlParameter("@EmployeeID", employeeId));
@@ -6095,10 +6153,14 @@ ORDER BY I.InspectionID";
                 DataTable rows = br.EQueryP(sql, parameters.ToArray());
                 if (rows == null || rows.Rows.Count != inspectionIds.Length)
                     throw new HttpException(403, "Satu atau lebih transaksi tidak ditemukan atau berada di luar hak akses Supervisor.");
+                if (rows.AsEnumerable().Any(row =>
+                    String.IsNullOrWhiteSpace(Convert.ToString(row["InspectionTypeCode"]).Trim())))
+                    throw new HttpException(400, "Inspection Type Code tidak tersedia pada satu atau lebih transaksi.");
+
                 List<string> types = rows.AsEnumerable()
                     .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-                if (types.Count != 1 || String.IsNullOrWhiteSpace(types[0]))
+                if (requireSingleInspectionType && types.Count != 1)
                     throw new HttpException(400, "Inspection Type berbeda. Pilih transaksi dengan Inspection Type yang sama saja.");
                 return rows;
             }
