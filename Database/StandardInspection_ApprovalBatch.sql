@@ -516,7 +516,7 @@ BEGIN
     DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@ChiefRole VARCHAR(20),
             @Chief VARCHAR(4000),@BatchStatus VARCHAR(20),@InspectionCount INT,
             @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30),
-            @TransactionStarted BIT,@SavepointCreated BIT;
+            @BatchParamCount INT,@TransactionStarted BIT,@SavepointCreated BIT;
 
     SET @TransactionStarted=0;
     SET @SavepointCreated=0;
