@@ -9987,12 +9987,8 @@ async function createStandardApprovalBatch() {
         showToast("Chief batch hanya mendukung STANDARD dan BATCH/PARAM. BATCH/INSPECT (Lightning) tetap memakai workflow tersendiri.", "warning");
         return;
     }
-    const workflowModes = Array.from(new Set(rows.map(row =>
-        String(row.InspectionMode || "STANDARD").toUpperCase() === "STANDARD" ? "STANDARD" : "BATCH/PARAM")));
-    if (workflowModes.length !== 1) {
-        showToast("Jangan campur STANDARD dan BATCH/PARAM dalam satu batch. Pilih satu workflow mode saja.", "warning");
-        return;
-    }
+    // STANDARD and BATCH/PARAM may share one Section/ApprovedDate batch.
+    // The server procedure validates the common Section and ApprovedDate atomically.
     // Read the authoritative server switch before showing the final confirmation.
     try {
         const maintenanceStatus = await inspectionApprovalPost("GetInspectionSyncUploadStatus", {});
