@@ -7759,6 +7759,8 @@ let inspectionApprovalRows = [];
 // Selection is keyed by InspectionID so it survives client-side paging.
 let selectedInspectionApprovalIds = new Set();
 let selectedInspectionApprovalRowCache = new Map();
+let lastInspectionApprovalQueueParameters = null;
+let inspectionApprovalSelectAllBusy = false;
 let inspectionApprovalTotalCount = 0;
 let currentInspectionApprovalTab = "OUTSTANDING";
 let inspectionApprovalLoadSequence = 0;
@@ -7961,30 +7963,10 @@ function wireInspectionApprovalEvents() {
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("btnApprovalSelectAll", "click", function () {
-        getFilteredInspectionApprovalRows().forEach(row => {
-            const id = Number(row.InspectionID);
-            if (id > 0 && Number(row.ApprovalBatchID || 0) <= 0) {
-                selectedInspectionApprovalIds.add(id);
-                selectedInspectionApprovalRowCache.set(id, row);
-            }
-        });
-        renderInspectionApprovalQueue();
+        selectAllInspectionApprovalRows(true);
     });
     addInspectionApprovalListener("chkAllInspectionApproval", "change", function () {
-        // Header checkbox affects only selectable rows rendered on the active page.
-        document.querySelectorAll("#inspectionApprovalQueue [data-approval-select]:not(:disabled)").forEach(box => {
-            const id = Number(box.value);
-            if (id <= 0) return;
-            if (this.checked) {
-                selectedInspectionApprovalIds.add(id);
-                const row = inspectionApprovalRows.find(item => Number(item.InspectionID) === id);
-                if (row) selectedInspectionApprovalRowCache.set(id, row);
-            } else {
-                selectedInspectionApprovalIds.delete(id);
-                selectedInspectionApprovalRowCache.delete(id);
-            }
-        });
-        renderInspectionApprovalQueue();
+        selectAllInspectionApprovalRows(this.checked);
     });
     ["inspectionApprovalPageSize", "inspectionApprovalPageSizeTop"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
@@ -8261,6 +8243,7 @@ async function loadInspectionApprovalQueue() {
             sortColumn: inspectionApprovalSort.key || "InspectionDate",
             sortDirection: inspectionApprovalSort.direction || "asc"
         };
+        lastInspectionApprovalQueueParameters = Object.assign({}, queueParameters);
 
         const countParameters = {
             employeeId: inspectionLogin.employeeid,
@@ -8399,6 +8382,94 @@ function getFilteredInspectionApprovalRows() {
     // Filtering is now authoritative on SQL Server. Keep this function as the
     // single client-side source for selection/action compatibility.
     return inspectionApprovalRows.slice();
+}
+
+async function selectAllInspectionApprovalRows(checked) {
+    if (inspectionApprovalSelectAllBusy) return;
+
+    if (!checked) {
+        selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
+        renderInspectionApprovalQueue();
+        return;
+    }
+
+    if (!["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)) {
+        showToast("Select All tersedia pada tab Outstanding dan Approved.", "warning");
+        return;
+    }
+
+    if (!lastInspectionApprovalQueueParameters) {
+        showToast("Antrean belum siap. Refresh antrean lalu coba kembali.", "warning");
+        return;
+    }
+
+    const requestSequence = inspectionApprovalLoadSequence;
+    const queueParameters = Object.assign({}, lastInspectionApprovalQueueParameters);
+    const pageSize = 100; // GetInspectionApprovalQueueUnified caps server page size at 100.
+    const button = document.getElementById("btnApprovalSelectAll");
+    const headerCheckbox = document.getElementById("chkAllInspectionApproval");
+    const originalButtonText = button ? button.textContent : "";
+
+    inspectionApprovalSelectAllBusy = true;
+    if (button) {
+        button.disabled = true;
+        button.textContent = "Selecting...";
+    }
+    if (headerCheckbox) headerCheckbox.disabled = true;
+
+    try {
+        showToast("Mengambil seluruh transaksi sesuai filter...", "info");
+        const firstResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified",
+            Object.assign({}, queueParameters, { page: 1, pageSize: pageSize }));
+        const totalCount = Math.max(0, Number(firstResult && firstResult.totalCount) || 0);
+        const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+        const allRows = (firstResult && firstResult.data) ? firstResult.data.slice() : [];
+
+        for (let page = 2; page <= pageCount; page++) {
+            if (requestSequence !== inspectionApprovalLoadSequence) return;
+            const pageResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified",
+                Object.assign({}, queueParameters, { page: page, pageSize: pageSize }));
+            const pageTotal = Math.max(0, Number(pageResult && pageResult.totalCount) || 0);
+            if (pageTotal !== totalCount)
+                throw new Error("Jumlah antrean berubah ketika Select All berjalan. Refresh antrean lalu coba kembali.");
+            if (pageResult && Array.isArray(pageResult.data))
+                allRows.push.apply(allRows, pageResult.data);
+        }
+
+        if (requestSequence !== inspectionApprovalLoadSequence) return;
+        if (allRows.length !== totalCount)
+            throw new Error("Tidak semua halaman antrean berhasil diambil. Tidak ada transaksi yang dipilih.");
+
+        const selectableRows = allRows.filter(row =>
+            Number(row.InspectionID) > 0 && Number(row.ApprovalBatchID || 0) <= 0);
+        if (selectableRows.length > 1000) {
+            showToast("Select All menemukan " + selectableRows.length.toLocaleString() +
+                " transaksi. Maksimal 1.000 transaksi per pilihan; persempit filter terlebih dahulu.", "warning");
+            return;
+        }
+
+        selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
+        selectableRows.forEach(row => {
+            const id = Number(row.InspectionID);
+            selectedInspectionApprovalIds.add(id);
+            selectedInspectionApprovalRowCache.set(id, row);
+        });
+        renderInspectionApprovalQueue();
+        showToast(selectableRows.length.toLocaleString() +
+            " transaksi dari seluruh halaman berhasil dipilih.", "success");
+    } catch (err) {
+        showToast(err.message || "Gagal memilih seluruh transaksi.", "warning");
+    } finally {
+        inspectionApprovalSelectAllBusy = false;
+        if (button) {
+            button.disabled = false;
+            button.textContent = originalButtonText || "Select All";
+        }
+        if (headerCheckbox) headerCheckbox.disabled = false;
+        updateInspectionApprovalSelectAll();
+    }
 }
 
 let inspectionApprovalSortedRowsCache = { source: null, key: "", rows: [] };
@@ -8636,9 +8707,53 @@ function updateInspectionApprovalSelectAll() {
     }
 }
 
+function renderInspectionApprovalReportDownloads(reports) {
+    const host = document.getElementById("inspectionApprovalReportDownloads");
+    if (!host) return;
+
+    const validReports = (reports || []).filter(report => report && report.filePath && report.fileName);
+    if (!validReports.length) {
+        host.classList.add("d-none");
+        host.innerHTML = "";
+        return;
+    }
+
+    host.classList.remove("d-none");
+    host.innerHTML =
+        '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">' +
+            '<div><strong>' + validReports.length + ' file Excel berhasil dibuat</strong>' +
+            '<div class="small text-muted">Satu file untuk setiap Inspection Type Code. Klik Download untuk mengambil masing-masing file.</div></div>' +
+            '<button type="button" class="btn-close" data-dismiss-inspection-reports aria-label="Tutup"></button>' +
+        '</div>' +
+        '<div class="d-flex flex-column gap-2">' +
+            validReports.map(report =>
+                '<div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border rounded p-2 bg-body">' +
+                    '<div class="min-w-0"><div class="fw-semibold small">' + escInspection(report.inspectionTypeCode || "Inspection") + '</div>' +
+                    '<div class="small text-muted text-break">' + escInspection(report.fileName) + '</div>' +
+                    '<div class="small text-muted">' + Number(report.inspectionCount || 0).toLocaleString() + ' transaksi</div></div>' +
+                    '<a class="btn btn-sm btn-outline-success flex-shrink-0" href="' + escInspection(report.filePath) + '">' +
+                    '<i class="bi bi-download me-1"></i>Download Excel</a>' +
+                '</div>'
+            ).join("") +
+        '</div>';
+
+    const close = host.querySelector("[data-dismiss-inspection-reports]");
+    if (close) close.addEventListener("click", function () {
+        host.classList.add("d-none");
+        host.innerHTML = "";
+    });
+}
+
 async function previewSelectedInspections() {
     const rows = getSelectedInspectionApprovalRows();
-    if (!validateSelectedInspectionApprovalType(rows)) return;
+    if (!rows.length) {
+        showToast("Pilih minimal satu inspeksi terlebih dahulu.", "warning");
+        return;
+    }
+    if (rows.some(row => !String(row.InspectionTypeCode || "").trim())) {
+        showToast("Preview tidak dapat dibuat karena ada transaksi tanpa Inspection Type Code.", "warning");
+        return;
+    }
     if (!navigator.onLine) {
         showToast("Preview report memerlukan koneksi ke server.", "warning");
         return;
@@ -8723,12 +8838,21 @@ async function previewSelectedInspections() {
         });
         const payload = await response.json();
         const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-        if (!response.ok || !result || !result.success || !result.filePath)
+        const reports = result && Array.isArray(result.reports) ? result.reports :
+            (result && result.filePath ? [{ inspectionTypeCode: "", fileName: result.fileName, filePath: result.filePath, inspectionCount: rows.length }] : []);
+        if (!response.ok || !result || !result.success || !reports.length)
             throw new Error(result && result.message ? result.message : "Server gagal membuat file Excel.");
 
-        showToast("Report berhasil dibuat: " + result.fileName, "success");
         hideReportProgress();
-        window.location.href = result.filePath;
+        if (reports.length === 1) {
+            showToast("Report berhasil dibuat: " + reports[0].fileName, "success");
+            window.location.href = reports[0].filePath;
+        } else {
+            renderInspectionApprovalReportDownloads(reports);
+            showToast(reports.length + " file Excel berhasil dibuat berdasarkan Inspection Type Code. Klik Download pada setiap file.", "success");
+            const downloadPanel = document.getElementById("inspectionApprovalReportDownloads");
+            if (downloadPanel) downloadPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
     } catch (err) {
         hideReportProgress();
         showToast(err.message || "Gagal membuat preview report.", "warning");
