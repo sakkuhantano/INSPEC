@@ -7516,7 +7516,7 @@ async function appendTemplateMetadataControls(template, requestId)
                         '<button type="button" id="btnSelectAllInspectionDetails" class="btn btn-sm btn-outline-primary text-nowrap py-1 px-2">Select All</button>' +
                         '<button type="button" id="btnUnselectAllInspectionDetails" class="btn btn-sm btn-outline-secondary text-nowrap py-1 px-2">Unselect All</button>' +
                     '</div>' +
-                    '<div id="propInspectionDetailList" class="border rounded p-2" style="max-height:260px;overflow-y:auto;min-width:0;"></div>' +
+                    '<div id="propInspectionDetailList" class="border rounded p-2 inspection-detail-code-scroll" style="min-width:0;"></div>' +
                     '<div class="form-text">Centang detail code yang diperbolehkan. Hilangkan centang untuk menghapus. Tidak ada yang dicentang = semua detail diperbolehkan.</div>' +
                 '</div>' +
                 '<div class="mb-3">' +
