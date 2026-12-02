@@ -46,6 +46,8 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 - Configure the SQL Agent host with `RunScheduledChiefBatch.ps1` and `Prepare_INSPEC_SchedulerSecret.ps1`. Run secret preparation under the SQL Agent service/proxy account that will execute the CmdExec step.
 - Edit the HTTPS endpoint and local file paths in `Create_INSPEC_ScheduledChiefBatch_AgentJob.sql`, then execute it in `msdb`. The job is configured for daily 06:00 server-local time.
 - The scheduler gateway accepts authenticated HTTPS POST only; a browser GET is not a valid test.
+- SQL Agent and SQL Server date boundaries use the database host's local clock (`GETDATE()`). Verify the SQL Server host is configured to Jakarta time (UTC+7); otherwise the 06:00 job and prior-day ApprovedDate window will not represent 06:00 WIB / yesterday WIB.
+- Batch creation commits before SMTP delivery. The transaction and `ApprovalBatchID IS NULL` guard prevent duplicate batches, while the scheduler lock prevents concurrent scheduled runs. Email failures are recorded as `FAILED` with the technical error and attempt count; the batch remains Pending and is not automatically re-enqueued. There is deliberately no automatic SMTP retry because a timeout can occur after the mail server accepted the message, and blind retry could send duplicate emails. Review failed batches in the Chief batch queue and handle notification recovery explicitly.
 
 ## Testing checklist
 
