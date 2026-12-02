@@ -5364,16 +5364,23 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             using (var br = new WAL.BR.CF())
             {
                 recipientRows = br.EQueryP(@"
-SELECT DISTINCT LTRIM(RTRIM(E.emailaddress)) EmailAddress
+SELECT DISTINCT E.EmployeeID,LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
 FROM dbo.SplitStringConvertToTable(@Recipients,';') X
-JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
-WHERE ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''",
+JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))",
                     new SqlParameter[] { new SqlParameter("@Recipients", recipients ?? "") });
             }
             if (recipientRows == null || recipientRows.Rows.Count == 0)
-                throw new InvalidOperationException("Alamat email CHIEF belum tersedia di M_HRD_Employee.");
+                throw new InvalidOperationException("Daftar penerima CHIEF tidak memiliki data karyawan yang valid.");
+            string missingEmailEmployees = String.Join(", ", recipientRows.AsEnumerable()
+                .Where(row => String.IsNullOrWhiteSpace(Convert.ToString(row["EmailAddress"])))
+                .Select(row => Convert.ToString(row["EmployeeID"]).Trim())
+                .Where(id => id.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+            if (!String.IsNullOrWhiteSpace(missingEmailEmployees))
+                throw new InvalidOperationException("Alamat email CHIEF belum tersedia untuk NIK: " + missingEmailEmployees + ".");
             string emailTo = String.Join(";", recipientRows.AsEnumerable()
-                .Select(row => Convert.ToString(row["EmailAddress"]).Trim()).ToArray());
+                .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                .Where(address => address.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
             using (var br = new WAL.BR.CF())
             {
                 br.EQueryP("UPDATE dbo.PIP_T_Inspection_ApprovalBatch SET EmailTo=@EmailTo WHERE ApprovalBatchID=@BatchID",
