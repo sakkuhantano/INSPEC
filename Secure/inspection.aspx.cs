@@ -78,11 +78,51 @@ WHERE SU.EmployeeID=@UserID
                 throw new HttpException(400, "Invalid Inspection mode.");
         }
 
+        private const string InspectionSyncMaintenanceMessage =
+            "INSPEC sedang dalam maintenance. Upload pending sync dan pengiriman approval ke Chief sementara dinonaktifkan. Silakan coba kembali setelah maintenance selesai.";
+
+        private static bool IsInspectionSyncUploadAllowed()
+        {
+            bool enabled;
+            if (Boolean.TryParse(ConfigurationManager.AppSettings["InspectionSyncUploadEnabled"], out enabled) && enabled)
+                return true;
+
+            // Explicit exception for the authorized local test workstation only.
+            HttpContext context = HttpContext.Current;
+            string remoteAddress = context == null || context.Request == null
+                ? "" : (context.Request.UserHostAddress ?? "").Trim();
+
+            return String.Equals(remoteAddress, "192.168.23.128", StringComparison.OrdinalIgnoreCase) ||
+                   String.Equals(remoteAddress, "::ffff:192.168.23.128", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void RequireInspectionSyncUploadEnabled()
+        {
+            if (!IsInspectionSyncUploadAllowed())
+                throw new HttpException(503, InspectionSyncMaintenanceMessage);
+        }
+
+        [WebMethod]
+        public static object GetInspectionSyncUploadStatus()
+        {
+            RequireSameOriginPost();
+            bool enabled = IsInspectionSyncUploadAllowed();
+            return new
+            {
+                success = true,
+                enabled = enabled,
+                maintenance = !enabled,
+                message = enabled ? "" : InspectionSyncMaintenanceMessage
+            };
+        }
+
         [WebMethod]
         public static object SyncInspections(object inspections, string userId)
         {
             userId = GFC.RequireMenuEmployee("20021");
             var outcomes = new List<object>();
+            if (!IsInspectionSyncUploadAllowed())
+                return new { success = false, message = InspectionSyncMaintenanceMessage, results = outcomes };
             if (String.IsNullOrWhiteSpace(userId))
                 return new { success = false, message = "Login employee is required.", results = outcomes };
 
@@ -2092,6 +2132,7 @@ new SqlParameter("@IDTemplate", TokenInt(record, "IDTemplate")),
         public static object ArchiveInspectionDelete(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
+            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
@@ -2162,6 +2203,7 @@ new SqlParameter("@ClientInspectionID", Limit(clientInspectionId, 36)),
         public static object DeactivateVoidedInspection(string employeeId, string companyId, string locationId,
             string clientInspectionId, string reasonCancel, string originalTransactionJson)
         {
+            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId) || String.IsNullOrWhiteSpace(clientInspectionId) ||
@@ -5352,6 +5394,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string employeeId, string companyId, string locationId, string remark)
         {
             RequireSameOriginPost();
+            RequireInspectionSyncUploadEnabled();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
