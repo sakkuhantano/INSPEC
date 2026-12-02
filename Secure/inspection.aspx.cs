@@ -1430,6 +1430,30 @@ WHERE InspectionID=@InspectionID",
             return Limit(value, maxLength);
         }
 
+        private static bool IsInspectionTemplateRecoveryError(Exception error)
+        {
+            string message = error == null ? "" : error.ToString();
+            string normalized = message.ToLowerInvariant();
+            string[] markers = {
+                "required option checklist item must be selected",
+                "wajib dipilih sebelum inspection sync",
+                "wajib diisi sebelum inspection sync",
+                "tidak tersedia pada master checklist version",
+                "tidak tersedia di master version",
+                "template_detail_mismatch:",
+                "inspection detail tidak sesuai dengan batasan inspection detail pada master template",
+                "inspection type detail tidak ditemukan atau sudah tidak aktif",
+                "inspection mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+                "inspection point mode pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+                "schedule selection pada perangkat tidak sesuai dengan konfigurasi master inspection type",
+                "konfigurasi standard tidak boleh memiliki inspectionpointmode",
+                "konfigurasi batch harus memiliki inspectionpointmode",
+                "dynamic motor harus menggunakan batch / dynamic / param",
+                "lightning daily harus menggunakan batch / map / inspect"
+            };
+            return markers.Any(marker => normalized.Contains(marker));
+        }
+
         private static string GetInspectionSyncErrorCategory(string stage, Exception error)
         {
             string message = error == null ? "" : error.ToString();
@@ -1619,9 +1643,12 @@ WHERE InspectionID=@InspectionID",
                     : String.Join(Environment.NewLine,
                         parameters.Select(FormatInspectionSyncParameter).ToArray());
                 string sqlDetails = GetInspectionSqlErrorDetails(error);
+                string recoveryAction = IsInspectionTemplateRecoveryError(error)
+                    ? "Status inspeksi dikembalikan ke DRAFT oleh client setelah sync ditolak karena Master Template/Inspection Type tidak sesuai. SyncStatus dikembalikan ke PENDING untuk diperiksa dan diperbaiki."
+                    : "Tidak ada recovery ke DRAFT oleh mekanisme Template Recovery.";
                 string entry = String.Format(
                     CultureInfo.InvariantCulture,
-                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}Category: {2}{1}Stage: {3}{1}ClientInspectionID: {4}{1}UserID: {5}{1}Procedure: {6}{1}TransactionStatus: {7}{1}Record Context:{1}{8}{1}Stored Procedure Parameters:{1}{9}{1}REPEAT Payload Diagnostics:{1}{12}{1}{10}Exception:{1}{11}{1}{1}",
+                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}Category: {2}{1}Stage: {3}{1}ClientInspectionID: {4}{1}UserID: {5}{1}Procedure: {6}{1}TransactionStatus: {7}{1}RecoveryAction: {8}{1}Record Context:{1}{9}{1}Stored Procedure Parameters:{1}{10}{1}REPEAT Payload Diagnostics:{1}{13}{1}{11}Exception:{1}{12}{1}{1}",
                     jakartaNow,
                     Environment.NewLine,
                     GetInspectionSyncErrorCategory(stage, error),
@@ -1630,6 +1657,7 @@ WHERE InspectionID=@InspectionID",
                     userId ?? "",
                     procedureName ?? "",
                     transactionStatus ?? "UNKNOWN",
+                    recoveryAction,
                     recordContext,
                     parameterDetails,
                     String.IsNullOrWhiteSpace(sqlDetails) ? "" : "SQL Server Errors:" + Environment.NewLine + sqlDetails,
