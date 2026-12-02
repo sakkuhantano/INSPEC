@@ -58,6 +58,7 @@ BEGIN
         LocationID VARCHAR(3) NOT NULL,
         SectionID VARCHAR(10) NOT NULL,
         InspectionDate DATETIME NOT NULL,
+        WorkflowKey VARCHAR(30) NOT NULL CONSTRAINT DF_INSPEC_SchedulerSectionLog_WorkflowKey DEFAULT ('STANDARD'),
         RunStatus VARCHAR(20) NOT NULL,
         BatchesCreated INT NOT NULL,
         InspectionsBatched INT NOT NULL,
@@ -70,6 +71,20 @@ BEGIN
     CREATE NONCLUSTERED INDEX IX_INSPEC_SchedulerSectionLog_JobRunID
         ON dbo.INSPEC_SchedulerSectionLog(JobRunID,CompanyID,LocationID,SectionID,InspectionDate);
 END;
+GO
+IF COL_LENGTH('dbo.INSPEC_SchedulerSectionLog','WorkflowKey') IS NULL
+    ALTER TABLE dbo.INSPEC_SchedulerSectionLog
+        ADD WorkflowKey VARCHAR(30) NOT NULL
+            CONSTRAINT DF_INSPEC_SchedulerSectionLog_WorkflowKey DEFAULT ('STANDARD') WITH VALUES;
+GO
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id=OBJECT_ID('dbo.INSPEC_SchedulerSectionLog')
+      AND name='IX_INSPEC_SchedulerSectionLog_Workflow'
+)
+    CREATE NONCLUSTERED INDEX IX_INSPEC_SchedulerSectionLog_Workflow
+        ON dbo.INSPEC_SchedulerSectionLog(JobRunID,CompanyID,LocationID,SectionID,InspectionDate,WorkflowKey);
 GO
 IF OBJECT_ID('dbo.spUTL_INSPEC_Scheduler_RegisterNonce','P') IS NULL
     EXEC('CREATE PROCEDURE dbo.spUTL_INSPEC_Scheduler_RegisterNonce AS RETURN 0;');
