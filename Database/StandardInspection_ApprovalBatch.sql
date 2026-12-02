@@ -618,6 +618,7 @@ BEGIN
                 (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
             SELECT 'INSPECTION',I.InspectionID,@C,@L,@S,@ChiefRole,'APPROVED',@p_EmployeeID,GETDATE(),N'Chief batch approval'
             FROM dbo.PIP_T_Inspection I
+            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
             WHERE I.ApprovalBatchID=@p_ApprovalBatchID
               AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
               AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
