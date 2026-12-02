@@ -303,9 +303,7 @@ BEGIN
         END;
 
         SELECT @C=MIN(I.CompanyID),@L=MIN(I.LocationID),@S=MIN(I.SectionID),
-               @InspectionDate=CASE WHEN ISNULL(@p_IsScheduled,0)=1
-                    THEN MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
-                    ELSE MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.InspectionDate,120),120)) END
+               @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
         FROM dbo.PIP_T_Inspection I
         JOIN @Ids X ON X.InspectionID=I.InspectionID;
 
@@ -314,13 +312,11 @@ BEGIN
             SELECT 1 FROM dbo.PIP_T_Inspection I
             JOIN @Ids X ON X.InspectionID=I.InspectionID
             WHERE I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S
-               OR (ISNULL(@p_IsScheduled,0)=0 AND
-                   (I.InspectionDate IS NULL OR CONVERT(VARCHAR(10),I.InspectionDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)))
-               OR (ISNULL(@p_IsScheduled,0)=1 AND
-                   (I.ApprovedDate IS NULL OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)))
+               OR I.ApprovedDate IS NULL
+               OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
         )
         BEGIN
-            RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, and batch date.',16,1);
+            RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, and Approved Date.',16,1);
         END;
 
         IF @C<>@p_CompanyID OR @L<>@p_LocationID
