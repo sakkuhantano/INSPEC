@@ -8727,40 +8727,44 @@ function updateInspectionApprovalSelectAll() {
 }
 
 function renderInspectionApprovalReportDownloads(reports) {
-    const host = document.getElementById("inspectionApprovalReportDownloads");
-    if (!host) return;
+    const modal = document.getElementById("inspectionReportDownloadModal");
+    const list = document.getElementById("inspectionReportDownloadList");
+    const subtitle = document.getElementById("inspectionReportDownloadSubtitle");
+    if (!modal || !list) return;
 
     const validReports = (reports || []).filter(report => report && report.filePath && report.fileName);
-    if (!validReports.length) {
-        host.classList.add("d-none");
-        host.innerHTML = "";
-        return;
-    }
+    if (!validReports.length) return;
 
-    host.classList.remove("d-none");
-    host.innerHTML =
-        '<div class="d-flex justify-content-between align-items-start gap-2 flex-wrap mb-2">' +
-            '<div><strong>' + validReports.length + ' file Excel berhasil dibuat</strong>' +
-            '<div class="small text-muted">Satu file untuk setiap Inspection Type Code. Klik Download untuk mengambil masing-masing file.</div></div>' +
-            '<button type="button" class="btn-close" data-dismiss-inspection-reports aria-label="Tutup"></button>' +
-        '</div>' +
-        '<div class="d-flex flex-column gap-2">' +
-            validReports.map(report =>
-                '<div class="d-flex align-items-center justify-content-between gap-2 flex-wrap border rounded p-2 bg-body">' +
-                    '<div class="min-w-0"><div class="fw-semibold small">' + escInspection(report.inspectionTypeCode || "Inspection") + '</div>' +
-                    '<div class="small text-muted text-break">' + escInspection(report.fileName) + '</div>' +
-                    '<div class="small text-muted">' + Number(report.inspectionCount || 0).toLocaleString() + ' transaksi</div></div>' +
-                    '<a class="btn btn-sm btn-outline-success flex-shrink-0" href="' + escInspection(report.filePath) + '">' +
-                    '<i class="bi bi-download me-1"></i>Download Excel</a>' +
-                '</div>'
-            ).join("") +
-        '</div>';
+    if (subtitle)
+        subtitle.textContent = validReports.length === 1
+            ? "Report berhasil dibuat. Klik Download Excel untuk mengambil file."
+            : "Terdapat " + validReports.length + " report. Pilih report yang ingin di-download.";
 
-    const close = host.querySelector("[data-dismiss-inspection-reports]");
-    if (close) close.addEventListener("click", function () {
-        host.classList.add("d-none");
-        host.innerHTML = "";
-    });
+    list.innerHTML =
+        validReports.map(function (report, index) {
+            const typeCode = String(report.inspectionTypeCode || "Inspection").trim();
+            const count = Number(report.inspectionCount || 0).toLocaleString();
+            return '<div class="border rounded-3 p-3 bg-body d-flex align-items-center justify-content-between gap-3 flex-wrap">' +
+                '<div class="d-flex align-items-start gap-3 min-w-0">' +
+                    '<div class="d-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success flex-shrink-0" style="width:42px;height:42px;">' +
+                        '<i class="bi bi-file-earmark-excel fs-5"></i>' +
+                    '</div>' +
+                    '<div class="min-w-0">' +
+                        '<div class="fw-semibold">' + escInspection(typeCode) + '</div>' +
+                        '<div class="small text-muted text-break mt-1">' + escInspection(report.fileName) + '</div>' +
+                        '<div class="small text-muted mt-1"><i class="bi bi-list-check me-1"></i>' + count + ' transaksi</div>' +
+                    '</div>' +
+                '</div>' +
+                '<a class="btn btn-sm btn-outline-success flex-shrink-0" href="' + escInspection(report.filePath) + '">' +
+                    '<i class="bi bi-download me-1"></i>Download Excel' +
+                '</a>' +
+            '</div>';
+        }).join("");
+
+    const modalInstance = window.bootstrap && bootstrap.Modal
+        ? bootstrap.Modal.getOrCreateInstance(modal)
+        : null;
+    if (modalInstance) modalInstance.show();
 }
 
 async function previewSelectedInspections() {
@@ -8868,9 +8872,7 @@ async function previewSelectedInspections() {
             window.location.href = reports[0].filePath;
         } else {
             renderInspectionApprovalReportDownloads(reports);
-            showToast(reports.length + " file Excel berhasil dibuat berdasarkan Inspection Type Code. Klik Download pada setiap file.", "success");
-            const downloadPanel = document.getElementById("inspectionApprovalReportDownloads");
-            if (downloadPanel) downloadPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            showToast(reports.length + " file Excel berhasil dibuat berdasarkan Inspection Type Code. Pilih report pada dialog untuk men-download.", "success");
         }
     } catch (err) {
         hideReportProgress();
