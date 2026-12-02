@@ -2139,27 +2139,33 @@ namespace INSPEC.Secure
                     throw new InvalidOperationException("Tidak ada worksheet yang dapat dibuat.");
 
                 stage = "BUAT NAMA DAN FOLDER";
-                // Format kantor: Path_FolerView, DBSDatetime dan ExcelPackage.Save().
-                // FileName tetap identik dengan InspectionTypeName (kecuali karakter
-                // yang tidak diperbolehkan oleh filesystem).
+                // Semua hasil export disimpan langsung di satu folder per NIK:
+                // ViewTmp\\<NIK>. Tidak membuat subfolder per request/export.
                 string V_FileType = "xlsx";
                 string V_Path_FolerView = GF.Path_FolerView();
                 string V_FileName = Path.GetFileNameWithoutExtension(SafeExcelFileName(report.Title));
-                string V_FileNameType = V_FileName + "." + V_FileType;
+                string V_FileStamp = GF.DBSDatetime().ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+                string V_FileSuffix = "__INSPEC_" + V_FileStamp + "_" +
+                    Guid.NewGuid().ToString("N").Substring(0, 8);
+                string V_FileNameType = V_FileName + V_FileSuffix + "." + V_FileType;
 
                 if (String.IsNullOrWhiteSpace(V_Path_FolerView))
                     throw new InvalidOperationException("GF.Path_FolerView() belum dikonfigurasi.");
                 if (!Directory.Exists(V_Path_FolerView))
                     Directory.CreateDirectory(V_Path_FolerView);
 
-                // UserID dan waktu di nama subfolder agar nama file Excel
-                // tidak perlu diberi prefix/suffix dan tetap sama dengan judul.
-                // GUID di sini hanya menghindari bentrok antar-request, BUKAN token login.
-                string folderName = "[" + SafeFolderSegment(userId) + "]" +
-                    SafeFolderSegment(GF.DBSDatetime().ToString(GF.FormatDateTime2)) +
-                    "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
-                exportFolder = Path.Combine(V_Path_FolerView, folderName);
-                Directory.CreateDirectory(exportFolder);
+                string exportRoot = Path.GetFullPath(V_Path_FolerView).TrimEnd(
+                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string userFolder = SafeFolderSegment(userId);
+                exportFolder = Path.Combine(exportRoot, userFolder);
+                string fullExportFolder = Path.GetFullPath(exportFolder).TrimEnd(
+                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (!String.Equals(Path.GetDirectoryName(fullExportFolder), exportRoot,
+                    StringComparison.OrdinalIgnoreCase) ||
+                    !String.Equals(Path.GetFileName(fullExportFolder), userFolder, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Folder export NIK tidak valid.");
+                if (!Directory.Exists(exportFolder))
+                    Directory.CreateDirectory(exportFolder);
                 storagePath = Path.Combine(exportFolder, V_FileNameType);
 
                 stage = "GENERATE XLSX / EPPLUS";
@@ -2215,17 +2221,8 @@ namespace INSPEC.Secure
                     catch (Exception cleanupEx)
                     { System.Diagnostics.Trace.TraceWarning(cleanupEx.ToString()); }
                 }
-                if (!String.IsNullOrWhiteSpace(exportFolder))
-                {
-                    try
-                    {
-                        if (Directory.Exists(exportFolder) &&
-                            Directory.GetFileSystemEntries(exportFolder).Length == 0)
-                            Directory.Delete(exportFolder);
-                    }
-                    catch (Exception cleanupEx)
-                    { System.Diagnostics.Trace.TraceWarning(cleanupEx.ToString()); }
-                }
+                // Keep the per-NIK folder for reuse. Only the failed XLSX above is removed.
+                // Do not remove the shared NIK folder when it becomes temporarily empty.
                 // Saat Web.config compilation debug=true, tampilkan tahap dan
                 // pesan asli agar mudah ditelusuri pada halaman kita sendiri.
                 bool isDebug = HttpContext.Current != null && HttpContext.Current.IsDebuggingEnabled;
