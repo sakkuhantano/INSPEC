@@ -5450,7 +5450,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
                     .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
                     .Append("<br/><b>XLSX report types:</b> ").Append(reports.Count).Append("</p>")
-                    .Append("<p>Silakan login ke INSPEC untuk melihat detail checklist per inspeksi, membuka report, dan melakukan approval batch:</p>")
+                    .Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
                     .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(approvalUrl))
                     .Append("\">Open INSPEC Chief Batch Approval</a></p>")
                     .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>");
