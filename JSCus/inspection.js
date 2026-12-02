@@ -5468,6 +5468,37 @@ async function refreshSavedInspectionList() {
         }
     }
 
+    // A Chief/SPV void on the server is authoritative. Reconcile an existing
+    // IndexedDB copy to DRAFT as soon as the technician refreshes/syncs the lists,
+    // instead of showing the stale DONE copy beside a server-only Returned row.
+    for (const serverRecord of returnedServerInspectionRecords) {
+        const local = inspectionRecords.find(item =>
+            (serverRecord.ClientInspectionID &&
+                String(item.ClientInspectionID || item.LocalInspectionID || "") === String(serverRecord.ClientInspectionID)) ||
+            (serverRecord.InspectionID != null &&
+                Number(item.ServerInspectionID || item.InspectionID || 0) === Number(serverRecord.InspectionID)));
+        if (!local || local.SyncStatus === "CONFLICT" || local.SyncStatus === "DELETE_PENDING") continue;
+        local.InspectionID = Number(serverRecord.InspectionID || local.InspectionID || 0);
+        local.ServerInspectionID = Number(serverRecord.InspectionID || local.ServerInspectionID || 0);
+        local.Status = "DRAFT";
+        local.SyncStatus = "SYNCED";
+        local.IsSubmitted = false;
+        local.IsApproved = false;
+        local.IsApproved1 = false;
+        local.IsApproved2 = false;
+        local.Approved1By = serverRecord.Approved1By || "";
+        local.Approved1Date = serverRecord.Approved1Date || null;
+        local.Approved2By = serverRecord.Approved2By || "";
+        local.Approved2Date = serverRecord.Approved2Date || null;
+        local.ReasonVoid = serverRecord.ReasonVoid || serverRecord.ReasonVoid1 || serverRecord.ReasonVoid2 || "";
+        local.ReasonVoid1 = serverRecord.ReasonVoid1 || "";
+        local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
+        local.ApprovalBatchID = null;
+        local.VoidedServerInspection = true;
+        local.UpdatedAt = serverRecord.UpdateDate || new Date().toISOString();
+        await persistInspectionRecord(local);
+    }
+
     // Conflicts must remain visible even when the rejected transaction was completed
     // for a prior date; otherwise technicians would have no way to resolve it.
     const drafts = inspectionRecords.filter(record =>
