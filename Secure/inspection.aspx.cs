@@ -5584,7 +5584,8 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             {
                 recipientRows = br.EQueryP(@"
 SELECT DISTINCT LTRIM(RTRIM(E.EmployeeID)) EmployeeID,
-       LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
+       LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress,
+       LTRIM(RTRIM(ISNULL(E.Name,''))) EmployeeName
 FROM dbo.SplitStringConvertToTable(@Recipients,';') X
 JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))",
                     new SqlParameter[] { new SqlParameter("@Recipients", recipients ?? "") });
@@ -5643,6 +5644,8 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
                 }
             }
+            if (isScheduled)
+                fromName = "IT Software";
             if (String.IsNullOrWhiteSpace(fromAddress) || String.IsNullOrWhiteSpace(fromName))
                 throw new InvalidOperationException(isScheduled
                     ? "Sender AutoEmail belum dikonfigurasi pada SysWebCommonValue (AppID=pip, CommonGroup=AutoEmail)."
@@ -5712,6 +5715,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             {
                 string recipientEmployeeId = delivery == null ? "" : Convert.ToString(delivery["EmployeeID"]).Trim();
                 string recipientEmail = delivery == null ? "" : Convert.ToString(delivery["EmailAddress"]).Trim();
+                string recipientName = delivery == null ? "" : Convert.ToString(delivery["EmployeeName"]).Trim();
                 string individualApprovalUrl = isScheduled
                     ? approvalUrlsByEmployee[recipientEmployeeId]
                     : approvalUrl;
@@ -5732,10 +5736,10 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                         : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
 
                     var body = new StringBuilder();
-                    body.Append("<p>Dear CHIEF");
-                    if (isScheduled)
-                        body.Append(" (NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId)).Append(")");
-                    body.Append(",</p>")
+                    body.Append("<p>Dear ")
+                        .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(recipientName)
+                            ? "Chief" : recipientName))
+                        .Append(",</p>")
                         .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
                         .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
                         .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
@@ -5750,14 +5754,16 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                             .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                             .Append("\"><b>Approve All Inspection</b></a></p>")
                             .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
-                            .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>");
+                            .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
+                            .Append("<p>Best Regards,<br/>IT Software</p>");
                     }
                     else
                     {
                         body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
                             .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                             .Append("\">Open INSPEC Chief Batch Approval</a></p>")
-                            .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>");
+                            .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>")
+                            .Append("<p>Best Regards,<br/>IT Software</p>");
                     }
                     message.Body = body.ToString();
                     message.IsBodyHtml = true;
@@ -6745,25 +6751,37 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
                 .Append("<br/><b>Jumlah kegagalan:</b> ").Append(failures.Count.ToString(CultureInfo.InvariantCulture))
                 .Append("</p><table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse\">")
-                .Append("<tr><th>Company</th><th>Location</th><th>ProfitCenter</th><th>Departemen / Section</th>")
-                .Append("<th>Batch</th><th>Tahap</th><th>Pesan Error</th></tr>");
+                .Append("<tr><th>Company</th><th>Location</th><th>ProfitCenter</th><th>Section</th>")
+                .Append("<th>Batch</th><th>Tahap</th><th>Gagal karena</th></tr>");
 
             foreach (ScheduledChiefFailure failure in failures)
             {
-                body.Append("<tr><td>").Append(HttpUtility.HtmlEncode(failure.CompanyID))
-                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.LocationID))
-                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ProfitCenterNo))
-                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.SectionIDs))
-                    .Append("</td><td>")
-                    .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(failure.BatchNo)
-                        ? (failure.ApprovalBatchID > 0 ? failure.ApprovalBatchID.ToString(CultureInfo.InvariantCulture) : "-")
-                        : failure.BatchNo))
-                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.FailureStage))
-                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ErrorMessage))
-                    .Append("</td></tr>");
+                string[] sections = (failure.SectionIDs ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(section => section.Trim())
+                    .Where(section => section.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+                if (sections.Length == 0)
+                    sections = new[] { "(tidak teridentifikasi)" };
+
+                foreach (string section in sections)
+                {
+                    body.Append("<tr><td>").Append(HttpUtility.HtmlEncode(failure.CompanyID))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.LocationID))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ProfitCenterNo))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(section))
+                        .Append("</td><td>")
+                        .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(failure.BatchNo)
+                            ? (failure.ApprovalBatchID > 0 ? failure.ApprovalBatchID.ToString(CultureInfo.InvariantCulture) : "-")
+                            : failure.BatchNo))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.FailureStage))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ErrorMessage))
+                        .Append("</td></tr>");
+                }
             }
             body.Append("</table>")
-                .Append("<p>Batch yang sudah terbentuk tetap tersimpan. Periksa EmailStatus/EmailError pada approval batch sebelum melakukan pengiriman ulang.</p>");
+                .Append("<p>Batch yang sudah terbentuk tetap tersimpan. Periksa EmailStatus/EmailError pada approval batch sebelum melakukan pengiriman ulang.</p>")
+                .Append("<p>Best Regards,<br/>IT Software</p>");
 
             using (var message = new MailMessage())
             {
