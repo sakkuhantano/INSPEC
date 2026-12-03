@@ -16,6 +16,15 @@ namespace INSPEC.MasterPages
         {
             ucToolbar.ToolbarClick += UC_ToolbarClick;
             Page.PreRender += Site1_PreRender;
+
+            // Scheduled Chief email links are signed bearer actions and intentionally
+            // bypass normal INSPEC browser authentication.
+            string chiefAction = (Request.QueryString["chiefAction"] ?? String.Empty).Trim().ToLowerInvariant();
+            string chiefToken = (Request.QueryString["token"] ?? String.Empty).Trim();
+            if ((chiefAction == "download" || chiefAction == "approve") &&
+                !String.IsNullOrWhiteSpace(chiefToken))
+                return;
+
             EnsureAuthentication();
         }
 
