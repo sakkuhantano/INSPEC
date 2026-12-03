@@ -3873,7 +3873,7 @@ function showVersionPropertiesEvent(version) {
     renderVersionRemarkRequiredOptions(version);
     if (!isReadonlyMode)
     {
-        document.querySelectorAll("#propVersionRemark, #propVersionDate, #propVersionName, #propVersionSummarySample, #propVersionRemark1Text, #propVersionRemark2Text")
+        document.querySelectorAll("#propVersionRemark, #propVersionDate, #propVersionSummarySample, #propVersionRemark1Text, #propVersionRemark2Text")
             .forEach(element => {
                 element.addEventListener("change", function () {
                     // 1. Perbarui data target berdasarkan ID elemen yang berubah
@@ -3883,9 +3883,6 @@ function showVersionPropertiesEvent(version) {
                             break;
                         case "propVersionDate":
                             version.EffectiveDate = this.value; // Sesuaikan dengan nama properti objek Anda
-                            break;
-                        case "propVersionName":
-                            version.Version = this.value; // Sesuaikan dengan nama properti objek Anda
                             break;
                         case "propVersionSummarySample":
                             version.SummarySampleText = this.value;
@@ -3920,6 +3917,49 @@ function showVersionPropertiesEvent(version) {
                     }
                 });
             });
+
+        // Version Name is a root-level VersionInfo field. Track it immediately
+        // while typing, and synchronize every cache reference before Save All.
+        const versionNameInput = document.getElementById("propVersionName");
+        if (versionNameInput) {
+            const updateVersionName = function() {
+                const nextName = String(this.value == null ? "" : this.value);
+                version.Version = nextName;
+
+                if (currentVersion &&
+                    String(currentVersion.RuntimeVersionID) === String(version.RuntimeVersionID)) {
+                    currentVersion.Version = nextName;
+                }
+
+                if (currentVersionData && currentVersionData.VersionInfo &&
+                    String(currentVersionData.VersionInfo.RuntimeVersionID) === String(version.RuntimeVersionID)) {
+                    currentVersionData.VersionInfo.Version = nextName;
+                }
+
+                const templateNode = currentTemplate
+                    ? getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID)
+                    : null;
+                const versionNode = templateNode && Object.values(templateNode.Versions || {}).find(function(node) {
+                    return String(node && node.VersionInfo && node.VersionInfo.RuntimeVersionID) === String(version.RuntimeVersionID);
+                });
+                if (versionNode) {
+                    versionNode.VersionInfo.Version = nextName;
+                    if (versionNode.Structure && versionNode.Structure.VersionInfo)
+                        versionNode.Structure.VersionInfo.Version = nextName;
+                }
+
+                markCurrentVersionDirty();
+
+                const versionLabel = document.getElementById(
+                    "versionNode_" + currentTemplate.SectionID + "_" +
+                    currentTemplate.RuntimeTemplateID + "_" + version.RuntimeVersionID
+                );
+                if (versionLabel && versionLabel.firstChild)
+                    versionLabel.firstChild.textContent = "Version " + nextName;
+            };
+            versionNameInput.addEventListener("input", updateVersionName);
+            versionNameInput.addEventListener("change", updateVersionName);
+        }
 
         const summaryRequiredSwitch = document.getElementById("propVersionSummaryRequired");
         if (summaryRequiredSwitch) summaryRequiredSwitch.addEventListener("change", function () {
