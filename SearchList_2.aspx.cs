@@ -725,6 +725,16 @@ ORDER BY M.MapCode",
                     s1 = s1.Replace("\"", " ");
 
 
+                    string targetControlId = (Request.QueryString["ctrlID"] ?? "").Trim();
+                    string encodedTargetControlId = HttpUtility.JavaScriptStringEncode(targetControlId);
+                    string encodedSelectionValue = HttpUtility.JavaScriptStringEncode(s1);
+                    string notifySetupScript = "";
+                    if (String.Equals(Request.QueryString["cd"], "330", StringComparison.Ordinal))
+                    {
+                        notifySetupScript = "try { if (window.opener && typeof window.opener.inspectionEmailSetupOnSearchSelection === 'function') { window.opener.inspectionEmailSetupOnSearchSelection('" + encodedTargetControlId + "', '" + encodedSelectionValue + "'); } } catch (ex) {}";
+                    }
+                    string selectionScript = notifySetupScript + "closeWindowPostBackReturnValue('" + encodedSelectionValue + "', '" + encodedTargetControlId + "')";
+
                     if (Request.QueryString["cd"].Trim() != "-1")
                     {
                         //e.Item.Attributes.Add("onmouseover", "javascript:this.style.backgroundColor='lightgray';this.focus;this.style.cursor='pointer';");
@@ -751,7 +761,7 @@ ORDER BY M.MapCode",
 
                         if (string.IsNullOrEmpty(lblListColNotReturnValue.Text))
                         {
-                            e.Item.Attributes.Add("onclick", "closeWindowPostBackReturnValue('" + s1 + "', '" + (Request.QueryString["ctrlID"]).Trim() + "')");
+                            e.Item.Attributes.Add("onclick", selectionScript);
                         }
                         else
                         {
@@ -761,7 +771,7 @@ ORDER BY M.MapCode",
                                 {
                                     if (!lblListColNotReturnValue.Text.Contains("[" + i + "]"))
                                     {
-                                        e.Item.Cells[i].Attributes.Add("onclick", "closeWindowPostBackReturnValue('" + s1 + "', '" + (Request.QueryString["ctrlID"]).Trim() + "')");
+                                        e.Item.Cells[i].Attributes.Add("onclick", selectionScript);
                                     }
                                 }
                             }
