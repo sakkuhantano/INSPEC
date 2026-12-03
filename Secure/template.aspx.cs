@@ -675,6 +675,7 @@ SELECT
         )), '')
 FROM PIP_M_CheckListWOPM a
 WHERE a.SectionID = @SectionID
+  AND a.IsActive = 1
   AND (
       ISNULL(a.CompanyScope, 'S') = 'A'
       OR (';' + ISNULL(a.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%')
