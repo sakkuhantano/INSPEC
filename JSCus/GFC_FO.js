@@ -1690,7 +1690,14 @@ async function uploadPendingInspections() {
     const pendingInScope = pendingInCompany.filter(record =>
         allowedSections.includes(record.SectionID)
     );
-    const ownedPendingRecords = pendingInScope.filter(record => record.OwnerEmployeeID === login.employeeid);
+    const normalizeEmployeeId = value => value == null ? "" : String(value).trim();
+    const currentEmployeeId = normalizeEmployeeId(login.employeeid);
+    const isOwnedPendingRecord = record => {
+        const ownerEmployeeId = normalizeEmployeeId(record.OwnerEmployeeID);
+        return currentEmployeeId !== "" && ownerEmployeeId !== "" && ownerEmployeeId === currentEmployeeId;
+    };
+    const ownedPendingRecords = pendingInScope.filter(isOwnedPendingRecord);
+    const foreignPendingRecords = pendingInScope.filter(record => !isOwnedPendingRecord(record));
     let ownedRecords = ownedPendingRecords;
     if (ownedRecords.length && db.objectStoreNames.contains("inspection_photos")) {
         const ready = []; let waiting = 0;
@@ -1718,8 +1725,34 @@ async function uploadPendingInspections() {
     if (pendingInCompany.length > pendingInScope.length) {
         showToast("Ada inspeksi offline dari section lain di perangkat ini. Data tersebut tetap disimpan dan tidak dikirim oleh login ini.", "warning");
     }
-    if (pendingInScope.length > ownedPendingRecords.length) {
+    if (foreignPendingRecords.length) {
         showToast("Ada inspeksi offline milik teknisi lain. Data tersebut tidak dikirim oleh login ini.", "warning");
+        try {
+            const diagnosticRows = foreignPendingRecords.slice(0, 10).map(record => ({
+                LocalInspectionID: String(record.LocalInspectionID || ""),
+                OwnerEmployeeID: record.OwnerEmployeeID == null ? "" : String(record.OwnerEmployeeID),
+                OwnerValueType: record.OwnerEmployeeID === null ? "null" : typeof record.OwnerEmployeeID,
+                SectionID: String(record.SectionID || ""),
+                Status: String(record.Status || ""),
+                SyncStatus: String(record.SyncStatus || "")
+            }));
+            const diagnosticResponse = await fetch("inspection.aspx/LogInspectionSyncOwnershipDiagnostic", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    clientEmployeeId: String(login.employeeid == null ? "" : login.employeeid),
+                    companyId: companyId,
+                    locationId: locationId,
+                    mismatchCount: foreignPendingRecords.length,
+                    recordsJson: JSON.stringify(diagnosticRows)
+                })
+            });
+            const diagnosticPayload = await diagnosticResponse.json();
+            if (!diagnosticResponse.ok || !diagnosticPayload || !diagnosticPayload.d || !diagnosticPayload.d.success)
+                console.warn("Inspection ownership diagnostic was not logged.", diagnosticPayload);
+        } catch (diagnosticError) {
+            console.warn("Inspection ownership diagnostic request failed.", diagnosticError);
+        }
     }
     if (!ownedRecords.length) {
         if (typeof updateTotalPendingSync === "function") await updateTotalPendingSync();
