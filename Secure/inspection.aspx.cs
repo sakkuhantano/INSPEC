@@ -5736,7 +5736,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                         : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
 
                     var body = new StringBuilder();
-                    body.Append("<p>Dear ")
+                    body.Append("<p>Dear Mr/Mrs ")
                         .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(recipientName)
                             ? "Chief" : recipientName))
                         .Append(",</p>")
