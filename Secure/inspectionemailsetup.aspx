@@ -80,19 +80,23 @@
    fields.forEach(function(f){var input=document.getElementById(f[0]);valuesBeforeFocusLoss[f[0]]=input?input.value||"":"";});
   }
   captureInputValues();
+  function processPopupReturn(){
+   if(hadFocus)return;
+   hadFocus=true;
+   fields.forEach(function(f){
+    var input=document.getElementById(f[0]),current=input?(input.value||""):"";
+    if(current.trim()&&current!==valuesBeforeFocusLoss[f[0]])add(f[0],f[1],f[2],f[3],f[4]);
+   });
+   captureInputValues();
+  }
+  window.addEventListener("blur",function(){captureInputValues();hadFocus=false;});
+  window.addEventListener("focus",processPopupReturn);
+  // Fallback if the browser does not dispatch the focus event after closing the popup.
   window.setInterval(function(){
-   var hasFocus=document.hasFocus();
-   if(!hasFocus){
+   if(!document.hasFocus()){
     if(hadFocus){captureInputValues();hadFocus=false;}
-    return;
-   }
-   if(!hadFocus){
-    hadFocus=true;
-    fields.forEach(function(f){
-     var input=document.getElementById(f[0]),current=input?(input.value||""):"";
-     if(current.trim()&&current!==valuesBeforeFocusLoss[f[0]])add(f[0],f[1],f[2],f[3],f[4]);
-    });
-    captureInputValues();
+   }else{
+    processPopupReturn();
    }
   },150);
  });
