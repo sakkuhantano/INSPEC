@@ -5686,9 +5686,24 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     approvalBatchId.ToString(CultureInfo.InvariantCulture);
             }
 
-            // Scheduled mail is sent individually: each Chief receives a different
-            // database-backed token bound to this batch and that Chief's NIK.
-            // Manual SPV send keeps its existing single message to the configured recipients.
+            // Generate and persist ALL individual tokens before sending the first email.
+            // A Chief may click immediately; every other Chief's token must already exist.
+            var approvalUrlsByEmployee = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (isScheduled)
+            {
+                foreach (DataRow recipient in recipientRows.Rows)
+                {
+                    string recipientEmployeeId = Convert.ToString(recipient["EmployeeID"]).Trim();
+                    string approvalToken = CreateScheduledChiefApprovalToken(
+                        approvalBatchId, recipientEmployeeId, approvalTokenExpiresUtc);
+                    approvalUrlsByEmployee[recipientEmployeeId] =
+                        origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
+                        HttpUtility.UrlEncode(approvalToken);
+                }
+            }
+
+            // Scheduled mail is sent individually. Manual SPV send keeps its existing
+            // single message to the configured recipients.
             List<DataRow> deliveries = isScheduled
                 ? recipientRows.AsEnumerable().ToList()
                 : new List<DataRow> { null };
@@ -5697,15 +5712,9 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             {
                 string recipientEmployeeId = delivery == null ? "" : Convert.ToString(delivery["EmployeeID"]).Trim();
                 string recipientEmail = delivery == null ? "" : Convert.ToString(delivery["EmailAddress"]).Trim();
-                string individualApprovalUrl = approvalUrl;
-
-                if (isScheduled)
-                {
-                    string approvalToken = CreateScheduledChiefApprovalToken(
-                        approvalBatchId, recipientEmployeeId, approvalTokenExpiresUtc);
-                    individualApprovalUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
-                        HttpUtility.UrlEncode(approvalToken);
-                }
+                string individualApprovalUrl = isScheduled
+                    ? approvalUrlsByEmployee[recipientEmployeeId]
+                    : approvalUrl;
 
                 using (var message = new MailMessage())
                 {
@@ -6787,7 +6796,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
 
         // Called only after Login.aspx has validated the scheduler HMAC and one-time nonce.
         // Scheduled batches are grouped by Company + Location + ProfitCenter + ApprovedDate,
-        // so one email is produced per ProfitCenter even when it contains multiple Sections.
+        // so each configured Chief receives one individualized email per ProfitCenter even when it contains multiple Sections.
         public static object RunScheduledChiefBatch()
         {
             if (!IsInspectionSyncUploadEnabled())
