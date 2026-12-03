@@ -1923,9 +1923,10 @@ async function uploadPendingInspections() {
     }
 
     const failed = outcomes.filter(x => !x.success);
-    const duplicateConflictMessage = "Inspeksi dengan pilihan dan jadwal yang sama sudah lebih dulu disimpan dari perangkat lain. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
-    const tenantSuiteConflictMessage = "Inspeksi untuk Tenant dan Suite yang sama sudah lebih dulu disimpan dari perangkat lain dengan jadwal dan template tersebut. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
-    const genericConflictMessage = "Data inspeksi ini bentrok dengan data yang sudah ada. Periksa kembali jadwal dan pilihan inspeksinya. Jika masih ragu, hubungi SPV.";
+    const duplicateConflictMessage = "Konflik data: inspeksi dengan pilihan, template, dan jadwal yang sama sudah lebih dulu disimpan dari perangkat lain. Data dari perangkat ini belum masuk ke data utama dan tetap disimpan sebagai DRAFT.";
+    const tenantSuiteConflictMessage = "Konflik data: inspeksi untuk Tenant dan Suite yang sama sudah lebih dulu disimpan dari perangkat lain dengan jadwal dan template tersebut. Data dari perangkat ini belum masuk ke data utama dan tetap disimpan sebagai DRAFT.";
+    const genericConflictMessage = "Konflik data: data inspeksi ini bentrok dengan data yang sudah ada di server. Data tetap disimpan sebagai DRAFT agar dapat diperiksa sebelum dikirim ulang.";
+
     const getInspectionConflictDisplayMessage = (message, record) => {
         const value = String(message || "").trim();
         const lower = value.toLowerCase();
@@ -1946,15 +1947,14 @@ async function uploadPendingInspections() {
         // Never store a technical exception/SQL dump in the user-facing ConflictReason field.
         const technicalMarkers = [
             "system.exception", "sqlexception", "uncommittable transaction",
-            "stack trace", "tahap:", "procedure", "line "
+            "stack trace", "tahap:", "procedure", "line ", " at inspec."
         ];
         if (technicalMarkers.some(marker => lower.includes(marker)) || value.length > 300)
             return genericConflictMessage;
 
         return value || genericConflictMessage;
     };
-    // Template/master validation failures are recoverable locally. Preserve the
-    // complete local transaction (answers, points and photos) and reopen it as DRAFT.
+
     const getTemplateRecoveryReason = message => {
         const value = String(message || "").trim();
         const lower = value.toLowerCase();
@@ -1977,12 +1977,12 @@ async function uploadPendingInspections() {
         ];
         return markers.some(marker => lower.includes(marker)) ? value : "";
     };
-    // An OPTION answer that no longer exists in the current master must be
-    // cleared so the reopened DRAFT visibly requires the user to choose again.
+
     const getInvalidOptionItemId = message => {
         const match = String(message || "").match(/Pilihan\s+'[^']*'\s+pada\s+.+?\(IDItem\s+(\d+)\)\s+tidak tersedia pada Master Checklist Version\./i);
         return match ? Number(match[1]) : 0;
     };
+
     const clearInvalidOptionAnswer = (items, invalidItemId) => {
         if (!Array.isArray(items) || !invalidItemId) return false;
         let cleared = false;
@@ -1995,6 +1995,104 @@ async function uploadPendingInspections() {
         });
         return cleared;
     };
+
+    const getFailureCode = outcome => String(
+        outcome && (outcome.reasonCode || outcome.ReasonCode || "")
+    ).trim().toUpperCase();
+
+    const getFailureAction = outcome => String(
+        outcome && (outcome.action || outcome.Action || "")
+    ).trim();
+
+    const getFailureDetail = outcome => {
+        const message = String(outcome && outcome.message || "").trim();
+        const code = getFailureCode(outcome);
+        if (code === "DATA_CONFLICT") return getInspectionConflictDisplayMessage(message);
+        return message || "Server belum memberikan detail kegagalan.";
+    };
+
+    const getFailureLabel = code => {
+        switch (String(code || "").toUpperCase()) {
+            case "DATA_CONFLICT": return "KONFLIK DATA";
+            case "TEMPLATE_CHANGED": return "MASTER TEMPLATE BERUBAH";
+            case "REQUIRED_DATA_MISSING": return "DATA WAJIB BELUM LENGKAP";
+            case "MASTER_DATA_CHANGED": return "MASTER DATA BERUBAH";
+            case "AUTHORIZATION": return "AKSES / OTORISASI";
+            case "PHOTO_ERROR": return "FOTO";
+            default: return "SYNC GAGAL";
+        }
+    };
+
+    const showInspectionSyncFailureDetails = async function (failureOutcomes, recordMap) {
+        if (!failureOutcomes.length) return;
+
+        const existing = document.getElementById("inspectionSyncFailureDetailModal");
+        if (existing) existing.remove();
+
+        const modal = document.createElement("div");
+        modal.id = "inspectionSyncFailureDetailModal";
+        modal.className = "modal fade";
+        modal.tabIndex = -1;
+        modal.setAttribute("aria-hidden", "true");
+
+        const rows = failureOutcomes.map(outcome => {
+            const localId = String(outcome.ClientInspectionID || "");
+            const record = recordMap.get(localId) || {};
+            const inspectionNo = record.InspectionNo ||
+                ("TEMP-" + localId.replace(/-/g, "").substring(0, 8).toUpperCase());
+            const code = getFailureCode(outcome);
+            const label = getFailureLabel(code);
+            const detail = getFailureDetail(outcome);
+            const action = getFailureAction(outcome) ||
+                "Buka Draft, periksa data, lalu Submit dan Sync ulang.";
+            return '<div class="border rounded-3 p-3 mb-2">' +
+                '<div class="d-flex justify-content-between align-items-start gap-2">' +
+                '<div class="fw-semibold">' + escInspection(inspectionNo) + '</div>' +
+                '<span class="badge text-bg-warning">' + escInspection(label) + '</span>' +
+                '</div>' +
+                '<div class="small mt-2"><strong>Masalah:</strong> ' + escInspection(detail) + '</div>' +
+                '<div class="small text-muted mt-2"><strong>Tindakan:</strong> ' + escInspection(action) + '</div>' +
+                '</div>';
+        }).join("");
+
+        modal.innerHTML =
+            '<div class="modal-dialog modal-dialog-scrollable modal-lg">' +
+            '<div class="modal-content">' +
+            '<div class="modal-header">' +
+            '<h5 class="modal-title">Detail Sync Inspeksi</h5>' +
+            '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>' +
+            '</div>' +
+            '<div class="modal-body">' +
+            '<div class="alert alert-warning small">' +
+            '<strong>' + failureOutcomes.length + ' inspeksi belum berhasil dikirim.</strong> ' +
+            'Data tetap tersimpan di perangkat sebagai DRAFT. Periksa detail di bawah sebelum melakukan Submit dan Sync ulang.' +
+            '</div>' +
+            rows +
+            '</div>' +
+            '<div class="modal-footer">' +
+            '<button type="button" class="btn btn-primary" data-bs-dismiss="modal">Tutup &amp; Lihat Draft</button>' +
+            '</div>' +
+            '</div></div>';
+
+        document.body.appendChild(modal);
+        modal.addEventListener("hidden.bs.modal", function () {
+            modal.remove();
+            if (typeof refreshSavedInspectionList === "function")
+                refreshSavedInspectionList().catch(console.error);
+        }, { once: true });
+
+        if (window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(modal).show();
+        } else {
+            alert(failureOutcomes.map(outcome =>
+                String(outcome.ClientInspectionID || "") + ": " + getFailureDetail(outcome)
+            ).join("\n\n"));
+            modal.remove();
+        }
+    };
+
+    // Template/master validation failures are recoverable locally. Preserve the
+    // complete local transaction (answers, points and photos) and reopen it as DRAFT.
     const templateRecoveryOutcomes = failed.filter(x => !!getTemplateRecoveryReason(x.message));
     const templateRecoveryIds = new Set(templateRecoveryOutcomes.map(x => String(x.ClientInspectionID || "")));
     let recoveredTemplateCount = 0;
@@ -2010,7 +2108,8 @@ async function uploadPendingInspections() {
                     const record = req.result;
                     if (!record || record.OwnerEmployeeID !== login.employeeid ||
                         record.CompanyID !== companyId || record.LocationID !== locationId ||
-                        record.SyncStatus === "SYNCED" || record.Status !== "DONE") return;
+                        record.SyncStatus === "SYNCED") return;
+
                     record.Status = "DRAFT";
                     record.SyncStatus = "PENDING";
                     const invalidOptionItemId = getInvalidOptionItemId(outcome.message);
@@ -2026,6 +2125,12 @@ async function uploadPendingInspections() {
                     record.TemplateRecoveryReason = getTemplateRecoveryReason(outcome.message);
                     record.TemplateRecoveryAt = new Date().toISOString();
                     record.TemplateRecoveryNeedsMasterRefresh = true;
+                    record.SyncFailureCode = getFailureCode(outcome) || "TEMPLATE_CHANGED";
+                    record.SyncFailureDetail = getFailureDetail(outcome);
+                    record.SyncFailureAction = getFailureAction(outcome) ||
+                        "Buka Draft, periksa checklist dengan Master Template terbaru, lalu Submit dan Sync ulang.";
+                    record.SyncFailureAt = new Date().toISOString();
+                    record.SyncFailureReturnedToDraft = true;
                     delete record.ConflictReason;
                     delete record.ConflictTechnicalReason;
                     record.LastSyncAt = new Date().toISOString();
@@ -2085,6 +2190,7 @@ async function uploadPendingInspections() {
         const text = String(message || "").toLowerCase();
         return /already exists|duplicate|invalid|required|not authorized|unauthorized|inactive|missing|not configured|belongs to another|locked|unavailable|another inspection|konflik data|sudah lebih dulu disimpan|sudah memiliki data di server|sudah tercatat di server|sudah ada di server|jadwal inspeksi ini sudah|inspeksi .* sudah tercatat/.test(text);
     };
+
     const remainingFailed = failed.filter(x => !templateRecoveryIds.has(String(x.ClientInspectionID || "")));
     const conflicts = remainingFailed.filter(x => isValidationConflict(x.message));
     if (conflicts.length) {
@@ -2098,10 +2204,18 @@ async function uploadPendingInspections() {
                     if (!record || record.OwnerEmployeeID !== login.employeeid ||
                         record.CompanyID !== companyId || record.LocationID !== locationId ||
                         record.SyncStatus === "SYNCED") return;
+
                     const technicalReason = outcome.message || "Server menolak transaksi ini.";
+                    record.Status = "DRAFT";
                     record.SyncStatus = "CONFLICT";
                     record.ConflictTechnicalReason = technicalReason;
                     record.ConflictReason = getInspectionConflictDisplayMessage(technicalReason, record);
+                    record.SyncFailureCode = getFailureCode(outcome) || "DATA_CONFLICT";
+                    record.SyncFailureDetail = record.ConflictReason;
+                    record.SyncFailureAction = getFailureAction(outcome) ||
+                        "Periksa detail konflik pada Draft. Jangan hapus Draft jika data server belum diverifikasi.";
+                    record.SyncFailureAt = new Date().toISOString();
+                    record.SyncFailureReturnedToDraft = true;
                     record.LastSyncAt = new Date().toISOString();
                     store.put(record);
                 };
@@ -2110,21 +2224,58 @@ async function uploadPendingInspections() {
             tx.onerror = () => reject(tx.error);
             tx.onabort = () => reject(tx.error || new Error("Conflict status update aborted"));
         });
+
         showToast(
-            conflicts.length + " draft inspeksi perlu diperiksa karena ada bentrok data. Buka tab Draft untuk melihat penjelasan dan tindak lanjutnya.",
+            conflicts.length + " inspeksi mengalami konflik. Data tetap tersimpan sebagai DRAFT dan detail konflik dapat dilihat pada daftar Draft.",
             "warning"
         );
         window.dispatchEvent(new CustomEvent("inspectionConflict", { detail: { count: conflicts.length } }));
     }
+
     const retryableOutcomes = remainingFailed.filter(x => !isValidationConflict(x.message));
     const retryableFailures = retryableOutcomes.length;
     if (retryableFailures > 0) {
-        console.error("Inspection sync failed; records remain PENDING:", retryableOutcomes);
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readwrite");
+            const store = tx.objectStore("inspection_records");
+            retryableOutcomes.forEach(outcome => {
+                const req = store.get(String(outcome.ClientInspectionID || ""));
+                req.onsuccess = () => {
+                    const record = req.result;
+                    if (!record || record.OwnerEmployeeID !== login.employeeid ||
+                        record.CompanyID !== companyId || record.LocationID !== locationId ||
+                        record.SyncStatus === "SYNCED") return;
+
+                    record.Status = "DRAFT";
+                    record.SyncStatus = "PENDING";
+                    record.SyncFailureCode = getFailureCode(outcome) || "SYNC_ERROR";
+                    record.SyncFailureDetail = getFailureDetail(outcome);
+                    record.SyncFailureAction = getFailureAction(outcome) ||
+                        "Buka Draft untuk melihat detail, perbaiki data bila diperlukan, lalu Submit dan Sync ulang.";
+                    record.SyncFailureAt = new Date().toISOString();
+                    record.SyncFailureReturnedToDraft = true;
+                    record.LastSyncAt = new Date().toISOString();
+                    store.put(record);
+                };
+            });
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error || new Error("Sync failure status update aborted"));
+            tx.onabort = () => reject(tx.error || new Error("Sync failure status update aborted"));
+        });
+
         showToast(
-            retryableFailures + " inspeksi belum berhasil dikirim. Data tetap tersimpan di perangkat ini. Periksa koneksi lalu coba sinkronkan kembali. Jika masih gagal, hubungi SPV.",
+            retryableFailures + " inspeksi belum berhasil dikirim. Data tetap tersimpan sebagai DRAFT. Detail masalah ditampilkan pada hasil Sync dan daftar Draft.",
             "warning"
         );
     }
+
+    if (failed.length) {
+        const recordMap = new Map(ownedRecords.map(record => [
+            String(record.LocalInspectionID || ""), record
+        ]));
+        await showInspectionSyncFailureDetails(failed, recordMap);
+    }
+
     if (typeof updateTotalPendingSync === "function") await updateTotalPendingSync();
     return { synced: successfulIds.size, failed: failed.length, conflicts: conflicts.length };
 }
