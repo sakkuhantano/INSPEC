@@ -34,16 +34,37 @@
   h.value=ids.filter(function(id,n){return ids.findIndex(function(v){return v.toLowerCase()===id.toLowerCase();})===n;}).join(";");
   refreshNames(hid,nameId,role);
  }
+ var adding={};
  function add(iid,hid,lid,nameId,role){
-  var input=document.getElementById(iid),h=document.getElementById(hid);if(!input||!h||!input.value.trim())return;
-  var list=vals(h),seen={};list.forEach(function(v){seen[v.toLowerCase()]=1;});
-  input.value.split(";").forEach(function(v){var id=v.trim(),k=id.toLowerCase();if(id&&!seen[k]){list.push(id);seen[k]=1;}});
-  h.value=list.join(";");input.value="";render(iid,hid,lid,nameId,role);
+  var input=document.getElementById(iid),h=document.getElementById(hid);
+  if(!input||!h||!input.value.trim()||adding[iid])return;
+  var candidates=input.value.split(";").map(function(v){return v.trim();}).filter(Boolean);
+  if(!candidates.length)return;
+  adding[iid]=true;
+  var section=role==="SPV"?(document.getElementById("<%= ddlSection.ClientID %>")||{}).value||"":"";
+  if(typeof(PageMethods)==="undefined"||!PageMethods.GetEmployeeNamesForBadges){
+   adding[iid]=false;if(typeof showToast==="function")showToast("Validasi NIK tidak tersedia. Coba refresh halaman.","error");return;
+  }
+  PageMethods.GetEmployeeNamesForBadges(candidates.join(";"),role,section,function(result){
+   adding[iid]=false;
+   if(!result||result.indexOf("(employee tidak valid)")>=0){
+    if(typeof showToast==="function")showToast("NIK tidak valid atau tidak sesuai role/section: "+candidates.join("; "),"warning");
+    return;
+   }
+   var list=vals(h),seen={};list.forEach(function(v){seen[v.toLowerCase()]=1;});
+   candidates.forEach(function(id){var k=id.toLowerCase();if(!seen[k]){list.push(id);seen[k]=1;}});
+   h.value=list.join(";");input.value="";render(iid,hid,lid,nameId,role);
+  },function(error){
+   adding[iid]=false;
+   var message=error&&error.get_message?error.get_message():"Validasi NIK gagal.";
+   if(typeof showToast==="function")showToast(message,"error");
+  });
  }
  window.addEventListener("load",function(){
   var fields=[
    ["<%= txtChiefEng.ClientID %>","<%= hidChiefEngEmployees.ClientID %>","<%= divChiefEngEmployees.ClientID %>","<%= lblChiefEngName.ClientID %>","PENG"],
    ["<%= txtChiefSec.ClientID %>","<%= hidChiefSecEmployees.ClientID %>","<%= divChiefSecEmployees.ClientID %>","<%= lblChiefSecName.ClientID %>","PSEC"],
+   ["<%= txtChiefHK.ClientID %>","<%= hidChiefHKEmployees.ClientID %>","<%= divChiefHKEmployees.ClientID %>","<%= lblChiefHKName.ClientID %>","PHKP"],
    ["<%= txtSPV.ClientID %>","<%= hidSPVEmployees.ClientID %>","<%= divSPVEmployees.ClientID %>","<%= lblSPVName.ClientID %>","SPV"]
   ];
   fields.forEach(function(f){var input=document.getElementById(f[0]);if(input){
