@@ -1690,7 +1690,8 @@ async function uploadPendingInspections() {
     const pendingInScope = pendingInCompany.filter(record =>
         allowedSections.includes(record.SectionID)
     );
-    let ownedRecords = pendingInScope.filter(record => record.OwnerEmployeeID === login.employeeid);
+    const ownedPendingRecords = pendingInScope.filter(record => record.OwnerEmployeeID === login.employeeid);
+    let ownedRecords = ownedPendingRecords;
     if (ownedRecords.length && db.objectStoreNames.contains("inspection_photos")) {
         const ready = []; let waiting = 0;
         for (const record of ownedRecords) {
@@ -1717,7 +1718,7 @@ async function uploadPendingInspections() {
     if (pendingInCompany.length > pendingInScope.length) {
         showToast("Ada inspeksi offline dari section lain di perangkat ini. Data tersebut tetap disimpan dan tidak dikirim oleh login ini.", "warning");
     }
-    if (pendingInScope.length > ownedRecords.length) {
+    if (pendingInScope.length > ownedPendingRecords.length) {
         showToast("Ada inspeksi offline milik teknisi lain. Data tersebut tidak dikirim oleh login ini.", "warning");
     }
     if (!ownedRecords.length) {
