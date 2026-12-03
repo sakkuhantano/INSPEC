@@ -1594,6 +1594,81 @@ ORDER BY InspectionTypeDetailName, InspectionTypeDetailCode",
         }
 
         [WebMethod(EnableSession = true)]
+        public static object SaveTemplateName(string idTemplate, string templateName)
+        {
+            DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
+            string updateUser = SessionValue(inspecUser, "EmployeeID");
+
+            int id;
+            if (!Int32.TryParse(idTemplate, out id) || id <= 0)
+                return new { success = false, message = "Invalid Template ID." };
+
+            templateName = (templateName ?? "").Trim();
+            if (templateName.Length == 0)
+                return new { success = false, message = "Template Name is required." };
+            if (templateName.Length > 200)
+                return new { success = false, message = "Template Name maksimal 200 karakter." };
+
+            // Enforce the same company/location and Section access as the Template Builder.
+            // The Draft check is repeated inside the update transaction to prevent a
+            // stale browser screen from renaming a Template after its Draft was removed.
+            RequireTemplateAccess(id.ToString());
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable result = br.EQueryP(@"
+SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM dbo.PIP_M_CheckListWOPM WITH (UPDLOCK, HOLDLOCK)
+    WHERE IDTemplate=@IDTemplate
+)
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT CAST(0 AS bit) AS Success, 'Template was not found.' AS Message;
+    RETURN;
+END;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM dbo.PIP_M_CheckListWOPM_Version WITH (UPDLOCK, HOLDLOCK)
+    WHERE IDTemplate=@IDTemplate
+      AND UPPER(ISNULL(Status,''))='DRAFT'
+)
+BEGIN
+    COMMIT TRANSACTION;
+    SELECT CAST(0 AS bit) AS Success,
+           'Template Name can only be changed when the Template has a Draft Version.' AS Message;
+    RETURN;
+END;
+
+UPDATE dbo.PIP_M_CheckListWOPM
+SET TemplateName=@TemplateName,
+    UpdateUser=@UpdateUser,
+    UpdateDate=GETDATE()
+WHERE IDTemplate=@IDTemplate;
+
+COMMIT TRANSACTION;
+SELECT CAST(1 AS bit) AS Success, '' AS Message;",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", id),
+                        new SqlParameter("@TemplateName", SqlDbType.NVarChar, 200) { Value = templateName },
+                        new SqlParameter("@UpdateUser", updateUser)
+                    });
+
+                if (result == null || result.Rows.Count == 0)
+                    return new { success = false, message = "SaveTemplateName returned no result." };
+
+                return new {
+                    success = Convert.ToBoolean(result.Rows[0]["Success"]),
+                    message = GF.GetString(result.Rows[0]["Message"])
+                };
+            }
+        }
+
+        [WebMethod(EnableSession = true)]
         public static object SaveTemplateMetadata(string idTemplate, string templateType, string inspectionTypeCode, string inspectionTypeDetailCode, string companyScope, string updateUser, string companyId, string locationId)
         {
             DataRow inspecUser = RequireMenuAccess(INSPEC_MENU_ID);
