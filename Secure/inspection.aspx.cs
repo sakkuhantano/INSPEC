@@ -5988,6 +5988,126 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
         }
 
         [WebMethod]
+        public static object ValidateChiefApprovalBatchConfiguration(long[] inspectionIds,
+            string employeeId, string companyId, string locationId)
+        {
+            RequireSameOriginPost();
+            employeeId = GFC.CurrentEmployeeID();
+            if (!IsInspectionAdministrator(employeeId))
+                employeeId = GFC.RequireMenuEmployee("20022");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+
+            if (inspectionIds == null || inspectionIds.Length == 0)
+                return new { success = false, message = "Pilih inspeksi terlebih dahulu." };
+
+            long[] ids = inspectionIds.Where(id => id > 0).Distinct().ToArray();
+            if (ids.Length != inspectionIds.Length)
+                return new { success = false, message = "Daftar inspeksi tidak valid atau mengandung duplikasi." };
+
+            DataTable rows;
+            using (var br = new WAL.BR.CF())
+            {
+                rows = br.EQueryP(@"
+;WITH SelectedInspection AS
+(
+    SELECT DISTINCT CONVERT(BIGINT,LTRIM(RTRIM(X.val))) InspectionID
+    FROM dbo.SplitStringConvertToTable(@InspectionIDs,',') X
+    WHERE ISNULL(LTRIM(RTRIM(X.val)),'')<>''
+),
+SelectedProfitCenter AS
+(
+    SELECT DISTINCT I.SectionID,ISNULL(S.ProfitCenterNo,'') ProfitCenterNo,
+           CASE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
+             WHEN 'PENG' THEN 'CHIEF_ENG'
+             WHEN 'PSEC' THEN 'CHIEF_SEC'
+             WHEN 'PHKP' THEN 'CHIEF_HK'
+             ELSE '' END ChiefRole
+    FROM SelectedInspection X
+    JOIN dbo.PIP_T_Inspection I ON I.InspectionID=X.InspectionID
+    JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+)
+SELECT P.SectionID,P.ProfitCenterNo,P.ChiefRole,C.ID CommonValueID,
+       ISNULL(C.Description,'') ChiefNIKs,
+       LTRIM(RTRIM(ISNULL(N.val,''))) ChiefNIK,
+       E.EmployeeID ValidEmployeeID
+FROM SelectedProfitCenter P
+LEFT JOIN dbo.SysWebCommonValue C
+  ON C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+ AND C.ID=CONVERT(VARCHAR(30),@CompanyID)+CONVERT(VARCHAR(30),@LocationID)+';'+P.ChiefRole
+OUTER APPLY dbo.SplitStringConvertToTable(ISNULL(C.Description,''),';') N
+LEFT JOIN dbo.M_HRD_Employee E
+  ON E.EmployeeID=LTRIM(RTRIM(ISNULL(N.val,'')))
+ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
+                    new SqlParameter[] {
+                        new SqlParameter("@InspectionIDs", String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray())),
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+            }
+
+            var issues = new List<string>();
+            var checkedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (rows == null || rows.Rows.Count == 0)
+                issues.Add("Profit Center tidak dapat ditentukan dari inspeksi yang dipilih.");
+
+            if (rows != null)
+            {
+                foreach (DataRow row in rows.Rows)
+                {
+                    string profitCenter = Convert.ToString(row["ProfitCenterNo"]).Trim();
+                    string chiefRole = Convert.ToString(row["ChiefRole"]).Trim();
+                    string section = Convert.ToString(row["SectionID"]).Trim();
+                    string key = profitCenter + "|" + chiefRole;
+                    if (!checkedKeys.Add(key)) continue;
+
+                    string label = "Profit Center " + (String.IsNullOrWhiteSpace(profitCenter) ? "(kosong)" : profitCenter) +
+                        (String.IsNullOrWhiteSpace(section) ? "" : " / Section " + section);
+
+                    if (String.IsNullOrWhiteSpace(chiefRole))
+                    {
+                        issues.Add(label + ": ProfitCenterNo belum memiliki mapping Chief.");
+                        continue;
+                    }
+                    if (row["CommonValueID"] == DBNull.Value)
+                    {
+                        issues.Add(label + ": COMVAL " + chiefRole + " tidak ditemukan.");
+                        continue;
+                    }
+
+                    string configuredNiks = Convert.ToString(row["ChiefNIKs"]);
+                    if (String.IsNullOrWhiteSpace(configuredNiks))
+                    {
+                        issues.Add(label + ": field Description COMVAL " + chiefRole + " masih kosong (NIK Chief belum diisi).");
+                        continue;
+                    }
+
+                    var nikRows = rows.Select("ProfitCenterNo = '" + profitCenter.Replace("'", "''") +
+                        "' AND ChiefRole = '" + chiefRole.Replace("'", "''") + "'");
+                    bool hasValidNik = false;
+                    foreach (DataRow nikRow in nikRows)
+                    {
+                        string nik = Convert.ToString(nikRow["ChiefNIK"]).Trim();
+                        if (nik.Length == 0) continue;
+                        if (nikRow["ValidEmployeeID"] == DBNull.Value)
+                            issues.Add(label + ": NIK " + nik + " pada COMVAL " + chiefRole + " tidak ditemukan di M_HRD_Employee.");
+                        else
+                            hasValidNik = true;
+                    }
+                    if (!hasValidNik && !issues.Any(x => x.StartsWith(label + ":", StringComparison.OrdinalIgnoreCase)))
+                        issues.Add(label + ": tidak ada NIK Chief yang valid pada COMVAL " + chiefRole + ".");
+                }
+            }
+
+            return new {
+                success = issues.Count == 0,
+                message = issues.Count == 0 ? "" :
+                    "Pengiriman dibatalkan. Konfigurasi Chief belum lengkap: " + String.Join(" ", issues.ToArray()),
+                issues = issues
+            };
+        }
+
+        [WebMethod]
         public static object CreateStandardApprovalBatch(long[] inspectionIds, string employeeId,
             string companyId, string locationId)
         {
