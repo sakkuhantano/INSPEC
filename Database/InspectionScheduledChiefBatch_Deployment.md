@@ -7,6 +7,7 @@
 - One ProfitCenter/date group produces one ApprovalBatch. When Chief email notification is enabled, each configured Chief receives an individual email with a different one-time approval token bound to that NIK and batch. The Download Reports link remains shared for the batch. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
 - All XLSX reports, separated by `InspectionTypeCode`, are generated and snapshotted before Chief emails are sent. Each individual scheduled Chief email contains exactly two links: Download Reports (one ZIP containing all XLSX files) and Approve All Inspection (the recipient's unique one-time token).
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
+- The first valid Chief link click approves the batch and records that NIK in `PIP_T_Inspection_ApprovalBatch.ApprovedBy`; all other tokens for the batch are revoked. For `BATCH/PARAM` inspections, the same NIK is recorded in `Approved1By`. For `STANDARD` inspections, Chief approval remains recorded at the batch header as defined by the existing workflow.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
 
 ## Chief Void audit and technician return
@@ -32,9 +33,9 @@ Run these scripts against the INSPEC testing database, in order:
 6. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
 7. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures.
 8. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status.
-9. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure.
-10. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
-11. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
+9. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+10. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
+11. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure, the per-Chief token table `PIP_T_Inspection_ApprovalBatchApproverToken`, and the token-based email approval procedure. Run after the non-identity migration because the token table has a foreign key to the batch header.
 12. `Database/InspectionScheduledChiefBatch_FailureNotification.sql` — creates the optional failure-notification COMVAL record.
 
 The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
