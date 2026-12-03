@@ -8058,6 +8058,7 @@ async function saveDirtyTemplateMetadata()
         const template = pending[i];
         if (!template.IDTemplate || Number(template.IDTemplate) <= 0)
             throw new Error('Template identity was not returned by Save All. Save the template draft first.');
+        const metadataWasDirty = !!template.MetadataDirty;
 
         if (template.MetadataDirty) {
             const result = await promisifyPageMethod(
@@ -8096,9 +8097,8 @@ async function saveDirtyTemplateMetadata()
             refreshTemplateExplorerName(template);
         }
 
-        if (currentTemplate && Number(currentTemplate.IDTemplate) === Number(template.IDTemplate) &&
-            template.MetadataDirty === false && template.TemplateNameDirty === false &&
-            template.TemplateType !== undefined) {
+        if (metadataWasDirty && currentTemplate &&
+            Number(currentTemplate.IDTemplate) === Number(template.IDTemplate)) {
             await appendTemplateMetadataRefresh(template);
         }
     }
@@ -11454,6 +11454,9 @@ function syncVisibleTemplateMetadataBeforeSave()
     const scopeSelect = document.getElementById("propCompanyScope");
     const typeSelect = document.getElementById("propTemplateType");
     const inspectionSelect = document.getElementById("propInspectionType");
+    const cache = getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID);
+    const cachedTemplate = cache && cache.Template;
+    let changed = false;
     const values = {};
     const templateNameInput = document.getElementById("propTemplateName");
     let templateNameChanged = false;
@@ -11479,10 +11482,6 @@ function syncVisibleTemplateMetadataBeforeSave()
         values.InspectionTypeCode = "";
         values.InspectionTypeDetailCode = "";
     }
-
-    const cache = getTemplateCache(currentTemplate.SectionID, currentTemplate.RuntimeTemplateID);
-    const cachedTemplate = cache && cache.Template;
-    let changed = false;
 
     Object.keys(values).forEach(function(key) {
         if (String(currentTemplate[key] == null ? "" : currentTemplate[key]) !== String(values[key])) {
@@ -12507,6 +12506,7 @@ function clearAllDirty()
         .forEach(tpl =>
         {
             tpl.Template.Dirty = false;
+            tpl.Template.TemplateNameDirty = false;
 
             Object.values(tpl.Versions)
             .forEach(ver =>
