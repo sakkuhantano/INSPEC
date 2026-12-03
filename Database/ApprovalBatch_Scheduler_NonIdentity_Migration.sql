@@ -57,11 +57,8 @@ BEGIN TRY
                 SELECT 1
                 FROM sys.foreign_keys
                 WHERE referenced_object_id=@BatchObjectID
-                  AND parent_object_id NOT IN
-                  (
-                      OBJECT_ID('dbo.PIP_T_Inspection'),
-                      OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken')
-                  )
+                  AND parent_object_id <> ISNULL(OBJECT_ID('dbo.PIP_T_Inspection'),-1)
+                  AND parent_object_id <> ISNULL(OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken'),-1)
             )
             OR EXISTS
             (
