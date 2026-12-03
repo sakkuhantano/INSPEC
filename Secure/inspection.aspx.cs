@@ -6530,7 +6530,7 @@ WHERE ApprovalBatchID=@BatchID",
                             new SqlParameter[] {
                                 new SqlParameter("@Error", technicalEmailMessage),
                                 new SqlParameter("@BatchID", batchId)
-                            }, true, true);
+                            }, false, true);
                     }
                 }
             }
