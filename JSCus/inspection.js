@@ -5728,7 +5728,9 @@ async function openServerReturnedInspection(inspectionId) {
 }
 
 function getInspectionConflictDisplayReason(record) {
-    const value = String(record && record.ConflictReason || "").trim();
+    const value = String(
+        record && (record.ConflictReason || record.SyncFailureDetail || record.ConflictTechnicalReason || "")
+    ).trim();
     const lower = value.toLowerCase();
     const duplicateInspection =
         lower.includes("an inspection already exists for this date") ||
@@ -5846,7 +5848,9 @@ function renderInspectionRecordTable(records, host, submitted) {
                     ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-server-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
                     : escInspection(number)));
         const conflictHtml = record.SyncStatus === "CONFLICT"
-            ? '<div class="text-danger small mt-1"><strong>Konflik data:</strong> ' + escInspection(getInspectionConflictDisplayReason(record)) + '</div>'
+            ? '<div class="text-danger small mt-1"><strong>Konflik data:</strong> ' + escInspection(getInspectionConflictDisplayReason(record)) +
+              (record.SyncFailureAction ? '<div class="text-muted mt-1"><strong>Tindakan:</strong> ' + escInspection(record.SyncFailureAction) + '</div>' : '') +
+              '</div>'
             : record.SyncStatus === "DELETE_PENDING"
                 ? '<div class="text-warning small mt-1">' +
                     (record.DeleteOriginalSyncStatus === "VOIDED"
@@ -5858,6 +5862,14 @@ function renderInspectionRecordTable(records, host, submitted) {
                 : "";
         const returnedHtml = record.ReturnedServerOnly && String(record.ReasonVoid || "").trim()
             ? '<div class="text-warning small mt-1"><strong>Returned:</strong> ' + escInspection(record.ReasonVoid) + '</div>'
+            : "";
+        const syncFailureHtml = record.SyncStatus !== "CONFLICT" &&
+            record.SyncStatus !== "DELETE_PENDING" &&
+            String(record.SyncFailureDetail || "").trim()
+            ? '<div class="text-warning small mt-1"><strong>Sync terakhir gagal:</strong> ' +
+              escInspection(record.SyncFailureDetail) +
+              (record.SyncFailureAction ? '<div class="text-muted mt-1"><strong>Tindakan:</strong> ' + escInspection(record.SyncFailureAction) + '</div>' : '') +
+              '</div>'
             : "";
         const deleteHtml = record.SyncStatus === "CONFLICT"
             ? '<button type="button" class="btn btn-sm btn-outline-danger mt-1" data-delete-conflict="' + escInspection(localId) + '">Hapus Draft Ini</button>'
@@ -5881,8 +5893,8 @@ function renderInspectionRecordTable(records, host, submitted) {
             '<td data-label="Technician">' + escInspection(technicianName || "—") + deleteHtml + '</td>' +
             '<td data-label="Status">' + statusHtml + '</td>' +
             '</tr>';
-        const messageRow = conflictHtml || returnedHtml
-            ? '<tr class="inspection-grid-message-row"><td colspan="7" class="small" style="white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding-top:0.25rem;padding-bottom:0.5rem;">' + conflictHtml + returnedHtml + '</td></tr>'
+        const messageRow = conflictHtml || returnedHtml || syncFailureHtml
+            ? '<tr class="inspection-grid-message-row"><td colspan="7" class="small" style="white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding-top:0.25rem;padding-bottom:0.5rem;">' + conflictHtml + returnedHtml + syncFailureHtml + '</td></tr>'
             : "";
         return mainRow + messageRow;
     }).join("");
