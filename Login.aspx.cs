@@ -95,6 +95,40 @@ namespace INSPEC
             context.ApplicationInstance.CompleteRequest();
         }
 
+        private static string GetScheduledChiefBatchHmacSecret()
+        {
+            try
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable config = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) HmacSecret
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
+  AND ID='CHIEF_BATCH_HMAC_SECRET' AND IsDelete=0",
+                        new SqlParameter[] { });
+
+                    if (config == null || config.Rows.Count != 1)
+                        throw new HttpException(503, "Secret scheduler belum dikonfigurasi pada COMVAL INSPEC/Scheduler.");
+
+                    string secret = Convert.ToString(config.Rows[0]["HmacSecret"]).Trim();
+                    if (secret.Length < 32)
+                        throw new HttpException(503, "Secret scheduler pada COMVAL belum valid.");
+
+                    return secret;
+                }
+            }
+            catch (HttpException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("Unable to read INSPEC scheduler HMAC secret from COMVAL: " + ex);
+                throw new HttpException(503, "Konfigurasi secret scheduler tidak dapat dibaca dari database.");
+            }
+        }
+
         private void ValidateScheduledChiefBatchRequest()
         {
             HttpRequest request = HttpContext.Current.Request;
@@ -114,8 +148,7 @@ namespace INSPEC
                 if (!allowed) throw new HttpException(403, "IP server scheduler tidak diizinkan.");
             }
 
-            string secret = (ConfigurationManager.AppSettings["INSPECSchedulerHmacSecret"] ?? String.Empty).Trim();
-            if (secret.Length < 32) throw new HttpException(503, "Secret scheduler belum dikonfigurasi pada aplikasi INSPEC.");
+            string secret = GetScheduledChiefBatchHmacSecret();
             string timestampText = (request.Headers["X-INSPEC-Timestamp"] ?? String.Empty).Trim();
             string nonce = (request.Headers["X-INSPEC-Nonce"] ?? String.Empty).Trim();
             string signature = (request.Headers["X-INSPEC-Signature"] ?? String.Empty).Trim();
