@@ -227,20 +227,22 @@ BEGIN
 
     SET @BatchNo=@BatchMonth+RIGHT('0000'+CONVERT(VARCHAR(4),@BatchSequence),4);
 
+    SELECT @BatchID=ISNULL(MAX(ApprovalBatchID),0)+1
+    FROM dbo.PIP_T_Inspection_ApprovalBatch WITH (TABLOCKX,HOLDLOCK);
+
     INSERT dbo.PIP_T_Inspection_ApprovalBatch
     (
-        BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,WorkflowKey,
+        ApprovalBatchID,BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,WorkflowKey,
         CreatedBy,CreatedDate,SentDate,BatchStatus,EmailStatus,ChiefRecipients
     )
     VALUES
     (
-        @BatchNo,@C,@L,'',@InspectionDate,@ProfitCenterNo,@WorkflowKey,
+        @BatchID,@BatchNo,@C,@L,'',@InspectionDate,@ProfitCenterNo,@WorkflowKey,
         @p_EmployeeID,GETDATE(),NULL,'PENDING',
         CASE WHEN ISNULL(@EmailEnabled,0)=1 THEN 'PENDING' ELSE 'NOT_REQUIRED' END,
         @Chief
     );
 
-    SET @BatchID=CONVERT(BIGINT,SCOPE_IDENTITY());
 
     UPDATE I
     SET ApprovalBatchID=@BatchID,BatchNo=@BatchNo,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
