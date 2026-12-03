@@ -6242,7 +6242,8 @@ WHERE ApprovalBatchID=@BatchID",
         }
 
         // Called only after Login.aspx has validated the scheduler HMAC and one-time nonce.
-        // System scope is equivalent to administrator NIK sa, without browser session impersonation.
+        // Scheduled batches are grouped by Company + Location + ProfitCenter + ApprovedDate,
+        // so one email is produced per ProfitCenter even when it contains multiple Sections.
         public static object RunScheduledChiefBatch()
         {
             if (!IsInspectionSyncUploadEnabled())
@@ -6252,7 +6253,7 @@ WHERE ApprovalBatchID=@BatchID",
                 throw new UnauthorizedAccessException("NIK sa belum terdaftar sebagai INSPEC administrator.");
 
             Guid runId = Guid.NewGuid();
-            int sectionsProcessed = 0, sectionsFailed = 0, batchesCreated = 0;
+            int groupsProcessed = 0, groupsFailed = 0, batchesCreated = 0;
             int inspectionsBatched = 0, emailsSent = 0, emailsFailed = 0;
             DataTable lockResult;
             using (var br = new WAL.BR.CF())
@@ -6278,11 +6279,12 @@ VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
 
                 CleanupInspectionReportStorage(0);
 
-                DataTable sections;
+                DataTable groups;
                 using (var br = new WAL.BR.CF())
                 {
-                    sections = br.EQueryP(@"
-SELECT DISTINCT I.CompanyID,I.LocationID,I.SectionID,
+                    groups = br.EQueryP(@"
+SELECT DISTINCT I.CompanyID,I.LocationID,
+       UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) ProfitCenterNo,
        DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0) InspectionDate
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
@@ -6297,23 +6299,24 @@ WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
        OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
            AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
   AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
-ORDER BY I.CompanyID,I.LocationID,I.SectionID",
+  AND ISNULL(LTRIM(RTRIM(S.ProfitCenterNo)),'') IN ('PENG','PSEC','PHKP')
+ORDER BY I.CompanyID,I.LocationID,ProfitCenterNo",
                         new SqlParameter[] { });
                 }
 
-                if (sections != null)
+                if (groups != null)
                 {
-                    foreach (DataRow section in sections.Rows)
+                    foreach (DataRow group in groups.Rows)
                     {
-                        string companyId = Convert.ToString(section["CompanyID"]).Trim();
-                        string locationId = Convert.ToString(section["LocationID"]).Trim();
-                        string sectionId = Convert.ToString(section["SectionID"]).Trim();
-                        string workflowKey = "SECTION";
-                        DateTime batchDate = Convert.ToDateTime(section["InspectionDate"]);
-                        int sectionBatches = 0, sectionInspections = 0;
-                        int sectionEmails = 0, sectionEmailFailed = 0;
-                        string sectionStatus = "SUCCESS", sectionError = "";
-                        sectionsProcessed++;
+                        string companyId = Convert.ToString(group["CompanyID"]).Trim();
+                        string locationId = Convert.ToString(group["LocationID"]).Trim();
+                        string profitCenterNo = Convert.ToString(group["ProfitCenterNo"]).Trim();
+                        string groupLogKey = "PC:" + profitCenterNo;
+                        DateTime batchDate = Convert.ToDateTime(group["InspectionDate"]);
+                        int groupBatches = 0, groupInspections = 0;
+                        int groupEmails = 0, groupEmailFailed = 0;
+                        string groupStatus = "SUCCESS", groupError = "";
+                        groupsProcessed++;
                         try
                         {
                             using (var br = new WAL.BR.CF())
@@ -6329,7 +6332,9 @@ ORDER BY I.CompanyID,I.LocationID,I.SectionID",
 SELECT I.InspectionID
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID=@SectionID
+JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo
   AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
   AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
@@ -6344,7 +6349,7 @@ ORDER BY I.InspectionID",
                                     new SqlParameter[] {
                                         new SqlParameter("@CompanyID", companyId),
                                         new SqlParameter("@LocationID", locationId),
-                                        new SqlParameter("@SectionID", sectionId)
+                                        new SqlParameter("@ProfitCenterNo", profitCenterNo)
                                     });
                             }
 
@@ -6354,37 +6359,37 @@ ORDER BY I.InspectionID",
                                     .Select(row => Convert.ToInt64(row["InspectionID"])).ToArray();
                                 StandardBatchProcessResult result = CreateStandardApprovalBatchCore(
                                     ids, systemEmployeeId, companyId, locationId, true);
-                                sectionBatches = 1;
-                                sectionInspections = result.inspectionCount;
+                                groupBatches = 1;
+                                groupInspections = result.inspectionCount;
                                 batchesCreated++;
                                 inspectionsBatched += result.inspectionCount;
                                 if (String.Equals(result.emailStatus, "SENT", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    sectionEmails = 1;
+                                    groupEmails = 1;
                                     emailsSent++;
                                 }
                                 else if (String.Equals(result.emailStatus, "FAILED", StringComparison.OrdinalIgnoreCase))
                                 {
-                                    sectionEmailFailed = 1;
+                                    groupEmailFailed = 1;
                                     emailsFailed++;
                                 }
                             }
                         }
-                        catch (Exception sectionException)
+                        catch (Exception groupException)
                         {
-                            sectionStatus = "FAILED";
-                            sectionError = Limit(sectionException.GetBaseException().Message, 3900);
-                            sectionsFailed++;
+                            groupStatus = "FAILED";
+                            groupError = Limit(groupException.GetBaseException().Message, 3900);
+                            groupsFailed++;
                             WriteInspectionSyncError(
-                                "Scheduled Send to Chief; CompanyID=" + companyId + "; LocationID=" + locationId + "; SectionID=" + sectionId,
-                                "", systemEmployeeId, null, sectionException, "RunScheduledChiefBatch",
-                                null, "SECTION_FAILED");
+                                "Scheduled Send to Chief; CompanyID=" + companyId + "; LocationID=" + locationId + "; ProfitCenterNo=" + profitCenterNo,
+                                "", systemEmployeeId, null, groupException, "RunScheduledChiefBatch",
+                                null, "PROFITCENTER_FAILED");
                             System.Diagnostics.Trace.TraceError("RunScheduledChiefBatch " +
-                                companyId + "/" + locationId + "/" + sectionId + ": " + sectionException);
+                                companyId + "/" + locationId + "/" + profitCenterNo + ": " + groupException);
                         }
 
-                        if (sectionStatus == "SUCCESS" && sectionEmailFailed > 0)
-                            sectionStatus = "EMAIL_FAILED";
+                        if (groupStatus == "SUCCESS" && groupEmailFailed > 0)
+                            groupStatus = "EMAIL_FAILED";
                         using (var br = new WAL.BR.CF())
                         {
                             br.EQueryP(@"
@@ -6395,27 +6400,27 @@ VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@R
                                     new SqlParameter("@RunID", runId),
                                     new SqlParameter("@CompanyID", companyId),
                                     new SqlParameter("@LocationID", locationId),
-                                    new SqlParameter("@SectionID", sectionId),
+                                    new SqlParameter("@SectionID", groupLogKey),
                                     new SqlParameter("@InspectionDate", batchDate),
-                                    new SqlParameter("@WorkflowKey", workflowKey),
-                                    new SqlParameter("@RunStatus", sectionStatus),
-                                    new SqlParameter("@BatchesCreated", sectionBatches),
-                                    new SqlParameter("@InspectionsBatched", sectionInspections),
-                                    new SqlParameter("@EmailsSent", sectionEmails),
-                                    new SqlParameter("@EmailsFailed", sectionEmailFailed),
-                                    new SqlParameter("@ErrorMessage", sectionError)
+                                    new SqlParameter("@WorkflowKey", "PROFITCENTER"),
+                                    new SqlParameter("@RunStatus", groupStatus),
+                                    new SqlParameter("@BatchesCreated", groupBatches),
+                                    new SqlParameter("@InspectionsBatched", groupInspections),
+                                    new SqlParameter("@EmailsSent", groupEmails),
+                                    new SqlParameter("@EmailsFailed", groupEmailFailed),
+                                    new SqlParameter("@ErrorMessage", groupError)
                                 }, true, true);
                         }
                     }
                 }
 
-                string runStatus = sectionsFailed == 0 && emailsFailed == 0 ? "SUCCESS" : "PARTIAL";
-                string summary = "Sections=" + sectionsProcessed.ToString(CultureInfo.InvariantCulture) +
+                string runStatus = groupsFailed == 0 && emailsFailed == 0 ? "SUCCESS" : "PARTIAL";
+                string summary = "ProfitCenters=" + groupsProcessed.ToString(CultureInfo.InvariantCulture) +
                     "; Batches=" + batchesCreated.ToString(CultureInfo.InvariantCulture) +
                     "; Inspections=" + inspectionsBatched.ToString(CultureInfo.InvariantCulture) +
                     "; EmailsSent=" + emailsSent.ToString(CultureInfo.InvariantCulture) +
                     "; EmailsFailed=" + emailsFailed.ToString(CultureInfo.InvariantCulture) +
-                    "; SectionsFailed=" + sectionsFailed.ToString(CultureInfo.InvariantCulture);
+                    "; ProfitCentersFailed=" + groupsFailed.ToString(CultureInfo.InvariantCulture);
                 using (var br = new WAL.BR.CF())
                 {
                     br.EQueryP(@"
@@ -6425,8 +6430,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
     Summary=@Summary,ErrorMessage=N'' WHERE JobRunID=@RunID",
                         new SqlParameter[] {
                             new SqlParameter("@RunStatus", runStatus),
-                            new SqlParameter("@SectionsProcessed", sectionsProcessed),
-                            new SqlParameter("@SectionsFailed", sectionsFailed),
+                            new SqlParameter("@SectionsProcessed", groupsProcessed),
+                            new SqlParameter("@SectionsFailed", groupsFailed),
                             new SqlParameter("@BatchesCreated", batchesCreated),
                             new SqlParameter("@InspectionsBatched", inspectionsBatched),
                             new SqlParameter("@EmailsSent", emailsSent),
@@ -6437,7 +6442,7 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 }
                 return new {
                     jobRunId = runId.ToString("D"), status = runStatus,
-                    sectionsProcessed = sectionsProcessed, sectionsFailed = sectionsFailed,
+                    profitCentersProcessed = groupsProcessed, profitCentersFailed = groupsFailed,
                     batchesCreated = batchesCreated, inspectionsBatched = inspectionsBatched,
                     emailsSent = emailsSent, emailsFailed = emailsFailed, summary = summary
                 };
