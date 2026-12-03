@@ -8,58 +8,161 @@
 </style>
 <script type="text/javascript">
 (function(){
- var requestNo={};
- function vals(h){return (h.value||"").split(";").map(function(x){return x.trim();}).filter(Boolean);}
+ var requestNo={},adding={},manualEntry={},popupPending={},popupBaseline={},popupStarted={};
+
+ function vals(h){
+  return (h.value||"").split(";").map(function(x){return x.trim();}).filter(Boolean);
+ }
+
  function refreshNames(hid,nameId,role){
-  var h=document.getElementById(hid),out=document.getElementById(nameId);if(!h||!out)return;
-  var ids=vals(h),token=(requestNo[hid]||0)+1;requestNo[hid]=token;
+  var h=document.getElementById(hid),out=document.getElementById(nameId);
+  if(!h||!out)return;
+  var ids=vals(h),token=(requestNo[hid]||0)+1;
+  requestNo[hid]=token;
   if(!ids.length){out.textContent="";return;}
   if(typeof(PageMethods)==="undefined"||!PageMethods.GetEmployeeNamesForBadges)return;
   var section=role==="SPV"?(document.getElementById("<%= ddlSection.ClientID %>")||{}).value||"":"";
   PageMethods.GetEmployeeNamesForBadges(ids.join(";"),role,section,function(result){
    if(requestNo[hid]!==token)return;
    out.textContent=result?"Approver: "+result:"";
-  },function(){if(requestNo[hid]===token)out.textContent="Nama employee gagal dimuat.";});
- }
- function render(iid,hid,lid,nameId,role){
-  var input=document.getElementById(iid),h=document.getElementById(hid),list=document.getElementById(lid);if(!input||!h||!list)return;
-  var ids=vals(h),seen={};list.innerHTML="";
-  ids.forEach(function(id){var k=id.toLowerCase();if(seen[k])return;seen[k]=1;
-   var badge=document.createElement("span");badge.className="employee-badge";
-   var label=document.createElement("span");label.textContent=id;
-   var x=document.createElement("button");x.type="button";x.setAttribute("aria-label","Remove "+id);x.innerHTML="&times;";
-   x.addEventListener("click",function(){h.value=vals(h).filter(function(v){return v.toLowerCase()!==k;}).join(";");render(iid,hid,lid,nameId,role);});
-   badge.appendChild(label);badge.appendChild(x);list.appendChild(badge);
+  },function(){
+   if(requestNo[hid]===token)out.textContent="Nama employee gagal dimuat.";
   });
-  h.value=ids.filter(function(id,n){return ids.findIndex(function(v){return v.toLowerCase()===id.toLowerCase();})===n;}).join(";");
+ }
+
+ function render(iid,hid,lid,nameId,role){
+  var input=document.getElementById(iid),h=document.getElementById(hid),list=document.getElementById(lid);
+  if(!input||!h||!list)return;
+  var ids=vals(h),seen={};
+  list.innerHTML="";
+  ids.forEach(function(id){
+   var k=id.toLowerCase();
+   if(seen[k])return;
+   seen[k]=1;
+   var badge=document.createElement("span");
+   badge.className="employee-badge";
+   var label=document.createElement("span");
+   label.textContent=id;
+   var x=document.createElement("button");
+   x.type="button";
+   x.setAttribute("aria-label","Remove "+id);
+   x.innerHTML="&times;";
+   x.addEventListener("click",function(){
+    h.value=vals(h).filter(function(v){return v.toLowerCase()!==k;}).join(";");
+    render(iid,hid,lid,nameId,role);
+   });
+   badge.appendChild(label);
+   badge.appendChild(x);
+   list.appendChild(badge);
+  });
+  h.value=ids.filter(function(id,n){
+   return ids.findIndex(function(v){return v.toLowerCase()===id.toLowerCase();})===n;
+  }).join(";");
   refreshNames(hid,nameId,role);
  }
+
  function add(iid,hid,lid,nameId,role){
-  var input=document.getElementById(iid),h=document.getElementById(hid);if(!input||!h||!input.value.trim())return;
-  var list=vals(h),seen={};list.forEach(function(v){seen[v.toLowerCase()]=1;});
-  input.value.split(";").forEach(function(v){var id=v.trim(),k=id.toLowerCase();if(id&&!seen[k]){list.push(id);seen[k]=1;}});
-  h.value=list.join(";");input.value="";render(iid,hid,lid,nameId,role);
+  var input=document.getElementById(iid),h=document.getElementById(hid);
+  if(!input||!h||!input.value.trim()||adding[iid])return;
+  var candidates=input.value.split(/[;,]/).map(function(v){return v.trim();}).filter(Boolean);
+  if(!candidates.length)return;
+
+  adding[iid]=true;
+  popupPending[iid]=false;
+  var section=role==="SPV"?(document.getElementById("<%= ddlSection.ClientID %>")||{}).value||"":"";
+  if(typeof(PageMethods)==="undefined"||!PageMethods.GetEmployeeNamesForBadges){
+   adding[iid]=false;
+   if(typeof showToast==="function")showToast("Validasi NIK tidak tersedia. Coba refresh halaman.","error");
+   return;
+  }
+
+  PageMethods.GetEmployeeNamesForBadges(candidates.join(";"),role,section,function(result){
+   adding[iid]=false;
+   if(!result||result.indexOf("(employee tidak valid)")>=0){
+    if(typeof showToast==="function")showToast("NIK tidak valid atau tidak sesuai role/section: "+candidates.join("; "),"warning");
+    return;
+   }
+   var list=vals(h),seen={};
+   list.forEach(function(v){seen[v.toLowerCase()]=1;});
+   candidates.forEach(function(id){
+    var k=id.toLowerCase();
+    if(!seen[k]){list.push(id);seen[k]=1;}
+   });
+   h.value=list.join(";");
+   input.value="";
+   manualEntry[iid]=false;
+   render(iid,hid,lid,nameId,role);
+  },function(error){
+   adding[iid]=false;
+   var message=error&&error.get_message?error.get_message():"Validasi NIK gagal.";
+   if(typeof showToast==="function")showToast(message,"error");
+  });
  }
+
  window.addEventListener("load",function(){
   var fields=[
-   ["<%= txtChiefEng.ClientID %>","<%= hidChiefEngEmployees.ClientID %>","<%= divChiefEngEmployees.ClientID %>","<%= lblChiefEngName.ClientID %>","PENG"],
-   ["<%= txtChiefSec.ClientID %>","<%= hidChiefSecEmployees.ClientID %>","<%= divChiefSecEmployees.ClientID %>","<%= lblChiefSecName.ClientID %>","PSEC"],
-   ["<%= txtSPV.ClientID %>","<%= hidSPVEmployees.ClientID %>","<%= divSPVEmployees.ClientID %>","<%= lblSPVName.ClientID %>","SPV"]
+   ["<%= txtChiefEng.ClientID %>","<%= hidChiefEngEmployees.ClientID %>","<%= divChiefEngEmployees.ClientID %>","<%= lblChiefEngName.ClientID %>","PENG","<%= lBtnChiefEng.ClientID %>"],
+   ["<%= txtChiefSec.ClientID %>","<%= hidChiefSecEmployees.ClientID %>","<%= divChiefSecEmployees.ClientID %>","<%= lblChiefSecName.ClientID %>","PSEC","<%= lBtnChiefSec.ClientID %>"],
+   ["<%= txtChiefHK.ClientID %>","<%= hidChiefHKEmployees.ClientID %>","<%= divChiefHKEmployees.ClientID %>","<%= lblChiefHKName.ClientID %>","PHKP","<%= lBtnChiefHK.ClientID %>"],
+   ["<%= txtSPV.ClientID %>","<%= hidSPVEmployees.ClientID %>","<%= divSPVEmployees.ClientID %>","<%= lblSPVName.ClientID %>","SPV","<%= lBtnSPV.ClientID %>"]
   ];
-  fields.forEach(function(f){var input=document.getElementById(f[0]);if(input){
-   input.addEventListener("change",function(){add(f[0],f[1],f[2],f[3],f[4]);});
-   input.addEventListener("blur",function(){add(f[0],f[1],f[2],f[3],f[4]);});
-   input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();add(f[0],f[1],f[2],f[3],f[4]);}});
-  }render(f[0],f[1],f[2],f[3],f[4]);});
-  // SearchList_2 assigns textbox.value directly, so input/change events are not raised.
-  // Poll the three target textboxes and consume each newly populated value automatically.
-  window.setInterval(function(){fields.forEach(function(f){
+
+  fields.forEach(function(f){
    var input=document.getElementById(f[0]);
-   if(input&&input.value&&input.value.trim())add(f[0],f[1],f[2],f[3],f[4]);
-  });},100);
-  function collectAfterPopup(){[100,300,700,1200].forEach(function(delay){window.setTimeout(function(){if(!document.hidden){fields.forEach(function(f){add(f[0],f[1],f[2],f[3],f[4]);});}},delay);});}
-  window.addEventListener("focus",collectAfterPopup);
-  document.addEventListener("visibilitychange",function(){if(!document.hidden)collectAfterPopup();});
+   if(input){
+    manualEntry[f[0]]=false;
+    input.addEventListener("input",function(){
+     manualEntry[f[0]]=true;
+     popupPending[f[0]]=false;
+    });
+    input.addEventListener("blur",function(){
+     if(manualEntry[f[0]]&&!popupPending[f[0]])add(f[0],f[1],f[2],f[3],f[4]);
+    });
+    input.addEventListener("keydown",function(e){
+     if(e.key==="Enter"){
+      e.preventDefault();
+      add(f[0],f[1],f[2],f[3],f[4]);
+     }
+    });
+   }
+
+   var search=document.getElementById(f[5]);
+   if(search&&input){
+    search.addEventListener("mousedown",function(){
+     popupPending[f[0]]=true;
+     popupBaseline[f[0]]=input.value||"";
+     popupStarted[f[0]]=(new Date()).getTime();
+    },true);
+    search.addEventListener("click",function(){
+     if(!popupPending[f[0]]){
+      popupPending[f[0]]=true;
+      popupBaseline[f[0]]=input.value||"";
+      popupStarted[f[0]]=(new Date()).getTime();
+     }
+    },true);
+   }
+   render(f[0],f[1],f[2],f[3],f[4]);
+  });
+
+  // Sama seperti repeatable: nilai hasil SearchList dipantau setiap 100 ms.
+  // Aktivasi dibatasi setelah tombol Search ditekan agar input manual tidak terserap per karakter.
+  window.setInterval(function(){
+   var now=(new Date()).getTime();
+   fields.forEach(function(f){
+    var iid=f[0];
+    if(!popupPending[iid]||adding[iid])return;
+    if(now-(popupStarted[iid]||now)>30000){
+     popupPending[iid]=false;
+     return;
+    }
+    var input=document.getElementById(iid);
+    if(!input)return;
+    var current=input.value||"";
+    if(current.trim()&&current!==popupBaseline[iid]){
+     add(f[0],f[1],f[2],f[3],f[4]);
+    }
+   });
+  },100);
  });
 })();
 </script>
