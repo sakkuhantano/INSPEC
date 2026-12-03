@@ -2698,7 +2698,7 @@
         
         <div class="modal fade" id="inspectionReportDownloadModal" tabindex="-1" aria-labelledby="inspectionReportDownloadTitle" aria-hidden="true">
             <div class="modal-dialog modal-lg modal-dialog-centered">
-                <div class="modal-content">
+                <div class="modal-content" style="max-height:90vh;display:flex;flex-direction:column;">
                     <div class="modal-header">
                         <div>
                             <h5 class="modal-title mb-1" id="inspectionReportDownloadTitle">
@@ -2710,8 +2710,8 @@
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
-                    <div class="modal-body">
-                        <div id="inspectionReportDownloadList" class="d-flex flex-column gap-2" aria-live="polite"></div>
+                    <div class="modal-body" style="min-height:0;overflow:hidden;display:flex;flex-direction:column;">
+                        <div id="inspectionReportDownloadList" class="d-flex flex-column gap-2" style="max-height:calc(90vh - 190px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding-right:.25rem;" aria-live="polite"></div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
