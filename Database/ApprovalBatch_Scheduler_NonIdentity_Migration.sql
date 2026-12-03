@@ -229,6 +229,18 @@ BEGIN TRY
 
     COMMIT TRANSACTION;
 
+    /* Force dependent approval procedures to compile against the replacement table object. */
+    IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Create','P') IS NOT NULL
+        EXEC sp_recompile N'dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Create';
+    IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter','P') IS NOT NULL
+        EXEC sp_recompile N'dbo.spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter';
+    IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Approve','P') IS NOT NULL
+        EXEC sp_recompile N'dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Approve';
+    IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink','P') IS NOT NULL
+        EXEC sp_recompile N'dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink';
+    IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Void','P') IS NOT NULL
+        EXEC sp_recompile N'dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Void';
+
     SELECT
         DB_NAME() AS DatabaseName,
         CASE WHEN EXISTS
