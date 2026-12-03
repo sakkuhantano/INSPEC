@@ -763,14 +763,23 @@ BEGIN
             IDItem INT NOT NULL PRIMARY KEY,
             InspectionResultID BIGINT NOT NULL
         );
+
+        /* Legacy schema: PIP_T_InspectionResult.InspectionResultID is NOT IDENTITY
+           and does not have a default. Generate the key explicitly while the sync
+           transaction holds an exclusive lock on the result table. */
+        DECLARE @V_NextInspectionResultID BIGINT;
+        SELECT @V_NextInspectionResultID=ISNULL(MAX(InspectionResultID),0)
+        FROM dbo.PIP_T_InspectionResult WITH (TABLOCKX);
+
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionID, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
+            InspectionResultID, InspectionID, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
             DisplayOrder, EntryUser, EntryDate, UpdateUser, UpdateDate
         )
         OUTPUT inserted.IDItem, inserted.InspectionResultID
             INTO @V_ResultMap (IDItem, InspectionResultID)
-        SELECT @V_InspectionID, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
+        SELECT @V_NextInspectionResultID + ROW_NUMBER() OVER (ORDER BY I.IDItem),
+               @V_InspectionID, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
                I.IsAnomali, I.DisplayOrder, @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
         FROM @tbl_Items I;
 
