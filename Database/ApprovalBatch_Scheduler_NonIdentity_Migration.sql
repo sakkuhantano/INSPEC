@@ -82,6 +82,7 @@ BEGIN TRY
                 EmailError NVARCHAR(2000) NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_EmailError_NoIdentity DEFAULT (N''),
                 EmailAttemptCount INT NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_EmailAttemptCount_NoIdentity DEFAULT (0),
                 LastEmailAttemptDate DATETIME NULL,
+                FailureNoticeSentDate DATETIME NULL,
                 VoidedBy VARCHAR(50) NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_VoidedBy_NoIdentity DEFAULT (''),
                 VoidedDate DATETIME NULL,
                 VoidRemark NVARCHAR(500) NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_VoidRemark_NoIdentity DEFAULT (N''),
@@ -97,13 +98,13 @@ BEGIN TRY
                 ApprovalBatchID,BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,
                 WorkflowKey,CreatedBy,CreatedDate,SentDate,BatchStatus,ApprovedBy,ApprovedDate,
                 EmailStatus,ChiefRecipients,EmailTo,ReportSnapshotFolder,EmailError,EmailAttemptCount,
-                LastEmailAttemptDate,VoidedBy,VoidedDate,VoidRemark
+                LastEmailAttemptDate,FailureNoticeSentDate,VoidedBy,VoidedDate,VoidRemark
             )
             SELECT
                 ApprovalBatchID,BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,
                 WorkflowKey,CreatedBy,CreatedDate,SentDate,BatchStatus,ApprovedBy,ApprovedDate,
                 EmailStatus,ChiefRecipients,EmailTo,ReportSnapshotFolder,EmailError,EmailAttemptCount,
-                LastEmailAttemptDate,VoidedBy,VoidedDate,VoidRemark
+                LastEmailAttemptDate,FailureNoticeSentDate,VoidedBy,VoidedDate,VoidRemark
             FROM dbo.PIP_T_Inspection_ApprovalBatch;
 
             SELECT @OldRowCount=COUNT_BIG(*) FROM dbo.PIP_T_Inspection_ApprovalBatch;
