@@ -102,6 +102,83 @@ WHERE SU.EmployeeID=@UserID
             };
         }
 
+        [WebMethod]
+        public static object LogInspectionSyncOwnershipDiagnostic(
+            string clientEmployeeId,
+            string companyId,
+            string locationId,
+            int mismatchCount,
+            string recordsJson)
+        {
+            string userId = GFC.RequireMenuEmployee("20021");
+            if (String.IsNullOrWhiteSpace(userId))
+                return new { success = false, message = "Login employee is required." };
+
+            try
+            {
+                if (mismatchCount <= 0)
+                    return new { success = true, logged = false };
+
+                if (String.IsNullOrWhiteSpace(recordsJson) || recordsJson.Length > 12000)
+                    return new { success = false, message = "Invalid diagnostic payload." };
+
+                JArray rows = JArray.Parse(recordsJson);
+                HttpContext context = HttpContext.Current;
+                if (context == null || context.Server == null)
+                    return new { success = false, message = "Diagnostic context is unavailable." };
+
+                string appDataPath = context.Server.MapPath("~/App_Data");
+                if (String.IsNullOrWhiteSpace(appDataPath))
+                    return new { success = false, message = "Diagnostic path is unavailable." };
+
+                Directory.CreateDirectory(appDataPath);
+                DateTime jakartaNow = TimeZoneInfo.ConvertTimeFromUtc(
+                    DateTime.UtcNow,
+                    TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"));
+
+                var details = new StringBuilder();
+                foreach (JObject row in rows.OfType<JObject>().Take(10))
+                {
+                    details.AppendFormat(
+                        CultureInfo.InvariantCulture,
+                        "LocalInspectionID={0}; OwnerEmployeeID={1}; OwnerValueType={2}; SectionID={3}; Status={4}; SyncStatus={5}",
+                        Limit(TokenString(row, "LocalInspectionID"), 80),
+                        Limit(TokenString(row, "OwnerEmployeeID"), 40),
+                        Limit(TokenString(row, "OwnerValueType"), 20),
+                        Limit(TokenString(row, "SectionID"), 20),
+                        Limit(TokenString(row, "Status"), 20),
+                        Limit(TokenString(row, "SyncStatus"), 20));
+                    details.AppendLine();
+                }
+
+                string entry = String.Format(
+                    CultureInfo.InvariantCulture,
+                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}Stage: LOCAL_OWNERSHIP_CHECK{1}SessionEmployeeID: {2}{1}ClientLoginEmployeeID: {3}{1}CompanyID: {4}{1}LocationID: {5}{1}MismatchCount: {6}{1}SampleRecords (max 10):{1}{7}{1}",
+                    jakartaNow,
+                    Environment.NewLine,
+                    Limit(userId, 40),
+                    Limit(clientEmployeeId, 40),
+                    Limit(companyId, 10),
+                    Limit(locationId, 10),
+                    Math.Max(0, mismatchCount),
+                    details.ToString());
+
+                string logPath = Path.Combine(appDataPath, "inspection-ownership.log");
+                lock (typeof(inspection))
+                {
+                    File.AppendAllText(logPath, entry, Encoding.UTF8);
+                }
+
+                return new { success = true, logged = true };
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError(
+                    "Unable to write inspection ownership diagnostic: {0}", ex);
+                return new { success = false, message = "Unable to write diagnostic log." };
+            }
+        }
+
     protected void Page_Load(object sender, EventArgs e)
         {
             // Scheduled Chief email links are bearer-token actions and must work without an INSPEC browser session.
