@@ -1126,6 +1126,40 @@ function getTemplateCache(sectionId,idTemplate)
         getTemplateVersionNodes(templateNode);
     return templateNode;
 }
+function templateHasDraftVersion(template)
+{
+    if (!template)
+        return false;
+
+    const node = template.SectionID != null && template.RuntimeTemplateID != null
+        ? getTemplateCache(template.SectionID, template.RuntimeTemplateID)
+        : null;
+    const versions = node ? getTemplateVersionNodes(node) : (currentVersions || []);
+
+    return versions.some(function(versionNode) {
+        const status = versionNode && versionNode.VersionInfo
+            ? String(versionNode.VersionInfo.Status || "").trim().toUpperCase()
+            : "";
+        return status === "DRAFT";
+    });
+}
+function refreshTemplateExplorerName(template)
+{
+    if (!template)
+        return;
+
+    const node = document.getElementById(
+        "templateNode_" + template.SectionID + "_" + template.RuntimeTemplateID
+    );
+    if (!node)
+        return;
+
+    // Update only the visible label. Do not re-render the Template accordion or
+    // call onTemplateClick(), because that reloads the Properties panel and can
+    // overwrite the text currently being edited.
+    node.innerHTML = highlightKeyword(template.TemplateName || "") +
+        '<span class="dirty-placeholder"></span>';
+}
 
 function mergeTemplateVersionMetadata(templateNode, data)
 {
@@ -4844,7 +4878,7 @@ function evaluateDirtyState()
             if (!tpl || !tpl.Template)
                 return;
 
-            let tplDirty = !!tpl.Template.MetadataDirty;
+            let tplDirty = !!tpl.Template.MetadataDirty || !!tpl.Template.TemplateNameDirty;
 
             getTemplateVersionNodes(tpl).forEach(ver =>
             {
@@ -7231,6 +7265,44 @@ async function refreshInspectionTypeDropdown(template, requestId)
         console.error(ex);
     }
 }
+function markTemplateNameDirty(template, value)
+{
+    if (!template)
+        return;
+
+    const nextName = String(value == null ? "" : value);
+    const currentName = String(template.TemplateName == null ? "" : template.TemplateName);
+    if (currentName === nextName)
+        return;
+
+    const sectionId = template.SectionID;
+    const runtimeTemplateId = template.RuntimeTemplateID;
+    const node = sectionId != null && runtimeTemplateId != null
+        ? getTemplateCache(sectionId, runtimeTemplateId)
+        : null;
+
+    template.TemplateName = nextName;
+    template.TemplateNameDirty = true;
+
+    if (node && node.Template) {
+        node.Template.TemplateName = nextName;
+        node.Template.TemplateNameDirty = true;
+        template = node.Template;
+    }
+
+    if (currentTemplate && runtimeTemplateId != null &&
+        String(currentTemplate.RuntimeTemplateID) === String(runtimeTemplateId) &&
+        String(currentTemplate.SectionID) === String(sectionId)) {
+        currentTemplate.TemplateName = nextName;
+        currentTemplate.TemplateNameDirty = true;
+    }
+
+    templateCache.Dirty = true;
+    refreshTemplateExplorerName(template);
+    evaluateDirtyState();
+    scheduleTemplateSessionDraftSave();
+}
+
 function markTemplateMetadataDirty(template) {
     if (!template) return;
 
@@ -7373,6 +7445,10 @@ async function showTemplateRootProperties(template, version)
     if (version) {
         rightPanelSub = showVersionProperties(version, true);
     }
+    // Template Name is a root-level property. It remains editable whenever at
+    // least one Draft exists, even when other Version states make the rest of
+    // the Properties panel read-only.
+    const canEditTemplateName = templateHasDraftVersion(template);
     panel.innerHTML = `
         <div class="prop-group">
             <div class="prop-group-header">
@@ -7403,7 +7479,7 @@ async function showTemplateRootProperties(template, version)
                         class="form-control form-control-compact"
                         value="${template.TemplateName || ''}"
                         maxlength="${dbLength.TemplateName}"
-                        ${isReadonlyMode ? 'disabled' : ''}>
+                        ${canEditTemplateName ? '' : 'disabled'}>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">
@@ -7420,6 +7496,17 @@ async function showTemplateRootProperties(template, version)
             </div>
         </div>
     `;
+    const templateNameInput = document.getElementById("propTemplateName");
+    if (templateNameInput && canEditTemplateName) {
+        const updateTemplateName = function() {
+            markTemplateNameDirty(template, this.value);
+        };
+        // input captures typing/paste immediately; change is a fallback for
+        // browser autofill and edits committed when the user presses TAB.
+        templateNameInput.addEventListener("input", updateTemplateName);
+        templateNameInput.addEventListener("change", updateTemplateName);
+    }
+
     if (version) {
         // The first Draft renders version properties inside the Template root panel;
         // wire the same version controls used by the regular Version Properties panel.
@@ -7446,23 +7533,6 @@ async function showTemplateRootProperties(template, version)
                     refreshCurrentTemplateExplorer();
                 }
             );
-        document
-            .getElementById(
-                "propTemplateName"
-            )
-            .addEventListener(
-                "change",
-                function ()
-                {
-                    template.TemplateName =
-                        this.value;
-                    // templateCache.Dirty =
-                    //     true;
-                    markCurrentVersionDirty();
-                    refreshCurrentTemplateExplorer();
-                }
-            );
-
         await bindGroupEquipmentDropdown(
             template.GroupEquipment
         );
@@ -7971,7 +8041,7 @@ function hasDirtyTemplateMetadata()
 {
     return Object.values(templateCache.sections || {}).some(function(section) {
         return Object.values(section.Templates || {}).some(function(node) {
-            return !!(node.Template && node.Template.MetadataDirty);
+            return !!(node.Template && (node.Template.MetadataDirty || node.Template.TemplateNameDirty));
         });
     });
 }
@@ -7980,28 +8050,55 @@ async function saveDirtyTemplateMetadata()
     const pending = [];
     Object.values(templateCache.sections || {}).forEach(function(section) {
         Object.values(section.Templates || {}).forEach(function(node) {
-            if (node.Template && node.Template.MetadataDirty) pending.push(node.Template);
+            if (node.Template && (node.Template.MetadataDirty || node.Template.TemplateNameDirty))
+                pending.push(node.Template);
         });
     });
     for (let i = 0; i < pending.length; i++) {
         const template = pending[i];
         if (!template.IDTemplate || Number(template.IDTemplate) <= 0)
             throw new Error('Template identity was not returned by Save All. Save the template draft first.');
-        const result = await promisifyPageMethod(
-            PageMethods.SaveTemplateMetadata,
-            String(template.IDTemplate),
-            template.TemplateType || 'W',
-            template.InspectionTypeCode || '',
-            template.InspectionTypeDetailCode || '',
-            template.CompanyScope || 'S',
-            getLoginData().employeeid,
-            companyId,
-            locationId
-        );
-        if (!result || !result.success)
-            throw new Error((result && result.message) || 'SaveTemplateMetadata returned no success response. Check the server-side WebMethod error details.');
-        template.MetadataDirty = false;
-        if (currentTemplate && Number(currentTemplate.IDTemplate) === Number(template.IDTemplate)) {
+
+        if (template.MetadataDirty) {
+            const result = await promisifyPageMethod(
+                PageMethods.SaveTemplateMetadata,
+                String(template.IDTemplate),
+                template.TemplateType || 'W',
+                template.InspectionTypeCode || '',
+                template.InspectionTypeDetailCode || '',
+                template.CompanyScope || 'S',
+                getLoginData().employeeid,
+                companyId,
+                locationId
+            );
+            if (!result || !result.success)
+                throw new Error((result && result.message) || 'SaveTemplateMetadata returned no success response. Check the server-side WebMethod error details.');
+            template.MetadataDirty = false;
+        }
+
+        if (template.TemplateNameDirty) {
+            const templateName = String(template.TemplateName == null ? "" : template.TemplateName).trim();
+            if (!templateName)
+                throw new Error('Template Name is required.');
+            if (templateName.length > dbLength.TemplateName)
+                throw new Error('Template Name maksimal ' + dbLength.TemplateName + ' karakter.');
+
+            const renameResult = await promisifyPageMethod(
+                PageMethods.SaveTemplateName,
+                String(template.IDTemplate),
+                templateName
+            );
+            if (!renameResult || !renameResult.success)
+                throw new Error((renameResult && renameResult.message) || 'SaveTemplateName returned no success response.');
+
+            template.TemplateName = templateName;
+            template.TemplateNameDirty = false;
+            refreshTemplateExplorerName(template);
+        }
+
+        if (currentTemplate && Number(currentTemplate.IDTemplate) === Number(template.IDTemplate) &&
+            template.MetadataDirty === false && template.TemplateNameDirty === false &&
+            template.TemplateType !== undefined) {
             await appendTemplateMetadataRefresh(template);
         }
     }
@@ -11358,6 +11455,21 @@ function syncVisibleTemplateMetadataBeforeSave()
     const typeSelect = document.getElementById("propTemplateType");
     const inspectionSelect = document.getElementById("propInspectionType");
     const values = {};
+    const templateNameInput = document.getElementById("propTemplateName");
+    let templateNameChanged = false;
+
+    if (templateNameInput && !templateNameInput.disabled) {
+        const nextName = String(templateNameInput.value == null ? "" : templateNameInput.value);
+        if (String(currentTemplate.TemplateName == null ? "" : currentTemplate.TemplateName) !== nextName) {
+            currentTemplate.TemplateName = nextName;
+            currentTemplate.TemplateNameDirty = true;
+            if (cachedTemplate) {
+                cachedTemplate.TemplateName = nextName;
+                cachedTemplate.TemplateNameDirty = true;
+            }
+            templateNameChanged = true;
+        }
+    }
 
     if (scopeSelect) values.CompanyScope = scopeSelect.value || "S";
     if (typeSelect) values.TemplateType = typeSelect.value || "W";
@@ -11392,6 +11504,12 @@ function syncVisibleTemplateMetadataBeforeSave()
         currentTemplate.MetadataDirty = true;
         if (cachedTemplate) cachedTemplate.MetadataDirty = true;
         templateCache.Dirty = true;
+    }
+    if (templateNameChanged) {
+        templateCache.Dirty = true;
+        refreshTemplateExplorerName(cachedTemplate || currentTemplate);
+        evaluateDirtyState();
+        scheduleTemplateSessionDraftSave();
     }
 }
 async function saveAllTemplate()
