@@ -6234,6 +6234,7 @@ WHERE ApprovalBatchID=@BatchID",
             public int inspectionCount { get; set; }
             public string emailStatus { get; set; }
             public string emailMessage { get; set; }
+            public string emailError { get; set; }
         }
 
         private static string GetStandardBatchUserMessage(Exception error)
@@ -6493,6 +6494,7 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
             bool emailEnabled = created.Rows[0]["EmailEnabled"] != DBNull.Value && Convert.ToBoolean(created.Rows[0]["EmailEnabled"]);
             string emailStatus = emailEnabled ? "FAILED" : "NOT_REQUIRED";
             string emailMessage = "";
+            string emailFailureDetail = "";
             if (emailEnabled)
             {
                 try
@@ -6516,6 +6518,7 @@ WHERE ApprovalBatchID=@BatchID",
                 catch (Exception emailError)
                 {
                     string technicalEmailMessage = emailError.GetBaseException().Message;
+                    emailFailureDetail = technicalEmailMessage;
                     emailMessage = "Batch sudah dibuat, tetapi email ke Chief belum berhasil dikirim. Silakan hubungi Admin.";
                     WriteInspectionSyncError("CreateStandardApprovalBatch email dispatch", "",
                         employeeId, null, emailError, "SendStandardBatchEmail", null, "BATCH_CREATED_EMAIL_FAILED");
@@ -6538,8 +6541,170 @@ WHERE ApprovalBatchID=@BatchID",
             {
                 success = true, approvalBatchId = batchId, batchNo = batchNo,
                 inspectionCount = Convert.ToInt32(created.Rows[0]["InspectionCount"]),
-                emailStatus = emailStatus, emailMessage = emailMessage
+                emailStatus = emailStatus, emailMessage = emailMessage,
+                emailError = emailFailureDetail
             };
+        }
+
+
+        private sealed class ScheduledChiefFailure
+        {
+            public string CompanyID { get; set; }
+            public string LocationID { get; set; }
+            public string ProfitCenterNo { get; set; }
+            public string SectionIDs { get; set; }
+            public string InspectionDate { get; set; }
+            public long ApprovalBatchID { get; set; }
+            public string BatchNo { get; set; }
+            public string FailureStage { get; set; }
+            public string ErrorMessage { get; set; }
+        }
+
+        // One consolidated notice is sent to the NIK list configured in COMVAL:
+        // AppID=INSPEC, CommonGroup=Scheduler, ID=CHIEF_BATCH_FAILURE_NOTIFY.
+        // Description contains one or more EmployeeID values separated by semicolons.
+        private static void SendScheduledChiefFailureNotification(
+            Guid runId, DateTime inspectionDate, IList<ScheduledChiefFailure> failures)
+        {
+            if (failures == null || failures.Count == 0) return;
+
+            string configuredNiks = "";
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable config = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) RecipientNIKs
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
+  AND ID='CHIEF_BATCH_FAILURE_NOTIFY' AND IsDelete=0",
+                    new SqlParameter[] { });
+                if (config == null || config.Rows.Count != 1)
+                    throw new InvalidOperationException(
+                        "COMVAL notifikasi gagal harus memiliki tepat satu record INSPEC/Scheduler/CHIEF_BATCH_FAILURE_NOTIFY.");
+                configuredNiks = Convert.ToString(config.Rows[0]["RecipientNIKs"]).Trim();
+            }
+
+            string[] recipientNiks = configuredNiks.Split(';')
+                .Select(nik => nik.Trim())
+                .Where(nik => nik.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (recipientNiks.Length == 0)
+                throw new InvalidOperationException(
+                    "NIK penerima notifikasi belum diisi pada COMVAL CHIEF_BATCH_FAILURE_NOTIFY.");
+
+            DataTable recipientRows;
+            using (var br = new WAL.BR.CF())
+            {
+                recipientRows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(E.EmployeeID)) EmployeeID,
+       LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
+FROM dbo.M_HRD_Employee E
+WHERE ISNULL(E.TerminationDate,'')=''
+  AND EXISTS
+  (
+      SELECT 1 FROM dbo.SplitStringConvertToTable(@RecipientNIKs,';') X
+      WHERE LTRIM(RTRIM(X.val))=E.EmployeeID
+  )",
+                    new SqlParameter[] { new SqlParameter("@RecipientNIKs", String.Join(";", recipientNiks)) });
+            }
+
+            var missingNiks = recipientNiks.Where(nik => recipientRows == null ||
+                !recipientRows.AsEnumerable().Any(row =>
+                    String.Equals(Convert.ToString(row["EmployeeID"]).Trim(), nik,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !String.IsNullOrWhiteSpace(Convert.ToString(row["EmailAddress"]).Trim())))
+                .ToArray();
+            if (missingNiks.Length > 0)
+                throw new InvalidOperationException(
+                    "Email penerima notifikasi tidak ditemukan atau NIK tidak aktif: " +
+                    String.Join(", ", missingNiks) + ".");
+
+            string[] emailAddresses = recipientRows.AsEnumerable()
+                .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                .Where(address => address.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            string fromAddress = "", fromName = "";
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable sender = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) EmailAddress,
+       LTRIM(RTRIM(ISNULL(GroupDescription,''))) EmployeeName
+FROM dbo.SysWebCommonValue
+WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
+  AND ISNULL(LTRIM(RTRIM(Description)),'')<>''
+  AND ISNULL(LTRIM(RTRIM(GroupDescription)),'')<>''",
+                    new SqlParameter[] { });
+                if (sender == null || sender.Rows.Count != 1)
+                    throw new InvalidOperationException(
+                        "AutoEmail harus memiliki tepat satu konfigurasi aktif untuk pengirim notifikasi.");
+                fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
+                fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+            }
+
+            string host = ConfigurationManager.AppSettings["smtpHost"];
+            int port;
+            if (String.IsNullOrWhiteSpace(fromAddress) || String.IsNullOrWhiteSpace(fromName))
+                throw new InvalidOperationException("Sender AutoEmail belum dikonfigurasi.");
+            if (String.IsNullOrWhiteSpace(host) ||
+                !Int32.TryParse(ConfigurationManager.AppSettings["smtpPort"], out port) || port <= 0)
+                throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
+
+            var body = new StringBuilder();
+            body.Append("<p>Scheduled Chief Batch INSPEC menemukan kegagalan.</p>")
+                .Append("<p><b>Job Run ID:</b> ").Append(HttpUtility.HtmlEncode(runId.ToString("D")))
+                .Append("<br/><b>Approved Date:</b> ")
+                .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
+                .Append("<br/><b>Jumlah kegagalan:</b> ").Append(failures.Count.ToString(CultureInfo.InvariantCulture))
+                .Append("</p><table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse\">")
+                .Append("<tr><th>Company</th><th>Location</th><th>ProfitCenter</th><th>Departemen / Section</th>")
+                .Append("<th>Batch</th><th>Tahap</th><th>Pesan Error</th></tr>");
+
+            foreach (ScheduledChiefFailure failure in failures)
+            {
+                body.Append("<tr><td>").Append(HttpUtility.HtmlEncode(failure.CompanyID))
+                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.LocationID))
+                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ProfitCenterNo))
+                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.SectionIDs))
+                    .Append("</td><td>")
+                    .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(failure.BatchNo)
+                        ? (failure.ApprovalBatchID > 0 ? failure.ApprovalBatchID.ToString(CultureInfo.InvariantCulture) : "-")
+                        : failure.BatchNo))
+                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.FailureStage))
+                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ErrorMessage))
+                    .Append("</td></tr>");
+            }
+            body.Append("</table>")
+                .Append("<p>Batch yang sudah terbentuk tetap tersimpan. Periksa EmailStatus/EmailError pada approval batch sebelum melakukan pengiriman ulang.</p>");
+
+            using (var message = new MailMessage())
+            {
+                message.From = new MailAddress(fromAddress, fromName);
+                foreach (string address in emailAddresses)
+                    message.To.Add(new MailAddress(address));
+                message.Subject = "INSPEC - Scheduled Chief Batch Failure - " +
+                    inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+                message.Body = body.ToString();
+                message.IsBodyHtml = true;
+
+                using (var smtp = new SmtpClient(host, port))
+                {
+                    string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+                    string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
+                    bool useSsl = String.Equals(ConfigurationManager.AppSettings["smtpUseSSL"], "true",
+                        StringComparison.OrdinalIgnoreCase);
+                    smtp.EnableSsl = useSsl;
+                    smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
+                    smtp.Timeout = 60000;
+                    if (!String.IsNullOrWhiteSpace(smtpUser))
+                    {
+                        smtp.UseDefaultCredentials = false;
+                        smtp.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPassword ?? "");
+                    }
+                    smtp.Send(message);
+                }
+            }
         }
 
         // Called only after Login.aspx has validated the scheduler HMAC and one-time nonce.
@@ -6574,6 +6739,8 @@ WHERE ApprovalBatchID=@BatchID",
             Guid runId = Guid.NewGuid();
             int groupsProcessed = 0, groupsFailed = 0, batchesCreated = 0;
             int inspectionsBatched = 0, emailsSent = 0, emailsFailed = 0;
+            var failureNotifications = new List<ScheduledChiefFailure>();
+            string failureNotificationStatus = "NOT_REQUIRED";
             DataTable lockResult;
             using (var br = new WAL.BR.CF())
             {
@@ -6641,6 +6808,8 @@ ORDER BY I.CompanyID,I.LocationID,ProfitCenterNo",
                         int groupBatches = 0, groupInspections = 0;
                         int groupEmails = 0, groupEmailFailed = 0;
                         string groupStatus = "SUCCESS", groupError = "";
+                        string groupSections = "", groupBatchNo = "";
+                        long groupBatchId = 0;
                         groupsProcessed++;
                         try
                         {
@@ -6656,7 +6825,7 @@ ORDER BY I.CompanyID,I.LocationID,ProfitCenterNo",
                                 queued = br.EQueryP(@"
 DECLARE @TargetApprovedDate DATETIME;
 SET @TargetApprovedDate=ISNULL(@ApprovedDate,DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0));
-SELECT I.InspectionID
+SELECT I.InspectionID,I.SectionID
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
@@ -6685,12 +6854,19 @@ ORDER BY I.InspectionID",
 
                             if (queued != null && queued.Rows.Count > 0)
                             {
+                                groupSections = String.Join(", ", queued.AsEnumerable()
+                                    .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                                    .Where(section => section.Length > 0)
+                                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                                    .OrderBy(section => section, StringComparer.OrdinalIgnoreCase).ToArray());
                                 long[] ids = queued.AsEnumerable()
                                     .Select(row => Convert.ToInt64(row["InspectionID"])).ToArray();
                                 StandardBatchProcessResult result = CreateStandardApprovalBatchCore(
                                     ids, systemEmployeeId, companyId, locationId, true);
                                 groupBatches = 1;
                                 groupInspections = result.inspectionCount;
+                                groupBatchId = result.approvalBatchId;
+                                groupBatchNo = result.batchNo;
                                 batchesCreated++;
                                 inspectionsBatched += result.inspectionCount;
                                 if (String.Equals(result.emailStatus, "SENT", StringComparison.OrdinalIgnoreCase))
@@ -6702,6 +6878,18 @@ ORDER BY I.InspectionID",
                                 {
                                     groupEmailFailed = 1;
                                     emailsFailed++;
+                                    groupError = Limit(String.IsNullOrWhiteSpace(result.emailError)
+                                        ? result.emailMessage : result.emailError, 3900);
+                                    failureNotifications.Add(new ScheduledChiefFailure
+                                    {
+                                        CompanyID = companyId, LocationID = locationId,
+                                        ProfitCenterNo = profitCenterNo,
+                                        SectionIDs = String.IsNullOrWhiteSpace(groupSections) ? "(tidak teridentifikasi)" : groupSections,
+                                        InspectionDate = batchDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                                        ApprovalBatchID = result.approvalBatchId, BatchNo = result.batchNo,
+                                        FailureStage = "Pembuatan report / pengiriman email Chief",
+                                        ErrorMessage = groupError
+                                    });
                                 }
                             }
                         }
@@ -6710,6 +6898,16 @@ ORDER BY I.InspectionID",
                             groupStatus = "FAILED";
                             groupError = Limit(groupException.GetBaseException().Message, 3900);
                             groupsFailed++;
+                            failureNotifications.Add(new ScheduledChiefFailure
+                            {
+                                CompanyID = companyId, LocationID = locationId,
+                                ProfitCenterNo = profitCenterNo,
+                                SectionIDs = String.IsNullOrWhiteSpace(groupSections) ? "(tidak teridentifikasi)" : groupSections,
+                                InspectionDate = batchDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                                ApprovalBatchID = groupBatchId, BatchNo = groupBatchNo,
+                                FailureStage = "Pembuatan batch / pemrosesan scheduler",
+                                ErrorMessage = groupError
+                            });
                             WriteInspectionSyncError(
                                 "Scheduled Send to Chief; CompanyID=" + companyId + "; LocationID=" + locationId + "; ProfitCenterNo=" + profitCenterNo,
                                 "", systemEmployeeId, null, groupException, "RunScheduledChiefBatch",
@@ -6724,8 +6922,9 @@ ORDER BY I.InspectionID",
                         {
                             br.EQueryP(@"
 INSERT dbo.INSPEC_SchedulerSectionLog
-(JobRunID,CompanyID,LocationID,SectionID,InspectionDate,WorkflowKey,RunStatus,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,ErrorMessage,LoggedDate)
-VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@RunStatus,@BatchesCreated,@InspectionsBatched,@EmailsSent,@EmailsFailed,@ErrorMessage,GETDATE())",
+(ID,JobRunID,CompanyID,LocationID,SectionID,InspectionDate,WorkflowKey,RunStatus,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,ErrorMessage,LoggedDate)
+SELECT ISNULL(MAX(ID),0)+1,@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@RunStatus,@BatchesCreated,@InspectionsBatched,@EmailsSent,@EmailsFailed,@ErrorMessage,GETDATE()
+FROM dbo.INSPEC_SchedulerSectionLog WITH (TABLOCKX,HOLDLOCK)",
                                 new SqlParameter[] {
                                     new SqlParameter("@RunID", runId),
                                     new SqlParameter("@CompanyID", companyId),
@@ -6744,13 +6943,38 @@ VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@R
                     }
                 }
 
+                if (failureNotifications.Count > 0)
+                {
+                    try
+                    {
+                        DateTime notificationDate = approvedDateOverride.HasValue
+                            ? approvedDateOverride.Value
+                            : DateTime.Today.AddDays(-1);
+                        SendScheduledChiefFailureNotification(runId, notificationDate, failureNotifications);
+                        failureNotificationStatus = "SENT";
+                    }
+                    catch (Exception notificationException)
+                    {
+                        failureNotificationStatus = "FAILED";
+                        System.Diagnostics.Trace.TraceError("Scheduled Chief failure notification: " + notificationException);
+                        try
+                        {
+                            WriteInspectionSyncError("Scheduled Chief failure notification", "", systemEmployeeId,
+                                null, notificationException, "SendScheduledChiefFailureNotification", null,
+                                "FAILURE_NOTIFICATION_FAILED");
+                        }
+                        catch { }
+                    }
+                }
+
                 string runStatus = groupsFailed == 0 && emailsFailed == 0 ? "SUCCESS" : "PARTIAL";
                 string summary = "ProfitCenters=" + groupsProcessed.ToString(CultureInfo.InvariantCulture) +
                     "; Batches=" + batchesCreated.ToString(CultureInfo.InvariantCulture) +
                     "; Inspections=" + inspectionsBatched.ToString(CultureInfo.InvariantCulture) +
                     "; EmailsSent=" + emailsSent.ToString(CultureInfo.InvariantCulture) +
                     "; EmailsFailed=" + emailsFailed.ToString(CultureInfo.InvariantCulture) +
-                    "; ProfitCentersFailed=" + groupsFailed.ToString(CultureInfo.InvariantCulture);
+                    "; ProfitCentersFailed=" + groupsFailed.ToString(CultureInfo.InvariantCulture) +
+                    "; FailureNotification=" + failureNotificationStatus;
                 using (var br = new WAL.BR.CF())
                 {
                     br.EQueryP(@"
@@ -6774,7 +6998,8 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     jobRunId = runId.ToString("D"), status = runStatus,
                     profitCentersProcessed = groupsProcessed, profitCentersFailed = groupsFailed,
                     batchesCreated = batchesCreated, inspectionsBatched = inspectionsBatched,
-                    emailsSent = emailsSent, emailsFailed = emailsFailed, summary = summary
+                    emailsSent = emailsSent, emailsFailed = emailsFailed,
+                    failureNotificationStatus = failureNotificationStatus, summary = summary
                 };
             }
             catch (Exception runException)
