@@ -8,7 +8,7 @@
     3. Database/InspectionScheduledChiefBatch.sql
 
   SQL Server 2008 compatible. Existing row IDs and all table data are copied.
-  The PIP_T_Inspection -> ApprovalBatch FK is dropped and recreated around
+  The known Inspection and Chief-approver-token FKs are dropped and recreated
   the ApprovalBatch table swap. Unknown FK dependencies cause a safe abort.
 */
 SET NOCOUNT ON;
