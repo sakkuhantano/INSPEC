@@ -6763,6 +6763,46 @@ VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
                         new SqlParameter[] { new SqlParameter("@RunID", runId) }, false, true);
                 }
 
+                // Pick up previously failed scheduler emails whose failure notice has not yet been sent.
+                DataTable previousEmailFailures;
+                using (var br = new WAL.BR.CF())
+                {
+                    previousEmailFailures = br.EQueryP(@"
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.ProfitCenterNo,
+       B.InspectionDate,B.EmailError,I.SectionID
+FROM dbo.PIP_T_Inspection_ApprovalBatch B
+LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+WHERE B.CreatedBy='sa' AND B.BatchStatus='PENDING' AND B.EmailStatus='FAILED'
+  AND B.FailureNoticeSentDate IS NULL
+ORDER BY B.CreatedDate,B.ApprovalBatchID,I.SectionID",
+                        new SqlParameter[] { });
+                }
+                if (previousEmailFailures != null && previousEmailFailures.Rows.Count > 0)
+                {
+                    foreach (var failedBatch in previousEmailFailures.AsEnumerable()
+                        .GroupBy(row => Convert.ToInt64(row["ApprovalBatchID"])))
+                    {
+                        DataRow failed = failedBatch.First();
+                        string failedSections = String.Join(", ", failedBatch
+                            .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                            .Where(section => section.Length > 0)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .OrderBy(section => section, StringComparer.OrdinalIgnoreCase).ToArray());
+                        failureNotifications.Add(new ScheduledChiefFailure
+                        {
+                            CompanyID = Convert.ToString(failed["CompanyID"]).Trim(),
+                            LocationID = Convert.ToString(failed["LocationID"]).Trim(),
+                            ProfitCenterNo = Convert.ToString(failed["ProfitCenterNo"]).Trim(),
+                            SectionIDs = String.IsNullOrWhiteSpace(failedSections) ? "(tidak teridentifikasi)" : failedSections,
+                            InspectionDate = Convert.ToDateTime(failed["InspectionDate"]).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                            ApprovalBatchID = Convert.ToInt64(failed["ApprovalBatchID"]),
+                            BatchNo = Convert.ToString(failed["BatchNo"]).Trim(),
+                            FailureStage = "Kegagalan email/report tersimpan dari proses sebelumnya",
+                            ErrorMessage = Convert.ToString(failed["EmailError"])
+                        });
+                    }
+                }
+
                 CleanupInspectionReportStorage(0);
 
                 DataTable groups;
@@ -6952,6 +6992,43 @@ FROM dbo.INSPEC_SchedulerSectionLog WITH (TABLOCKX,HOLDLOCK)",
                             : DateTime.Today.AddDays(-1);
                         SendScheduledChiefFailureNotification(runId, notificationDate, failureNotifications);
                         failureNotificationStatus = "SENT";
+
+                        long[] notifiedBatchIds = failureNotifications
+                            .Where(failure => failure.ApprovalBatchID > 0)
+                            .Select(failure => failure.ApprovalBatchID)
+                            .Distinct()
+                            .ToArray();
+                        if (notifiedBatchIds.Length > 0)
+                        {
+                            try
+                            {
+                                using (var br = new WAL.BR.CF())
+                                {
+                                    br.EQueryP(@"
+UPDATE B
+SET FailureNoticeSentDate=GETDATE()
+FROM dbo.PIP_T_Inspection_ApprovalBatch B
+JOIN dbo.SplitStringConvertToTable(@BatchIDs,',') X
+  ON B.ApprovalBatchID=CONVERT(BIGINT,LTRIM(RTRIM(X.val)))
+WHERE B.EmailStatus='FAILED' AND B.FailureNoticeSentDate IS NULL",
+                                        new SqlParameter[] {
+                                            new SqlParameter("@BatchIDs", String.Join(",", notifiedBatchIds))
+                                        }, false, true);
+                                }
+                            }
+                            catch (Exception markException)
+                            {
+                                failureNotificationStatus = "SENT_MARK_FAILED";
+                                System.Diagnostics.Trace.TraceError("Mark Scheduled Chief failure notices: " + markException);
+                                try
+                                {
+                                    WriteInspectionSyncError("Mark Scheduled Chief failure notices", "", systemEmployeeId,
+                                        null, markException, "RunScheduledChiefBatch", null,
+                                        "FAILURE_NOTIFICATION_MARK_FAILED");
+                                }
+                                catch { }
+                            }
+                        }
                     }
                     catch (Exception notificationException)
                     {
