@@ -5448,7 +5448,13 @@ function showItemProperties(itemData)
                     <div class="col-4"><label class="form-text">Min count</label><input id="repeatMinCount" type="number" min="0" class="form-control form-control-sm"></div>
                     <div class="col-4"><label class="form-text">Max count</label><input id="repeatMaxCount" type="number" min="1" class="form-control form-control-sm"></div>
                 </div>
-                <div class="d-flex justify-content-between align-items-center mb-2"><span class="small fw-semibold">Child fields (2-3)</span><button type="button" id="addRepeatFieldBtn" class="btn btn-sm btn-outline-primary" ${isReadonlyMode ? 'disabled' : ''}>+ Add field</button></div>
+                <div class="repeat-fields-toolbar">
+                    <div>
+                        <div class="small fw-semibold">Child fields <span class="text-muted fw-normal">(minimum 2, maximum 3)</span></div>
+                        <div class="form-text mt-1">Define the fields that staff will fill in for each repeat record.</div>
+                    </div>
+                    <button type="button" id="addRepeatFieldBtn" class="btn btn-sm btn-outline-primary" ${isReadonlyMode ? 'disabled' : ''}><i class="bi bi-plus-lg me-1"></i>Add field</button>
+                </div>
                 <div id="repeatFieldsHost"></div>
                 <div class="form-text">Supported child types: NUMBER, RANGE, OPTION, TEXT. Each field has a stable Field Key. Nested REPEAT is not allowed.</div>
             </div>
