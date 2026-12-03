@@ -3125,7 +3125,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 const label = String(field.fieldLabel || field.FieldLabel || key);
                 const group = String(field.groupName || field.GroupName || "");
                 const heading = group && group !== lastGroup
-                    ? '<div class="col-12"><div class="inspection-repeat-group-title">' + escInspection(group) + '</div></div>'
+                    ? '<div class="col-12 inspection-repeat-group-col"><div class="inspection-repeat-group-title">' + escInspection(group) + '</div></div>'
                     : "";
                 lastGroup = group;
                 const fieldValue = objectValues[key] == null ? "" : objectValues[key];
