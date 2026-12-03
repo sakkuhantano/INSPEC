@@ -8,7 +8,7 @@
 </style>
 <script type="text/javascript">
 (function(){
- var requestNo={};
+ var requestNo={},employeeFields={};
  function vals(h){return (h.value||"").split(";").map(function(x){return x.trim();}).filter(Boolean);}
  function refreshNames(hid,nameId,role){
   var h=document.getElementById(hid),out=document.getElementById(nameId);if(!h||!out)return;
@@ -60,6 +60,12 @@
    if(typeof showToast==="function")showToast(message,"error");
   });
  }
+ window.inspectionEmailSetupOnSearchSelection=function(controlId,selectedValue){
+  var f=employeeFields[controlId],input=document.getElementById(controlId);
+  if(!f||!input)return;
+  input.value=(selectedValue||"").trim();
+  add(f[0],f[1],f[2],f[3],f[4]);
+ };
  window.addEventListener("load",function(){
   var fields=[
    ["<%= txtChiefEng.ClientID %>","<%= hidChiefEngEmployees.ClientID %>","<%= divChiefEngEmployees.ClientID %>","<%= lblChiefEngName.ClientID %>","PENG"],
@@ -67,15 +73,11 @@
    ["<%= txtChiefHK.ClientID %>","<%= hidChiefHKEmployees.ClientID %>","<%= divChiefHKEmployees.ClientID %>","<%= lblChiefHKName.ClientID %>","PHKP"],
    ["<%= txtSPV.ClientID %>","<%= hidSPVEmployees.ClientID %>","<%= divSPVEmployees.ClientID %>","<%= lblSPVName.ClientID %>","SPV"]
   ];
-  fields.forEach(function(f){var input=document.getElementById(f[0]);if(input){
+  fields.forEach(function(f){employeeFields[f[0]]=f;var input=document.getElementById(f[0]);if(input){
    input.addEventListener("change",function(){add(f[0],f[1],f[2],f[3],f[4]);});
    input.addEventListener("blur",function(){add(f[0],f[1],f[2],f[3],f[4]);});
    input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();add(f[0],f[1],f[2],f[3],f[4]);}});
   }render(f[0],f[1],f[2],f[3],f[4]);});
-  // SearchList_2 writes textbox.value directly. Collect its selection when focus returns from the popup.
-  function collectAfterPopup(){[100,300,700,1200].forEach(function(delay){window.setTimeout(function(){if(!document.hidden){fields.forEach(function(f){add(f[0],f[1],f[2],f[3],f[4]);});}},delay);});}
-  window.addEventListener("focus",collectAfterPopup);
-  document.addEventListener("visibilitychange",function(){if(!document.hidden)collectAfterPopup();});
  });
 })();
 </script>
