@@ -8778,9 +8778,7 @@ function renderInspectionApprovalReportDownloads(reports) {
     if (!validReports.length) return;
 
     if (subtitle)
-        subtitle.textContent = validReports.length === 1
-            ? "Report berhasil dibuat. Klik Download Excel untuk mengambil file."
-            : "Terdapat " + validReports.length + " report. Pilih report yang ingin di-download.";
+        subtitle.textContent = "Berhasil membuat " + validReports.length + " file Excel. Pilih file yang ingin di-download.";
 
     list.innerHTML =
         validReports.map(function (report, index) {
@@ -8792,6 +8790,7 @@ function renderInspectionApprovalReportDownloads(reports) {
                         '<i class="bi bi-file-earmark-excel fs-5"></i>' +
                     '</div>' +
                     '<div class="min-w-0">' +
+                        '<div class="small fw-semibold text-primary mb-1">File ' + (index + 1) + ' dari ' + validReports.length + '</div>' +
                         '<div class="fw-semibold">' + escInspection(typeCode) + '</div>' +
                         '<div class="small text-muted text-break mt-1">' + escInspection(report.fileName) + '</div>' +
                         '<div class="small text-muted mt-1"><i class="bi bi-list-check me-1"></i>' + count + ' transaksi</div>' +
