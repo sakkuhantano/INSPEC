@@ -3,9 +3,9 @@
 ## Final batch behavior
 
 - The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
-- Grouping is by `CompanyID + LocationID + SectionID + ApprovedDate` only. A Section's eligible STANDARD and BATCH/PARAM inspections are combined into one ApprovalBatch; BATCH/INSPECT (Lightning) remains on its dedicated workflow.
-- One Section/date group produces one ApprovalBatch and, when Chief email notification is enabled for either included workflow, one email. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
-- XLSX reports remain separated by `InspectionTypeCode` and are generated on demand from the Chief page, so report generation does not block the notification email. The email has no attachments and contains one deep link to the Chief batch detail page. Snapshot filenames include a signature of current batch membership, so a partial Void causes the next preview to generate XLSX for the remaining inspections rather than reusing a stale pre-Void report.
+- Scheduled grouping is by `CompanyID + LocationID + ProfitCenterNo + ApprovedDate`. A ProfitCenter batch can contain multiple Sections; PENG maps to CHIEF_ENG, PSEC to CHIEF_SEC, and PHKP to CHIEF_HK. BATCH/INSPECT (Lightning) remains on its dedicated workflow.
+- One ProfitCenter/date group produces one ApprovalBatch and, when Chief email notification is enabled, one email. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
+- All XLSX reports, separated by `InspectionTypeCode`, are generated and snapshotted before the Chief email is sent. The scheduled email contains exactly two links: Download Reports (one ZIP containing all XLSX files) and Approve All Inspection. The approval token is one-time-use.
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
 
@@ -32,7 +32,10 @@ Run these scripts against the INSPEC testing database, in order:
 6. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
 7. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures.
 8. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status.
-9. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+9. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure.
+10. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+11. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
+12. `Database/InspectionScheduledChiefBatch_FailureNotification.sql` — creates the optional failure-notification COMVAL record.
 
 The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
 
@@ -43,11 +46,12 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 - Confirm NIK `sa` is an active INSPEC administrator.
 - Confirm the Section's `PIP_M_Section.ProfitCenterNo` maps to the intended Chief role: PENG → CHIEF_ENG, PSEC → CHIEF_SEC, PHKP → CHIEF_HK.
 - Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active. Every configured Chief recipient must have a valid email address; the send operation fails as a whole rather than silently emailing only a subset.
+- Configure failure-notification recipients in `SysWebCommonValue`: AppID=`INSPEC`, CommonGroup=`Scheduler`, ID=`CHIEF_BATCH_FAILURE_NOTIFY`, Description=`NIK` (multiple NIKs may be separated by semicolons). The new SQL script seeds this COMVAL with a blank Description; update it with the actual NIK. Failure notices use the existing `AutoEmail` sender and SMTP settings.
 - Configure the SQL Agent host with `RunScheduledChiefBatch.ps1` and `Prepare_INSPEC_SchedulerSecret.ps1`. Run secret preparation under the SQL Agent service/proxy account that will execute the CmdExec step.
 - Edit the HTTPS endpoint and local file paths in `Create_INSPEC_ScheduledChiefBatch_AgentJob.sql`, then execute it in `msdb`. The job is configured for daily 06:00 server-local time.
 - The scheduler gateway accepts authenticated HTTPS POST only; a browser GET is not a valid test.
 - SQL Agent and SQL Server date boundaries use the database host's local clock (`GETDATE()`). Verify the SQL Server host is configured to Jakarta time (UTC+7); otherwise the 06:00 job and prior-day ApprovedDate window will not represent 06:00 WIB / yesterday WIB.
-- Batch creation commits before SMTP delivery. The transaction and `ApprovalBatchID IS NULL` guard prevent duplicate batches, while the scheduler lock prevents concurrent scheduled runs. Email failures are recorded as `FAILED` with the technical error and attempt count; the batch remains Pending and is not automatically re-enqueued. There is deliberately no automatic SMTP retry because a timeout can occur after the mail server accepted the message, and blind retry could send duplicate emails. Review failed batches in the Chief batch queue and handle notification recovery explicitly.
+- Batch creation commits before SMTP delivery. `ApprovalBatchID` is a non-IDENTITY `BIGINT` allocated using `MAX(ApprovalBatchID)+1` under a transaction and table lock; `INSPEC_SchedulerSectionLog.ID` follows the same pattern. The transaction and `ApprovalBatchID IS NULL` guard prevent duplicate batches, while the scheduler lock prevents concurrent scheduled runs. Email/report failures are recorded as `FAILED` with the technical error and attempt count; the batch remains Pending and is not automatically re-enqueued. One consolidated failure notice is sent to the configured NIK recipient(s), with ProfitCenter, Section/departemen, batch number, failure stage, and original error message. There is deliberately no automatic SMTP retry because a timeout can occur after the mail server accepted the message, and blind retry could send duplicate Chief emails.
 
 ## Testing checklist
 
@@ -59,4 +63,4 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID; the fully voided batch remains visible in history with zero inspections and no empty report-preview action.
 7. Verify each voided row has `Status='DRAFT'`, `IsApproved1=0`, the Chief actor/time in `Approved1By` and `Approved1Date`, and the Chief remark in `ReasonVoid1`.
 8. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
-9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and any failed Section/email. Each section log row represents one combined Section/date batch.
+9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and failed ProfitCenter/email. Each scheduler log row represents one ProfitCenter/date group; its `SectionID` field contains the `PC:<ProfitCenterNo>` key.
