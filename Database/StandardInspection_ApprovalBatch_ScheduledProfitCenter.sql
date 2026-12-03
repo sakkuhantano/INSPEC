@@ -212,6 +212,9 @@ BEGIN
         OR (@HasBatchParam=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'BATCH;PARAM','CHIEF')=1)
         THEN 1 ELSE 0 END;
 
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
     SET @BatchMonth=CONVERT(CHAR(6),GETDATE(),112);
     SELECT @BatchSequence=ISNULL(MAX(CAST(RIGHT(B.BatchNo,4) AS INT)),0)+1
     FROM dbo.PIP_T_Inspection_ApprovalBatch B WITH
@@ -254,6 +257,16 @@ BEGIN
            @EmailEnabled AS EmailEnabled,@SelectedCount AS InspectionCount,
            (SELECT COUNT(DISTINCT I.InspectionTypeCode)
             FROM dbo.PIP_T_Inspection I WHERE I.ApprovalBatchID=@BatchID) AS ReportTypeCount;
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        DECLARE @ErrScheduled NVARCHAR(4000),@SevScheduled INT,@StateScheduled INT;
+        SELECT @ErrScheduled=ERROR_MESSAGE(),@SevScheduled=ERROR_SEVERITY(),@StateScheduled=ERROR_STATE();
+        RAISERROR(@ErrScheduled,@SevScheduled,@StateScheduled);
+        RETURN;
+    END CATCH;
 END;
 GO
 
