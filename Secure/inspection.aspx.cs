@@ -6553,6 +6553,24 @@ WHERE ApprovalBatchID=@BatchID",
             if (!IsInspectionAdministrator(systemEmployeeId))
                 throw new UnauthorizedAccessException("NIK sa belum terdaftar sebagai INSPEC administrator.");
 
+            DateTime? approvedDateOverride = null;
+            string configuredApprovedDate = ConfigurationManager.AppSettings["INSPECSchedulerTestApprovedDate"];
+            if (!String.IsNullOrWhiteSpace(configuredApprovedDate))
+            {
+                DateTime parsedApprovedDate;
+                if (!DateTime.TryParseExact(configuredApprovedDate.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedApprovedDate))
+                    throw new ConfigurationErrorsException(
+                        "INSPECSchedulerTestApprovedDate harus menggunakan format yyyy-MM-dd.");
+
+                string configuredDatabase = (ConfigurationManager.AppSettings["DB_Name"] ?? "").Trim();
+                if (String.Equals(configuredDatabase, "MULIA", StringComparison.OrdinalIgnoreCase))
+                    throw new ConfigurationErrorsException(
+                        "INSPECSchedulerTestApprovedDate hanya boleh digunakan pada database testing.");
+
+                approvedDateOverride = parsedApprovedDate.Date;
+            }
+
             Guid runId = Guid.NewGuid();
             int groupsProcessed = 0, groupsFailed = 0, batchesCreated = 0;
             int inspectionsBatched = 0, emailsSent = 0, emailsFailed = 0;
@@ -6584,16 +6602,18 @@ VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
                 using (var br = new WAL.BR.CF())
                 {
                     groups = br.EQueryP(@"
+DECLARE @TargetApprovedDate DATETIME;
+SET @TargetApprovedDate=ISNULL(@ApprovedDate,DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0));
 SELECT DISTINCT I.CompanyID,I.LocationID,
        UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) ProfitCenterNo,
-       DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0) InspectionDate
+       @TargetApprovedDate InspectionDate
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
 WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-  AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
-  AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
+  AND I.ApprovedDate>=@TargetApprovedDate
+  AND I.ApprovedDate<DATEADD(DAY,1,@TargetApprovedDate)
   AND I.ApprovalBatchID IS NULL
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
@@ -6602,7 +6622,11 @@ WHERE ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
   AND ISNULL(LTRIM(RTRIM(S.ProfitCenterNo)),'') IN ('PENG','PSEC','PHKP')
 ORDER BY I.CompanyID,I.LocationID,ProfitCenterNo",
-                        new SqlParameter[] { });
+                        new SqlParameter[] {
+                            new SqlParameter("@ApprovedDate", SqlDbType.DateTime) {
+                                Value = approvedDateOverride.HasValue ? (object)approvedDateOverride.Value : DBNull.Value
+                            }
+                        });
                 }
 
                 if (groups != null)
@@ -6630,6 +6654,8 @@ ORDER BY I.CompanyID,I.LocationID,ProfitCenterNo",
                             using (var br = new WAL.BR.CF())
                             {
                                 queued = br.EQueryP(@"
+DECLARE @TargetApprovedDate DATETIME;
+SET @TargetApprovedDate=ISNULL(@ApprovedDate,DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0));
 SELECT I.InspectionID
 FROM dbo.PIP_T_Inspection I
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
@@ -6638,19 +6664,22 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo
   AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
   AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-  AND I.ApprovedDate>=DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0)
-  AND I.ApprovedDate<DATEADD(DAY,DATEDIFF(DAY,0,GETDATE()),0)
+  AND I.ApprovedDate>=@TargetApprovedDate
+  AND I.ApprovedDate<DATEADD(DAY,1,@TargetApprovedDate)
   AND I.ApprovalBatchID IS NULL
   AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
-       OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+       OR (ISNULL(NULLIF(I.InspectionMode,''),'BATCH')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
            AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
   AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
 ORDER BY I.InspectionID",
                                     new SqlParameter[] {
                                         new SqlParameter("@CompanyID", companyId),
                                         new SqlParameter("@LocationID", locationId),
-                                        new SqlParameter("@ProfitCenterNo", profitCenterNo)
+                                        new SqlParameter("@ProfitCenterNo", profitCenterNo),
+                                        new SqlParameter("@ApprovedDate", SqlDbType.DateTime) {
+                                            Value = approvedDateOverride.HasValue ? (object)approvedDateOverride.Value : DBNull.Value
+                                        }
                                     });
                             }
 
