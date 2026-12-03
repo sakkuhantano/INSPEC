@@ -5568,7 +5568,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                             new SqlParameter("@BatchID", approvalBatchId),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId)
-                        }, true, true);
+                        }, false, true);
                 }
             }
             return reports;
@@ -5603,7 +5603,7 @@ JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))",
             using (var br = new WAL.BR.CF())
             {
                 br.EQueryP("UPDATE dbo.PIP_T_Inspection_ApprovalBatch SET EmailTo=@EmailTo WHERE ApprovalBatchID=@BatchID",
-                    new SqlParameter[] { new SqlParameter("@EmailTo", emailTo), new SqlParameter("@BatchID", approvalBatchId) }, true, true);
+                    new SqlParameter[] { new SqlParameter("@EmailTo", emailTo), new SqlParameter("@BatchID", approvalBatchId) }, false, true);
             }
 
             string fromAddress = "";
@@ -6510,7 +6510,7 @@ WHERE ApprovalBatchID=@BatchID",
                             new SqlParameter[] {
                                 new SqlParameter("@EmailTo", emailTo),
                                 new SqlParameter("@BatchID", batchId)
-                            }, true, true);
+                            }, false, true);
                     }
                 }
                 catch (Exception emailError)
