@@ -792,6 +792,46 @@
             if ((photoRequirement === "AFTER" || photoRequirement === "BOTH") && !hasAfter)
                 errors.push({ message: "Foto AFTER wajib diambil." });
 
+            // Merapikan / menutup kartu motor yang belum pernah diisi bukan
+            // tindakan Save Draft. Jangan membuat record DRAFT hanya karena
+            // operator membuka checklist lalu kembali ke daftar motor.
+            // Jalur Save Motor (markComplete=true) tetap menjalankan validasi.
+            if (!markComplete) {
+                var hasAnyInputBeforeSave = !!plate || photos.length > 0 || items.some(function (item) {
+                    if (String(item.Value || "").trim()) return true;
+                    var values = item.Values || {};
+                    if (Object.keys(values).some(function (key) {
+                        return values[key] != null && String(values[key]).trim() !== "";
+                    })) return true;
+                    var repeatRows = Array.isArray(item.RepeatValues) ? item.RepeatValues : [];
+                    return repeatRows.some(function (row) {
+                        var fields = row && row.Values ? row.Values : {};
+                        return Object.keys(fields).some(function (key) {
+                            return fields[key] != null && String(fields[key]).trim() !== "";
+                        });
+                    });
+                });
+                var pointHadSavedData = !!String(point.Nopol || "").trim() ||
+                    (Array.isArray(point.Items) && point.Items.some(function (item) {
+                        if (String(item.Value || "").trim()) return true;
+                        var values = item.Values || {};
+                        if (Object.keys(values).some(function (key) {
+                            return values[key] != null && String(values[key]).trim() !== "";
+                        })) return true;
+                        var repeatRows = Array.isArray(item.RepeatValues) ? item.RepeatValues : [];
+                        return repeatRows.some(function (row) {
+                            var fields = row && row.Values ? row.Values : {};
+                            return Object.keys(fields).some(function (key) {
+                                return fields[key] != null && String(fields[key]).trim() !== "";
+                            });
+                        });
+                    }));
+                if (!hasAnyInputBeforeSave && !pointHadSavedData &&
+                    previousStatus === "PENDING") {
+                    return true;
+                }
+            }
+
             var isAbnormalValue = function (value) {
                 return /^(OFF|MATI|NO|RUSAK|ABNORMAL|TIDAK|NOT OK)$/.test(
                     String(value == null ? "" : value).trim().toUpperCase());
