@@ -10007,6 +10007,26 @@ async function createStandardApprovalBatch() {
         showToast(maintenanceError.message || "Status maintenance server tidak dapat diverifikasi. Pengiriman ke Chief dibatalkan.", "warning");
         return;
     }
+    // Validate every distinct ProfitCenterNo represented by the selected inspections.
+    // Do not show the final confirmation while any Chief COMVAL is missing or incomplete.
+    try {
+        const chiefValidation = await inspectionApprovalPost("ValidateChiefApprovalBatchConfiguration", {
+            inspectionIds: rows.map(row => Number(row.InspectionID)),
+            employeeId: inspectionLogin.employeeid,
+            companyId: inspectionCompanyID,
+            locationId: inspectionLocationID
+        });
+        if (!chiefValidation || chiefValidation.success !== true) {
+            showToast((chiefValidation && chiefValidation.message) ||
+                "Konfigurasi Chief belum lengkap. Pengiriman dibatalkan.", "warning");
+            return;
+        }
+    } catch (chiefValidationError) {
+        showToast(chiefValidationError.message ||
+            "Konfigurasi Chief tidak dapat divalidasi. Pengiriman dibatalkan.", "warning");
+        return;
+    }
+
     const inspectionTypeCodes = Array.from(new Set(rows.map(row =>
         String(row.InspectionTypeCode || "").trim()).filter(Boolean)));
     const confirmed = await showConfirmation({
