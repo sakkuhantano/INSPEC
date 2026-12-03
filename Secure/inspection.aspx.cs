@@ -6824,21 +6824,34 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 throw new UnauthorizedAccessException("NIK sa belum terdaftar sebagai INSPEC administrator.");
 
             DateTime? approvedDateOverride = null;
-            string configuredApprovedDate = ConfigurationManager.AppSettings["INSPECSchedulerTestApprovedDate"];
-            if (!String.IsNullOrWhiteSpace(configuredApprovedDate))
+            using (var br = new WAL.BR.CF())
             {
-                DateTime parsedApprovedDate;
-                if (!DateTime.TryParseExact(configuredApprovedDate.Trim(), "yyyy-MM-dd",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedApprovedDate))
-                    throw new ConfigurationErrorsException(
-                        "INSPECSchedulerTestApprovedDate harus menggunakan format yyyy-MM-dd.");
+                DataTable testDateConfig = br.EQueryP(@"
+SELECT TOP 1 LTRIM(RTRIM(ISNULL(Description,''))) ApprovedDate
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
+  AND ID='CHIEF_BATCH_TEST_APPROVED_DATE' AND IsDelete=0",
+                    new SqlParameter[] { });
 
-                string configuredDatabase = (ConfigurationManager.AppSettings["DB_Name"] ?? "").Trim();
-                if (String.Equals(configuredDatabase, "MULIA", StringComparison.OrdinalIgnoreCase))
-                    throw new ConfigurationErrorsException(
-                        "INSPECSchedulerTestApprovedDate hanya boleh digunakan pada database testing.");
+                if (testDateConfig != null && testDateConfig.Rows.Count > 0)
+                {
+                    string configuredApprovedDate = Convert.ToString(testDateConfig.Rows[0]["ApprovedDate"]).Trim();
+                    if (!String.IsNullOrWhiteSpace(configuredApprovedDate))
+                    {
+                        DateTime parsedApprovedDate;
+                        if (!DateTime.TryParseExact(configuredApprovedDate, "yyyy-MM-dd",
+                            CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedApprovedDate))
+                            throw new ConfigurationErrorsException(
+                                "COMVAL CHIEF_BATCH_TEST_APPROVED_DATE harus menggunakan format yyyy-MM-dd.");
 
-                approvedDateOverride = parsedApprovedDate.Date;
+                        string configuredDatabase = (ConfigurationManager.AppSettings["DB_Name"] ?? "").Trim();
+                        if (String.Equals(configuredDatabase, "MULIA", StringComparison.OrdinalIgnoreCase))
+                            throw new ConfigurationErrorsException(
+                                "CHIEF_BATCH_TEST_APPROVED_DATE hanya boleh digunakan pada database testing.");
+
+                        approvedDateOverride = parsedApprovedDate.Date;
+                    }
+                }
             }
 
             Guid runId = Guid.NewGuid();
