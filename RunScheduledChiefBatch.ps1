@@ -27,7 +27,24 @@ try {
     # Existing destination files are never overwritten.
     $legacyLogs = Get-ChildItem -LiteralPath $LogDirectory -File -Filter 'Scheduler-????????.log' -ErrorAction SilentlyContinue
     foreach ($legacyLog in $legacyLogs) {
-        if ($legacyLog.Name -match '^Scheduler-(\d{4})(\d{2})\d{2}\.log
+        if ($legacyLog.Name -match '^Scheduler-(\d{4})(\d{2})\d{2}\.log$') {
+            $legacyMonth = $Matches[1] + $Matches[2]
+            $legacyFolder = Join-Path $LogDirectory $legacyMonth
+            if (-not (Test-Path -LiteralPath $legacyFolder)) {
+                New-Item -ItemType Directory -Path $legacyFolder -Force | Out-Null
+            }
+            $legacyDestination = Join-Path $legacyFolder $legacyLog.Name
+            if (-not (Test-Path -LiteralPath $legacyDestination)) {
+                Move-Item -LiteralPath $legacyLog.FullName -Destination $legacyDestination
+            }
+        }
+    }
+
+    $monthFolder = Join-Path $LogDirectory (Get-Date -Format 'yyyyMM')
+    if (-not (Test-Path -LiteralPath $monthFolder)) {
+        New-Item -ItemType Directory -Path $monthFolder -Force | Out-Null
+    }
+    $logFile = Join-Path $monthFolder ('Scheduler-{0}.log' -f (Get-Date -Format 'yyyyMMdd'))
     Write-SchedulerLog 'INFO' '============================================================'
     Write-SchedulerLog 'INFO' 'INSPEC Scheduled Chief Batch started.'
     Write-SchedulerLog 'INFO' ('Computer: {0}; Windows account: {1}' -f $env:COMPUTERNAME, [Security.Principal.WindowsIdentity]::GetCurrent().Name)
