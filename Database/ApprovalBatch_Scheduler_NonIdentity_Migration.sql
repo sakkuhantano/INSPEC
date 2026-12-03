@@ -24,6 +24,9 @@ BEGIN TRY
             @OldRowCount BIGINT,
             @NewRowCount BIGINT,
             @FKName SYSNAME,
+            @FKParentObjectID INT,
+            @FKParentSchema SYSNAME,
+            @FKParentTable SYSNAME,
             @SQL NVARCHAR(4000);
 
     SET @BatchObjectID=OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatch','U');
@@ -46,11 +49,19 @@ BEGIN TRY
                OR COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatch','VoidRemark') IS NULL
                 RAISERROR('Run StandardInspection_ApprovalBatch_Void.sql before the non-identity migration.',16,1);
 
+            /* Only the two known child tables may reference ApprovalBatch.
+               Both incoming FKs are dropped before the table swap and recreated
+               against the replacement table. Unknown dependencies still abort. */
             IF EXISTS
             (
-                SELECT 1 FROM sys.foreign_keys
+                SELECT 1
+                FROM sys.foreign_keys
                 WHERE referenced_object_id=@BatchObjectID
-                  AND parent_object_id<>OBJECT_ID('dbo.PIP_T_Inspection')
+                  AND parent_object_id NOT IN
+                  (
+                      OBJECT_ID('dbo.PIP_T_Inspection'),
+                      OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken')
+                  )
             )
             OR EXISTS
             (
@@ -113,17 +124,26 @@ BEGIN TRY
                 RAISERROR('ApprovalBatch row count validation failed. Migration rolled back.',16,1);
 
             DECLARE ApprovalBatchFKCursor CURSOR LOCAL FAST_FORWARD FOR
-                SELECT name
-                FROM sys.foreign_keys
-                WHERE referenced_object_id=@BatchObjectID
-                  AND parent_object_id=OBJECT_ID('dbo.PIP_T_Inspection');
+                SELECT FK.name,FK.parent_object_id,
+                       OBJECT_SCHEMA_NAME(FK.parent_object_id),
+                       OBJECT_NAME(FK.parent_object_id)
+                FROM sys.foreign_keys FK
+                WHERE FK.referenced_object_id=@BatchObjectID
+                  AND FK.parent_object_id IN
+                  (
+                      OBJECT_ID('dbo.PIP_T_Inspection'),
+                      OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken')
+                  );
             OPEN ApprovalBatchFKCursor;
-            FETCH NEXT FROM ApprovalBatchFKCursor INTO @FKName;
+            FETCH NEXT FROM ApprovalBatchFKCursor
+                INTO @FKName,@FKParentObjectID,@FKParentSchema,@FKParentTable;
             WHILE @@FETCH_STATUS=0
             BEGIN
-                SET @SQL=N'ALTER TABLE dbo.PIP_T_Inspection DROP CONSTRAINT '+QUOTENAME(@FKName)+N';';
+                SET @SQL=N'ALTER TABLE '+QUOTENAME(@FKParentSchema)+N'.'+QUOTENAME(@FKParentTable)
+                       +N' DROP CONSTRAINT '+QUOTENAME(@FKName)+N';';
                 EXEC sp_executesql @SQL;
-                FETCH NEXT FROM ApprovalBatchFKCursor INTO @FKName;
+                FETCH NEXT FROM ApprovalBatchFKCursor
+                    INTO @FKName,@FKParentObjectID,@FKParentSchema,@FKParentTable;
             END;
             CLOSE ApprovalBatchFKCursor;
             DEALLOCATE ApprovalBatchFKCursor;
@@ -139,9 +159,23 @@ BEGIN TRY
 
             IF OBJECT_ID('dbo.PIP_T_Inspection','U') IS NOT NULL
                AND COL_LENGTH('dbo.PIP_T_Inspection','ApprovalBatchID') IS NOT NULL
+               AND NOT EXISTS
+                   (SELECT 1 FROM sys.foreign_keys WHERE name='FK_PIP_T_Inspection_ApprovalBatch')
             BEGIN
                 ALTER TABLE dbo.PIP_T_Inspection WITH CHECK
                     ADD CONSTRAINT FK_PIP_T_Inspection_ApprovalBatch
+                    FOREIGN KEY (ApprovalBatchID)
+                    REFERENCES dbo.PIP_T_Inspection_ApprovalBatch(ApprovalBatchID);
+            END;
+
+            IF OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken','U') IS NOT NULL
+               AND COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatchApproverToken','ApprovalBatchID') IS NOT NULL
+               AND NOT EXISTS
+                   (SELECT 1 FROM sys.foreign_keys
+                    WHERE name='FK_PIP_T_Inspection_ApprovalBatchApproverToken_Batch')
+            BEGIN
+                ALTER TABLE dbo.PIP_T_Inspection_ApprovalBatchApproverToken WITH CHECK
+                    ADD CONSTRAINT FK_PIP_T_Inspection_ApprovalBatchApproverToken_Batch
                     FOREIGN KEY (ApprovalBatchID)
                     REFERENCES dbo.PIP_T_Inspection_ApprovalBatch(ApprovalBatchID);
             END;
