@@ -23,6 +23,8 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
+    BEGIN TRY
+
     DECLARE @Ids TABLE (InspectionID BIGINT NOT NULL PRIMARY KEY);
     INSERT @Ids(InspectionID)
     SELECT DISTINCT CONVERT(BIGINT, LTRIM(RTRIM(val)))
@@ -212,7 +214,6 @@ BEGIN
         OR (@HasBatchParam=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'BATCH;PARAM','CHIEF')=1)
         THEN 1 ELSE 0 END;
 
-    BEGIN TRY
         BEGIN TRANSACTION;
 
     SET @BatchMonth=CONVERT(CHAR(6),GETDATE(),112);
