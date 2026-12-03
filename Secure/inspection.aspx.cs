@@ -5583,7 +5583,8 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             using (var br = new WAL.BR.CF())
             {
                 recipientRows = br.EQueryP(@"
-SELECT DISTINCT E.EmployeeID,LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
+SELECT DISTINCT LTRIM(RTRIM(E.EmployeeID)) EmployeeID,
+       LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
 FROM dbo.SplitStringConvertToTable(@Recipients,';') X
 JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))",
                     new SqlParameter[] { new SqlParameter("@Recipients", recipients ?? "") });
@@ -5662,22 +5663,22 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             string sectionId = Convert.ToString(batch["SectionID"]);
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
             string dateText = Convert.ToDateTime(batch["InspectionDate"]).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+            string batchNo = Convert.ToString(batch["BatchNo"]);
+            if (String.IsNullOrWhiteSpace(batchNo))
+                batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
 
             string approvalUrl = "";
             string downloadUrl = "";
             int scheduledReportTypeCount = reportTypeCount;
+            DateTime approvalTokenExpiresUtc = DateTime.UtcNow.AddDays(30);
             if (isScheduled)
             {
                 List<Dictionary<string, string>> scheduledReports = GenerateStandardBatchReports(
                     approvalBatchId, employeeId, companyId, locationId, true);
                 scheduledReportTypeCount = scheduledReports.Count;
-                DateTime expiresUtc = DateTime.UtcNow.AddDays(30);
-                string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", expiresUtc);
-                string approvalToken = CreateScheduledChiefActionToken(approvalBatchId, "APPROVE", expiresUtc);
+                string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
                 downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
                     HttpUtility.UrlEncode(downloadToken);
-                approvalUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
-                    HttpUtility.UrlEncode(approvalToken);
             }
             else
             {
@@ -5685,66 +5686,93 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     approvalBatchId.ToString(CultureInfo.InvariantCulture);
             }
 
-            using (var message = new MailMessage())
+            // Scheduled mail is sent individually: each Chief receives a different
+            // database-backed token bound to this batch and that Chief's NIK.
+            // Manual SPV send keeps its existing single message to the configured recipients.
+            List<DataRow> deliveries = isScheduled
+                ? recipientRows.AsEnumerable().ToList()
+                : new List<DataRow> { null };
+
+            foreach (DataRow delivery in deliveries)
             {
-                message.From = new MailAddress(fromAddress, fromName);
-                foreach (DataRow recipient in recipientRows.Rows)
-                    message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
-                string batchNo = Convert.ToString(batch["BatchNo"]);
-                if (String.IsNullOrWhiteSpace(batchNo))
-                    batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
-
-                message.Subject = isScheduled
-                    ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
-                    : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
-
-                var body = new StringBuilder();
-                body.Append("<p>Dear CHIEF,</p>")
-                    .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
-                    .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
-                    .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
-                    .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
-                    .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
-                    .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
+                string recipientEmployeeId = delivery == null ? "" : Convert.ToString(delivery["EmployeeID"]).Trim();
+                string recipientEmail = delivery == null ? "" : Convert.ToString(delivery["EmailAddress"]).Trim();
+                string individualApprovalUrl = approvalUrl;
 
                 if (isScheduled)
                 {
-                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
-                        .Append("\"><b>Download Reports</b></a></p>")
-                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(approvalUrl))
-                        .Append("\"><b>Approve All Inspection</b></a></p>")
-                        .Append("<p>Link approval hanya dapat digunakan sekali. Jika salah satu Chief sudah melakukan approval, link approval untuk Chief lain tidak dapat digunakan lagi.</p>");
+                    string approvalToken = CreateScheduledChiefApprovalToken(
+                        approvalBatchId, recipientEmployeeId, approvalTokenExpiresUtc);
+                    individualApprovalUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
+                        HttpUtility.UrlEncode(approvalToken);
                 }
-                else
-                {
-                    body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
-                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(approvalUrl))
-                        .Append("\">Open INSPEC Chief Batch Approval</a></p>")
-                        .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>");
-                }
-                message.Body = body.ToString();
-                message.IsBodyHtml = true;
 
-                using (var smtp = new SmtpClient(host, port))
+                using (var message = new MailMessage())
                 {
-                    string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
-                    string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
-                    bool useSsl = String.Equals(ConfigurationManager.AppSettings["smtpUseSSL"], "true",
-                        StringComparison.OrdinalIgnoreCase);
-                    smtp.EnableSsl = useSsl;
-                    smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
-                    smtp.Timeout = 60000;
-                    if (!String.IsNullOrWhiteSpace(smtpUser))
+                    message.From = new MailAddress(fromAddress, fromName);
+                    if (isScheduled)
+                        message.To.Add(new MailAddress(recipientEmail));
+                    else
                     {
-                        smtp.UseDefaultCredentials = false;
-                        smtp.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPassword ?? "");
+                        foreach (DataRow recipient in recipientRows.Rows)
+                            message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
                     }
-                    smtp.Send(message);
+
+                    message.Subject = isScheduled
+                        ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
+                        : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
+
+                    var body = new StringBuilder();
+                    body.Append("<p>Dear CHIEF");
+                    if (isScheduled)
+                        body.Append(" (NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId)).Append(")");
+                    body.Append(",</p>")
+                        .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
+                        .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
+                        .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
+                        .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
+                        .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
+                        .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
+
+                    if (isScheduled)
+                    {
+                        body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                            .Append("\"><b>Download Reports</b></a></p>")
+                            .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
+                            .Append("\"><b>Approve All Inspection</b></a></p>")
+                            .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
+                            .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>");
+                    }
+                    else
+                    {
+                        body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
+                            .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
+                            .Append("\">Open INSPEC Chief Batch Approval</a></p>")
+                            .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>");
+                    }
+                    message.Body = body.ToString();
+                    message.IsBodyHtml = true;
+
+                    using (var smtp = new SmtpClient(host, port))
+                    {
+                        string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+                        string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
+                        bool useSsl = String.Equals(ConfigurationManager.AppSettings["smtpUseSSL"], "true",
+                            StringComparison.OrdinalIgnoreCase);
+                        smtp.EnableSsl = useSsl;
+                        smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
+                        smtp.Timeout = 60000;
+                        if (!String.IsNullOrWhiteSpace(smtpUser))
+                        {
+                            smtp.UseDefaultCredentials = false;
+                            smtp.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPassword ?? "");
+                        }
+                        smtp.Send(message);
+                    }
                 }
             }
             return emailTo;
         }
-
 
         [WebMethod]
         public static object GetSPVApprovalSections(string employeeId, string companyId, string locationId)
@@ -6068,6 +6096,52 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             }
         }
 
+        private static string CreateScheduledChiefApprovalToken(
+            long approvalBatchId, string employeeId, DateTime expiresUtc)
+        {
+            if (approvalBatchId <= 0 || String.IsNullOrWhiteSpace(employeeId))
+                throw new InvalidOperationException("Approval batch dan NIK Chief wajib tersedia untuk membuat token.");
+
+            Guid token = Guid.NewGuid();
+            using (var br = new WAL.BR.CF())
+            {
+                br.EQueryP(@"
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM dbo.PIP_T_Inspection_ApprovalBatch WITH (UPDLOCK,HOLDLOCK)
+    WHERE ApprovalBatchID=@BatchID AND BatchStatus='PENDING'
+)
+BEGIN
+    RAISERROR('Approval batch is not pending. A Chief approval token cannot be issued.',16,1);
+    RETURN;
+END;
+
+UPDATE dbo.PIP_T_Inspection_ApprovalBatchApproverToken WITH (UPDLOCK,HOLDLOCK)
+SET ApprovalToken=@Token,
+    CreatedDateUtc=GETUTCDATE(),
+    ExpiresDateUtc=@ExpiresUtc,
+    UsedDateUtc=NULL,
+    RevokedDateUtc=NULL
+WHERE ApprovalBatchID=@BatchID AND EmployeeID=@EmployeeID;
+
+IF @@ROWCOUNT=0
+BEGIN
+    INSERT dbo.PIP_T_Inspection_ApprovalBatchApproverToken
+        (ApprovalBatchID,EmployeeID,ApprovalToken,CreatedDateUtc,ExpiresDateUtc,UsedDateUtc,RevokedDateUtc)
+    VALUES
+        (@BatchID,@EmployeeID,@Token,GETUTCDATE(),@ExpiresUtc,NULL,NULL);
+END;",
+                    new SqlParameter[] {
+                        new SqlParameter("@BatchID", approvalBatchId),
+                        new SqlParameter("@EmployeeID", employeeId.Trim()),
+                        new SqlParameter("@Token", token),
+                        new SqlParameter("@ExpiresUtc", expiresUtc)
+                    }, false, true);
+            }
+            return token.ToString("N");
+        }
+
         private static string CreateScheduledChiefActionToken(long approvalBatchId, string action, DateTime expiresUtc)
         {
             string payload = approvalBatchId.ToString(CultureInfo.InvariantCulture) + "|" +
@@ -6191,8 +6265,8 @@ WHERE ApprovalBatchID=@BatchID",
 
         private static void ApproveScheduledChiefBatch(string token)
         {
-            long batchId;
-            if (!TryReadScheduledChiefActionToken(token, "APPROVE", out batchId))
+            Guid approvalToken;
+            if (!Guid.TryParseExact(token, "N", out approvalToken) || approvalToken == Guid.Empty)
             {
                 WritePublicChiefActionPage("Link tidak valid", "Link approval sudah tidak valid atau sudah kedaluwarsa.");
                 return;
@@ -6204,14 +6278,16 @@ WHERE ApprovalBatchID=@BatchID",
                 using (var br = new WAL.BR.CF())
                 {
                     saved = br.EQueryP("spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink",
-                        new SqlParameter[] { new SqlParameter("@p_ApprovalBatchID", batchId) }, true, true);
+                        new SqlParameter[] { new SqlParameter("@p_ApprovalToken", approvalToken) }, true, true);
                 }
                 int count = saved != null && saved.Rows.Count > 0 ? Convert.ToInt32(saved.Rows[0]["InspectionCount"]) : 0;
                 string profitCenter = saved != null && saved.Rows.Count > 0 ? Convert.ToString(saved.Rows[0]["ProfitCenterNo"]) : "";
+                string approvedBy = saved != null && saved.Rows.Count > 0 ? Convert.ToString(saved.Rows[0]["ApprovedBy"]) : "";
                 WritePublicChiefActionPage("Approval berhasil",
                     "Semua " + count.ToString("N0", CultureInfo.InvariantCulture) +
                     " inspection pada ProfitCenter " + profitCenter +
-                    " sudah di-approve. Link approval ini sekarang tidak dapat digunakan lagi.");
+                    " sudah di-approve oleh NIK " + approvedBy +
+                    ". Link approval ini sekarang tidak dapat digunakan lagi.");
             }
             catch (Exception ex)
             {
@@ -6220,7 +6296,9 @@ WHERE ApprovalBatchID=@BatchID",
                     msg.IndexOf("not available", StringComparison.OrdinalIgnoreCase) >= 0 ||
                     msg.IndexOf("changed by another request", StringComparison.OrdinalIgnoreCase) >= 0
                     ? "Batch ini sudah di-approve oleh Chief lain. Link approval Anda sekarang tidak valid."
-                    : "Approval tidak dapat diproses. Batch mungkin sudah berubah atau konfigurasi Chief sudah tidak valid.";
+                    : (msg.IndexOf("token", StringComparison.OrdinalIgnoreCase) >= 0
+                        ? "Link approval sudah tidak valid, kedaluwarsa, atau sudah pernah digunakan."
+                        : "Approval tidak dapat diproses. Batch mungkin sudah berubah atau akses NIK Chief sudah tidak valid.");
                 System.Diagnostics.Trace.TraceWarning("ApproveScheduledChiefBatch: " + ex);
                 WritePublicChiefActionPage("Approval tidak dapat diproses", userMessage);
             }
