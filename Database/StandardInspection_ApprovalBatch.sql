@@ -32,6 +32,7 @@ BEGIN
         EmailError NVARCHAR(2000) NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_EmailError DEFAULT (N''),
         EmailAttemptCount INT NOT NULL CONSTRAINT DF_PIP_T_Inspection_ApprovalBatch_EmailAttemptCount DEFAULT (0),
         LastEmailAttemptDate DATETIME NULL,
+        FailureNoticeSentDate DATETIME NULL,
         CONSTRAINT PK_PIP_T_Inspection_ApprovalBatch PRIMARY KEY CLUSTERED (ApprovalBatchID),
         CONSTRAINT CK_PIP_T_Inspection_ApprovalBatch_BatchStatus
             CHECK (BatchStatus IN ('PENDING','APPROVED')),
@@ -43,6 +44,10 @@ GO
 
 IF COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatch','BatchNo') IS NULL
     ALTER TABLE dbo.PIP_T_Inspection_ApprovalBatch ADD BatchNo VARCHAR(10) NULL;
+GO
+
+IF COL_LENGTH('dbo.PIP_T_Inspection_ApprovalBatch','FailureNoticeSentDate') IS NULL
+    ALTER TABLE dbo.PIP_T_Inspection_ApprovalBatch ADD FailureNoticeSentDate DATETIME NULL;
 GO
 
 /* Backfill legacy headers once, preserving existing numbers and continuing
