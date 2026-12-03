@@ -6379,14 +6379,27 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
             DataTable created;
             using (var br = new WAL.BR.CF())
             {
-                created = br.EQueryP("spUTL_PIP_T_Inspection_ApprovalBatch_Create",
-                    new SqlParameter[] {
-                        new SqlParameter("@p_InspectionIDs", SqlDbType.VarChar, -1) { Value = String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray()) },
-                        new SqlParameter("@p_EmployeeID", employeeId),
-                        new SqlParameter("@p_CompanyID", companyId),
-                        new SqlParameter("@p_LocationID", locationId),
-                        new SqlParameter("@p_IsScheduled", isScheduled)
-                    }, true, true);
+                if (isScheduled)
+                {
+                    created = br.EQueryP("spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter",
+                        new SqlParameter[] {
+                            new SqlParameter("@p_InspectionIDs", SqlDbType.VarChar, -1) { Value = String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray()) },
+                            new SqlParameter("@p_EmployeeID", employeeId),
+                            new SqlParameter("@p_CompanyID", companyId),
+                            new SqlParameter("@p_LocationID", locationId)
+                        }, true, true);
+                }
+                else
+                {
+                    created = br.EQueryP("spUTL_PIP_T_Inspection_ApprovalBatch_Create",
+                        new SqlParameter[] {
+                            new SqlParameter("@p_InspectionIDs", SqlDbType.VarChar, -1) { Value = String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray()) },
+                            new SqlParameter("@p_EmployeeID", employeeId),
+                            new SqlParameter("@p_CompanyID", companyId),
+                            new SqlParameter("@p_LocationID", locationId),
+                            new SqlParameter("@p_IsScheduled", isScheduled)
+                        }, true, true);
+                }
             }
             if (created == null || created.Rows.Count == 0)
                 throw new InvalidOperationException("Batch berhasil diproses tetapi header batch tidak dikembalikan.");
