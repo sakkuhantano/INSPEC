@@ -2610,60 +2610,6 @@
         color:var(--bs-primary)!important;
         border-color:var(--bs-primary-border-subtle)!important;
     }
-
-    /* Native REPEAT: responsive cards for single-field sets and repeated objects. */
-    .inspection-repeat-list{display:flex;flex-direction:column;gap:.75rem;min-width:0}
-    .inspection-repeat-list-summary{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-    .inspection-repeat-object{
-        min-width:0;padding:.85rem;border:1px solid var(--bs-border-color);
-        border-radius:.8rem;background:var(--bs-body-bg);
-        box-shadow:0 2px 8px rgba(15,23,42,.045)
-    }
-    .inspection-repeat-object-header{
-        display:flex;align-items:center;justify-content:space-between;gap:.75rem;
-        min-width:0;margin-bottom:.85rem;padding-bottom:.65rem;
-        border-bottom:1px solid var(--bs-border-color)
-    }
-    .inspection-repeat-object-index{
-        display:inline-flex;align-items:center;justify-content:center;flex:0 0 2rem;
-        width:2rem;height:2rem;border-radius:.65rem;
-        background:var(--bs-primary-bg-subtle);color:var(--bs-primary);
-        font-size:.85rem;font-weight:700
-    }
-    .inspection-repeat-object-title{font-size:.9rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
-    .inspection-repeat-object-subtitle{margin-top:.15rem;color:var(--bs-secondary-color);font-size:.72rem}
-    .inspection-repeat-remove{flex:0 0 auto;white-space:nowrap}
-    .inspection-repeat-object-header .min-w-0{min-width:0}
-    .inspection-repeat-group-col{flex:0 0 100%!important;width:100%!important;max-width:100%}
-    .inspection-repeat-fields-grid{min-width:0}
-    .inspection-repeat-field{height:100%;min-width:0}
-    .inspection-repeat-field-label{
-        display:block;margin-bottom:.35rem;color:var(--bs-secondary-color);
-        font-size:.76rem;font-weight:600;overflow-wrap:anywhere
-    }
-    .inspection-repeat-unit{font-weight:400}
-    .inspection-repeat-group-title{
-        margin:.2rem 0 .1rem;padding:.4rem .55rem;
-        border-left:3px solid var(--bs-primary);
-        border-radius:.2rem;background:var(--bs-tertiary-bg);
-        color:var(--bs-emphasis-color);font-size:.76rem;font-weight:700
-    }
-    .inspection-repeat-actions{
-        display:flex;align-items:center;justify-content:space-between;
-        flex-wrap:wrap;gap:.6rem;padding:.15rem 0
-    }
-    .inspection-repeat-empty{
-        display:flex;align-items:center;justify-content:center;gap:.6rem;
-        min-height:5rem;padding:1rem;border:1px dashed var(--bs-border-color);
-        border-radius:.75rem;color:var(--bs-secondary-color);font-size:.82rem
-    }
-    .inspection-repeat-empty i{font-size:1.15rem}
-    @media(max-width:575.98px){
-        .inspection-repeat-object{padding:.7rem;border-radius:.7rem}
-        .inspection-repeat-object-header{margin-bottom:.7rem}
-        .inspection-repeat-actions{align-items:stretch}
-        .inspection-repeat-actions .btn{width:100%}
-    }
 </style>
 </asp:Content>
 
