@@ -3,7 +3,7 @@
 
 <style>
     /* Toast Notification */
-    .toast-container {
+    #globalNotificationToastContainer {
         position: fixed;
         top: 80px;
         left: 50%;
@@ -114,7 +114,7 @@
 </style>
 
 <!-- Toast Container -->
-<div class="toast-container"></div>
+<div id="globalNotificationToastContainer"></div>
 
 <script>
     // Show toast notification. Toast stays visible until the user closes it.
@@ -179,8 +179,12 @@
         `;
         toast.style.borderLeftColor = color;
 
-        const toastContainer = document.querySelector('.toast-container');
+        const toastContainer = document.getElementById('globalNotificationToastContainer');
         if (!toastContainer) return;
+
+        // Keep notifications outside page/master stacking contexts so they remain visible above Bootstrap modals.
+        if (toastContainer.parentNode !== document.body) document.body.appendChild(toastContainer);
+        toastContainer.style.zIndex = '2000';
 
         function dismissToast() {
             if (!toast.parentNode || toast.classList.contains('hide')) return;
