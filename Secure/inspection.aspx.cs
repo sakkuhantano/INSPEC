@@ -1369,6 +1369,8 @@ WHERE InspectionID=@InspectionID",
                     // Keep technical diagnostics in App_Data/server logs only.
                     // Browser responses must contain a clear, non-technical explanation.
                     string userMessage = GetInspectionSyncUserMessage(ex, syncStage);
+                    string failureCode = GetInspectionSyncFailureCode(ex, syncStage);
+                    string failureAction = GetInspectionSyncFailureAction(failureCode);
 
                     outcomes.Add(new
                     {
@@ -1376,7 +1378,10 @@ WHERE InspectionID=@InspectionID",
                         success = false,
                         InspectionID = 0,
                         InspectionNo = "",
-                        message = userMessage
+                        message = userMessage,
+                        reasonCode = failureCode,
+                        action = failureAction,
+                        returnedToDraft = true
                     });
                 }
             }
@@ -1411,11 +1416,11 @@ WHERE InspectionID=@InspectionID",
 
             if (duplicateInspection && normalized.Contains("tenant") && normalized.Contains("suite"))
             {
-                return "Inspeksi untuk Tenant dan Suite yang sama sudah lebih dulu disimpan dari perangkat lain dengan jadwal dan template tersebut. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
+                return "Konflik data: inspeksi untuk Tenant dan Suite yang sama sudah lebih dulu disimpan dari perangkat lain dengan jadwal dan template tersebut. Data dari perangkat ini belum masuk ke data utama dan tetap disimpan sebagai DRAFT.";
             }
             if (duplicateInspection)
             {
-                return "Inspeksi dengan pilihan dan jadwal yang sama sudah lebih dulu disimpan dari perangkat lain. Draft ini belum masuk ke data utama. Jika ini duplikat, klik Hapus Draft Ini. Bila ragu, tanyakan ke SPV.";
+                return "Konflik data: inspeksi dengan pilihan, template, dan jadwal yang sama sudah lebih dulu disimpan dari perangkat lain. Data dari perangkat ini belum masuk ke data utama dan tetap disimpan sebagai DRAFT.";
             }
 
             string rootMessage = "";
@@ -1428,13 +1433,135 @@ WHERE InspectionID=@InspectionID",
             catch { }
 
             string rootLower = rootMessage.ToLowerInvariant();
+
+            if (rootLower.Contains("required option checklist item must be selected") ||
+                rootLower.Contains("wajib dipilih sebelum inspection sync"))
+            {
+                return "Data wajib belum lengkap: ada item OPTION/Checklist yang sekarang diwajibkan oleh Master Template tetapi belum memiliki jawaban. " +
+                       "Data inspeksi tetap disimpan sebagai DRAFT. Buka Draft, lengkapi item yang wajib, lalu Sync ulang.";
+            }
+
+            if (rootLower.Contains("wajib diisi sebelum inspection sync"))
+            {
+                return "Data wajib belum lengkap: ada bagian inspeksi yang diwajibkan oleh Master Template tetapi belum terisi. " +
+                       "Data inspeksi tetap disimpan sebagai DRAFT. Buka Draft, lengkapi data yang wajib, lalu Sync ulang.";
+            }
+
+            bool templateChanged =
+                rootLower.Contains("template_detail_mismatch:") ||
+                rootLower.Contains("inspection detail tidak sesuai dengan batasan inspection detail pada master template") ||
+                rootLower.Contains("inspection type detail tidak ditemukan atau sudah tidak aktif") ||
+                rootLower.Contains("tidak tersedia pada master checklist version") ||
+                rootLower.Contains("tidak tersedia di master version") ||
+                rootLower.Contains("inspection mode pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                rootLower.Contains("inspection point mode pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                rootLower.Contains("schedule selection pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                rootLower.Contains("konfigurasi standard tidak boleh memiliki inspectionpointmode") ||
+                rootLower.Contains("konfigurasi batch harus memiliki inspectionpointmode") ||
+                rootLower.Contains("dynamic motor harus menggunakan batch / dynamic / param") ||
+                rootLower.Contains("lightning daily harus menggunakan batch / map / inspect");
+
+            if (templateChanged)
+            {
+                string detail = IsInspectionSyncTechnicalMessage(rootMessage) ? "" : Limit(rootMessage, 450);
+                return "Master Template/Inspection Type di server sudah berubah atau tidak lagi sesuai dengan data inspeksi di perangkat. " +
+                       (String.IsNullOrWhiteSpace(detail) ? "" : "Detail: " + detail + " ") +
+                       "Data inspeksi tetap disimpan sebagai DRAFT. Periksa kembali checklist dengan Master Template terbaru, lalu Submit dan Sync ulang.";
+            }
+
             if (rootLower.Contains("belongs to another employee"))
-                return "Draft inspeksi ini bukan milik akun yang sedang digunakan. Silakan masuk dengan akun teknisi yang membuat draft tersebut.";
+                return "Data inspeksi ini bukan milik akun teknisi yang sedang digunakan. Data lokal tetap disimpan sebagai DRAFT; gunakan akun teknisi yang membuat inspeksi tersebut.";
+
             if (rootLower.Contains("only completed inspections"))
-                return "Inspeksi belum selesai. Selesaikan pemeriksaan terlebih dahulu sebelum melakukan sinkronisasi.";
+                return "Inspeksi belum selesai. Data tetap disimpan sebagai DRAFT. Selesaikan pemeriksaan terlebih dahulu, lalu Submit dan Sync ulang.";
+
+            if (rootLower.Contains("tenant id") && rootLower.Contains("suite no"))
+                return "Data Tenant/Suite tidak sesuai dengan Master Lease saat ini. Data inspeksi tetap disimpan sebagai DRAFT. Periksa kembali Tenant dan Suite, lalu Sync ulang.";
+
+            if (rootLower.Contains("not authorized") || rootLower.Contains("unauthorized") ||
+                rootLower.Contains("menu_20021") || rootLower.Contains("menu_20022"))
+            {
+                return "Akun saat ini tidak memiliki otorisasi yang diperlukan untuk mengirim inspeksi ini. Data tetap disimpan sebagai DRAFT dan tidak dihapus dari perangkat.";
+            }
 
             // Do not expose SQL messages, procedure names, stack traces, or transaction details.
-            return "Inspeksi belum berhasil disinkronkan. Data masih tersimpan di perangkat ini. Periksa koneksi internet, lalu coba sinkronkan kembali. Jika masalah tetap muncul, hubungi SPV.";
+            return "Inspeksi belum berhasil disinkronkan karena server belum dapat menerima data tersebut. " +
+                   "Data tetap tersimpan sebagai DRAFT di perangkat ini. Periksa koneksi, buka Draft untuk melihat detail, lalu coba Submit dan Sync kembali. Jika tetap gagal, hubungi SPV.";
+        }
+
+        private static bool IsInspectionSyncTechnicalMessage(string message)
+        {
+            string normalized = (message ?? "").ToLowerInvariant();
+            string[] markers = {
+                "system.exception", "sqlexception", "uncommittable transaction",
+                "stack trace", "procedure", " at inspec.", " at system.", "sql server",
+                "incorrect syntax", "violation of", "deadlock", "timeout expired"
+            };
+            return markers.Any(marker => normalized.Contains(marker));
+        }
+
+        private static string GetInspectionSyncFailureCode(Exception error, string stage)
+        {
+            string message = error == null ? "" : error.ToString();
+            string normalized = message.ToLowerInvariant();
+
+            if (normalized.Contains("an inspection already exists for this date") ||
+                normalized.Contains("already exists for this date") ||
+                (normalized.Contains("duplicate") && normalized.Contains("inspection")))
+                return "DATA_CONFLICT";
+
+            if (normalized.Contains("required option checklist item must be selected") ||
+                normalized.Contains("wajib dipilih sebelum inspection sync") ||
+                normalized.Contains("wajib diisi sebelum inspection sync"))
+                return "REQUIRED_DATA_MISSING";
+
+            if (normalized.Contains("template_detail_mismatch:") ||
+                normalized.Contains("inspection detail tidak sesuai dengan batasan inspection detail pada master template") ||
+                normalized.Contains("inspection type detail tidak ditemukan atau sudah tidak aktif") ||
+                normalized.Contains("tidak tersedia pada master checklist version") ||
+                normalized.Contains("tidak tersedia di master version") ||
+                normalized.Contains("inspection mode pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                normalized.Contains("inspection point mode pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                normalized.Contains("schedule selection pada perangkat tidak sesuai dengan konfigurasi master inspection type") ||
+                normalized.Contains("konfigurasi standard tidak boleh memiliki inspectionpointmode") ||
+                normalized.Contains("konfigurasi batch harus memiliki inspectionpointmode") ||
+                normalized.Contains("dynamic motor harus menggunakan batch / dynamic / param") ||
+                normalized.Contains("lightning daily harus menggunakan batch / map / inspect"))
+                return "TEMPLATE_CHANGED";
+
+            if (normalized.Contains("belongs to another employee") ||
+                normalized.Contains("not authorized") || normalized.Contains("unauthorized") ||
+                normalized.Contains("menu_20021") || normalized.Contains("menu_20022"))
+                return "AUTHORIZATION";
+
+            if (normalized.Contains("tenant id") && normalized.Contains("suite no"))
+                return "MASTER_DATA_CHANGED";
+
+            if (stage != null && stage.ToLowerInvariant().Contains("photo"))
+                return "PHOTO_ERROR";
+
+            return "SYNC_ERROR";
+        }
+
+        private static string GetInspectionSyncFailureAction(string failureCode)
+        {
+            switch ((failureCode ?? "").ToUpperInvariant())
+            {
+                case "DATA_CONFLICT":
+                    return "Periksa detail konflik pada Draft. Jangan hapus Draft jika data server belum diverifikasi.";
+                case "TEMPLATE_CHANGED":
+                    return "Buka Draft, periksa checklist terhadap Master Template terbaru, lengkapi/perbaiki data, lalu Submit dan Sync ulang.";
+                case "REQUIRED_DATA_MISSING":
+                    return "Buka Draft, lengkapi semua item/data yang diwajibkan, lalu Submit dan Sync ulang.";
+                case "MASTER_DATA_CHANGED":
+                    return "Periksa kembali Tenant/Suite atau master terkait, lalu Submit dan Sync ulang.";
+                case "AUTHORIZATION":
+                    return "Pastikan login dan akses menu sesuai. Data tetap berada di perangkat.";
+                case "PHOTO_ERROR":
+                    return "Periksa foto wajib di Draft, pastikan foto masih tersedia, lalu Sync ulang.";
+                default:
+                    return "Buka Draft untuk melihat detail, perbaiki data bila diperlukan, lalu Submit dan Sync ulang.";
+            }
         }
 
         private static string GetInspectionSyncLogField(JObject record, string field, int maxLength)
