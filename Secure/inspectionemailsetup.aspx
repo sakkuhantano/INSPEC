@@ -60,12 +60,6 @@
    if(typeof showToast==="function")showToast(message,"error");
   });
  }
- window.inspectionEmailSetupOnSearchSelection=function(controlId,selectedValue){
-  var f=employeeFields[controlId],input=document.getElementById(controlId);
-  if(!f||!input)return;
-  input.value=(selectedValue||"").trim();
-  add(f[0],f[1],f[2],f[3],f[4]);
- };
  window.addEventListener("load",function(){
   var fields=[
    ["<%= txtChiefEng.ClientID %>","<%= hidChiefEngEmployees.ClientID %>","<%= divChiefEngEmployees.ClientID %>","<%= lblChiefEngName.ClientID %>","PENG"],
@@ -78,6 +72,29 @@
    input.addEventListener("blur",function(){add(f[0],f[1],f[2],f[3],f[4]);});
    input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();add(f[0],f[1],f[2],f[3],f[4]);}});
   }render(f[0],f[1],f[2],f[3],f[4]);});
+
+  // SearchList_2 mengisi textbox secara programmatic. Deteksi hanya saat halaman
+  // kehilangan lalu mendapatkan fokus kembali, bukan saat user sedang mengetik.
+  var hadFocus=document.hasFocus(),valuesBeforeFocusLoss={};
+  function captureInputValues(){
+   fields.forEach(function(f){var input=document.getElementById(f[0]);valuesBeforeFocusLoss[f[0]]=input?input.value||"":"";});
+  }
+  captureInputValues();
+  window.setInterval(function(){
+   var hasFocus=document.hasFocus();
+   if(!hasFocus){
+    if(hadFocus){captureInputValues();hadFocus=false;}
+    return;
+   }
+   if(!hadFocus){
+    hadFocus=true;
+    fields.forEach(function(f){
+     var input=document.getElementById(f[0]),current=input?(input.value||""):"";
+     if(current.trim()&&current!==valuesBeforeFocusLoss[f[0]])add(f[0],f[1],f[2],f[3],f[4]);
+    });
+    captureInputValues();
+   }
+  },150);
  });
 })();
 </script>
