@@ -2633,6 +2633,8 @@
     .inspection-repeat-object-title{font-size:.9rem;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
     .inspection-repeat-object-subtitle{margin-top:.15rem;color:var(--bs-secondary-color);font-size:.72rem}
     .inspection-repeat-remove{flex:0 0 auto;white-space:nowrap}
+    .inspection-repeat-object-header .min-w-0{min-width:0}
+    .inspection-repeat-group-col{flex:0 0 100%!important;width:100%!important;max-width:100%}
     .inspection-repeat-fields-grid{min-width:0}
     .inspection-repeat-field{height:100%;min-width:0}
     .inspection-repeat-field-label{
