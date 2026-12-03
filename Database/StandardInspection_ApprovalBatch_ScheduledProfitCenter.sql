@@ -1,0 +1,449 @@
+/*
+  Scheduled Chief approval by ProfitCenter.
+  One batch = one Company + Location + ProfitCenter + ApprovedDate.
+  SectionID is intentionally stored as empty string because one batch may contain multiple Sections.
+  SQL Server 2008 compatible.
+*/
+
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter','P') IS NULL
+    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter AS RETURN 0;');
+GO
+
+ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_CreateScheduledProfitCenter
+    @p_InspectionIDs VARCHAR(MAX),
+    @p_EmployeeID VARCHAR(50),
+    @p_CompanyID VARCHAR(10),
+    @p_LocationID VARCHAR(3)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @Ids TABLE (InspectionID BIGINT NOT NULL PRIMARY KEY);
+    INSERT @Ids(InspectionID)
+    SELECT DISTINCT CONVERT(BIGINT, LTRIM(RTRIM(val)))
+    FROM dbo.SplitStringConvertToTable(ISNULL(@p_InspectionIDs,''),',')
+    WHERE LTRIM(RTRIM(val))<>''
+      AND LTRIM(RTRIM(val)) NOT LIKE '%[^0-9]%';
+
+    IF (SELECT COUNT(*) FROM @Ids)=0
+        RAISERROR('Scheduled ProfitCenter batch tidak memiliki InspectionID yang valid.',16,1);
+
+    IF UPPER(LTRIM(RTRIM(ISNULL(@p_EmployeeID,''))))<>'SA'
+       OR NOT EXISTS
+       (
+           SELECT 1 FROM dbo.SysWebUser SU
+           JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+           WHERE SU.EmployeeID=@p_EmployeeID AND SU.IsActive=1
+             AND UG.UserGroupID='administrator'
+       )
+        RAISERROR('Scheduled ProfitCenter batch requires the active INSPEC administrator identity sa.',16,1);
+
+    DECLARE @C VARCHAR(10),@L VARCHAR(3),@InspectionDate DATETIME,
+            @ProfitCenterNo VARCHAR(20),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
+            @WorkflowKey VARCHAR(30),@HasStandard BIT,@HasBatchParam BIT,
+            @EmailEnabled BIT,@BatchID BIGINT,@SelectedCount INT,
+            @BatchNo VARCHAR(10),@BatchMonth CHAR(6),@BatchSequence INT,
+            @WorkflowComValID VARCHAR(60),@WorkflowError NVARCHAR(4000);
+
+    SELECT @SelectedCount=COUNT(*) FROM @Ids;
+
+    IF
+    (
+        SELECT COUNT(*)
+        FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
+        JOIN @Ids X ON X.InspectionID=I.InspectionID
+        JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+        JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+        WHERE I.CompanyID=@p_CompanyID AND I.LocationID=@p_LocationID
+          AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
+          AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
+          AND I.ApprovalBatchID IS NULL
+          AND I.ApprovedDate IS NOT NULL
+          AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+          AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+               OR
+               (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+                AND ISNULL(I.IsApproved1,0)=0))
+          AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
+          AND ISNULL(LTRIM(RTRIM(S.ProfitCenterNo)),'') IN ('PENG','PSEC','PHKP')
+    )<>@SelectedCount
+        RAISERROR('Scheduled ProfitCenter batch contains inspection yang tidak eligible, sudah dibatch, atau bukan PENG/PSEC/PHKP.',16,1);
+
+    SELECT @C=MIN(I.CompanyID),@L=MIN(I.LocationID),
+           @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120)),
+           @ProfitCenterNo=MIN(UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))))
+    FROM dbo.PIP_T_Inspection I
+    JOIN @Ids X ON X.InspectionID=I.InspectionID
+    JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.PIP_T_Inspection I
+        JOIN @Ids X ON X.InspectionID=I.InspectionID
+        JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+        WHERE I.CompanyID<>@C OR I.LocationID<>@L
+           OR I.ApprovedDate IS NULL
+           OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
+           OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))<>@ProfitCenterNo
+    )
+        RAISERROR('Scheduled batch harus memiliki Company, Location, ProfitCenter dan ApprovedDate yang sama.',16,1);
+
+    IF @C<>@p_CompanyID OR @L<>@p_LocationID
+        RAISERROR('Scheduled inspections berada di luar Company/Location yang diminta.',16,1);
+
+    SET @ChiefRole=CASE @ProfitCenterNo
+        WHEN 'PENG' THEN 'CHIEF_ENG'
+        WHEN 'PSEC' THEN 'CHIEF_SEC'
+        WHEN 'PHKP' THEN 'CHIEF_HK'
+        ELSE '' END;
+
+    IF @ChiefRole=''
+        RAISERROR('ProfitCenter belum memiliki mapping CHIEF role.',16,1);
+
+    SELECT @Chief=NULLIF(LTRIM(RTRIM(C.Description)),'')
+    FROM dbo.SysWebCommonValue C
+    WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+      AND C.ID=@C+@L+';'+@ChiefRole;
+
+    IF ISNULL(@Chief,'')=''
+        RAISERROR('CHIEF approver configuration is missing for Company/Location/ProfitCenter.',16,1);
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.SplitStringConvertToTable(@Chief,';') X
+        WHERE NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.M_HRD_Employee E
+            WHERE E.EmployeeID=LTRIM(RTRIM(X.val))
+              AND E.CompanyID=@C
+              AND ISNULL(E.TerminationDate,'')=''
+              AND EXISTS
+              (
+                  SELECT 1 FROM dbo.SysWebUser SU
+                  WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
+                    AND EXISTS
+                    (
+                        SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M
+                        WHERE M.MenuID='20022'
+                    )
+              )
+              AND
+              (
+                  EXISTS
+                  (
+                      SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                      WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip'
+                        AND CL.CompanyID=@C AND CL.LocationID=@L
+                  )
+                  OR EXISTS
+                  (
+                      SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                      WHERE L.CompanyID=@C AND L.LocationID=@L
+                  )
+              )
+        )
+    )
+        RAISERROR('One or more configured CHIEF approvers are inactive or lack approval access for this ProfitCenter.',16,1);
+
+    SELECT @HasStandard=CASE WHEN EXISTS
+           (
+               SELECT 1 FROM dbo.PIP_T_Inspection I
+               JOIN @Ids X ON X.InspectionID=I.InspectionID
+               JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+               WHERE ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                 AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+           ) THEN 1 ELSE 0 END,
+           @HasBatchParam=CASE WHEN EXISTS
+           (
+               SELECT 1 FROM dbo.PIP_T_Inspection I
+               JOIN @Ids X ON X.InspectionID=I.InspectionID
+               JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+               WHERE ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                 AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                 AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+           ) THEN 1 ELSE 0 END;
+
+    SET @WorkflowKey=CASE
+        WHEN @HasStandard=1 AND @HasBatchParam=1 THEN 'MIXED'
+        WHEN @HasBatchParam=1 THEN 'BATCH;PARAM'
+        ELSE 'STANDARD' END;
+
+    IF @HasStandard=1 AND NOT EXISTS
+    (
+        SELECT 1 FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+          AND C.ID=@C+@L+';STANDARD'
+          AND (CHARINDEX('[SPV][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[SPV][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
+          AND (CHARINDEX('[CHIEF][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[CHIEF][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
+    )
+    BEGIN
+        SET @WorkflowComValID=@C+@L+';STANDARD';
+        SET @WorkflowError=N'Workflow COMVAL ['+@WorkflowComValID+N'] is missing or invalid.';
+        RAISERROR(@WorkflowError,16,1);
+    END;
+
+    IF @HasBatchParam=1 AND NOT EXISTS
+    (
+        SELECT 1 FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+          AND C.ID=@C+@L+';BATCH;PARAM'
+          AND (CHARINDEX('[SPV][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[SPV][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
+          AND (CHARINDEX('[CHIEF][TRUE]',UPPER(ISNULL(C.Description,'')))>0 OR CHARINDEX('[CHIEF][FALSE]',UPPER(ISNULL(C.Description,'')))>0)
+    )
+    BEGIN
+        SET @WorkflowComValID=@C+@L+';BATCH;PARAM';
+        SET @WorkflowError=N'Workflow COMVAL ['+@WorkflowComValID+N'] is missing or invalid.';
+        RAISERROR(@WorkflowError,16,1);
+    END;
+
+    SET @EmailEnabled=CASE WHEN
+        (@HasStandard=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'STANDARD','CHIEF')=1)
+        OR (@HasBatchParam=1 AND dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,'BATCH;PARAM','CHIEF')=1)
+        THEN 1 ELSE 0 END;
+
+    SET @BatchMonth=CONVERT(CHAR(6),GETDATE(),112);
+    SELECT @BatchSequence=ISNULL(MAX(CAST(RIGHT(B.BatchNo,4) AS INT)),0)+1
+    FROM dbo.PIP_T_Inspection_ApprovalBatch B WITH
+         (UPDLOCK,HOLDLOCK,INDEX(UX_PIP_T_Inspection_ApprovalBatch_BatchNo))
+    WHERE B.BatchNo>=@BatchMonth+'0000' AND B.BatchNo<=@BatchMonth+'9999';
+
+    IF ISNULL(@BatchSequence,0)>9999
+        RAISERROR('Monthly Approval BatchNo sequence has reached 9999.',16,1);
+
+    SET @BatchNo=@BatchMonth+RIGHT('0000'+CONVERT(VARCHAR(4),@BatchSequence),4);
+
+    INSERT dbo.PIP_T_Inspection_ApprovalBatch
+    (
+        BatchNo,CompanyID,LocationID,SectionID,InspectionDate,ProfitCenterNo,WorkflowKey,
+        CreatedBy,CreatedDate,SentDate,BatchStatus,EmailStatus,ChiefRecipients
+    )
+    VALUES
+    (
+        @BatchNo,@C,@L,'',@InspectionDate,@ProfitCenterNo,@WorkflowKey,
+        @p_EmployeeID,GETDATE(),NULL,'PENDING',
+        CASE WHEN ISNULL(@EmailEnabled,0)=1 THEN 'PENDING' ELSE 'NOT_REQUIRED' END,
+        @Chief
+    );
+
+    SET @BatchID=CONVERT(BIGINT,SCOPE_IDENTITY());
+
+    UPDATE I
+    SET ApprovalBatchID=@BatchID,BatchNo=@BatchNo,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
+    FROM dbo.PIP_T_Inspection I
+    JOIN @Ids X ON X.InspectionID=I.InspectionID
+    WHERE I.ApprovalBatchID IS NULL;
+
+    IF @@ROWCOUNT<>@SelectedCount
+        RAISERROR('Not all scheduled inspections could be assigned to the new ProfitCenter batch.',16,1);
+
+    SELECT @BatchID AS ApprovalBatchID,@BatchNo AS BatchNo,
+           @C AS CompanyID,@L AS LocationID,'' AS SectionID,
+           @InspectionDate AS InspectionDate,@ProfitCenterNo AS ProfitCenterNo,
+           @WorkflowKey AS WorkflowKey,@ChiefRole AS ChiefRole,@Chief AS ChiefRecipients,
+           @EmailEnabled AS EmailEnabled,@SelectedCount AS InspectionCount,
+           (SELECT COUNT(DISTINCT I.InspectionTypeCode)
+            FROM dbo.PIP_T_Inspection I WHERE I.ApprovalBatchID=@BatchID) AS ReportTypeCount;
+END;
+GO
+
+IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink','P') IS NULL
+    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink AS RETURN 0;');
+GO
+
+ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink
+    @p_ApprovalBatchID BIGINT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @C VARCHAR(10),@L VARCHAR(3),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
+            @BatchStatus VARCHAR(20),@InspectionCount INT,@BatchParamCount INT,
+            @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30);
+
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        SELECT @C=CompanyID,@L=LocationID,@BatchStatus=BatchStatus,
+               @ProfitCenterNo=ProfitCenterNo,@InspectionDate=InspectionDate,@WorkflowKey=WorkflowKey
+        FROM dbo.PIP_T_Inspection_ApprovalBatch WITH (UPDLOCK,HOLDLOCK)
+        WHERE ApprovalBatchID=@p_ApprovalBatchID;
+
+        IF @C IS NULL OR @BatchStatus<>'PENDING'
+            RAISERROR('Approval batch is not available for approval.',16,1);
+
+        SET @ChiefRole=CASE UPPER(LTRIM(RTRIM(ISNULL(@ProfitCenterNo,''))))
+            WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END;
+
+        SELECT @Chief=NULLIF(LTRIM(RTRIM(C.Description)),'')
+        FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+          AND C.ID=@C+@L+';'+@ChiefRole;
+
+        IF ISNULL(@Chief,'')=''
+            RAISERROR('Current CHIEF approver configuration is missing.',16,1);
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.SplitStringConvertToTable(@Chief,';') X
+            WHERE NOT EXISTS
+            (
+                SELECT 1 FROM dbo.M_HRD_Employee E
+                WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
+                  AND ISNULL(E.TerminationDate,'')=''
+                  AND EXISTS
+                  (
+                      SELECT 1 FROM dbo.SysWebUser SU
+                      WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
+                        AND EXISTS
+                        (
+                            SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M
+                            WHERE M.MenuID='20022'
+                        )
+                  )
+                  AND
+                  (
+                      EXISTS
+                      (
+                          SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                          WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip'
+                            AND CL.CompanyID=@C AND CL.LocationID=@L
+                      )
+                      OR EXISTS
+                      (
+                          SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                          WHERE L.CompanyID=@C AND L.LocationID=@L
+                      )
+                  )
+            )
+        )
+            RAISERROR('One or more configured CHIEF approvers are inactive or lack approval access for this ProfitCenter.',16,1);
+
+        SELECT @InspectionCount=COUNT(*)
+        FROM dbo.PIP_T_Inspection I
+        JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+        WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+          AND I.CompanyID=@C AND I.LocationID=@L
+          AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
+          AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
+          AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+          AND ((@WorkflowKey='STANDARD'
+                AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+               OR
+               (@WorkflowKey IN ('BATCH;PARAM','MIXED')
+                AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+                AND ISNULL(I.IsApproved1,0)=0)
+               OR
+               (@WorkflowKey='MIXED'
+                AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'));
+
+        IF ISNULL(@InspectionCount,0)=0
+            RAISERROR('This ProfitCenter batch contains no valid SPV-approved inspections.',16,1);
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.PIP_T_Inspection I
+            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+              AND (I.CompanyID<>@C OR I.LocationID<>@L
+                   OR ISNULL(I.IsActive,1)=0 OR I.Status<>'DONE'
+                   OR ISNULL(I.IsSubmitted,0)=0 OR ISNULL(I.IsApproved,0)=0
+                   OR ISNULL(I.InspectionDate,'')=''
+                   OR NOT (ISNULL(I.ReasonVoid,'')='' AND ISNULL(I.ReasonVoid1,'')='' AND ISNULL(I.ReasonVoid2,'')='')
+                   OR NOT (
+                       (@WorkflowKey='STANDARD'
+                        AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                        AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+                       OR
+                       (@WorkflowKey IN ('BATCH;PARAM','MIXED')
+                        AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                        AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                        AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+                        AND ISNULL(I.IsApproved1,0)=0)
+                       OR
+                       (@WorkflowKey='MIXED'
+                        AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD'
+                        AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+                   ))
+        )
+            RAISERROR('ProfitCenter batch membership or SPV approval state is inconsistent. No approval was recorded.',16,1);
+
+        SELECT @BatchParamCount=COUNT(*)
+        FROM dbo.PIP_T_Inspection I
+        JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+        WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+          AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+          AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+          AND ISNULL(I.IsApproved1,0)=0;
+
+        IF @BatchParamCount>0
+        BEGIN
+            INSERT dbo.PIP_T_InspectionApprovalHistory
+                (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+            SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED','EMAIL_LINK',GETDATE(),N'Chief approval by email link'
+            FROM dbo.PIP_T_Inspection I
+            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+              AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+              AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+              AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+              AND ISNULL(I.IsApproved1,0)=0;
+
+            UPDATE I
+            SET IsApproved1=1,Approved1By='EMAIL_LINK',Approved1Date=GETDATE(),
+                ApprovalRemark='Chief approval by email link',ReasonVoid1='',
+                UpdateUser='EMAIL_LINK',UpdateDate=GETDATE()
+            FROM dbo.PIP_T_Inspection I
+            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+              AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+              AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+              AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+              AND ISNULL(I.IsApproved1,0)=0;
+
+            IF @@ROWCOUNT<>@BatchParamCount
+                RAISERROR('Not all BATCH/PARAM inspections could be approved. No batch approval was committed.',16,1);
+        END;
+
+        UPDATE dbo.PIP_T_Inspection_ApprovalBatch
+        SET BatchStatus='APPROVED',ApprovedBy='EMAIL_LINK',ApprovedDate=GETDATE()
+        WHERE ApprovalBatchID=@p_ApprovalBatchID AND BatchStatus='PENDING';
+
+        IF @@ROWCOUNT<>1
+            RAISERROR('Approval batch was changed by another request. Refresh and try again.',16,1);
+
+        COMMIT TRANSACTION;
+
+        SELECT @p_ApprovalBatchID AS ApprovalBatchID,
+               @ProfitCenterNo AS ProfitCenterNo,
+               @InspectionCount AS InspectionCount,
+               'EMAIL_LINK' AS ApprovedBy,
+               GETDATE() AS ApprovedDate;
+    END TRY
+    BEGIN CATCH
+        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+        DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
+        SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
+        RAISERROR(@Err,@Sev,@State);
+        RETURN;
+    END CATCH;
+END;
+GO
