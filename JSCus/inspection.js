@@ -3112,7 +3112,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             : (countMode === "FIXED"
                 ? Math.max(0, Number(cfg.fixedCount || 1))
                 : Math.max(configuredMin, savedObjects.length));
-        if (mode === "OBJECTS" && countMode === "FLEX")
+        if (mode === "OBJECTS" && cfg.maxCount)
             count = Math.min(count, maxCount);
 
         const objects = [];
@@ -3170,7 +3170,8 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             const removeControl = mode === "OBJECTS" && countMode === "FLEX" && !readOnly
                 ? '<button type="button" class="btn btn-sm btn-light text-danger inspection-repeat-remove" data-inspection-repeat-action="remove" data-min-count="' +
                     minCount + '" data-max-count="' + maxCount + '" aria-label="Hapus ' + escInspection(objectTitle) +
-                    '"><i class="bi bi-trash3 me-1"></i>Hapus</button>'
+                    '"' + (count <= minCount ? " disabled" : "") +
+                    '><i class="bi bi-trash3 me-1"></i>Hapus</button>'
                 : "";
             const columns = mode === "FIELDS"
                 ? Math.max(1, Math.min(6, Number(cfg.columnCount || 3)))
