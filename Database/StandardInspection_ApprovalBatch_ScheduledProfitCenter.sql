@@ -309,7 +309,7 @@ BEGIN
     SET XACT_ABORT ON;
 
     DECLARE @BatchID BIGINT,@C VARCHAR(10),@L VARCHAR(3),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
-            @ChiefEmployeeID VARCHAR(50),@BatchStatus VARCHAR(20),@InspectionCount INT,@BatchParamCount INT,
+            @ChiefEmployeeID VARCHAR(50),@BatchStatus VARCHAR(20),@InspectionCount INT,
             @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30),
             @ApprovalDate DATETIME,@ApprovalDateUtc DATETIME;
 
@@ -441,47 +441,29 @@ BEGIN
         )
             RAISERROR('ProfitCenter batch membership or SPV approval state is inconsistent. No approval was recorded.',16,1);
 
-        SELECT @BatchParamCount=COUNT(*)
-        FROM dbo.PIP_T_Inspection I
-        JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-        WHERE I.ApprovalBatchID=@BatchID
-          AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-          AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
-          AND ISNULL(I.IsApproved1,0)=0;
-
         SET @ApprovalDate=GETDATE();
         SET @ApprovalDateUtc=GETUTCDATE();
 
-        IF @BatchParamCount>0
-        BEGIN
-            INSERT dbo.PIP_T_InspectionApprovalHistory
-                (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-            SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
-                   @ApprovalDate,N'Chief approval by email link'
-            FROM dbo.PIP_T_Inspection I
-            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@BatchID
-              AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
-              AND ISNULL(I.IsApproved1,0)=0;
+        /* Every inspection in a Chief-approved scheduled batch must receive
+           the inspection-level Chief approval fields, including STANDARD. */
+        INSERT dbo.PIP_T_InspectionApprovalHistory
+            (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+        SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
+               @ApprovalDate,N'Chief approval by email link'
+        FROM dbo.PIP_T_Inspection I
+        WHERE I.ApprovalBatchID=@BatchID
+          AND ISNULL(I.IsApproved1,0)=0;
 
-            UPDATE I
-            SET IsApproved1=1,Approved1By=@ChiefEmployeeID,Approved1Date=@ApprovalDate,
-                ApprovalRemark='Chief approval by email link',ReasonVoid1='',
-                UpdateUser=@ChiefEmployeeID,UpdateDate=@ApprovalDate
-            FROM dbo.PIP_T_Inspection I
-            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@BatchID
-              AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
-              AND ISNULL(I.IsApproved1,0)=0;
+        UPDATE I
+        SET IsApproved1=1,Approved1By=@ChiefEmployeeID,Approved1Date=@ApprovalDate,
+            ApprovalRemark='Chief approval by email link',ReasonVoid1='',
+            UpdateUser=@ChiefEmployeeID,UpdateDate=@ApprovalDate
+        FROM dbo.PIP_T_Inspection I
+        WHERE I.ApprovalBatchID=@BatchID
+          AND ISNULL(I.IsApproved1,0)=0;
 
-            IF @@ROWCOUNT<>@BatchParamCount
-                RAISERROR('Not all BATCH/PARAM inspections could be approved. No batch approval was committed.',16,1);
-        END;
+        IF @@ROWCOUNT<>@InspectionCount
+            RAISERROR('Not all scheduled inspections could be approved. No batch approval was committed.',16,1);
 
         UPDATE dbo.PIP_T_Inspection_ApprovalBatch
         SET BatchStatus='APPROVED',ApprovedBy=@ChiefEmployeeID,ApprovedDate=@ApprovalDate
