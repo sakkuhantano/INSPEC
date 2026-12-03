@@ -6109,11 +6109,14 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             response.Clear();
             response.ClearHeaders();
             response.ContentType = "text/html; charset=utf-8";
+            response.BufferOutput = false;
             response.Write("<!doctype html><html><head><meta charset=\"utf-8\"><title>" +
                 HttpUtility.HtmlEncode(title) +
                 "</title></head><body style=\"font-family:Arial,sans-serif;padding:40px;\">" +
                 "<h2>" + HttpUtility.HtmlEncode(title) + "</h2>" +
                 "<p>" + HttpUtility.HtmlEncode(message) + "</p></body></html>");
+            response.Flush();
+            response.SuppressContent = true;
             HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
 
@@ -6169,10 +6172,13 @@ WHERE ApprovalBatchID=@BatchID",
                 HttpResponse response = HttpContext.Current.Response;
                 response.Clear();
                 response.ClearHeaders();
+                response.BufferOutput = false;
                 response.ContentType = "application/zip";
                 response.AddHeader("Content-Disposition", "attachment; filename=\"" + zipName + "\"");
                 response.AddHeader("Content-Length", new FileInfo(zipPath).Length.ToString(CultureInfo.InvariantCulture));
                 response.TransmitFile(zipPath);
+                response.Flush();
+                response.SuppressContent = true;
                 HttpContext.Current.ApplicationInstance.CompleteRequest();
             }
             catch (Exception ex)
