@@ -6593,7 +6593,7 @@ WHERE ApprovalBatchID=@BatchID",
 INSERT dbo.INSPEC_SchedulerRunLog
 (JobRunID,StartedDate,RunStatus,SectionsProcessed,SectionsFailed,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,Summary,ErrorMessage)
 VALUES (@RunID,GETDATE(),'RUNNING',0,0,0,0,0,0,N'',N'')",
-                        new SqlParameter[] { new SqlParameter("@RunID", runId) }, true, true);
+                        new SqlParameter[] { new SqlParameter("@RunID", runId) }, false, true);
                 }
 
                 CleanupInspectionReportStorage(0);
@@ -6739,7 +6739,7 @@ VALUES (@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@R
                                     new SqlParameter("@EmailsSent", groupEmails),
                                     new SqlParameter("@EmailsFailed", groupEmailFailed),
                                     new SqlParameter("@ErrorMessage", groupError)
-                                }, true, true);
+                                }, false, true);
                         }
                     }
                 }
@@ -6768,7 +6768,7 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                             new SqlParameter("@EmailsFailed", emailsFailed),
                             new SqlParameter("@Summary", summary),
                             new SqlParameter("@RunID", runId)
-                        }, true, true);
+                        }, false, true);
                 }
                 return new {
                     jobRunId = runId.ToString("D"), status = runStatus,
@@ -6788,7 +6788,7 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                         new SqlParameter[] {
                             new SqlParameter("@Error", Limit(runException.GetBaseException().Message, 3900)),
                             new SqlParameter("@RunID", runId)
-                        }, true, true);
+                        }, false, true);
                 }
                 throw;
             }
