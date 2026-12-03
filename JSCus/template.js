@@ -9282,19 +9282,35 @@ function renderRepeatEditor(item) {
     host.innerHTML=item.RepeatFields.map((f,i)=>{
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
         const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
-        let html='<div class="border rounded p-2 mb-2 repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
-        html+='<div class="d-flex justify-content-between align-items-center mb-2"><div><div class="small fw-semibold">Field '+(i+1)+'</div><div class="text-muted text-xs repeat-field-summary">'+escapeHtml(f.FieldLabel||'New Field')+'</div></div><button type="button" class="btn btn-sm btn-link text-danger repeat-remove-field" data-index="'+i+'" '+(isReadonlyMode||item.RepeatFields.length<=2?'disabled':'')+'>Remove</button></div>';
-        html+='<div class="row g-2"><div class="col-8"><label class="form-label text-xs mb-1">Field Label <span class="text-danger">*</span></label><input class="form-control form-control-sm" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" '+dis+'></div>';
-        html+='<div class="col-4"><label class="form-label text-xs mb-1">Type</label><select class="form-select form-select-sm" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">NUMBER</option><option value="RANGE">RANGE</option><option value="OPTION">OPTION</option><option value="TEXT">TEXT</option></select></div>';
-        if(isOption) html+='<div class="col-12"><label class="form-label text-xs mb-1">Options <span class="text-danger">*</span></label><input class="form-control form-control-sm" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Separate options with semicolons" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
-        if(type==='NUMBER'||isRange) html+='<div class="col-6"><label class="form-label text-xs mb-1">Unit (optional)</label><input class="form-control form-control-sm" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" '+dis+'></div>';
+        const title=isObjects?'Object field '+(i+1):'Field '+(i+1);
+        const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TEXT'?'Text':'Number';
+        let html='<section class="repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
+        html+='<div class="repeat-field-card-header">';
+        html+='<div class="d-flex align-items-center gap-2 min-w-0">';
+        html+='<span class="repeat-field-number">'+(i+1)+'</span>';
+        html+='<div class="min-w-0"><div class="repeat-field-title">'+title+'</div>';
+        html+='<div class="repeat-field-summary">'+escapeHtml(f.FieldLabel||'Untitled child field')+'</div></div>';
+        html+='</div>';
+        html+='<div class="d-flex align-items-center gap-2 flex-shrink-0">';
+        html+='<span class="repeat-field-type-badge">'+typeLabel+'</span>';
+        html+='<button type="button" class="btn btn-sm btn-outline-danger repeat-remove-field" data-index="'+i+'" '+(isReadonlyMode||item.RepeatFields.length<=2?'disabled':'')+' aria-label="Remove '+title+'"><i class="bi bi-trash3"></i></button>';
+        html+='</div></div>';
+        html+='<div class="row g-3 repeat-field-grid">';
+        html+='<div class="col-12 col-md-7"><label class="form-label repeat-field-label">Field label <span class="text-danger">*</span></label>';
+        html+='<input class="form-control" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" placeholder="e.g. Motor temperature" '+dis+'></div>';
+        html+='<div class="col-12 col-md-5"><label class="form-label repeat-field-label">Input type</label>';
+        html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option></select></div>';
+        if(isOption) html+='<div class="col-12"><label class="form-label repeat-field-label">Available options <span class="text-danger">*</span></label><input class="form-control" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Normal; Warning; Critical" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
+        if(type==='NUMBER'||isRange) html+='<div class="col-12 col-md-6"><label class="form-label repeat-field-label">Unit <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" placeholder="e.g. °C, bar, mm" '+dis+'></div>';
         if(isRange){
-            html+='<div class="col-6"><label class="form-label text-xs mb-1">Minimum</label><input type="number" step="any" class="form-control form-control-sm" data-rfield="MinValue" data-index="'+i+'" value="'+(f.MinValue==null?'':f.MinValue)+'" '+dis+'></div>';
-            html+='<div class="col-6"><label class="form-label text-xs mb-1">Maximum</label><input type="number" step="any" class="form-control form-control-sm" data-rfield="MaxValue" data-index="'+i+'" value="'+(f.MaxValue==null?'':f.MaxValue)+'" '+dis+'></div>';
-            html+='<div class="col-6"><label class="form-check text-xs mb-0"><input type="checkbox" class="form-check-input" data-rfield="MinInclusive" data-index="'+i+'" '+(f.MinInclusive!==false?'checked':'')+' '+dis+'> Include minimum boundary</label></div><div class="col-6"><label class="form-check text-xs mb-0"><input type="checkbox" class="form-check-input" data-rfield="MaxInclusive" data-index="'+i+'" '+(f.MaxInclusive!==false?'checked':'')+' '+dis+'> Include maximum boundary</label></div>';
+            html+='<div class="col-6 col-md-3"><label class="form-label repeat-field-label">Minimum</label><input type="number" step="any" class="form-control" data-rfield="MinValue" data-index="'+i+'" value="'+(f.MinValue==null?'':f.MinValue)+'" placeholder="No limit" '+dis+'></div>';
+            html+='<div class="col-6 col-md-3"><label class="form-label repeat-field-label">Maximum</label><input type="number" step="any" class="form-control" data-rfield="MaxValue" data-index="'+i+'" value="'+(f.MaxValue==null?'':f.MaxValue)+'" placeholder="No limit" '+dis+'></div>';
+            html+='<div class="col-6"><label class="form-check repeat-field-check"><input type="checkbox" class="form-check-input" data-rfield="MinInclusive" data-index="'+i+'" '+(f.MinInclusive!==false?'checked':'')+' '+dis+'> Include minimum boundary</label></div>';
+            html+='<div class="col-6"><label class="form-check repeat-field-check"><input type="checkbox" class="form-check-input" data-rfield="MaxInclusive" data-index="'+i+'" '+(f.MaxInclusive!==false?'checked':'')+' '+dis+'> Include maximum boundary</label></div>';
         }
-        if(isObjects) html+='<div class="col-8"><label class="form-label text-xs mb-1">Group heading (optional)</label><input class="form-control form-control-sm" data-rfield="GroupName" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.GroupName||'')+'" '+dis+'></div>';
-        html+='<div class="'+(isObjects?'col-4':'col-12')+' d-flex align-items-end"><label class="form-check text-xs mb-1"><input type="checkbox" class="form-check-input" data-rfield="IsRequired" data-index="'+i+'" '+(f.IsRequired?'checked':'')+' '+dis+'> Required</label></div></div></div>';
+        if(isObjects) html+='<div class="col-12"><label class="form-label repeat-field-label">Object group <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="GroupName" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.GroupName||'')+'" placeholder="e.g. Engine condition" '+dis+'><div class="form-text">Fields with the same group name will be displayed together in the inspection form.</div></div>';
+        html+='<div class="col-12"><label class="form-check repeat-field-required"><input type="checkbox" class="form-check-input" data-rfield="IsRequired" data-index="'+i+'" '+(f.IsRequired?'checked':'')+' '+dis+'><span><strong>Required field</strong><small>Staff must fill in this child field.</small></span></label></div>';
+        html+='</div></section>';
         return html;
     }).join('');
     host.querySelectorAll('[data-rfield="FieldType"]').forEach(el=>{el.value=item.RepeatFields[Number(el.dataset.index)].FieldType||'NUMBER';});
