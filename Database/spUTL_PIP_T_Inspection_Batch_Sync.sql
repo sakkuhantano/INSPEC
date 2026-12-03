@@ -568,6 +568,12 @@ BEGIN
             PRIMARY KEY(InspectionPointTransactionID,IDItem)
         );
 
+        /* Legacy schema: InspectionResultID is not IDENTITY and has no default.
+           Allocate explicit IDs under an exclusive table lock for every inspection mode. */
+        DECLARE @V_NextInspectionResultID BIGINT;
+        SELECT @V_NextInspectionResultID=ISNULL(MAX(InspectionResultID),0)
+        FROM dbo.PIP_T_InspectionResult WITH (TABLOCKX);
+
         ;WITH ResultRows AS
         (
             SELECT I.C1 ClientPointID, CAST(I.C2 AS INT) IDItem,
@@ -577,18 +583,25 @@ BEGIN
                    ISNULL(CAST(NULLIF(I.C8,'') AS INT),0) DisplayOrder,
                    ISNULL(I.C9,'') Remark2
             FROM @p_Items I
+        ),
+        NumberedResultRows AS
+        (
+            SELECT R.*,
+                   @V_NextInspectionResultID + ROW_NUMBER() OVER
+                   (ORDER BY R.ClientPointID,R.IDItem) AS NewInspectionResultID
+            FROM ResultRows R
         )
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionID,InspectionPointTransactionID,IDItem,ItemLabel,ItemType,
+            InspectionResultID,InspectionID,InspectionPointTransactionID,IDItem,ItemLabel,ItemType,
             Value,Remark1,Remark2,IsAnomali,DisplayOrder,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
         OUTPUT inserted.InspectionPointTransactionID, inserted.IDItem, inserted.InspectionResultID
             INTO @V_ResultMap(InspectionPointTransactionID,IDItem,InspectionResultID)
-        SELECT @V_InspectionID,PM.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,
+        SELECT R.NewInspectionResultID,@V_InspectionID,PM.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,
                R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,
                @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
-        FROM ResultRows R
+        FROM NumberedResultRows R
         JOIN @V_PointMap PM ON PM.ClientPointID=R.ClientPointID;
 
         INSERT dbo.PIP_T_InspectionResultValue
