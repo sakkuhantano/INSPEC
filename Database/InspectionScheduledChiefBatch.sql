@@ -52,7 +52,7 @@ IF OBJECT_ID('dbo.INSPEC_SchedulerSectionLog','U') IS NULL
 BEGIN
     CREATE TABLE dbo.INSPEC_SchedulerSectionLog
     (
-        ID BIGINT IDENTITY(1,1) NOT NULL,
+        ID BIGINT NOT NULL,
         JobRunID UNIQUEIDENTIFIER NOT NULL,
         CompanyID VARCHAR(10) NOT NULL,
         LocationID VARCHAR(3) NOT NULL,
