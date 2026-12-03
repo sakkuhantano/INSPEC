@@ -55,12 +55,14 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 
 ## Testing checklist
 
-1. Manual SPV Send to Chief with more than 200 approved inspections from one Section/date, including STANDARD and BATCH/PARAM. Confirm one combined batch, one email, no XLSX attachments, and one email link.
+1. Manual SPV Send to Chief with more than 200 approved inspections from one Section/date, including STANDARD and BATCH/PARAM. Confirm one combined batch, one email, no XLSX attachments, and the existing single Chief approval link.
 2. Trigger the SQL Agent job manually with prior-day approved test data. For example, ApprovedDate on 1 December is selected by a run on 2 December.
-3. Put more than 200 eligible rows in one Section/date, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one combined batch and one email for that Section/date.
-4. Confirm a Chief mapped to multiple Sections receives one email per Section, not one email per batch chunk.
-5. Open the email link as the mapped Chief. Confirm the link opens the correct batch detail; preview/download reports; approve one test batch.
-6. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID; the fully voided batch remains visible in history with zero inspections and no empty report-preview action.
-7. Verify each voided row has `Status='DRAFT'`, `IsApproved1=0`, the Chief actor/time in `Approved1By` and `Approved1Date`, and the Chief remark in `ReasonVoid1`.
-8. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
-9. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and failed ProfitCenter/email. Each scheduler log row represents one ProfitCenter/date group; its `SectionID` field contains the `PC:<ProfitCenterNo>` key.
+3. Put more than 200 eligible rows in one ProfitCenter/date across multiple Sections, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one ProfitCenter batch and one email with the two scheduled links; Download Reports must contain all XLSX files in one ZIP.
+4. Confirm a Chief mapped to multiple Sections receives one email per ProfitCenter/date group, not one email per Section.
+5. Open the scheduled email links as the mapped Chief. Confirm Download Reports returns one ZIP with all XLSX files and Approve All Inspection approves the whole batch. Confirm a second approval-link click is rejected.
+6. Configure a valid failure-notification NIK. Trigger a controlled report/email failure and confirm one notification email identifies ProfitCenter, Section/departemen, BatchNo, failure stage, and the original error message.
+7. Confirm a previously failed scheduler batch with `FailureNoticeSentDate IS NULL` is included on the next scheduler run, and that successful notice delivery stamps `FailureNoticeSentDate` so the same batch is not notified again.
+8. In another Pending batch, Void one selected inspection and then Void the remaining rows. Confirm partial Void leaves the remaining rows Pending and full Void changes the batch to VOID; the fully voided batch remains visible in history with zero inspections and no empty report-preview action.
+9. Verify each voided row has `Status='DRAFT'`, `IsApproved1=0`, the Chief actor/time in `Approved1By` and `Approved1Date`, and the Chief remark in `ReasonVoid1`.
+10. Sync/refresh as the technician. Confirm the returned inspection appears once as DRAFT, retains its checklist/photos, and can be corrected and submitted again.
+11. Review `INSPEC_SchedulerRunLog` and `INSPEC_SchedulerSectionLog` for counts and failed ProfitCenter/email. Each scheduler log row represents one ProfitCenter/date group; its `SectionID` field contains the `PC:<ProfitCenterNo>` key.
