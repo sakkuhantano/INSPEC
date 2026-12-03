@@ -3014,54 +3014,71 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
     if (!document.documentElement.dataset.inspectionRepeatActionsWired) {
         document.documentElement.dataset.inspectionRepeatActionsWired = "1";
         document.addEventListener("click", function(event) {
-            const button=event.target.closest("[data-inspection-repeat-action]");
-            if(!button)return;
-            const host=button.closest(".inspection-item");
-            if(!host)return;
-            const rows=Array.from(host.querySelectorAll(".inspection-repeat-object"));
-            const min=Number(button.dataset.minCount||0);
-            const max=button.dataset.maxCount===""?Number.MAX_SAFE_INTEGER:Number(button.dataset.maxCount);
-            if(button.dataset.inspectionRepeatAction==="add"){
-                if(rows.length>=max)return;
-                if(!rows.length){
-                    const itemId=Number(host.dataset.itemId);
-                    const templateItem=findInspectionTemplateItem(itemId);
-                    if(!templateItem)return;
-                    const savedItems=[{
-                        IDItem:itemId,
-                        Value:"",
-                        Remark1:host.querySelector('[data-role="remark1"]')?.value||"",
-                        Remark2:host.querySelector('[data-role="remark2"]')?.value||"",
-                        RepeatValues:[{ObjectIndex:0,Values:{}}]
+            const button = event.target.closest("[data-inspection-repeat-action]");
+            if (!button) return;
+            const host = button.closest(".inspection-item[data-item-type='REPEAT']");
+            if (!host) return;
+
+            const action = button.dataset.inspectionRepeatAction;
+            const min = Math.max(0, Number(button.dataset.minCount || 0));
+            const max = button.dataset.maxCount === ""
+                ? Number.MAX_SAFE_INTEGER
+                : Math.max(0, Number(button.dataset.maxCount));
+            let rows = Array.from(host.querySelectorAll(".inspection-repeat-object"));
+
+            if (action === "add") {
+                if (rows.length >= max) return;
+                if (!rows.length) {
+                    const itemId = Number(host.dataset.itemId);
+                    const templateItem = findInspectionTemplateItem(itemId);
+                    if (!templateItem) return;
+                    const savedItems = [{
+                        IDItem: itemId,
+                        Value: "",
+                        Remark1: host.querySelector('[data-role="remark1"]')?.value || "",
+                        Remark2: host.querySelector('[data-role="remark2"]')?.value || "",
+                        RepeatValues: [{ ObjectIndex: 0, Values: {} }]
                     }];
-                    const holder=document.createElement("div");
-                    holder.innerHTML=renderInspectionItem(templateItem,savedItems,false,"inspection");
-                    const replacement=holder.firstElementChild;
-                    if(replacement)host.replaceWith(replacement);
+                    const holder = document.createElement("div");
+                    holder.innerHTML = renderInspectionItem(templateItem, savedItems, false, "inspection");
+                    const replacement = holder.firstElementChild;
+                    if (replacement) host.replaceWith(replacement);
                     return;
                 }
-                const clone=rows[rows.length-1].cloneNode(true);
-                const nextIndex=rows.length;
-                clone.dataset.objectIndex=String(nextIndex);
-                const heading=clone.querySelector(".inspection-repeat-object-title");
-                if(heading)heading.textContent=String(heading.dataset.label||"Object")+" "+(nextIndex+1);
-                clone.querySelectorAll("input,select,textarea").forEach(input=>{if(input.tagName==="SELECT")input.selectedIndex=0;else input.value="";});
-                button.closest(".inspection-repeat-actions").before(clone);
-            } else if(button.dataset.inspectionRepeatAction==="remove" && rows.length>min) {
-                rows[rows.length-1].remove();
+
+                const clone = rows[rows.length - 1].cloneNode(true);
+                clone.dataset.objectIndex = String(rows.length);
+                clone.querySelectorAll("input, select, textarea").forEach(function(input) {
+                    if (input.tagName === "SELECT") input.selectedIndex = 0;
+                    else input.value = "";
+                });
+                const actions = host.querySelector(".inspection-repeat-actions");
+                if (actions) actions.before(clone);
+            } else if (action === "remove") {
+                if (rows.length <= min) return;
+                const target = button.closest(".inspection-repeat-object");
+                const rowToRemove = target || rows[rows.length - 1];
+                if (rowToRemove) rowToRemove.remove();
+            } else {
+                return;
             }
-            const actions=host.querySelector(".inspection-repeat-actions");
-            if(actions){
-                const remaining=host.querySelectorAll(".inspection-repeat-object").length;
-                let removeButton=actions.querySelector('[data-inspection-repeat-action="remove"]');
-                if(remaining>min && !removeButton){
-                    removeButton=document.createElement("button");
-                    removeButton.type="button"; removeButton.className="btn btn-sm btn-outline-secondary";
-                    removeButton.dataset.inspectionRepeatAction="remove";
-                    removeButton.dataset.minCount=String(min); removeButton.dataset.maxCount=String(max);
-                    removeButton.textContent="Remove last"; actions.appendChild(removeButton);
-                } else if(remaining<=min && removeButton) removeButton.remove();
-            }
+
+            rows = Array.from(host.querySelectorAll(".inspection-repeat-object"));
+            rows.forEach(function(row, index) {
+                row.dataset.objectIndex = String(index);
+                const heading = row.querySelector(".inspection-repeat-object-title");
+                if (heading) {
+                    const label = heading.dataset.label || "Object";
+                    heading.textContent = label + " " + (index + 1);
+                }
+                const removeButton = row.querySelector('[data-inspection-repeat-action="remove"]');
+                if (removeButton) removeButton.disabled = rows.length <= min;
+            });
+
+            const addButton = host.querySelector('[data-inspection-repeat-action="add"]');
+            if (addButton) addButton.disabled = rows.length >= max;
+            const countLabel = host.querySelector(".inspection-repeat-count");
+            if (countLabel) countLabel.textContent = rows.length + (rows.length === 1 ? " item" : " items");
         });
     }
     const saved = savedItems.find(x => Number(x.IDItem) === Number(item.idItem)) || {};
@@ -3082,50 +3099,120 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 (String(saved.Value || "") === option ? " checked" : "") + disabled + required + '><label class="btn btn-outline-primary inspection-option-choice" for="' + optionId + '">' + escInspection(option) + '</label>';
         }).join("") + '</div>';
     } else if (type === "REPEAT") {
-        const cfg=item.repeat||{};
-        const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
-        const mode=String(cfg.repeatMode||"FIELDS").toUpperCase();
-        const savedObjects=Array.isArray(saved.RepeatValues)?saved.RepeatValues:[];
-        const configuredMin=cfg.minCount==null?0:Math.max(0,Number(cfg.minCount));
-        let count=mode==="FIELDS"?1:(String(cfg.countMode||"FLEX").toUpperCase()==="FIXED"?Number(cfg.fixedCount||1):Math.max(configuredMin,savedObjects.length));
-        if(mode==="OBJECTS"&&cfg.maxCount)count=Math.min(count,Number(cfg.maxCount));
-        const objects=[];
-        for(let oi=0;oi<count;oi++){
-            const old=savedObjects.find(x=>Number(x.ObjectIndex)===oi);
-            const objectValues=old&&old.Values?old.Values:{};
-            let lastGroup="";
-            const fieldHtml=fields.map(field=>{
-                const key=String(field.idRepeat||field.IDRepeat||"");
-                const label=String(field.fieldLabel||field.FieldLabel||key);
-                const group=String(field.groupName||field.GroupName||"");
-                const heading=group&&group!==lastGroup?'<div class="col-12 mt-2 small fw-bold text-secondary" style="flex:0 0 100%;width:100%;max-width:100%">'+escInspection(group)+'</div>':"";
-                lastGroup=group;
-                const fieldValue=objectValues[key]==null?"":objectValues[key];
-                const fieldRequired=(field.isRequired||field.IsRequired)?' required aria-required="true"':"";
-                let input="";
-                if(String(field.fieldType||field.FieldType||"").toUpperCase()==="OPTION"){
-                    const rawOptions=field.optionList!=null?field.optionList:field.OptionList;
-                    const options=Array.isArray(rawOptions)?rawOptions:String(rawOptions||"").split(";");
-                    input='<select class="form-select form-select-sm" data-role="repeat-value" data-repeat-id="'+escInspection(key)+'"'+fieldRequired+disabled+'><option value="">-- Select --</option>'+options.map(option=>'<option value="'+escInspection(option)+'" '+(String(fieldValue)===String(option)?"selected":"")+'>'+escInspection(option)+'</option>').join("")+'</select>';
-                }else{
-                    const textType=String(field.fieldType||field.FieldType||"").toUpperCase()==="TEXT";
-                    const minValue=field.min!=null?field.min:field.MinValue;
-                    const maxValue=field.max!=null?field.max:field.MaxValue;
-                    const minInclusive=field.minInclusive!==undefined?field.minInclusive!==false:field.MinInclusive!==false;
-                    const maxInclusive=field.maxInclusive!==undefined?field.maxInclusive!==false:field.MaxInclusive!==false;
-                    const constraints=(minValue!=null?' data-min-value="'+escInspection(minValue)+'" data-min-inclusive="'+(minInclusive?'1':'0')+'"':'')+
-                        (maxValue!=null?' data-max-value="'+escInspection(maxValue)+'" data-max-inclusive="'+(maxInclusive?'1':'0')+'"':'');
-                    input='<input type="'+(textType?"text":"number")+'" '+(textType?'maxlength="500"':'step="any"'+constraints)+' class="form-control form-control-sm" data-role="repeat-value" data-repeat-id="'+escInspection(key)+'" value="'+escInspection(fieldValue)+'"'+fieldRequired+disabled+'>';
+        const cfg = item.repeat || {};
+        const fields = Array.isArray(item.repeatFields) ? item.repeatFields : [];
+        const mode = String(cfg.repeatMode || "FIELDS").toUpperCase();
+        const savedObjects = Array.isArray(saved.RepeatValues) ? saved.RepeatValues : [];
+        const configuredMin = cfg.minCount == null ? 0 : Math.max(0, Number(cfg.minCount));
+        const countMode = String(cfg.countMode || "FLEX").toUpperCase();
+        const minCount = mode === "OBJECTS" && countMode === "FLEX" ? configuredMin : 0;
+        const maxCount = cfg.maxCount == null ? Number.MAX_SAFE_INTEGER : Math.max(0, Number(cfg.maxCount));
+        let count = mode === "FIELDS"
+            ? 1
+            : (countMode === "FIXED"
+                ? Math.max(0, Number(cfg.fixedCount || 1))
+                : Math.max(configuredMin, savedObjects.length));
+        if (mode === "OBJECTS" && countMode === "FLEX")
+            count = Math.min(count, maxCount);
+
+        const objects = [];
+        for (let oi = 0; oi < count; oi++) {
+            const old = savedObjects.find(x => Number(x.ObjectIndex) === oi);
+            const objectValues = old && old.Values ? old.Values : {};
+            let lastGroup = "";
+            const fieldHtml = fields.map(field => {
+                const key = String(field.idRepeat || field.IDRepeat || "");
+                const label = String(field.fieldLabel || field.FieldLabel || key);
+                const group = String(field.groupName || field.GroupName || "");
+                const heading = group && group !== lastGroup
+                    ? '<div class="col-12"><div class="inspection-repeat-group-title">' + escInspection(group) + '</div></div>'
+                    : "";
+                lastGroup = group;
+                const fieldValue = objectValues[key] == null ? "" : objectValues[key];
+                const fieldType = String(field.fieldType || field.FieldType || "").toUpperCase();
+                const fieldRequired = (field.isRequired || field.IsRequired)
+                    ? ' required aria-required="true"' : "";
+                const unit = field.unit || field.Unit || "";
+                let input = "";
+
+                if (fieldType === "OPTION") {
+                    const rawOptions = field.optionList != null ? field.optionList : field.OptionList;
+                    const options = Array.isArray(rawOptions) ? rawOptions : String(rawOptions || "").split(";");
+                    input = '<select class="form-select" data-role="repeat-value" data-repeat-id="' + escInspection(key) + '"' +
+                        fieldRequired + disabled + '><option value="">Pilih...</option>' +
+                        options.map(option => '<option value="' + escInspection(option) + '"' +
+                            (String(fieldValue) === String(option) ? " selected" : "") + '>' +
+                            escInspection(option) + '</option>').join("") + '</select>';
+                } else {
+                    const textType = fieldType === "TEXT";
+                    const minValue = field.min != null ? field.min : field.MinValue;
+                    const maxValue = field.max != null ? field.max : field.MaxValue;
+                    const minInclusive = field.minInclusive !== undefined ? field.minInclusive !== false : field.MinInclusive !== false;
+                    const maxInclusive = field.maxInclusive !== undefined ? field.maxInclusive !== false : field.MaxInclusive !== false;
+                    const constraints =
+                        (minValue != null ? ' data-min-value="' + escInspection(minValue) + '" data-min-inclusive="' + (minInclusive ? "1" : "0") + '"' : "") +
+                        (maxValue != null ? ' data-max-value="' + escInspection(maxValue) + '" data-max-inclusive="' + (maxInclusive ? "1" : "0") + '"' : "");
+                    input = '<input type="' + (textType ? "text" : "number") + '" ' +
+                        (textType ? 'maxlength="500"' : 'step="any"' + constraints) +
+                        ' class="form-control" data-role="repeat-value" data-repeat-id="' + escInspection(key) +
+                        '" value="' + escInspection(fieldValue) + '"' + fieldRequired + disabled + '>';
                 }
-                return heading+'<div class="'+(mode==="FIELDS"?'col':'col-12 col-md-6')+'"><label class="inspection-muted">'+escInspection(label+((field.unit||field.Unit)?" ("+(field.unit||field.Unit)+")":""))+'</label>'+input+'</div>';
+
+                return heading +
+                    '<div class="col"><div class="inspection-repeat-field">' +
+                    '<label class="inspection-repeat-field-label">' + escInspection(label) +
+                    (unit ? ' <span class="inspection-repeat-unit">(' + escInspection(unit) + ')</span>' : "") +
+                    ((field.isRequired || field.IsRequired) ? ' <span class="text-danger">*</span>' : "") +
+                    '</label>' + input + '</div></div>';
             }).join("");
-            objects.push('<div class="inspection-repeat-object border rounded p-2 mb-2" data-object-index="'+oi+'">'+(mode==="OBJECTS"?'<div class="small fw-semibold mb-2 inspection-repeat-object-title" data-label="'+escInspection(cfg.objectLabel||"Object")+'">'+escInspection((cfg.objectLabel||"Object")+" "+(oi+1))+'</div>':"")+'<div class="row g-2 '+(mode==="FIELDS"?'row-cols-1 row-cols-md-'+Math.max(1,Math.min(6,Number(cfg.columnCount||3))):'')+'">'+fieldHtml+'</div></div>');
+
+            const objectTitle = mode === "OBJECTS" ? (cfg.objectLabel || "Object") : "Data";
+            const removeControl = mode === "OBJECTS" && countMode === "FLEX" && !readOnly
+                ? '<button type="button" class="btn btn-sm btn-light text-danger inspection-repeat-remove" data-inspection-repeat-action="remove" data-min-count="' +
+                    minCount + '" data-max-count="' + maxCount + '" aria-label="Hapus ' + escInspection(objectTitle) +
+                    '"><i class="bi bi-trash3 me-1"></i>Hapus</button>'
+                : "";
+            const columns = mode === "FIELDS"
+                ? Math.max(1, Math.min(6, Number(cfg.columnCount || 3)))
+                : 2;
+            objects.push(
+                '<div class="inspection-repeat-object" data-object-index="' + oi + '">' +
+                    '<div class="inspection-repeat-object-header">' +
+                        '<div class="d-flex align-items-center gap-2 min-w-0">' +
+                            '<span class="inspection-repeat-object-index">' + (oi + 1) + '</span>' +
+                            '<div class="min-w-0"><div class="inspection-repeat-object-title" data-label="' + escInspection(objectTitle) + '">' +
+                                escInspection(objectTitle) + (mode === "OBJECTS" ? " " + (oi + 1) : "") +
+                            '</div><div class="inspection-repeat-object-subtitle">' +
+                                (mode === "OBJECTS" ? "Lengkapi data untuk item ini" : "Isi field di bawah") +
+                            '</div></div>' +
+                        '</div>' + removeControl +
+                    '</div>' +
+                    '<div class="row g-3 row-cols-1 row-cols-md-' + columns + ' inspection-repeat-fields-grid">' +
+                        (fieldHtml || '<div class="col"><div class="text-muted small py-2">Belum ada child field pada template ini.</div></div>') +
+                    '</div>' +
+                '</div>'
+            );
         }
-        control=objects.join("");
-        if(mode==="OBJECTS" && String(cfg.countMode||"FLEX").toUpperCase()==="FLEX" && !readOnly){
-            const minCount=Number(cfg.minCount||0), maxCount=cfg.maxCount==null?"":Number(cfg.maxCount);
-            control+='<div class="inspection-repeat-actions d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-inspection-repeat-action="add" data-min-count="'+minCount+'" data-max-count="'+maxCount+'">+ Add '+escInspection(cfg.objectLabel||"Object")+'</button>'+(count>minCount?'<button type="button" class="btn btn-sm btn-outline-secondary" data-inspection-repeat-action="remove" data-min-count="'+minCount+'" data-max-count="'+maxCount+'">Remove last</button>':"")+'</div>';
-        }
+
+        const canManageObjects = mode === "OBJECTS" && countMode === "FLEX" && !readOnly;
+        const countText = count + (count === 1 ? " item" : " items");
+        control = '<div class="inspection-repeat-list" data-repeat-mode="' + escInspection(mode) + '">' +
+            (mode === "OBJECTS" && count > 0
+                ? '<div class="inspection-repeat-list-summary"><span class="small text-muted">Daftar ' + escInspection(cfg.objectLabel || "Object") +
+                    '</span><span class="badge rounded-pill text-bg-light inspection-repeat-count">' + countText + '</span></div>'
+                : "") +
+            (objects.join("") || (mode === "OBJECTS"
+                ? '<div class="inspection-repeat-empty"><i class="bi bi-inbox"></i><span>Belum ada ' + escInspection(cfg.objectLabel || "object").toLowerCase() + '.</span></div>'
+                : "")) +
+            (canManageObjects
+                ? '<div class="inspection-repeat-actions">' +
+                    '<button type="button" class="btn btn-primary btn-sm" data-inspection-repeat-action="add" data-min-count="' +
+                        minCount + '" data-max-count="' + maxCount + '"' + (count >= maxCount ? " disabled" : "") +
+                        '><i class="bi bi-plus-lg me-1"></i>Tambah ' + escInspection(cfg.objectLabel || "Object") + '</button>' +
+                    '<span class="small text-muted">Minimum ' + minCount + (maxCount === Number.MAX_SAFE_INTEGER ? "" : " · Maksimum " + maxCount) + '</span>' +
+                '</div>'
+                : "") +
+        '</div>';
     } else if (type === "GROUP") {
         const values = saved.Values || {};
         const groups = item.groups || [];
