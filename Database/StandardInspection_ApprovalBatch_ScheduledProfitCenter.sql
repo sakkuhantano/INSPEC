@@ -273,34 +273,73 @@ BEGIN
 END;
 GO
 
+/* One unique approval token per scheduled batch + configured Chief NIK.
+   There is intentionally no identity key; the natural key is batch and employee. */
+IF OBJECT_ID('dbo.PIP_T_Inspection_ApprovalBatchApproverToken','U') IS NULL
+BEGIN
+    CREATE TABLE dbo.PIP_T_Inspection_ApprovalBatchApproverToken
+    (
+        ApprovalBatchID BIGINT NOT NULL,
+        EmployeeID VARCHAR(50) NOT NULL,
+        ApprovalToken UNIQUEIDENTIFIER NOT NULL,
+        CreatedDateUtc DATETIME NOT NULL,
+        ExpiresDateUtc DATETIME NOT NULL,
+        UsedDateUtc DATETIME NULL,
+        RevokedDateUtc DATETIME NULL,
+        CONSTRAINT PK_PIP_T_Inspection_ApprovalBatchApproverToken
+            PRIMARY KEY CLUSTERED (ApprovalBatchID,EmployeeID),
+        CONSTRAINT UQ_PIP_T_Inspection_ApprovalBatchApproverToken_Token
+            UNIQUE NONCLUSTERED (ApprovalToken),
+        CONSTRAINT FK_PIP_T_Inspection_ApprovalBatchApproverToken_Batch
+            FOREIGN KEY (ApprovalBatchID)
+            REFERENCES dbo.PIP_T_Inspection_ApprovalBatch(ApprovalBatchID)
+    );
+END;
+GO
+
 IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink','P') IS NULL
     EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink AS RETURN 0;');
 GO
 
 ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_ApproveByEmailLink
-    @p_ApprovalBatchID BIGINT
+    @p_ApprovalToken UNIQUEIDENTIFIER
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
 
-    DECLARE @C VARCHAR(10),@L VARCHAR(3),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
-            @BatchStatus VARCHAR(20),@InspectionCount INT,@BatchParamCount INT,
-            @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30);
+    DECLARE @BatchID BIGINT,@C VARCHAR(10),@L VARCHAR(3),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
+            @ChiefEmployeeID VARCHAR(50),@BatchStatus VARCHAR(20),@InspectionCount INT,@BatchParamCount INT,
+            @ProfitCenterNo VARCHAR(20),@InspectionDate DATETIME,@WorkflowKey VARCHAR(30),
+            @ApprovalDate DATETIME,@ApprovalDateUtc DATETIME;
 
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        SELECT @C=CompanyID,@L=LocationID,@BatchStatus=BatchStatus,
-               @ProfitCenterNo=ProfitCenterNo,@InspectionDate=InspectionDate,@WorkflowKey=WorkflowKey
-        FROM dbo.PIP_T_Inspection_ApprovalBatch WITH (UPDLOCK,HOLDLOCK)
-        WHERE ApprovalBatchID=@p_ApprovalBatchID;
+        /* Lock both the token and its batch. Different Chief links cannot approve the
+           same batch concurrently: the second request sees the committed APPROVED state. */
+        SELECT @BatchID=T.ApprovalBatchID,@ChiefEmployeeID=T.EmployeeID,
+               @C=B.CompanyID,@L=B.LocationID,@BatchStatus=B.BatchStatus,
+               @ProfitCenterNo=B.ProfitCenterNo,@InspectionDate=B.InspectionDate,@WorkflowKey=B.WorkflowKey
+        FROM dbo.PIP_T_Inspection_ApprovalBatchApproverToken T WITH (UPDLOCK,HOLDLOCK)
+        JOIN dbo.PIP_T_Inspection_ApprovalBatch B WITH (UPDLOCK,HOLDLOCK)
+          ON B.ApprovalBatchID=T.ApprovalBatchID
+        WHERE T.ApprovalToken=@p_ApprovalToken
+          AND T.UsedDateUtc IS NULL
+          AND T.RevokedDateUtc IS NULL
+          AND T.ExpiresDateUtc>GETUTCDATE();
 
-        IF @C IS NULL OR @BatchStatus<>'PENDING'
+        IF @BatchID IS NULL
+            RAISERROR('Approval token is invalid, expired, or already used.',16,1);
+
+        IF @BatchStatus<>'PENDING'
             RAISERROR('Approval batch is not available for approval.',16,1);
 
         SET @ChiefRole=CASE UPPER(LTRIM(RTRIM(ISNULL(@ProfitCenterNo,''))))
             WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END;
+
+        IF @ChiefRole=''
+            RAISERROR('No Chief approval role is mapped to this ProfitCenter.',16,1);
 
         SELECT @Chief=NULLIF(LTRIM(RTRIM(C.Description)),'')
         FROM dbo.SysWebCommonValue C
@@ -310,47 +349,48 @@ BEGIN
         IF ISNULL(@Chief,'')=''
             RAISERROR('Current CHIEF approver configuration is missing.',16,1);
 
-        IF EXISTS
+        /* The NIK encoded by this database token must still be one of the active
+           configured Chiefs, with the required approval menu and Company/Location access. */
+        IF NOT EXISTS
         (
             SELECT 1
             FROM dbo.SplitStringConvertToTable(@Chief,';') X
-            WHERE NOT EXISTS
+            JOIN dbo.M_HRD_Employee E
+              ON E.EmployeeID=LTRIM(RTRIM(X.val))
+             AND E.EmployeeID=@ChiefEmployeeID
+             AND E.CompanyID=@C
+             AND ISNULL(E.TerminationDate,'')=''
+            WHERE EXISTS
             (
-                SELECT 1 FROM dbo.M_HRD_Employee E
-                WHERE E.EmployeeID=LTRIM(RTRIM(X.val)) AND E.CompanyID=@C
-                  AND ISNULL(E.TerminationDate,'')=''
+                SELECT 1 FROM dbo.SysWebUser SU
+                WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
                   AND EXISTS
                   (
-                      SELECT 1 FROM dbo.SysWebUser SU
-                      WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
-                        AND EXISTS
-                        (
-                            SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M
-                            WHERE M.MenuID='20022'
-                        )
-                  )
-                  AND
-                  (
-                      EXISTS
-                      (
-                          SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
-                          WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip'
-                            AND CL.CompanyID=@C AND CL.LocationID=@L
-                      )
-                      OR EXISTS
-                      (
-                          SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
-                          WHERE L.CompanyID=@C AND L.LocationID=@L
-                      )
+                      SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M
+                      WHERE M.MenuID='20022'
                   )
             )
+            AND
+            (
+                EXISTS
+                (
+                    SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+                    WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip'
+                      AND CL.CompanyID=@C AND CL.LocationID=@L
+                )
+                OR EXISTS
+                (
+                    SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+                    WHERE L.CompanyID=@C AND L.LocationID=@L
+                )
+            )
         )
-            RAISERROR('One or more configured CHIEF approvers are inactive or lack approval access for this ProfitCenter.',16,1);
+            RAISERROR('The Chief NIK associated with this link is no longer configured, active, or authorized for this ProfitCenter.',16,1);
 
         SELECT @InspectionCount=COUNT(*)
         FROM dbo.PIP_T_Inspection I
         JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-        WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+        WHERE I.ApprovalBatchID=@BatchID
           AND I.CompanyID=@C AND I.LocationID=@L
           AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
           AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
@@ -377,7 +417,7 @@ BEGIN
             SELECT 1
             FROM dbo.PIP_T_Inspection I
             JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+            WHERE I.ApprovalBatchID=@BatchID
               AND (I.CompanyID<>@C OR I.LocationID<>@L
                    OR ISNULL(I.IsActive,1)=0 OR I.Status<>'DONE'
                    OR ISNULL(I.IsSubmitted,0)=0 OR ISNULL(I.IsApproved,0)=0
@@ -404,32 +444,36 @@ BEGIN
         SELECT @BatchParamCount=COUNT(*)
         FROM dbo.PIP_T_Inspection I
         JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-        WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+        WHERE I.ApprovalBatchID=@BatchID
           AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
           AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
           AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
           AND ISNULL(I.IsApproved1,0)=0;
 
+        SET @ApprovalDate=GETDATE();
+        SET @ApprovalDateUtc=GETUTCDATE();
+
         IF @BatchParamCount>0
         BEGIN
             INSERT dbo.PIP_T_InspectionApprovalHistory
                 (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-            SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED','EMAIL_LINK',GETDATE(),N'Chief approval by email link'
+            SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
+                   @ApprovalDate,N'Chief approval by email link'
             FROM dbo.PIP_T_Inspection I
             JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+            WHERE I.ApprovalBatchID=@BatchID
               AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
               AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
               AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
               AND ISNULL(I.IsApproved1,0)=0;
 
             UPDATE I
-            SET IsApproved1=1,Approved1By='EMAIL_LINK',Approved1Date=GETDATE(),
+            SET IsApproved1=1,Approved1By=@ChiefEmployeeID,Approved1Date=@ApprovalDate,
                 ApprovalRemark='Chief approval by email link',ReasonVoid1='',
-                UpdateUser='EMAIL_LINK',UpdateDate=GETDATE()
+                UpdateUser=@ChiefEmployeeID,UpdateDate=@ApprovalDate
             FROM dbo.PIP_T_Inspection I
             JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+            WHERE I.ApprovalBatchID=@BatchID
               AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
               AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
               AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
@@ -440,19 +484,25 @@ BEGIN
         END;
 
         UPDATE dbo.PIP_T_Inspection_ApprovalBatch
-        SET BatchStatus='APPROVED',ApprovedBy='EMAIL_LINK',ApprovedDate=GETDATE()
-        WHERE ApprovalBatchID=@p_ApprovalBatchID AND BatchStatus='PENDING';
+        SET BatchStatus='APPROVED',ApprovedBy=@ChiefEmployeeID,ApprovedDate=@ApprovalDate
+        WHERE ApprovalBatchID=@BatchID AND BatchStatus='PENDING';
 
         IF @@ROWCOUNT<>1
             RAISERROR('Approval batch was changed by another request. Refresh and try again.',16,1);
 
+        UPDATE dbo.PIP_T_Inspection_ApprovalBatchApproverToken
+        SET UsedDateUtc=CASE WHEN ApprovalToken=@p_ApprovalToken THEN @ApprovalDateUtc ELSE UsedDateUtc END,
+            RevokedDateUtc=CASE WHEN ApprovalToken=@p_ApprovalToken THEN RevokedDateUtc ELSE @ApprovalDateUtc END
+        WHERE ApprovalBatchID=@BatchID
+          AND (ApprovalToken=@p_ApprovalToken OR RevokedDateUtc IS NULL);
+
         COMMIT TRANSACTION;
 
-        SELECT @p_ApprovalBatchID AS ApprovalBatchID,
+        SELECT @BatchID AS ApprovalBatchID,
                @ProfitCenterNo AS ProfitCenterNo,
                @InspectionCount AS InspectionCount,
-               'EMAIL_LINK' AS ApprovedBy,
-               GETDATE() AS ApprovedDate;
+               @ChiefEmployeeID AS ApprovedBy,
+               @ApprovalDate AS ApprovedDate;
     END TRY
     BEGIN CATCH
         IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
