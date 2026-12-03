@@ -5,7 +5,7 @@
 - The daily scheduler runs at 06:00 server-local time and selects eligible inspections whose `ApprovedDate` falls on the previous calendar day.
 - Scheduled grouping is by `CompanyID + LocationID + ProfitCenterNo + ApprovedDate`. A ProfitCenter batch can contain multiple Sections; PENG maps to CHIEF_ENG, PSEC to CHIEF_SEC, and PHKP to CHIEF_HK. BATCH/INSPECT (Lightning) remains on its dedicated workflow.
 - One ProfitCenter/date group produces one ApprovalBatch. When Chief email notification is enabled, each configured Chief receives an individual email with a different one-time approval token bound to that NIK and batch. The Download Reports link remains shared for the batch. There is no 200-transaction cap; all eligible IDs in that group are passed to the SQL procedure.
-- All XLSX reports, separated by `InspectionTypeCode`, are generated and snapshotted before the Chief email is sent. The scheduled email contains exactly two links: Download Reports (one ZIP containing all XLSX files) and Approve All Inspection. The approval token is one-time-use.
+- All XLSX reports, separated by `InspectionTypeCode`, are generated and snapshotted before Chief emails are sent. Each individual scheduled Chief email contains exactly two links: Download Reports (one ZIP containing all XLSX files) and Approve All Inspection (the recipient's unique one-time token).
 - From that page the Chief can preview/download the XLSX reports, approve the full batch, void selected rows, or void the full batch. Void requires a remark.
 - A partial Void removes only the selected inspections from the pending batch. The remaining inspections stay Pending. When all rows are voided, the batch becomes VOID.
 
@@ -55,9 +55,9 @@ The three sync procedures above are adapted to the existing `InspectionResultID`
 
 ## Testing checklist
 
-1. Manual SPV Send to Chief with more than 200 approved inspections from one Section/date, including STANDARD and BATCH/PARAM. Confirm one combined batch, one email, no XLSX attachments, and the existing single Chief approval link.
+1. Manual SPV Send to Chief with more than 200 approved inspections from one Section/date, including STANDARD and BATCH/PARAM. Confirm one combined batch, the existing single login-gated email to the configured Chief recipients, and no XLSX attachments.
 2. Trigger the SQL Agent job manually with prior-day approved test data. For example, ApprovedDate on 1 December is selected by a run on 2 December.
-3. Put more than 200 eligible rows in one ProfitCenter/date across multiple Sections, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one ProfitCenter batch and one email with the two scheduled links; Download Reports must contain all XLSX files in one ZIP.
+3. Put more than 200 eligible rows in one ProfitCenter/date across multiple Sections, including multiple InspectionTypeCodes and both STANDARD and BATCH/PARAM. Confirm exactly one ProfitCenter batch and one separate email per configured Chief, each with the two scheduled links; Download Reports must contain all XLSX files in one ZIP.
 4. Confirm a Chief mapped to multiple Sections receives one individualized email per ProfitCenter/date group, not one email per Section; each Chief NIK in the same ProfitCenter receives a different approval token.
 5. Confirm every configured Chief receives a separate email and a different approval token for the same batch. Open one approval link and verify ApprovalBatch.ApprovedBy contains that link owner's NIK. Confirm the other Chief's link is rejected after the batch is approved, and a second click on the first link is also rejected. Confirm Download Reports still returns one ZIP with all XLSX files.
 6. Configure a valid failure-notification NIK. Trigger a controlled report/email failure and confirm one notification email identifies ProfitCenter, Section/departemen, BatchNo, failure stage, and the original error message.
