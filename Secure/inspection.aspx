@@ -2833,7 +2833,6 @@
                     <div class="inspection-muted">Review all inspections assigned to your ProfitCenter and approve each batch.</div>
                 </div>
                 <div class="d-flex gap-2">
-                    <button type="button" id="btnBackToSpvApproval" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>SPV Approval</button>
                     <button type="button" id="btnRefreshChiefBatchQueue" class="btn btn-sm btn-outline-primary">Refresh</button>
                 </div>
             </div>
