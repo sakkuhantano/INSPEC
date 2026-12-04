@@ -5685,8 +5685,8 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             string origin = HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority);
             string workflowKey = Convert.ToString(batch["WorkflowKey"]);
             string workflowLabel = String.Equals(workflowKey, "BATCH;PARAM", StringComparison.OrdinalIgnoreCase)
-                ? "BATCH / PARAM" : (String.Equals(workflowKey, "MIXED", StringComparison.OrdinalIgnoreCase)
-                    ? "STANDARD + BATCH / PARAM" : "STANDARD");
+                ? "BATCH" : (String.Equals(workflowKey, "MIXED", StringComparison.OrdinalIgnoreCase)
+                    ? "STANDARD & BATCH" : "STANDARD");
             string sectionId = Convert.ToString(batch["SectionID"]);
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
             string dateText = Convert.ToDateTime(batch["InspectionDate"]).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
