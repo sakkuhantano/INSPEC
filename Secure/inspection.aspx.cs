@@ -5739,59 +5739,58 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                 using (var br = new WAL.BR.CF())
                 {
                     scheduledTemplateMonitoring = br.EQueryP(@"
-SELECT DISTINCT
+SELECT
        T.IDTemplate,
        T.TemplateNo,
        T.TemplateName,
        T.InspectionTypeCode,
-       ISNULL(IT.InspectionTypeName,'') AS InspectionTypeName,
-       CASE WHEN EXISTS
-       (
-           SELECT 1
-           FROM dbo.PIP_M_CheckListWOPM_Version V
-           WHERE V.IDTemplate=T.IDTemplate
-             AND V.[Status]='Active'
-             AND EXISTS
-             (
-                 SELECT 1
-                 FROM dbo.PIP_T_Inspection I
-                 WHERE I.IDTemplate=T.IDTemplate
-                   AND I.IDVersion=V.IDVersion
-                   AND I.InspectionTypeCode=T.InspectionTypeCode
-                   AND I.CompanyID=@CompanyID
-                   AND I.LocationID=@LocationID
-                   AND I.SectionID=T.SectionID
-                   AND ISNULL(I.IsActive,1)=1
-                   AND I.Status='DONE'
-                   AND ISNULL(I.IsSubmitted,0)=1
-                   AND ISNULL(I.IsApproved,0)=1
-                   AND I.ApprovedDate>=@ApprovedDate
-                   AND I.ApprovedDate<DATEADD(DAY,1,@ApprovedDate)
-                   AND ISNULL(I.ReasonVoid,'')=''
-                   AND ISNULL(I.ReasonVoid1,'')=''
-                   AND ISNULL(I.ReasonVoid2,'')=''
-             )
-       ) THEN 1 ELSE 0 END AS HasApprovedSPVInspection
+       ISNULL(IT.InspectionTypeName, '') AS InspectionTypeName,
+       T.SectionID
 FROM dbo.PIP_M_CheckListWOPM T
-INNER JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
-LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=T.InspectionTypeCode
-WHERE T.TemplateType='I'
-  AND T.IsActive=1
-  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo
+INNER JOIN dbo.PIP_M_CheckListWOPM_Version V
+    ON V.IDTemplate = T.IDTemplate
+   AND V.[Status] = 'Active'
+INNER JOIN dbo.PIP_M_InspectionType IT
+    ON IT.InspectionTypeCode = T.InspectionTypeCode
+INNER JOIN dbo.PIP_M_Section S
+    ON S.SectionID = T.SectionID
+WHERE T.TemplateType = 'I'
+  AND T.IsActive = 1
+  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo, ''))))
+      = UPPER(@ProfitCenterNo)
   AND
   (
-      ISNULL(T.CompanyScope,'S')='A'
-      OR (';'+ISNULL(T.CompanyLocationList,'')+';'
-          LIKE '%;'+@CompanyID+@LocationID+';%')
+      ISNULL(T.CompanyScope, 'S') = 'A'
+      OR
+      (
+          ';' + ISNULL(T.CompanyLocationList, '') + ';'
+          LIKE '%;' + @CompanyID + @LocationID + ';%'
+      )
   )
-  AND EXISTS
+  AND NOT EXISTS
   (
       SELECT 1
-      FROM dbo.PIP_M_CheckListWOPM_Version V
-      WHERE V.IDTemplate=T.IDTemplate
-        AND V.[Status]='Active'
+      FROM dbo.PIP_T_Inspection I
+      WHERE I.IDTemplate = T.IDTemplate
+        AND I.IDVersion = V.IDVersion
+        AND I.InspectionTypeCode = T.InspectionTypeCode
+        AND I.CompanyID = @CompanyID
+        AND I.LocationID = @LocationID
+        AND I.SectionID = T.SectionID
+        AND ISNULL(I.IsActive, 1) = 1
+        AND I.Status = 'DONE'
+        AND ISNULL(I.IsSubmitted, 0) = 1
+        AND ISNULL(I.IsApproved, 0) = 1
+        AND I.ApprovedDate >= @ApprovedDate
+        AND I.ApprovedDate < DATEADD(DAY, 1, @ApprovedDate)
+        AND ISNULL(I.ReasonVoid, '') = ''
+        AND ISNULL(I.ReasonVoid1, '') = ''
+        AND ISNULL(I.ReasonVoid2, '') = ''
   )
-ORDER BY T.TemplateName,T.InspectionTypeCode",
+ORDER BY
+    T.TemplateNo,
+    T.TemplateName,
+    T.InspectionTypeCode",
                         new SqlParameter[] {
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId),
@@ -5804,9 +5803,40 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
 
                 if (scheduledTemplateMonitoring != null)
                 {
-                    activeInspectionTemplateCount = scheduledTemplateMonitoring.Rows.Count;
-                    missingApprovedInspectionTemplateCount = scheduledTemplateMonitoring.AsEnumerable()
-                        .Count(row => Convert.ToInt32(row["HasApprovedSPVInspection"]) == 0);
+                    missingApprovedInspectionTemplateCount = scheduledTemplateMonitoring.Rows.Count;
+
+                    DataTable activeTemplateCount = br.EQueryP(@"
+SELECT COUNT(1) AS ActiveTemplateCount
+FROM dbo.PIP_M_CheckListWOPM T
+INNER JOIN dbo.PIP_M_CheckListWOPM_Version V
+    ON V.IDTemplate = T.IDTemplate
+   AND V.[Status] = 'Active'
+INNER JOIN dbo.PIP_M_InspectionType IT
+    ON IT.InspectionTypeCode = T.InspectionTypeCode
+INNER JOIN dbo.PIP_M_Section S
+    ON S.SectionID = T.SectionID
+WHERE T.TemplateType = 'I'
+  AND T.IsActive = 1
+  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo, ''))))
+      = UPPER(@ProfitCenterNo)
+  AND
+  (
+      ISNULL(T.CompanyScope, 'S') = 'A'
+      OR
+      (
+          ';' + ISNULL(T.CompanyLocationList, '') + ';'
+          LIKE '%;' + @CompanyID + @LocationID + ';%'
+      )
+  )",
+                        new SqlParameter[] {
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId),
+                            new SqlParameter("@ProfitCenterNo", profitCenterNo)
+                        });
+
+                    if (activeTemplateCount != null && activeTemplateCount.Rows.Count > 0)
+                        activeInspectionTemplateCount =
+                            Convert.ToInt32(activeTemplateCount.Rows[0]["ActiveTemplateCount"]);
                 }
             }
 
@@ -5964,9 +5994,6 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
 
                             foreach (DataRow templateRow in scheduledTemplateMonitoring.Rows)
                             {
-                                if (Convert.ToInt32(templateRow["HasApprovedSPVInspection"]) != 0)
-                                    continue;
-
                                 body.Append("<tr><td>")
                                     .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateNo"])))
                                     .Append("</td><td>")
