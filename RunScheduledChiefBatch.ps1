@@ -1,8 +1,17 @@
 param(
     [Parameter(Mandatory=$true)][string]$Url,
     [Parameter(Mandatory=$true)][string]$SecretFile,
-    [string]$LogDirectory = (Join-Path $PSScriptRoot 'Logs')
+    [string]$LogDirectory = ''
 )
+
+# Resolve the default log folder after script invocation context is initialized.
+if ([string]::IsNullOrWhiteSpace($LogDirectory)) {
+    $scriptPath = $MyInvocation.MyCommand.Path
+    if ([string]::IsNullOrWhiteSpace($scriptPath)) {
+        throw 'Unable to determine the scheduler script path. Specify -LogDirectory explicitly.'
+    }
+    $LogDirectory = Join-Path (Split-Path -Parent $scriptPath) 'Logs'
+}
 
 $ErrorActionPreference = 'Stop'
 $exitCode = 0
