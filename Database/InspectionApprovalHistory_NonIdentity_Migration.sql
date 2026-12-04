@@ -39,7 +39,7 @@ BEGIN
     BEGIN TRY
         BEGIN TRANSACTION;
 
-        DECLARE @SourceCount BIGINT,@TargetCount BIGINT,@MaxApprovalEventID BIGINT;
+        DECLARE @SourceCount BIGINT,@TargetCount BIGINT;
         DECLARE @OutboxObjectID INT,@HistoryObjectID INT,@FKName SYSNAME,@SQL NVARCHAR(2000);
 
         SET @HistoryObjectID=OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory');
@@ -81,8 +81,7 @@ BEGIN
             RAISERROR('PIP_T_InspectionApprovalHistory has a custom index. Review and preserve it before migrating.',16,1);
 
         /* Exclusive table lock prevents a history insert during the copy/swap. */
-        SELECT @SourceCount=COUNT_BIG(*),
-               @MaxApprovalEventID=ISNULL(MAX(ApprovalEventID),0)
+        SELECT @SourceCount=COUNT_BIG(*)
         FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
 
         IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory_NonIdentity','U') IS NOT NULL
