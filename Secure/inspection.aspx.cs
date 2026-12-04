@@ -5805,7 +5805,9 @@ ORDER BY
                 {
                     missingApprovedInspectionTemplateCount = scheduledTemplateMonitoring.Rows.Count;
 
-                    DataTable activeTemplateCount = br.EQueryP(@"
+                    using (var countBr = new WAL.BR.CF())
+                    {
+                        DataTable activeTemplateCount = countBr.EQueryP(@"
 SELECT COUNT(1) AS ActiveTemplateCount
 FROM dbo.PIP_M_CheckListWOPM T
 INNER JOIN dbo.PIP_M_CheckListWOPM_Version V
@@ -5828,15 +5830,16 @@ WHERE T.TemplateType = 'I'
           LIKE '%;' + @CompanyID + @LocationID + ';%'
       )
   )",
-                        new SqlParameter[] {
-                            new SqlParameter("@CompanyID", companyId),
-                            new SqlParameter("@LocationID", locationId),
-                            new SqlParameter("@ProfitCenterNo", profitCenterNo)
-                        });
+                            new SqlParameter[] {
+                                new SqlParameter("@CompanyID", companyId),
+                                new SqlParameter("@LocationID", locationId),
+                                new SqlParameter("@ProfitCenterNo", profitCenterNo)
+                            });
 
-                    if (activeTemplateCount != null && activeTemplateCount.Rows.Count > 0)
-                        activeInspectionTemplateCount =
-                            Convert.ToInt32(activeTemplateCount.Rows[0]["ActiveTemplateCount"]);
+                        if (activeTemplateCount != null && activeTemplateCount.Rows.Count > 0)
+                            activeInspectionTemplateCount =
+                                Convert.ToInt32(activeTemplateCount.Rows[0]["ActiveTemplateCount"]);
+                    }
                 }
             }
 
