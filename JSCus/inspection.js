@@ -2363,6 +2363,45 @@ function inspectionTemplateRequiresFollowUp(template) {
     return isInspectionFlagEnabled(value, true);
 }
 
+function isInspectionMotorAfterPhotoRequired(record, point) {
+    if (!record || !isDynamicInspectionType(record)) return false;
+    const template = record.TemplateSnapshot || {};
+    let sections = template.sections || template.Sections || [];
+    if (!Array.isArray(sections)) sections = [];
+    const answers = point && Array.isArray(point.Items) ? point.Items : [];
+    for (const answer of answers) {
+        const itemId = Number(answer.IDItem || answer.idItem || 0);
+        const selected = String(answer.Value == null ? "" : answer.Value).trim();
+        if (!itemId || !selected) continue;
+        let templateItem = null;
+        for (const section of sections) {
+            const sectionItems = section.items || section.Items || [];
+            templateItem = sectionItems.find(item =>
+                Number(item.idItem || item.IDItem || 0) === itemId);
+            if (templateItem) break;
+        }
+        if (!templateItem || String(templateItem.type || templateItem.ItemType || "").toUpperCase() !== "OPTION")
+            continue;
+        const raw = templateItem.photoAfterRequiredOptions !== undefined
+            ? templateItem.photoAfterRequiredOptions
+            : (templateItem.PhotoAfterRequiredOptions !== undefined
+                ? templateItem.PhotoAfterRequiredOptions : templateItem.RemarkRequiredOptions);
+        const options = Array.isArray(raw) ? raw : String(raw || "").split(";");
+        if (options.some(option =>
+            String(option == null ? "" : option).trim().toUpperCase() === selected.toUpperCase()))
+            return true;
+    }
+    return false;
+}
+window.isInspectionMotorAfterPhotoRequired = isInspectionMotorAfterPhotoRequired;
+
+function getInspectionSummaryInputValue(record) {
+    const inputId = record && isDynamicInspectionType(record)
+        ? "txtInspectionMotorSummary" : "txtInspectionSummary";
+    const input = document.getElementById(inputId);
+    return String(input && input.value != null ? input.value : (record && record.Summary) || "").trim();
+}
+
 function renderBatchPointCondition(masterPoint, point, readOnly) {
     const host = document.getElementById("inspectionPointConditionPanel");
     if (!host) return;
@@ -2587,7 +2626,8 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, ca
 window.renderInspectionApprovalWorkflowCards = renderInspectionApprovalWorkflowCards;
 
 window.mountInspectionBatchSummary = function (record) {
-    const host = record && isDynamicInspectionType(record)
+    const isMotor = record && isDynamicInspectionType(record);
+    const host = isMotor
         ? document.getElementById("inspectionMotorSummaryHost")
         : document.getElementById("inspectionMapSummaryHost");
     const checklistPane = document.getElementById("inspectionChecklistPane");
@@ -2598,11 +2638,47 @@ window.mountInspectionBatchSummary = function (record) {
     const isBatch = record && isInspectionMapMode(record.InspectionMode);
     if (isBatch) {
         host.appendChild(followUp);
-        host.appendChild(summary);
+        if (isMotor) {
+            summary.classList.add("d-none");
+            let motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
+            if (!motorSummaryPanel) {
+                motorSummaryPanel = document.createElement("div");
+                motorSummaryPanel.id = "inspectionMotorSummaryPanel";
+                motorSummaryPanel.className = "card border rounded-3 p-3 mb-3";
+                motorSummaryPanel.innerHTML =
+                    '<label class="form-label fw-semibold mb-2" for="txtInspectionMotorSummary">Summary <span class="text-danger">*</span></label>' +
+                    '<textarea id="txtInspectionMotorSummary" class="form-control" rows="3" maxlength="500" placeholder="Ringkasan hasil inspeksi motor..."></textarea>' +
+                    '<div class="small text-muted text-end mt-1"><span id="inspectionMotorSummaryCounter">0 / 500</span></div>';
+                host.appendChild(motorSummaryPanel);
+            }
+            const motorSummaryInput = document.getElementById("txtInspectionMotorSummary");
+            const motorSummaryCounter = document.getElementById("inspectionMotorSummaryCounter");
+            if (motorSummaryInput) {
+                motorSummaryInput.value = record.Summary || "";
+                motorSummaryInput.disabled = currentInspectionReadOnly;
+                if (!motorSummaryInput.dataset.summaryEventsWired) {
+                    motorSummaryInput.dataset.summaryEventsWired = "1";
+                    motorSummaryInput.addEventListener("input", function () {
+                        record.Summary = this.value;
+                        if (motorSummaryCounter) motorSummaryCounter.textContent = this.value.length + " / 500";
+                        record.SyncStatus = "PENDING";
+                        record.UpdatedAt = new Date().toISOString();
+                        scheduleInspectionAutosave();
+                    });
+                }
+            }
+            if (motorSummaryCounter)
+                motorSummaryCounter.textContent = String((record.Summary || "").length) + " / 500";
+            motorSummaryPanel.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+        } else {
+            const motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
+            if (motorSummaryPanel) motorSummaryPanel.remove();
+            host.appendChild(summary);
+            summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+        }
         if (reasonVoid) host.appendChild(reasonVoid);
         host.classList.remove("d-none");
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
-        summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
         const readOnly = currentInspectionReadOnly;
         document.querySelectorAll('input[name="inspectionFollowUp"]').forEach(el => { el.disabled = readOnly; });
         document.getElementById("inspectionFollowUpSection").disabled = readOnly;
@@ -2611,6 +2687,8 @@ window.mountInspectionBatchSummary = function (record) {
         const summaryInput = document.getElementById("txtInspectionSummary");
         if (summaryInput) summaryInput.disabled = readOnly;
     } else {
+        const motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
+        if (motorSummaryPanel) motorSummaryPanel.remove();
         const formPanel = document.getElementById("inspectionFormPanel");
         const actionRow = document.getElementById("btnSaveInspectionDraft");
         const actionContainer = actionRow ? actionRow.parentElement : null;
@@ -2633,8 +2711,9 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     else
         stopInspectionGpsWatch();
     if (!readOnly && (record.Status !== "DONE" || isVoidedServerInspectionRecord(record))) {
+        // Keep optional Motor AFTER photos even when static PhotoRequirement excludes AFTER.
         await cleanupInspectionPhotosByRequirement(record.LocalInspectionID,
-            getInspectionPhotoRequirement(record));
+            isDynamicInspectionType(record) ? "BOTH" : getInspectionPhotoRequirement(record));
     }
     const photosAtOpen = await getInspectionPhotos(record.LocalInspectionID);
     inspectionPhotoBaseline = photosAtOpen.map(photo => Object.assign({}, photo));
@@ -5151,7 +5230,10 @@ window.submitInspectionBatch = async function () {
             const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
             if ((requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
                 errors.push(Object.assign({}, errorBase, { message: "Foto BEFORE belum dilampirkan.", target: "photo-before" }));
-            if ((requirement === "AFTER" || requirement === "BOTH") && !hasAfter)
+            const afterRequired = isDynamicInspectionType(record)
+                ? isInspectionMotorAfterPhotoRequired(record, { Items: items })
+                : (requirement === "AFTER" || requirement === "BOTH");
+            if (afterRequired && !hasAfter)
                 errors.push(Object.assign({}, errorBase, { message: "Foto AFTER belum dilampirkan.", target: "photo-after" }));
             if (isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
                 const condition = String(point.PointCondition || "").toUpperCase();
@@ -5187,7 +5269,7 @@ window.submitInspectionBatch = async function () {
     if (!completedPointCount)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Belum ada Inspection Point yang diselesaikan." });
 
-    const summary = String(document.getElementById("txtInspectionSummary")?.value || record.Summary || "").trim();
+    const summary = getInspectionSummaryInputValue(record);
     if (inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi.", target: "summary" });
     const followUp = collectInspectionFollowUp();
@@ -5279,7 +5361,7 @@ async function saveInspection(status) {
             await window.submitInspectionBatch();
             return;
         }
-        currentInspectionRecord.Summary = document.getElementById("txtInspectionSummary").value.trim();
+        currentInspectionRecord.Summary = getInspectionSummaryInputValue(currentInspectionRecord);
         Object.assign(currentInspectionRecord, collectInspectionFollowUp());
         currentInspectionRecord.SyncStatus = "PENDING";
         await persistInspectionRecord(currentInspectionRecord);
@@ -7445,8 +7527,9 @@ async function handleInspectionPhotoInput(event, type, pointIdOverride, photoGal
         try {
             const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
             const beforeRequired = requirement === "BEFORE" || requirement === "BOTH";
-            const afterRequired = requirement === "AFTER" || requirement === "BOTH";
-            if ((type === "BEFORE" && !beforeRequired) || (type === "AFTER" && !afterRequired)) {
+            const afterAllowed = isDynamicInspectionType(currentInspectionRecord) ||
+                requirement === "AFTER" || requirement === "BOTH";
+            if ((type === "BEFORE" && !beforeRequired) || (type === "AFTER" && !afterAllowed)) {
                 showToast("Foto " + type + " tidak diaktifkan pada Template Version ini.", "warning");
                 return;
             }
