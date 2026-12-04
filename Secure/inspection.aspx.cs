@@ -5771,13 +5771,14 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             string batchNo = Convert.ToString(batch["BatchNo"]);
             if (String.IsNullOrWhiteSpace(batchNo))
                 batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
+            int totalInspectionTypeCount = reportTypeCount;
 
             // Scheduled template coverage: active inspection templates which have
             // no SPV-approved inspection for the batch's exact ApprovedDate.
             // Use the batch date (not server today) so test-date override is respected.
             DataTable scheduledTemplateMonitoring = null;
             int activeInspectionTemplateCount = 0;
-            int missingApprovedInspectionTemplateCount = 0;
+            int missingApprovedInspectionTypeCount = 0;
             if (isScheduled)
             {
                 DateTime monitoringApprovedDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
@@ -5848,7 +5849,11 @@ ORDER BY
 
                 if (scheduledTemplateMonitoring != null)
                 {
-                    missingApprovedInspectionTemplateCount = scheduledTemplateMonitoring.Rows.Count;
+                    missingApprovedInspectionTypeCount = scheduledTemplateMonitoring.AsEnumerable()
+                        .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
+                        .Where(code => !String.IsNullOrWhiteSpace(code))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .Count();
 
                     using (var countBr = new WAL.BR.CF())
                     {
@@ -5901,6 +5906,24 @@ WHERE T.TemplateType = 'I'
                 scheduledReportTypeCount = scheduledReports.Count(report =>
                     !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
                     String.IsNullOrWhiteSpace(report["Error"]));
+
+                using (var countBr = new WAL.BR.CF())
+                {
+                    DataTable inspectionTypeCount = countBr.EQueryP(@"
+SELECT COUNT(DISTINCT I.InspectionTypeCode) AS InspectionTypeCount
+FROM dbo.PIP_T_Inspection I
+WHERE I.ApprovalBatchID=@BatchID
+  AND I.CompanyID=@CompanyID
+  AND I.LocationID=@LocationID",
+                        new SqlParameter[] {
+                            new SqlParameter("@BatchID", approvalBatchId),
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId)
+                        });
+                    if (inspectionTypeCount != null && inspectionTypeCount.Rows.Count > 0)
+                        totalInspectionTypeCount = Convert.ToInt32(inspectionTypeCount.Rows[0]["InspectionTypeCount"]);
+                }
+
                 scheduledReportFailures = scheduledReports.Where(report =>
                     !String.IsNullOrWhiteSpace(report["Error"])).ToList();
 
@@ -6001,28 +6024,8 @@ WHERE T.TemplateType = 'I'
                         .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
                         .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
                         .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
-                        .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
+                        .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
                         .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
-
-                    if (isScheduled && scheduledReportFailures.Count > 0)
-                    {
-                        body.Append("<h3>Perhatian: Sebagian XLSX gagal dibuat</h3>")
-                            .Append("<p>Email dan proses approval tetap dilanjutkan. ZIP hanya berisi report yang berhasil dibuat. Report berikut perlu diperiksa Admin:</p>")
-                            .Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                            .Append("<tr><th>Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th><th>Keterangan</th></tr>");
-                        foreach (Dictionary<string, string> failedReport in scheduledReportFailures)
-                        {
-                            body.Append("<tr><td>")
-                                .Append(HttpUtility.HtmlEncode(failedReport["InspectionTypeCode"]))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["InspectionTypeName"]))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["TemplateNo"]))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["TemplateName"]))
-                                .Append("</td><td>")
-                                .Append(HttpUtility.HtmlEncode(failedReport["Error"]))
-                                .Append("</td></tr>");
-                        }
-                        body.Append("</table>");
-                    }
 
                     if (isScheduled)
                     {
@@ -6031,30 +6034,53 @@ WHERE T.TemplateType = 'I'
                             .Append(HttpUtility.HtmlEncode(dateText))
                             .Append("<br/><b>Total template inspeksi aktif (TemplateType I + Version Active):</b> ")
                             .Append(activeInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
-                            .Append("<br/><b>Template tanpa inspeksi approved SPV:</b> ")
-                            .Append(missingApprovedInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
+                            .Append("<br/><b>Template tanpa inspeksi/approved SPV:</b> ")
+                            .Append(missingApprovedInspectionTypeCount.ToString(CultureInfo.InvariantCulture))
                             .Append("</p>");
 
-                        if (missingApprovedInspectionTemplateCount > 0)
+                        if (missingApprovedInspectionTypeCount > 0)
                         {
-                            body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                                .Append("<tr><th>Template No</th><th>Template Name</th><th>Code</th><th>Inspection Type Name</th></tr>");
+                            var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
+                                .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
+                                    StringComparer.OrdinalIgnoreCase)
+                                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
 
-                            foreach (DataRow templateRow in scheduledTemplateMonitoring.Rows)
+                            body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
+                                .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th></tr>");
+
+                            int inspectionTypeRowNo = 0;
+                            foreach (var typeGroup in missingInspectionTypeGroups)
                             {
+                                inspectionTypeRowNo++;
+                                string sections = String.Join(", ", typeGroup
+                                    .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                                    .Where(value => !String.IsNullOrWhiteSpace(value))
+                                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                                    .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                                    .ToArray());
+                                string typeName = typeGroup
+                                    .Select(row => Convert.ToString(row["InspectionTypeName"]).Trim())
+                                    .FirstOrDefault(value => !String.IsNullOrWhiteSpace(value)) ?? "";
+
                                 body.Append("<tr><td>")
-                                    .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateNo"])))
-                                    .Append("</td><td>")
-                                    .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateName"])))
-                                    .Append("</td><td>")
-                                    .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeCode"])))
-                                    .Append("</td><td>")
-                                    .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeName"])))
+                                    .Append(inspectionTypeRowNo.ToString(CultureInfo.InvariantCulture))
+                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(sections))
+                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key))
+                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeName))
                                     .Append("</td></tr>");
+
+                                body.Append("<tr><td colspan=\"4\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
+                                foreach (DataRow templateRow in typeGroup)
+                                {
+                                    string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
+                                    string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
+                                    string templateLabel = (templateNo + " " + templateName).Trim();
+                                    body.Append("<li>").Append(HttpUtility.HtmlEncode(templateLabel)).Append("</li>");
+                                }
+                                body.Append("</ul></td></tr>");
                             }
 
-                            body.Append("</table>")
-                                .Append("<p>Template pada daftar di atas belum memiliki inspeksi yang berstatus DONE, submitted, dan sudah di-approve SPV pada tanggal tersebut.</p>");
+                            body.Append("</table>");
                         }
                         else
                         {
