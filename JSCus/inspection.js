@@ -2646,7 +2646,7 @@ window.mountInspectionBatchSummary = function (record) {
                 motorSummaryPanel.id = "inspectionMotorSummaryPanel";
                 motorSummaryPanel.className = "card border rounded-3 p-3 mb-3";
                 motorSummaryPanel.innerHTML =
-                    '<label class="form-label fw-semibold mb-2" for="txtInspectionMotorSummary">Summary <span class="text-danger">*</span></label>' +
+                    '<label class="form-label fw-semibold mb-2" for="txtInspectionMotorSummary">Summary</label>' +
                     '<textarea id="txtInspectionMotorSummary" class="form-control" rows="3" maxlength="500" placeholder="Ringkasan hasil inspeksi motor..."></textarea>' +
                     '<div class="small text-muted text-end mt-1"><span id="inspectionMotorSummaryCounter">0 / 500</span></div>';
                 host.appendChild(motorSummaryPanel);
@@ -5270,7 +5270,8 @@ window.submitInspectionBatch = async function () {
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Belum ada Inspection Point yang diselesaikan." });
 
     const summary = getInspectionSummaryInputValue(record);
-    if (inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
+    const motorBatchSummaryOptional = isDynamicInspectionType(record) && isInspectionMapMode(record.InspectionMode);
+    if (!motorBatchSummaryOptional && inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi.", target: "summary" });
     const followUp = collectInspectionFollowUp();
     if (inspectionTemplateRequiresFollowUp(record.TemplateSnapshot) && followUp.FollowUp === "Recommend Follow Up" &&
