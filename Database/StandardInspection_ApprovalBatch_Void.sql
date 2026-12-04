@@ -124,8 +124,8 @@ BEGIN
       IF ISNULL(@VoidCount,0)=0 RAISERROR('No inspections were selected for Void.',16,1);
 
       DECLARE @HistoryFirstID BIGINT;
-      EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
-           @p_Count=@VoidCount,@p_FirstApprovalEventID=@HistoryFirstID OUTPUT;
+      SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
+      FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
 
       ;WITH VoidHistoryRows AS
       (
