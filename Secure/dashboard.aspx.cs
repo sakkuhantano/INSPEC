@@ -130,6 +130,16 @@ AND (
 )
 AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@sectionlist,';') c WHERE c.val=b.sectionid)
 AND (ISNULL(b.CompanyScope,'S')='A' OR (';' + ISNULL(b.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+AND (
+    @TemplateType <> 'I'
+    OR EXISTS (
+        SELECT 1
+        FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=B.InspectionTypeCode
+          AND IT.SectionID=B.SectionID
+          AND IT.IsActive=1
+    )
+)
 AND B.TemplateNo=CASE WHEN @templateno='' THEN B.TemplateNo ELSE @templateno END
 AND a.Version=CASE WHEN @version='' THEN a.Version ELSE @version END
 ORDER BY CASE WHEN ISNULL(b.CompanyScope,'S')='S' THEN 0 ELSE 1 END, B.IDTemplate, a.IDVersion
@@ -462,6 +472,20 @@ JOIN dbo.PIP_M_InspectionTypeDetail D ON D.InspectionTypeCode=T.InspectionTypeCo
 WHERE T.IsActive=1 AND D.IsActive=1
   AND D.CompanyID=@CompanyID AND D.LocationID=@LocationID
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList, ';') S WHERE S.val=T.SectionID)
+  AND EXISTS (
+      SELECT 1
+      FROM dbo.PIP_M_CheckListWOPM C
+      JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=C.IDTemplate
+      WHERE C.InspectionTypeCode=T.InspectionTypeCode
+        AND C.SectionID=T.SectionID
+        AND C.IsActive=1
+        AND ISNULL(C.TemplateType,'W')='I'
+        AND V.Status='Active'
+        AND (ISNULL(C.CompanyScope,'S')='A'
+             OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+        AND (ISNULL(C.EmployeeList,'')=''
+             OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+  )
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     "@SectionList=" + section + GF.Str2 +
                     "@CompanyID=" + companyId + GF.Str2 +
