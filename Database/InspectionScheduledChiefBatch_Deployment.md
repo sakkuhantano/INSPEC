@@ -27,7 +27,7 @@ Run these scripts against the INSPEC testing database, in order:
 
 1. `Database/Inspection_Sync_TVP_Types.sql` — creates the two required TVP types only if missing.
 2. `Database/InspectionApproval_ComVal_EmailHelper.sql` — email-enable and Section-to-Chief helper functions (run if not already deployed).
-3. Pause all INSPEC approval, submit, sync, and void writes before steps 3–11. Keep the maintenance window active until all five updated workflow/batch procedures have been deployed.
+3. Pause all INSPEC approval, submit, sync, and void writes before step 4. Keep the maintenance window active until all five updated workflow/batch procedures have been deployed (steps 6, 7, 11, 12, and 15).
 4. `Database/InspectionEmailApproval_Schema.sql` — creates/updates approval history, email outbox, constraints, and indexes. A new ApprovalEventID column is a plain BIGINT (not IDENTITY); on an existing database this script does not itself remove IDENTITY from an existing column. It also removes the unused sequence/allocator objects from the earlier patch draft.
 5. `Database/InspectionApprovalHistory_NonIdentity_Migration.sql` — converts `PIP_T_InspectionApprovalHistory.ApprovalEventID` to a plain BIGINT while preserving every existing ID and row, restores the EmailOutbox foreign key, and removes any sequence/allocator objects from the earlier draft. It is a no-op for the table rebuild when the column is already non-IDENTITY.
 6. `Database/InspectionApproval_Workflow_Procedures.sql` — standard workflow submit/approval procedures required by the sync path; all single-row history inserts use `MAX(ApprovalEventID)+1` while holding `TABLOCKX,HOLDLOCK` through the insert transaction.
