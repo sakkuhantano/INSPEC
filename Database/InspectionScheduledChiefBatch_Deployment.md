@@ -40,13 +40,14 @@ Run these scripts against the INSPEC testing database, in order:
 13. `Database/InspectionScheduledChiefBatch_HmacSecret.sql` — creates the HMAC secret COMVAL record.
 14. `Database/InspectionScheduledChiefBatch_TestDate.sql` — creates the optional test ApprovedDate COMVAL record; it is seeded inactive (`IsDelete=1`).
 15. `Database/InspectionScheduledChiefBatch_AllowedIPs.sql` — creates the optional scheduler source IP allow-list COMVAL record; it is seeded active with an empty Description (no IP restriction until populated).
+16. `Database/InspectionSyncUploadEnabled_ComVal.sql` — creates the inspection pending-sync upload enable/maintenance switch; it is seeded active with Description=`FALSE`.
 
 The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
 
 ## Application and Windows Task Scheduler deployment
 
 - Deploy the current `Login.aspx.cs`, `Secure/inspection.aspx.cs`, and `JSCus/inspection.js` from `main`.
-- Merge only the required existing application settings into the live `Web.config`; do not overwrite production database or SMTP settings. Scheduler HMAC and test ApprovedDate are read from COMVAL, not Web.config. Set `InspectionSyncUploadEnabled=true` in the testing environment before manual/scheduled batch tests. Both send paths now honor this switch; keep it disabled on production if that is the intended safeguard.
+- Merge only the required existing application settings into the live `Web.config`; do not overwrite production database or SMTP settings. Scheduler HMAC and test ApprovedDate are read from COMVAL, not Web.config. Inspection sync upload switch: AppID=`INSPEC`, CommonGroup=`Scheduler`, ID=`INSPECTION_SYNC_UPLOAD_ENABLED`, Description=`TRUE` or `FALSE`. Set `TRUE` to enable pending inspection uploads and `FALSE` (or a missing/inactive COMVAL row) to block them during maintenance. The application reads this COMVAL on every request, so changes take effect immediately. The authorized local test workstation `192.168.23.128` remains exempt when the switch is disabled. If COMVAL cannot be read, uploads are blocked for other clients. Run `Database/InspectionSyncUploadEnabled_ComVal.sql` to seed the row; it is initially seeded as `FALSE`.
 - Confirm NIK `sa` is an active INSPEC administrator.
 - Confirm the Section's `PIP_M_Section.ProfitCenterNo` maps to the intended Chief role: PENG → CHIEF_ENG, PSEC → CHIEF_SEC, PHKP → CHIEF_HK.
 - Confirm the relevant `EmailApproval` COMVALs and the single `AutoEmail` sender configuration are active. Every configured Chief recipient must have a valid email address; the send operation fails as a whole rather than silently emailing only a subset.
