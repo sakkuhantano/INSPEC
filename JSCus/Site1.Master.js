@@ -500,6 +500,12 @@ function loadCompanyName() {
         if (locationLabel) locationLabel.innerText = data.curcompany || "";
         if (nikLabel) nikLabel.innerText = data.employeeid || "";
         if (userLabel) userLabel.innerText = data.username || "";
+        var topUserLabel = document.getElementById("lblTopUserName");
+        var topNikLabel = document.getElementById("lblTopNIK");
+        var topCompanyLabel = document.getElementById("lblTopCompany");
+        if (topUserLabel) topUserLabel.innerText = data.username || "-";
+        if (topNikLabel) topNikLabel.innerText = data.employeeid || "-";
+        if (topCompanyLabel) topCompanyLabel.innerText = data.curcompanyname || "-";
         if (companyLabel) companyLabel.innerText = data.curcompanyname || "";
         if (sidebarCompanyLabel) sidebarCompanyLabel.textContent = data.curcompanyname || "";
         if (userIdLabel) userIdLabel.textContent = data.userid || "";
@@ -2564,9 +2570,7 @@ btnProfile.addEventListener("click", function () {
     window.location.replace("profilesetting.aspx");
 });
 
-btnProfileTopBar.addEventListener("click", function () {
-    window.location.href = "profilesetting.aspx";
-});
+// Top-bar profile button now opens the Bootstrap user identity dropdown.
 
 //document.getElementById("menuLogout").addEventListener("click",
 //async function (e) {
