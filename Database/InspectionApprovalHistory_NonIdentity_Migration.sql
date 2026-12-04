@@ -56,6 +56,23 @@ BEGIN
         )
             RAISERROR('PIP_T_InspectionApprovalHistory has a custom trigger. Review it before migrating.',16,1);
 
+        /* Do not silently discard an index that is not part of the supported INSPEC schema. */
+        IF EXISTS
+        (
+            SELECT 1
+            FROM sys.indexes
+            WHERE object_id=@HistoryObjectID
+              AND index_id>0
+              AND is_hypothetical=0
+              AND name NOT IN
+              (
+                  'PK_PIP_T_InspectionApprovalHistory',
+                  'IX_PIP_T_InspectionApprovalHistory_Entity',
+                  'IX_PIP_T_InspectionApprovalHistory_QueueHistory'
+              )
+        )
+            RAISERROR('PIP_T_InspectionApprovalHistory has a custom index. Review and preserve it before migrating.',16,1);
+
         /* Exclusive table lock prevents a history insert during the copy/swap. */
         SELECT @SourceCount=COUNT_BIG(*),
                @MaxApprovalEventID=ISNULL(MAX(ApprovalEventID),0)
