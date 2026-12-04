@@ -6873,6 +6873,10 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
 
             try
             {
+                // Clear ZIP files at the beginning of every acquired scheduler run,
+                // even when this run has no eligible inspections to email.
+                CleanupScheduledChiefZipFiles();
+
                 using (var br = new WAL.BR.CF())
                 {
                     br.EQueryP(@"
@@ -6922,8 +6926,6 @@ ORDER BY B.CreatedDate,B.ApprovalBatchID,I.SectionID",
                     }
                 }
 
-                // Every scheduler invocation starts with an empty ZIP staging folder.
-                CleanupScheduledChiefZipFiles();
                 CleanupInspectionReportStorage(0);
 
                 DataTable groups;
