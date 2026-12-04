@@ -7874,6 +7874,7 @@ let inspectionApprovalPageSize = INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE;
 let currentChiefApprovalBatchID = 0;
 let currentChiefBatchStatus = "PENDING";
 let spvApprovalSections = [];
+let chiefApprovalSections = [];
 let currentChiefApprovalBatch = null;
 let pendingChiefBatchVoidInspectionIDs = null;
 let chiefApprovalBatchRows = [];
@@ -7951,6 +7952,7 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnInspectionApprovalPreview", "click", previewSelectedInspections);
     addInspectionApprovalListener("btnCreateStandardApprovalBatch", "click", createStandardApprovalBatch);
     addInspectionApprovalListener("btnOpenChiefBatchApproval", "click", showChiefBatchPanel);
+    addInspectionApprovalListener("btnSwitchToSpvApproval", "click", showSpvApprovalPanel);
     addInspectionApprovalListener("btnRefreshChiefBatchQueue", "click", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("selChiefBatchSection", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
@@ -9671,6 +9673,7 @@ async function initializeChiefBatchApproval() {
             locationId: inspectionLocationID
         });
         const rows = Array.isArray(result.data) ? result.data : [];
+        chiefApprovalSections = rows;
         const select = document.getElementById("selChiefBatchSection");
         if (select) {
             select.innerHTML = '<option value="">All authorized sections</option>' +
@@ -9699,6 +9702,9 @@ function showChiefBatchPanel() {
     if (chiefPanel) chiefPanel.classList.remove("d-none");
     document.getElementById("chiefBatchListView").classList.remove("d-none");
     document.getElementById("chiefBatchDetailView").classList.add("d-none");
+    const switchToSpvButton = document.getElementById("btnSwitchToSpvApproval");
+    if (switchToSpvButton)
+        switchToSpvButton.classList.toggle("d-none", spvApprovalSections.length === 0);
     loadChiefApprovalBatchQueue();
 }
 
@@ -9709,10 +9715,15 @@ function showSpvApprovalPanel() {
     if (chiefPanel) chiefPanel.classList.add("d-none");
     const approvalPanel = document.getElementById("inspectionApprovalPanel");
     if (approvalPanel) approvalPanel.classList.remove("d-none");
+    const detailPanel = document.getElementById("inspectionApprovalDetailPanel");
+    if (detailPanel) detailPanel.classList.add("d-none");
     const spvList = document.getElementById("inspectionApprovalListView");
     if (spvList) spvList.classList.remove("d-none");
     const spvHeader = document.getElementById("inspectionApprovalListHeader");
     if (spvHeader) spvHeader.classList.remove("d-none");
+    const switchToChiefButton = document.getElementById("btnOpenChiefBatchApproval");
+    if (switchToChiefButton)
+        switchToChiefButton.classList.toggle("d-none", chiefApprovalSections.length === 0);
     loadInspectionApprovalQueue();
 }
 
