@@ -735,9 +735,13 @@
                 (template && template.PhotoRequirement) || record.PhotoRequirement || "NONE").toUpperCase();
         }
         var photoRequirement = getMotorPhotoRequirement();
-        var photoTypes = photoRequirement === "BOTH" ? ["BEFORE", "AFTER"] :
-            photoRequirement === "BEFORE" ? ["BEFORE"] :
-            photoRequirement === "AFTER" ? ["AFTER"] : [];
+        var isDynamicMotor = String(record && record.InspectionMode || "").toUpperCase() === "BATCH" &&
+            String(record && record.InspectionPointMode || "").toUpperCase() === "DYNAMIC";
+        var photoTypes = isDynamicMotor
+            ? ((photoRequirement === "BEFORE" || photoRequirement === "BOTH") ? ["BEFORE", "AFTER"] : ["AFTER"])
+            : (photoRequirement === "BOTH" ? ["BEFORE", "AFTER"] :
+                photoRequirement === "BEFORE" ? ["BEFORE"] :
+                photoRequirement === "AFTER" ? ["AFTER"] : []);
 
         async function saveMotorPoint(point, card, silent, skipRender, skipPersist, markComplete) {
             if (!record || readOnly || !card) return false;
@@ -789,8 +793,11 @@
             var hasAfter = photos.some(function (photo) { return String(photo.Type || "").toUpperCase() === "AFTER"; });
             if ((photoRequirement === "BEFORE" || photoRequirement === "BOTH") && !hasBefore)
                 errors.push({ message: "Foto BEFORE wajib diambil." });
-            if ((photoRequirement === "AFTER" || photoRequirement === "BOTH") && !hasAfter)
-                errors.push({ message: "Foto AFTER wajib diambil." });
+            var afterRequired = isDynamicMotor && typeof window.isInspectionMotorAfterPhotoRequired === "function"
+                ? window.isInspectionMotorAfterPhotoRequired(record, { Items: items })
+                : (photoRequirement === "AFTER" || photoRequirement === "BOTH");
+            if (afterRequired && !hasAfter)
+                errors.push({ message: "Foto AFTER wajib diambil karena ada pilihan OPTION yang masuk RequiredOptionList." });
 
             // Merapikan / menutup kartu motor yang belum pernah diisi bukan
             // tindakan Save Draft. Jangan membuat record DRAFT hanya karena
