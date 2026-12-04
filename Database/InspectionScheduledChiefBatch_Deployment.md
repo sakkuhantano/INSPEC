@@ -29,20 +29,21 @@ Run these scripts against the INSPEC testing database, in order:
 2. `Database/InspectionApproval_ComVal_EmailHelper.sql` — email-enable and Section-to-Chief helper functions (run if not already deployed).
 3. `Database/InspectionEmailApproval_Schema.sql` — creates/updates approval history, email outbox, constraints, indexes, and the non-identity ApprovalEventID allocator. On an existing database this script is additive; it does not itself remove IDENTITY from an existing column.
 4. `Database/InspectionApprovalHistory_NonIdentity_Migration.sql` — converts `PIP_T_InspectionApprovalHistory.ApprovalEventID` to a plain BIGINT while preserving every existing ID and row, restores the EmailOutbox foreign key, and synchronizes the sequence allocator. It is a no-op for the table rebuild when the column is already non-IDENTITY. Run with INSPEC approval/sync writes paused, before deploying the updated workflow procedures.
-5. `Database/InspectionApproval_Workflow_Procedures.sql` — workflow submit/approval procedures required by the sync path; all history inserts now allocate IDs explicitly through the shared allocator.
-6. `Database/spUTL_PIP_T_Inspection_Sync.sql` — standard sync procedure.
-7. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
-8. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
-9. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures; multi-row history inserts allocate a reserved ID range.
-10. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status; multi-row history inserts allocate a reserved ID range.
-11. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
-12. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
-13. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure, the per-Chief token table `PIP_T_Inspection_ApprovalBatchApproverToken`, and the token-based email approval procedure. Run after the ApprovalBatch non-identity migration because the token table has a foreign key to the batch header.
-14. `Database/InspectionScheduledChiefBatch_FailureNotification.sql` — creates the optional failure-notification COMVAL record.
-15. `Database/InspectionScheduledChiefBatch_HmacSecret.sql` — creates the HMAC secret COMVAL record.
-16. `Database/InspectionScheduledChiefBatch_TestDate.sql` — creates the optional test ApprovedDate COMVAL record; it is seeded inactive (`IsDelete=1`).
-17. `Database/InspectionScheduledChiefBatch_AllowedIPs.sql` — creates the optional scheduler source IP allow-list COMVAL record; it is seeded active with an empty Description (no IP restriction until populated).
-18. `Database/InspectionSyncUploadEnabled_ComVal.sql` — creates the inspection pending-sync upload enable/maintenance switch; it is seeded active with Description=`FALSE`.
+5. `Database/InspectionApproval_Workflow_Procedures.sql` — standard workflow submit/approval procedures required by the sync path; all history inserts now allocate IDs explicitly through the shared allocator.
+6. `Database/LightningInspection_Approval_Workflow.sql` — dedicated BATCH/INSPECT submission and approval procedures; all history inserts use the same allocator.
+7. `Database/spUTL_PIP_T_Inspection_Sync.sql` — standard sync procedure.
+8. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
+9. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
+10. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures; multi-row history inserts allocate a reserved ID range.
+11. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status; multi-row history inserts allocate a reserved ID range.
+12. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
+13. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
+14. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure, the per-Chief token table `PIP_T_Inspection_ApprovalBatchApproverToken`, and the token-based email approval procedure. Run after the ApprovalBatch non-identity migration because the token table has a foreign key to the batch header.
+15. `Database/InspectionScheduledChiefBatch_FailureNotification.sql` — creates the optional failure-notification COMVAL record.
+16. `Database/InspectionScheduledChiefBatch_HmacSecret.sql` — creates the HMAC secret COMVAL record.
+17. `Database/InspectionScheduledChiefBatch_TestDate.sql` — creates the optional test ApprovedDate COMVAL record; it is seeded inactive (`IsDelete=1`).
+18. `Database/InspectionScheduledChiefBatch_AllowedIPs.sql` — creates the optional scheduler source IP allow-list COMVAL record; it is seeded active with an empty Description (no IP restriction until populated).
+19. `Database/InspectionSyncUploadEnabled_ComVal.sql` — creates the inspection pending-sync upload enable/maintenance switch; it is seeded active with Description=`FALSE`.
 
 The three sync procedures above are adapted to the existing `InspectionResultID` / `PIP_T_InspectionResultValue.InspectionResultID` relationship used by the current `main` code. They do not deploy or migrate the newer SeqNo/composite-key table structure. Do not run the repeat-branch result composite-key migration or repeatable transaction-schema scripts against this main-branch database.
 
