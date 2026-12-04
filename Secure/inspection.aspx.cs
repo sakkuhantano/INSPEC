@@ -5777,7 +5777,6 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
             // no SPV-approved inspection for the batch's exact ApprovedDate.
             // Use the batch date (not server today) so test-date override is respected.
             DataTable scheduledTemplateMonitoring = null;
-            int activeInspectionTemplateCount = 0;
             int missingApprovedInspectionTypeCount = 0;
             if (isScheduled)
             {
@@ -5855,41 +5854,6 @@ ORDER BY
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .Count();
 
-                    using (var countBr = new WAL.BR.CF())
-                    {
-                        DataTable activeTemplateCount = countBr.EQueryP(@"
-SELECT COUNT(1) AS ActiveTemplateCount
-FROM dbo.PIP_M_CheckListWOPM T
-INNER JOIN dbo.PIP_M_CheckListWOPM_Version V
-    ON V.IDTemplate = T.IDTemplate
-   AND V.[Status] = 'Active'
-INNER JOIN dbo.PIP_M_InspectionType IT
-    ON IT.InspectionTypeCode = T.InspectionTypeCode
-INNER JOIN dbo.PIP_M_Section S
-    ON S.SectionID = T.SectionID
-WHERE T.TemplateType = 'I'
-  AND T.IsActive = 1
-  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo, ''))))
-      = UPPER(@ProfitCenterNo)
-  AND
-  (
-      ISNULL(T.CompanyScope, 'S') = 'A'
-      OR
-      (
-          ';' + ISNULL(T.CompanyLocationList, '') + ';'
-          LIKE '%;' + @CompanyID + @LocationID + ';%'
-      )
-  )",
-                            new SqlParameter[] {
-                                new SqlParameter("@CompanyID", companyId),
-                                new SqlParameter("@LocationID", locationId),
-                                new SqlParameter("@ProfitCenterNo", profitCenterNo)
-                            });
-
-                        if (activeTemplateCount != null && activeTemplateCount.Rows.Count > 0)
-                            activeInspectionTemplateCount =
-                                Convert.ToInt32(activeTemplateCount.Rows[0]["ActiveTemplateCount"]);
-                    }
                 }
             }
 
@@ -6032,8 +5996,6 @@ WHERE I.ApprovalBatchID=@BatchID
                         body.Append("<h3>Monitoring Template Inspeksi</h3>")
                             .Append("<p><b>Tanggal Approved SPV:</b> ")
                             .Append(HttpUtility.HtmlEncode(dateText))
-                            .Append("<br/><b>Total template inspeksi aktif (TemplateType I + Version Active):</b> ")
-                            .Append(activeInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
                             .Append("<br/><b>Template tanpa inspeksi/approved SPV:</b> ")
                             .Append(missingApprovedInspectionTypeCount.ToString(CultureInfo.InvariantCulture))
                             .Append("</p>");
