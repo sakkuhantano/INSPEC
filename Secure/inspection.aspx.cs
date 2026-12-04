@@ -5191,7 +5191,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
 
         private static string GetStandardBatchSnapshotFolder(long approvalBatchId)
         {
-            return GetStandardBatchSnapshotFolder(approvalBatchId, DateTime.Today);
+            return GetStandardBatchSnapshotFolder(approvalBatchId, GF.DBSDatetime().Date);
         }
 
         private static string GetStandardBatchSnapshotFolder(long approvalBatchId, DateTime schedulerRunDate)
@@ -5401,7 +5401,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 string xlsxRoot = Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX");
                 if (!Directory.Exists(xlsxRoot)) return;
 
-                DateTime cutoffDate = DateTime.Today.AddDays(-InspectionApprovalBatchReportRetentionDays);
+                DateTime cutoffDate = GF.DBSDatetime().Date.AddDays(-InspectionApprovalBatchReportRetentionDays);
                 foreach (string dateFolder in Directory.GetDirectories(xlsxRoot))
                 {
                     string folderName = Path.GetFileName(dateFolder);
