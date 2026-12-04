@@ -629,8 +629,10 @@
         #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { width:max-content; min-width:100%; }
         #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { padding:.48rem .55rem; font-size:.76rem; }
         #inspectionApprovalQueueTabs .nav-item, #chiefBatchStatusTabs .nav-item { flex:0 0 auto; }
-        .chief-batch-filters .inspection-filter-control, .chief-batch-filters .inspection-date-control { flex:1 1 100%; width:100%; }
-        #chiefBatchPanel .table { font-size:.74rem; }
+        .chief-batch-filters { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem !important; }
+        .chief-batch-filters .inspection-filter-control { grid-column:1 / -1; width:100%; }
+        .chief-batch-filters .inspection-date-control { width:100%; min-width:0; }
+        #chiefBatchPanel .table { font-size:.78rem; }
         #chiefBatchPanel .table > :not(caption) > * > * { padding:.3rem .35rem; }
     }
 
@@ -645,18 +647,24 @@
         #inspectionApprovalListHeader > div { min-width: 0; }
         #inspectionApprovalListHeader h5 { font-size: 1.05rem; }
         #inspectionApprovalQueueTabs {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            width: 100%;
+            display: flex;
+            flex-wrap: nowrap;
+            gap: .15rem;
+            width: max-content;
+            min-width: 100%;
+            overflow-x: auto;
+            overflow-y: hidden;
             border-bottom: 1px solid var(--bs-border-color);
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
         }
-        #inspectionApprovalQueueTabs .nav-item { width: 100%; }
+        #inspectionApprovalQueueTabs .nav-item { flex: 0 0 auto; width: auto; }
         #inspectionApprovalQueueTabs .nav-link {
-            width: 100%;
-            padding: .55rem .2rem;
-            font-size: .78rem;
+            width: auto;
+            padding: .48rem .55rem;
+            font-size: .76rem;
             text-align: center;
-            white-space: normal;
+            white-space: nowrap;
             border-radius: .45rem .45rem 0 0;
         }
         #inspectionApprovalQueueTabs .badge {
