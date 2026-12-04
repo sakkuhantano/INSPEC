@@ -654,16 +654,27 @@ BEGIN
           AND ISNULL(I.IsApproved1,0)=0;
         IF @BatchParamCount>0
         BEGIN
+            DECLARE @HistoryFirstID BIGINT;
+            EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+                 @p_Count=@BatchParamCount,@p_FirstApprovalEventID=@HistoryFirstID OUTPUT;
+
+            ;WITH ApprovalHistoryRows AS
+            (
+                SELECT I.InspectionID,
+                       ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+                FROM dbo.PIP_T_Inspection I
+                JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+                WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+                  AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                  AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                  AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+                  AND ISNULL(I.IsApproved1,0)=0
+            )
             INSERT dbo.PIP_T_InspectionApprovalHistory
-                (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-            SELECT 'INSPECTION',I.InspectionID,@C,@L,@S,@ChiefRole,'APPROVED',@p_EmployeeID,GETDATE(),N'Chief batch approval'
-            FROM dbo.PIP_T_Inspection I
-            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.ApprovalBatchID=@p_ApprovalBatchID
-              AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-              AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
-              AND ISNULL(I.IsApproved1,0)=0;
+                (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+            SELECT @HistoryFirstID+H.RowNumber-1,
+                   'INSPECTION',H.InspectionID,@C,@L,@S,@ChiefRole,'APPROVED',@p_EmployeeID,GETDATE(),N'Chief batch approval'
+            FROM ApprovalHistoryRows H;
 
             UPDATE I
             SET IsApproved1=1,Approved1By=@p_EmployeeID,Approved1Date=GETDATE(),
