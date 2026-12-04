@@ -959,6 +959,7 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                 }
 
                                 bool hasAnomalousItem = false;
+                                bool requiresAfterPhoto = false;
                                 foreach (DataRow templateItem in versionItems.Rows)
                                 {
                                     int itemId = Convert.ToInt32(templateItem["IDItem"]);
@@ -967,6 +968,14 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                     JObject answer;
                                     submittedItemsById.TryGetValue(itemId, out answer);
                                     string value = answer == null ? "" : TokenString(answer, "Value");
+                                    if (isDynamicPoints && itemType == "OPTION" && !String.IsNullOrWhiteSpace(Convert.ToString(templateItem["RemarkRequiredOptions"])))
+                                    {
+                                        string selectedOption = value.Trim();
+                                        if (selectedOption.Length > 0 &&
+                                            Convert.ToString(templateItem["RemarkRequiredOptions"]).Split(';').Any(option =>
+                                                String.Equals(option.Trim(), selectedOption, StringComparison.OrdinalIgnoreCase)))
+                                            requiresAfterPhoto = true;
+                                    }
                                     JObject values = answer == null ? null : answer["Values"] as JObject;
                                     string remark1 = answer == null ? "" : TokenString(answer, "Remark1");
                                     string remark2 = answer == null ? "" : TokenString(answer, "Remark2");
@@ -1179,7 +1188,12 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                     String.Equals(TokenString(photo, "Type"), "AFTER", StringComparison.OrdinalIgnoreCase));
                                 if ((photoRequirement == "BEFORE" || photoRequirement == "BOTH") && !hasBefore)
                                     throw new Exception(pointPrefix + "Foto BEFORE wajib dilampirkan sesuai Master Checklist Version.");
-                                if ((photoRequirement == "AFTER" || photoRequirement == "BOTH") && !hasAfter)
+                                if (isDynamicPoints)
+                                {
+                                    if (requiresAfterPhoto && !hasAfter)
+                                        throw new Exception(pointPrefix + "Foto AFTER wajib dilampirkan karena terdapat pilihan OPTION yang mewajibkan remark.");
+                                }
+                                else if ((photoRequirement == "AFTER" || photoRequirement == "BOTH") && !hasAfter)
                                     throw new Exception(pointPrefix + "Foto AFTER wajib dilampirkan sesuai Master Checklist Version.");
                             }
                         }
@@ -4756,6 +4770,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                                     remark1Text = Convert.ToBoolean(itemRow["IsUseDefaultRemark1"]) ? GF.GetString(m["VersionRemark1Text"]) : (itemRow["Remark1Text"] == DBNull.Value ? "Remark" : itemRow["Remark1Text"].ToString()),
                                     remark2Text = Convert.ToBoolean(itemRow["IsUseDefaultRemark2"]) ? GF.GetString(m["VersionRemark2Text"]) : (itemRow["Remark2Text"] == DBNull.Value ? "Remark" : itemRow["Remark2Text"].ToString()),
                                     remarkRequiredOptions = !(Convert.ToBoolean(m["VersionIsRemark1Required"]) || Convert.ToBoolean(m["VersionIsRemark2Required"])) ? new string[0] : (String.IsNullOrWhiteSpace(GF.GetString(m["VersionRemarkRequiredOptions"])) ? new string[0] : GF.GetString(m["VersionRemarkRequiredOptions"]).Split(';')),
+                                    photoAfterRequiredOptions = String.IsNullOrWhiteSpace(GF.GetString(itemRow["RemarkRequiredOptions"])) ? new string[0] : GF.GetString(itemRow["RemarkRequiredOptions"]).Split(';'),
                                     isToleranceRequired = itemRow["IsToleranceRequired"] != DBNull.Value && Convert.ToBoolean(itemRow["IsToleranceRequired"]),
                                     mintol = itemRow["MinTolerance"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(itemRow["MinTolerance"]),
                                     maxtol = itemRow["MaxTolerance"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(itemRow["MaxTolerance"]),
