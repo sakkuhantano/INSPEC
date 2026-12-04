@@ -1,45 +1,69 @@
 /*
-    INSPEC Scheduler source IP allow-list COMVAL.
+  INSPEC Scheduler source IP allow-list COMVAL.
 
-    Description:
-      Comma- or semicolon-separated source IP addresses allowed to call
-      Login.aspx?task=scheduledChiefBatch.
+  Key:
+    AppID       = INSPEC
+    CommonGroup = Scheduler
+    ID          = CHIEF_BATCH_ALLOWED_IPS
+    Description = Comma- or semicolon-separated source IP addresses allowed
+                  to call Login.aspx?task=scheduledChiefBatch.
 
-    Empty Description, missing row, or IsDelete=1 disables IP filtering
-    (same optional behavior as the former blank Web.config setting).
-
-    Example:
-      203.0.113.10
-      203.0.113.10;203.0.113.11
+  Empty Description, missing row, or IsDelete=1 disables IP filtering,
+  preserving the previous optional allow-list behavior.
 */
-IF NOT EXISTS (
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+GO
+
+IF OBJECT_ID('dbo.SysWebCommonValue','U') IS NULL
+BEGIN
+    RAISERROR('dbo.SysWebCommonValue is required for scheduler IP allow-list configuration.',16,1);
+    RETURN;
+END;
+GO
+
+IF NOT EXISTS
+(
     SELECT 1
     FROM dbo.SysWebCommonValue
-    WHERE AppID = 'INSPEC'
-      AND CommonGroup = 'Scheduler'
-      AND ID = 'CHIEF_BATCH_ALLOWED_IPS'
+    WHERE AppID='INSPEC'
+      AND CommonGroup='Scheduler'
+      AND ID='CHIEF_BATCH_ALLOWED_IPS'
 )
 BEGIN
     INSERT dbo.SysWebCommonValue
-        (AppID, CommonGroup, ID, Description, IsDelete, CreateUser, CreateDate, UpdateUser, UpdateDate)
+    (
+        AppID,ID,Description,CommonGroup,GroupDescription,IsDelete,IsSystem,
+        EntryUser,EntryDate,UpdateUser,UpdateDate
+    )
     VALUES
-        ('INSPEC', 'Scheduler', 'CHIEF_BATCH_ALLOWED_IPS', '', 0, 'SYSTEM', GETDATE(), 'SYSTEM', GETDATE());
-END
+    (
+        'INSPEC','CHIEF_BATCH_ALLOWED_IPS','',
+        'Scheduler','INSPEC Scheduled Chief Batch Allowed Source IPs',
+        0,0,'SYSTEM',GETDATE(),'SYSTEM',GETDATE()
+    );
+END;
 GO
 
--- Configure the actual public source IP seen by IIS.
--- Multiple IPs may be separated by comma or semicolon.
-UPDATE dbo.SysWebCommonValue
-SET Description = '203.0.113.10',
-    IsDelete = 0,
-    UpdateUser = 'SYSTEM',
-    UpdateDate = GETDATE()
-WHERE AppID = 'INSPEC'
-  AND CommonGroup = 'Scheduler'
-  AND ID = 'CHIEF_BATCH_ALLOWED_IPS';
+/*
+  Configure the actual source IP address that IIS sees for the scheduler POST.
+  Use comma or semicolon to separate multiple IPs.
 
--- To disable IP filtering temporarily:
--- UPDATE dbo.SysWebCommonValue
--- SET IsDelete = 1, UpdateUser = 'SYSTEM', UpdateDate = GETDATE()
--- WHERE AppID = 'INSPEC' AND CommonGroup = 'Scheduler'
---   AND ID = 'CHIEF_BATCH_ALLOWED_IPS';
+  UPDATE dbo.SysWebCommonValue
+     SET Description='203.0.113.10;203.0.113.11',
+         IsDelete=0,
+         UpdateUser='SYSTEM',
+         UpdateDate=GETDATE()
+   WHERE AppID='INSPEC'
+     AND CommonGroup='Scheduler'
+     AND ID='CHIEF_BATCH_ALLOWED_IPS';
+
+  Disable IP filtering (HMAC authentication and HTTPS remain mandatory):
+  UPDATE dbo.SysWebCommonValue
+     SET IsDelete=1,
+         UpdateUser='SYSTEM',
+         UpdateDate=GETDATE()
+   WHERE AppID='INSPEC'
+     AND CommonGroup='Scheduler'
+     AND ID='CHIEF_BATCH_ALLOWED_IPS';
+*/
