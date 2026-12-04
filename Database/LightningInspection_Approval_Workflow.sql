@@ -277,11 +277,12 @@ BEGIN
             UpdateUser=@p_ActorEmployeeID,UpdateDate=GETDATE()
         WHERE InspectionID=@p_InspectionID;
 
+        EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+             @p_Count=1,@p_FirstApprovalEventID=@V_EventID OUTPUT;
         INSERT dbo.PIP_T_InspectionApprovalHistory
-        (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-        VALUES('LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
+        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+        VALUES(@V_EventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
                'TECHNICIAN',@V_Action,@p_ActorEmployeeID,GETDATE(),NULL);
-        SET @V_EventID=CONVERT(BIGINT,SCOPE_IDENTITY());
 
         IF @V_EmailSPV=1
         BEGIN
@@ -513,12 +514,13 @@ BEGIN
     END;
 
     BEGIN TRY
+        EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+             @p_Count=1,@p_FirstApprovalEventID=@V_EventID OUTPUT;
         INSERT dbo.PIP_T_InspectionApprovalHistory
-        (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-        VALUES('LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
+        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+        VALUES(@V_EventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
                @V_Stage,CASE WHEN @p_Action='APPROVE' THEN 'APPROVED' ELSE 'VOIDED' END,
                @p_ActorEmployeeID,GETDATE(),NULLIF(@p_Remark,N''));
-        SET @V_EventID=CONVERT(BIGINT,SCOPE_IDENTITY());
         SET @V_NextEventID=@V_EventID;
 
         IF @p_ApprovalToken IS NOT NULL
@@ -577,19 +579,21 @@ BEGIN
 
                 IF ISNULL(@V_ChiefSecID,'')=''
                 BEGIN
+                    EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+                         @p_Count=1,@p_FirstApprovalEventID=@V_NextEventID OUTPUT;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-                    VALUES('LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_SEC','SKIPPED',
+                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_SEC','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Security mapping; Approved1By stamped with preceding actual approver.');
-                    SET @V_NextEventID=CONVERT(BIGINT,SCOPE_IDENTITY());
                 END;
                 IF ISNULL(@V_ChiefSecID,'')='' AND ISNULL(@V_ChiefEngID,'')=''
                 BEGIN
+                    EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+                         @p_Count=1,@p_FirstApprovalEventID=@V_NextEventID OUTPUT;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-                    VALUES('LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
+                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Engineering mapping; Approved2By stamped with preceding actual approver.');
-                    SET @V_NextEventID=CONVERT(BIGINT,SCOPE_IDENTITY());
                 END;
             END
             ELSE IF @V_Stage='CHIEF_SEC'
@@ -604,11 +608,12 @@ BEGIN
                 WHERE InspectionID=@p_InspectionID;
                 IF ISNULL(@V_ChiefEngID,'')=''
                 BEGIN
+                    EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+                         @p_Count=1,@p_FirstApprovalEventID=@V_NextEventID OUTPUT;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-                    VALUES('LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
+                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Engineering mapping; Approved2By stamped with preceding actual approver.');
-                    SET @V_NextEventID=CONVERT(BIGINT,SCOPE_IDENTITY());
                 END;
             END
             ELSE
