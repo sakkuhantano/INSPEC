@@ -961,7 +961,6 @@ async function getInspectionData() {
         // Offline inspection records and photos are deliberately untouched.
         const reconcileScopedInspectionTypes = (rows) => new Promise((resolve, reject) => {
             const storeName = "inspection_types_scoped";
-            const sections = (login.section || "").split(";").map(s => s.trim()).filter(Boolean);
             const companyId = companyLocation[0] || "";
             const locationId = companyLocation[1] || "";
             const incoming = (rows || []).map(row => Object.assign({}, row, {
@@ -976,8 +975,11 @@ async function getInspectionData() {
             const readReq = store.getAll();
             readReq.onsuccess = () => {
                 (readReq.result || []).forEach(row => {
-                    const inCurrentScope = row.CompanyID === companyId &&
-                        row.LocationID === locationId && sections.includes(String(row.SectionID || ""));
+                    // The incoming payload is the complete snapshot for this
+                    // company/location and current login. Remove old sections too,
+                    // e.g. when an employee's section assignment has changed.
+                    const inCurrentScope = String(row.CompanyID || "") === companyId &&
+                        String(row.LocationID || "") === locationId;
                     const key = [row.InspectionTypeCode, row.SectionID, row.CompanyID, row.LocationID].join("|");
                     if (inCurrentScope && !incomingKeys.has(key)) {
                         store.delete([row.InspectionTypeCode, row.SectionID, row.CompanyID, row.LocationID]);
@@ -1035,7 +1037,6 @@ async function getInspectionData() {
             if (name === "inspection_templates") {
                 const companyId = companyLocation[0] || "";
                 const locationId = companyLocation[1] || "";
-                const sections = (login.section || "").split(";").map(s => s.trim()).filter(Boolean);
                 const incoming = rows || [];
                 const incomingIds = new Set(incoming.map(row => String(row.IDTemplate)));
                 const tx = db.transaction(name, "readwrite");
@@ -1046,8 +1047,7 @@ async function getInspectionData() {
                         const inCurrentScope =
                             String(row.CompanyID || "") === companyId &&
                             String(row.LocationID || "") === locationId &&
-                            row.TemplateType === "I" &&
-                            sections.includes(String(row.SectionID || ""));
+                            String(row.TemplateType || "").toUpperCase() === "I";
                         if (inCurrentScope && !incomingIds.has(String(row.IDTemplate))) {
                             store.delete(row.IDTemplate);
                         }
@@ -1079,6 +1079,22 @@ async function getInspectionData() {
         });
 
         await reconcileScopedInspectionTypes(masters.types || []);
+        // The legacy unscoped store is no longer authoritative, but clear and
+        // repopulate it so older fallback readers cannot expose deleted type codes.
+        if (db.objectStoreNames.contains("inspection_types")) {
+            await new Promise((resolve, reject) => {
+                const tx = db.transaction("inspection_types", "readwrite");
+                const store = tx.objectStore("inspection_types");
+                store.clear();
+                (masters.types || []).forEach(row => store.put(Object.assign({}, row, {
+                    CompanyID: companyLocation[0] || "",
+                    LocationID: companyLocation[1] || ""
+                })));
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error || new Error("Legacy inspection type cache cleanup failed"));
+                tx.onabort = () => reject(tx.error || new Error("Legacy inspection type cache cleanup aborted"));
+            });
+        }
         await replaceStore("inspection_type_details", details);
         await replaceStore("inspection_templates", templatesToCache);
 
