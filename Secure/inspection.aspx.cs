@@ -56,8 +56,34 @@ WHERE SU.EmployeeID=@UserID
 
         private static bool IsInspectionSyncUploadAllowed()
         {
-            bool enabled;
-            if (Boolean.TryParse(ConfigurationManager.AppSettings["InspectionSyncUploadEnabled"], out enabled) && enabled)
+            bool enabled = false;
+
+            // Read the switch from COMVAL on every request so maintenance changes
+            // take effect immediately without editing Web.config or recycling IIS.
+            try
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable config = br.EQueryP(@"
+SELECT TOP 1 LTRIM(RTRIM(ISNULL(Description,''))) Enabled
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC'
+  AND CommonGroup='Scheduler'
+  AND ID='INSPECTION_SYNC_UPLOAD_ENABLED'
+  AND IsDelete=0");
+                    if (config != null && config.Rows.Count > 0)
+                        Boolean.TryParse(Convert.ToString(config.Rows[0]["Enabled"]), out enabled);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Fail closed if COMVAL cannot be read. The local test workstation
+                // exception below remains available for controlled testing.
+                System.Diagnostics.Trace.TraceError(
+                    "Unable to read INSPEC inspection sync upload COMVAL: {0}", ex);
+            }
+
+            if (enabled)
                 return true;
 
             // Explicit exception for the authorized local test workstation only.
