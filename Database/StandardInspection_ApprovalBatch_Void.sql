@@ -123,10 +123,22 @@ BEGIN
       SELECT @VoidCount=COUNT(*) FROM @Ids;
       IF ISNULL(@VoidCount,0)=0 RAISERROR('No inspections were selected for Void.',16,1);
 
+      DECLARE @HistoryFirstID BIGINT;
+      EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+           @p_Count=@VoidCount,@p_FirstApprovalEventID=@HistoryFirstID OUTPUT;
+
+      ;WITH VoidHistoryRows AS
+      (
+          SELECT I.InspectionID,
+                 ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+          FROM dbo.PIP_T_Inspection I
+          JOIN @Ids X ON X.InspectionID=I.InspectionID
+      )
       INSERT dbo.PIP_T_InspectionApprovalHistory
-        (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-      SELECT 'INSPECTION',I.InspectionID,@C,@L,@S,@Role,'VOIDED',@p_EmployeeID,GETDATE(),@p_Remark
-      FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID;
+        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+      SELECT @HistoryFirstID+H.RowNumber-1,
+             'INSPECTION',H.InspectionID,@C,@L,@S,@Role,'VOIDED',@p_EmployeeID,GETDATE(),@p_Remark
+      FROM VoidHistoryRows H;
 
       UPDATE I
       SET Status='DRAFT',IsSubmitted=0,SubmittedBy='',SubmittedDate=CONVERT(DATETIME,'19000101',112),
