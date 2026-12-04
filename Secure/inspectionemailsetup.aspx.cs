@@ -372,6 +372,7 @@ namespace INSPEC.Secure
             string batchInspect = GetCommonValue(Scope + ";BATCH;INSPECT");
 
             chkStandardSPV.Checked = HasWorkflowEmailFlag(standard, "SPV");
+            chkStandardChief.Checked = HasWorkflowEmailFlag(standard, "CHIEF");
             chkBatchParamSPV.Checked = HasWorkflowEmailFlag(batchParam, "SPV");
             chkBatchParamChief.Checked = HasWorkflowEmailFlag(batchParam, "CHIEF");
             chkBatchInspectSPV.Checked = HasWorkflowEmailFlag(batchInspect, "SPV");
@@ -462,7 +463,9 @@ namespace INSPEC.Secure
                 SaveCommonValue(Scope + ";CHIEF_SEC", chiefSec);
                 SaveCommonValue(Scope + ";CHIEF_HK", chiefHK);
                 SaveCommonValue(Scope + ";STANDARD",
-                    BuildWorkflowEmailDescription(WorkflowEmailToken("SPV", chkStandardSPV.Checked)));
+                    BuildWorkflowEmailDescription(
+                        WorkflowEmailToken("SPV", chkStandardSPV.Checked),
+                        WorkflowEmailToken("CHIEF", chkStandardChief.Checked)));
                 SaveCommonValue(Scope + ";BATCH;PARAM",
                     BuildWorkflowEmailDescription(
                         WorkflowEmailToken("SPV", chkBatchParamSPV.Checked),
