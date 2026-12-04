@@ -5179,14 +5179,56 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
 
 
         private const int InspectionPreviewReportRetentionHours = 24;
-        private const int InspectionApprovalBatchReportRetentionDays = 365;
+        private const int InspectionApprovalBatchReportRetentionDays = 30;
 
-        private static string GetStandardBatchSnapshotFolder(long approvalBatchId)
+        private static string GetInspectionApprovalBatchRoot()
         {
             string root = GF.Path_FolerView();
             if (String.IsNullOrWhiteSpace(root))
                 throw new InvalidOperationException("Folder report INSPEC belum dikonfigurasi.");
-            return Path.Combine(root, "InspectionApprovalBatch", approvalBatchId.ToString(CultureInfo.InvariantCulture));
+            return Path.Combine(root, "InspectionApprovalBatch");
+        }
+
+        private static string GetStandardBatchSnapshotFolder(long approvalBatchId)
+        {
+            return GetStandardBatchSnapshotFolder(approvalBatchId, DateTime.Today);
+        }
+
+        private static string GetStandardBatchSnapshotFolder(long approvalBatchId, DateTime schedulerRunDate)
+        {
+            return Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX",
+                schedulerRunDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+                approvalBatchId.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static string GetScheduledChiefZipFolder()
+        {
+            return Path.Combine(GetInspectionApprovalBatchRoot(), "ZIP");
+        }
+
+        private static void CleanupScheduledChiefZipFiles()
+        {
+            try
+            {
+                string zipRoot = GetScheduledChiefZipFolder();
+                if (!Directory.Exists(zipRoot))
+                    Directory.CreateDirectory(zipRoot);
+
+                foreach (string file in Directory.GetFiles(zipRoot))
+                {
+                    try { File.Delete(file); }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Scheduled Chief ZIP cleanup skipped for " + file + ": " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Scheduled Chief ZIP cleanup failed: " + ex.Message);
+            }
         }
 
         private static bool IsLegacyGeneratedInspectionExportFolder(string folderPath, string exportRoot)
@@ -5356,76 +5398,32 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
         {
             try
             {
-                string exportRoot = GF.Path_FolerView();
-                if (String.IsNullOrWhiteSpace(exportRoot)) return;
-                string fullExportRoot = Path.GetFullPath(exportRoot).TrimEnd(
-                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string snapshotRoot = Path.GetFullPath(
-                    Path.Combine(fullExportRoot, "InspectionApprovalBatch")).TrimEnd(
-                        Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (!Directory.Exists(snapshotRoot)) return;
+                string xlsxRoot = Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX");
+                if (!Directory.Exists(xlsxRoot)) return;
 
-                DataTable expired;
-                using (var br = new WAL.BR.CF())
+                DateTime cutoffDate = DateTime.Today.AddDays(-InspectionApprovalBatchReportRetentionDays);
+                foreach (string dateFolder in Directory.GetDirectories(xlsxRoot))
                 {
-                    expired = br.EQueryP(@"
-SELECT ApprovalBatchID,ReportSnapshotFolder
-FROM dbo.PIP_T_Inspection_ApprovalBatch
-WHERE ISNULL(LTRIM(RTRIM(ReportSnapshotFolder)),'')<>''
-  AND
-  (
-      (BatchStatus='APPROVED' AND ApprovedDate<DATEADD(DAY,-@RetentionDays,GETDATE()))
-      OR
-      (BatchStatus='VOID' AND VoidedDate<DATEADD(DAY,-@RetentionDays,GETDATE()))
-  )",
-                        new SqlParameter[] {
-                            new SqlParameter("@RetentionDays", InspectionApprovalBatchReportRetentionDays)
-                        });
-                }
+                    string folderName = Path.GetFileName(dateFolder);
+                    DateTime folderDate;
+                    if (!DateTime.TryParseExact(folderName, "yyyyMMdd",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out folderDate))
+                        continue;
 
-                if (expired == null) return;
-                foreach (DataRow row in expired.Rows)
-                {
+                    if (folderDate.Date >= cutoffDate.Date) continue;
+
                     try
                     {
-                        long batchId = Convert.ToInt64(row["ApprovalBatchID"]);
-                        if (batchId <= 0 || batchId == preserveBatchId) continue;
-
-                        string storedFolder = Convert.ToString(row["ReportSnapshotFolder"]);
-                        if (String.IsNullOrWhiteSpace(storedFolder)) continue;
-
-                        string expectedFolder = Path.GetFullPath(GetStandardBatchSnapshotFolder(batchId)).TrimEnd(
-                            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                        string actualFolder = Path.GetFullPath(storedFolder).TrimEnd(
-                            Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                        string actualParent = Path.GetDirectoryName(actualFolder);
-                        string folderName = Path.GetFileName(actualFolder);
-
-                        // Delete only the canonical per-batch folder created by this workflow.
-                        // A changed/custom path is deliberately left untouched.
-                        if (!String.Equals(actualFolder, expectedFolder, StringComparison.OrdinalIgnoreCase) ||
-                            !String.Equals(actualParent, snapshotRoot, StringComparison.OrdinalIgnoreCase) ||
-                            !String.Equals(folderName, batchId.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal))
-                            continue;
-
-                        if (!Directory.Exists(actualFolder) || Directory.GetDirectories(actualFolder).Length != 0)
-                            continue;
-
-                        string[] files = Directory.GetFiles(actualFolder);
-                        if (files.Any(file => !String.Equals(
-                            Path.GetExtension(file), ".xlsx", StringComparison.OrdinalIgnoreCase)))
-                            continue;
-
-                        foreach (string file in files)
-                            File.Delete(file);
-
-                        if (Directory.Exists(actualFolder) && Directory.GetFileSystemEntries(actualFolder).Length == 0)
-                            Directory.Delete(actualFolder, false);
+                        // Only date folders created by this scheduler are eligible.
+                        // A date folder is removed as a unit so its ApprovalBatchID subfolders
+                        // and all XLSX snapshots are cleaned together.
+                        Directory.Delete(dateFolder, true);
                     }
                     catch (Exception ex)
                     {
                         System.Diagnostics.Trace.TraceWarning(
-                            "Expired Inspection approval-batch snapshot cleanup skipped: " + ex.Message);
+                            "Expired Inspection XLSX date-folder cleanup skipped for " +
+                            dateFolder + ": " + ex.Message);
                     }
                 }
             }
@@ -5433,7 +5431,7 @@ WHERE ISNULL(LTRIM(RTRIM(ReportSnapshotFolder)),'')<>''
             {
                 // Cleanup must never block Preview, batch creation, or the scheduled Chief job.
                 System.Diagnostics.Trace.TraceWarning(
-                    "Expired Inspection approval-batch snapshot cleanup failed: " + ex.Message);
+                    "Expired Inspection XLSX cleanup failed: " + ex.Message);
             }
         }
 
@@ -6250,11 +6248,14 @@ WHERE ApprovalBatchID=@BatchID",
                 return;
             }
 
-            string zipPath = Path.Combine(Path.GetTempPath(),
+            string zipFolder = GetScheduledChiefZipFolder();
+            string zipPath = Path.Combine(zipFolder,
                 "INSPEC_CHIEF_" + batchId.ToString(CultureInfo.InvariantCulture) + "_" +
                 Guid.NewGuid().ToString("N") + ".zip");
             try
             {
+                if (!Directory.Exists(zipFolder))
+                    Directory.CreateDirectory(zipFolder);
                 ZipFile.CreateFromDirectory(snapshotFolder, zipPath, CompressionLevel.Fastest, false);
                 string zipName = "INSPEC_" + SafeBatchReportSegment(profitCenter) + "_" +
                     inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_Reports.zip";
@@ -6921,6 +6922,8 @@ ORDER BY B.CreatedDate,B.ApprovalBatchID,I.SectionID",
                     }
                 }
 
+                // Every scheduler invocation starts with an empty ZIP staging folder.
+                CleanupScheduledChiefZipFiles();
                 CleanupInspectionReportStorage(0);
 
                 DataTable groups;
