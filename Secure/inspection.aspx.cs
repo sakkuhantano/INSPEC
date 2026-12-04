@@ -5884,7 +5884,7 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                     {
                         body.Append("<h3>Perhatian: Sebagian XLSX gagal dibuat</h3>")
                             .Append("<p>Email dan proses approval tetap dilanjutkan. ZIP hanya berisi report yang berhasil dibuat. Report berikut perlu diperiksa Admin:</p>")
-                            .Append("<table border=\\"1\\" cellpadding=\\"5\\" cellspacing=\\"0\\" style=\\"border-collapse:collapse;width:100%\\">")
+                            .Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
                             .Append("<tr><th>Inspection Type Code</th><th>Keterangan</th></tr>");
                         foreach (Dictionary<string, string> failedReport in scheduledReportFailures)
                         {
