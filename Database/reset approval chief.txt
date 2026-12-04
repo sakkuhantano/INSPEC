@@ -1,0 +1,8 @@
+DELETE INSPEC_SchedulerSectionLog 
+DELETE INSPEC_SchedulerRunLog 
+DELETE INSPEC_SchedulerNonce
+DELETE PIP_T_Inspection_ApprovalBatchApproverToken
+UPDATE pip_t_inspection SET BatchNo = '', ApprovalBatchID = NULL, IsApproved1 = 0, Approved1By = '', Approved1Date = '' 
+WHERE CONVERT(VARCHAR(8),ApprovedDate,112)=20261202
+DELETE PIP_T_Inspection_ApprovalBatch
+DELETE PIP_T_InspectionApprovalHistory WHERE StageCode LIKE 'chief%'
