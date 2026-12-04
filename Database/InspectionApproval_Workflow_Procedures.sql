@@ -440,12 +440,14 @@ BEGIN
     WHERE InspectionID=@p_InspectionID;
 
     IF @IsChiefWorkflow=1 AND ISNULL(@Chief,'')=''
+    BEGIN
      EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
           @p_Count=1,@p_FirstApprovalEventID=@SkipEventID OUTPUT;
      INSERT dbo.PIP_T_InspectionApprovalHistory
       (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
      VALUES(@SkipEventID,'INSPECTION',@p_InspectionID,@C,@L,@S,@ChiefRole,'SKIPPED',@p_ActorEmployeeID,GETDATE(),
             N'Auto-skipped: no '+@ChiefRole+' mapping; Approved1By is stamped with the actual SPV approver.');
+    END;
    END;
 
    IF @EmailStage=1
