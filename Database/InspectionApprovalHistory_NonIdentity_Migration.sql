@@ -6,7 +6,7 @@
       - Preserve every ApprovalEventID and all existing history rows.
       - Replace the IDENTITY column with an ordinary BIGINT primary key.
       - Keep the EmailOutbox foreign key intact.
-      - Allocate new IDs from one serialized sequence row, including multi-row inserts.
+      - Allocate new IDs using MAX(ApprovalEventID)+1 while holding an exclusive history-table lock in the same transaction.
 
     IMPORTANT:
       1. Put INSPEC approval/sync operations into maintenance mode before running.
@@ -216,31 +216,6 @@ BEGIN
                     REFERENCES dbo.PIP_T_InspectionApprovalHistory(ApprovalEventID);
         END;
 
-        IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NULL
-        BEGIN
-            CREATE TABLE dbo.PIP_T_InspectionApprovalHistorySequence
-            (
-                SequenceID TINYINT NOT NULL,
-                LastApprovalEventID BIGINT NOT NULL,
-                CONSTRAINT PK_PIP_T_InspectionApprovalHistorySequence PRIMARY KEY CLUSTERED (SequenceID),
-                CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_SequenceID CHECK (SequenceID=1),
-                CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_LastID CHECK (LastApprovalEventID>=0)
-            );
-        END;
-
-        IF NOT EXISTS
-        (
-            SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistorySequence WITH (UPDLOCK,HOLDLOCK)
-            WHERE SequenceID=1
-        )
-            INSERT dbo.PIP_T_InspectionApprovalHistorySequence(SequenceID,LastApprovalEventID)
-            VALUES(1,@MaxApprovalEventID);
-        ELSE
-            UPDATE dbo.PIP_T_InspectionApprovalHistorySequence
-            SET LastApprovalEventID=CASE WHEN LastApprovalEventID<@MaxApprovalEventID
-                                         THEN @MaxApprovalEventID ELSE LastApprovalEventID END
-            WHERE SequenceID=1;
-
         IF ISNULL(COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity'),-1)<>0
             RAISERROR('ApprovalEventID is still marked as IDENTITY after replacement.',16,1);
 
@@ -263,70 +238,18 @@ BEGIN
 END;
 GO
 
-/* Ensure the allocator exists and is synchronized even when the table was already non-IDENTITY. */
-IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NULL
-BEGIN
-    CREATE TABLE dbo.PIP_T_InspectionApprovalHistorySequence
-    (
-        SequenceID TINYINT NOT NULL,
-        LastApprovalEventID BIGINT NOT NULL,
-        CONSTRAINT PK_PIP_T_InspectionApprovalHistorySequence PRIMARY KEY CLUSTERED (SequenceID),
-        CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_SequenceID CHECK (SequenceID=1),
-        CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_LastID CHECK (LastApprovalEventID>=0)
-    );
-END;
+/* Remove sequence/allocator artifacts created by an earlier draft of this patch. */
+IF OBJECT_ID('dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange','P') IS NOT NULL
+    DROP PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange;
 GO
-
-DECLARE @ApprovalHistoryMaxID BIGINT;
-SELECT @ApprovalHistoryMaxID=ISNULL(MAX(ApprovalEventID),0)
-FROM dbo.PIP_T_InspectionApprovalHistory;
-
-IF NOT EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistorySequence WHERE SequenceID=1)
-    INSERT dbo.PIP_T_InspectionApprovalHistorySequence(SequenceID,LastApprovalEventID)
-    VALUES(1,@ApprovalHistoryMaxID);
-ELSE
-    UPDATE dbo.PIP_T_InspectionApprovalHistorySequence
-    SET LastApprovalEventID=CASE WHEN LastApprovalEventID<@ApprovalHistoryMaxID
-                                 THEN @ApprovalHistoryMaxID ELSE LastApprovalEventID END
-    WHERE SequenceID=1;
-GO
-
-IF OBJECT_ID('dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange','P') IS NULL
-    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange AS RETURN 0;');
-GO
-ALTER PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
-    @p_Count INT,
-    @p_FirstApprovalEventID BIGINT OUTPUT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    IF @p_Count IS NULL OR @p_Count<1
-    BEGIN
-        RAISERROR('Approval history ID allocation count must be greater than zero.',16,1);
-        RETURN;
-    END;
-
-    DECLARE @Allocated TABLE (FirstApprovalEventID BIGINT NOT NULL);
-
-    UPDATE dbo.PIP_T_InspectionApprovalHistorySequence WITH (UPDLOCK,HOLDLOCK)
-    SET LastApprovalEventID=LastApprovalEventID+CONVERT(BIGINT,@p_Count)
-    OUTPUT deleted.LastApprovalEventID+CONVERT(BIGINT,1)
-        INTO @Allocated(FirstApprovalEventID)
-    WHERE SequenceID=1;
-
-    IF @@ROWCOUNT<>1
-    BEGIN
-        RAISERROR('Approval history ID sequence row is missing. Run InspectionEmailApproval_Schema.sql.',16,1);
-        RETURN;
-    END;
-
-    SELECT @p_FirstApprovalEventID=FirstApprovalEventID
-    FROM @Allocated;
-END;
+IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NOT NULL
+    DROP TABLE dbo.PIP_T_InspectionApprovalHistorySequence;
 GO
 
 IF ISNULL(COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity'),-1)<>0
     RAISERROR('Verification failed: ApprovalEventID must not be IDENTITY.',16,1);
+GO
+
+IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NOT NULL
+    RAISERROR('Verification failed: ApprovalEventID sequence table must not exist.',16,1);
 GO
