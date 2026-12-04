@@ -5240,13 +5240,58 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 if (!Directory.Exists(zipRoot))
                     Directory.CreateDirectory(zipRoot);
 
-                foreach (string file in Directory.GetFiles(zipRoot))
+                // Keep recent downloads available; remove only ZIP files older than 24 hours.
+                DateTime cutoffUtc = DateTime.UtcNow.AddHours(-24);
+                foreach (string file in Directory.GetFiles(zipRoot, "*.zip"))
                 {
-                    try { File.Delete(file); }
+                    FileStream zipLease = null;
+                    string lockPath = file + ".lock";
+                    bool deleted = false;
+                    try
+                    {
+                        FileInfo info = new FileInfo(file);
+                        if (!info.Exists || info.LastWriteTimeUtc >= cutoffUtc)
+                            continue;
+
+                        // An active download owns this exclusive lease. Skip it rather than
+                        // deleting a file while IIS is transmitting it.
+                        zipLease = new FileStream(lockPath, FileMode.OpenOrCreate,
+                            FileAccess.ReadWrite, FileShare.None);
+
+                        if (File.Exists(file))
+                            File.Delete(file);
+                        deleted = !File.Exists(file);
+                    }
+                    catch (IOException ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Scheduled Chief ZIP cleanup skipped (file is in use) for " +
+                            file + ": " + ex.Message);
+                    }
                     catch (Exception ex)
                     {
                         System.Diagnostics.Trace.TraceWarning(
                             "Scheduled Chief ZIP cleanup skipped for " + file + ": " + ex.Message);
+                    }
+                    finally
+                    {
+                        if (zipLease != null)
+                            zipLease.Dispose();
+                    }
+
+                    if (deleted)
+                    {
+                        try
+                        {
+                            if (File.Exists(lockPath))
+                                File.Delete(lockPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Trace.TraceWarning(
+                                "Scheduled Chief ZIP lock cleanup skipped for " +
+                                lockPath + ": " + ex.Message);
+                        }
                     }
                 }
             }
@@ -6526,10 +6571,21 @@ WHERE ApprovalBatchID=@BatchID",
             string zipPath = Path.Combine(zipFolder,
                 "INSPEC_CHIEF_" + batchId.ToString(CultureInfo.InvariantCulture) + "_" +
                 Guid.NewGuid().ToString("N") + ".zip");
+            string zipLockPath = zipPath + ".lock";
+            FileStream zipLease = null;
             try
             {
+                // Apply retention cleanup on download as well as at scheduler startup.
+                CleanupScheduledChiefZipFiles();
+
                 if (!Directory.Exists(zipFolder))
                     Directory.CreateDirectory(zipFolder);
+
+                // Keep an exclusive lease until the response has been flushed. Cleanup
+                // will skip this ZIP if another request tries to remove it concurrently.
+                zipLease = new FileStream(zipLockPath, FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite, FileShare.None);
+
                 ZipFile.CreateFromDirectory(snapshotFolder, zipPath, CompressionLevel.Fastest, false);
                 string zipName = "INSPEC_" + SafeBatchReportSegment(profitCenter) + "_" +
                     inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_Reports.zip";
@@ -6550,6 +6606,23 @@ WHERE ApprovalBatchID=@BatchID",
                 try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
                 System.Diagnostics.Trace.TraceError("DownloadScheduledChiefReports: " + ex);
                 WritePublicChiefActionPage("Gagal download report", "Report tidak dapat dipaketkan. Silakan hubungi Admin.");
+            }
+            finally
+            {
+                if (zipLease != null)
+                    zipLease.Dispose();
+
+                // Remove orphan lock files left by failed ZIP generation.
+                if (!File.Exists(zipPath))
+                {
+                    try { if (File.Exists(zipLockPath)) File.Delete(zipLockPath); }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Scheduled Chief ZIP lock cleanup skipped for " +
+                            zipLockPath + ": " + ex.Message);
+                    }
+                }
             }
         }
 
@@ -7156,8 +7229,7 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
 
             try
             {
-                // Clear ZIP files at the beginning of every acquired scheduler run,
-                // even when this run has no eligible inspections to email.
+                // Remove only ZIP files older than 24 hours. Recent or active downloads remain intact.
                 CleanupScheduledChiefZipFiles();
 
                 using (var br = new WAL.BR.CF())
