@@ -5704,6 +5704,44 @@ JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))",
                 .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
                 .Where(address => address.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+
+            // Optional BCC list is scoped to one Company + Location.
+            // Missing/deleted/empty COMVAL must never block delivery to Chief.
+            var chiefBccAddresses = new List<string>();
+            using (var bccBr = new WAL.BR.CF())
+            {
+                DataTable bccRows = bccBr.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(E.emailaddress)) EmailAddress
+FROM dbo.SysWebCommonValue C
+CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(C.Description,''),';') X
+INNER JOIN dbo.M_HRD_Employee E
+    ON E.EmployeeID=LTRIM(RTRIM(X.val))
+WHERE C.AppID='INSPEC'
+  AND C.CommonGroup='Scheduler'
+  AND C.ID=@BccConfigID
+  AND C.IsDelete=0
+  AND LTRIM(RTRIM(ISNULL(X.val,'')))<>''
+  AND LTRIM(RTRIM(ISNULL(E.emailaddress,'')))<>''
+  AND ISNULL(E.TerminationDate,'')=''
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.SplitStringConvertToTable(@ChiefEmails,';') T
+      WHERE LTRIM(RTRIM(T.val))=LTRIM(RTRIM(E.emailaddress))
+  )",
+                    new SqlParameter[] {
+                        new SqlParameter("@BccConfigID", (companyId ?? "").Trim() + (locationId ?? "").Trim() + "_CHIEFBCC"),
+                        new SqlParameter("@ChiefEmails", emailTo)
+                    });
+                if (bccRows != null)
+                {
+                    chiefBccAddresses = bccRows.AsEnumerable()
+                        .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                        .Where(address => address.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                }
+            }
+
             using (var br = new WAL.BR.CF())
             {
                 br.EQueryP("UPDATE dbo.PIP_T_Inspection_ApprovalBatch SET EmailTo=@EmailTo WHERE ApprovalBatchID=@BatchID",
@@ -5974,6 +6012,8 @@ WHERE I.ApprovalBatchID=@BatchID
                         foreach (DataRow recipient in recipientRows.Rows)
                             message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
                     }
+                    foreach (string bccAddress in chiefBccAddresses)
+                        message.Bcc.Add(new MailAddress(bccAddress));
 
                     message.Subject = isScheduled
                         ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
