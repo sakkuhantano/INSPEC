@@ -83,7 +83,11 @@
             <asp:CheckBox ID="chkStandardSPV" runat="server" CssClass="form-check-input" />
             <label class="form-check-label" for="<%= chkStandardSPV.ClientID %>">SPV</label>
           </div>
-          <div class="form-text">ComVal: [SPV][TRUE/FALSE]</div>
+          <div class="form-check">
+            <asp:CheckBox ID="chkStandardChief" runat="server" CssClass="form-check-input" />
+            <label class="form-check-label" for="<%= chkStandardChief.ClientID %>">Chief (STANDARD Approval Batch)</label>
+          </div>
+          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE]</div>
         </div>
         <div class="col-lg-4">
           <div class="fw-semibold mb-2">BATCH / PARAM</div>
