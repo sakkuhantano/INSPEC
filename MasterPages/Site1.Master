@@ -23,7 +23,7 @@
 <!-- Mobile Overlay -->
 <div class="overlay" id="overlay"></div>
 <!-- Sidebar -->
-<aside class="sidebar overflow-hidden collapsed" id="sidebar" style="overflow-y: hidden !important;">
+<aside class="sidebar collapsed" id="sidebar">
 <div class="sidebar-logo-container py-3 px-3">
 <div class="dropdown">
 <button aria-expanded="false" class="btn btn-link p-0 text-start text-decoration-none dropdown-toggle w-100" data-bs-toggle="dropdown" type="button">
@@ -51,7 +51,7 @@
 </ul>--%>
 </div>
 </div>
-<nav id="sidebarMenu" class="flex-grow-1"></nav>
+<nav id="sidebarMenu" class="flex-grow-1 sidebar-menu-scroll"></nav>
 <%--<nav class="flex-grow-1">
 <a class="nav-link-custom active" href="#">
 <i class="bi bi-speedometer2 me-3 fs-5"></i>
@@ -241,9 +241,23 @@ class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-
 </button>
 
 <!-- USER PROFILE BUTTON -->
-<button class="btn primary-gradient-btn border rounded-circle d-flex align-items-center justify-content-center bg-transparent" id="btnProfileTopBar" type="button" style="width: 40px; height: 40px;">
+<div class="dropdown">
+<button class="btn profile-topbar-btn rounded-circle d-flex align-items-center justify-content-center" id="btnProfileTopBar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Informasi pengguna" title="Informasi pengguna">
 <i class="bi bi-person-circle"></i>
 </button>
+<div class="dropdown-menu dropdown-menu-end profile-dropdown p-3 mt-2" aria-labelledby="btnProfileTopBar">
+<div class="d-flex align-items-center gap-3">
+<div class="profile-dropdown-avatar"><i class="bi bi-person-fill"></i></div>
+<div class="overflow-hidden">
+<div class="profile-dropdown-name text-truncate" id="lblTopUserName">-</div>
+<div class="profile-dropdown-nik text-muted">NIK: <span id="lblTopNIK">-</span></div>
+</div>
+</div>
+<div class="dropdown-divider my-3"></div>
+<div class="small text-muted mb-2"><i class="bi bi-building me-2"></i><span id="lblTopCompany">-</span></div>
+<a class="btn btn-sm btn-outline-primary w-100 rounded-pill" href="profilesetting.aspx"><i class="bi bi-person-gear me-1"></i> Profile Settings</a>
+</div>
+</div>
 
 </div>
 
