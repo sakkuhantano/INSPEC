@@ -84,68 +84,13 @@ ALTER TABLE dbo.PIP_T_InspectionApprovalHistory WITH CHECK
     CHECK (ActionCode IN ('SUBMITTED', 'APPROVED', 'VOIDED', 'RESUBMITTED', 'SKIPPED'));
 GO
 
-/* ApprovalEventID is allocated from a locked sequence row (SQL Server 2008 compatible). */
-IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NULL
-BEGIN
-    CREATE TABLE dbo.PIP_T_InspectionApprovalHistorySequence
-    (
-        SequenceID TINYINT NOT NULL,
-        LastApprovalEventID BIGINT NOT NULL,
-        CONSTRAINT PK_PIP_T_InspectionApprovalHistorySequence PRIMARY KEY CLUSTERED (SequenceID),
-        CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_SequenceID CHECK (SequenceID=1),
-        CONSTRAINT CK_PIP_T_InspectionApprovalHistorySequence_LastID CHECK (LastApprovalEventID>=0)
-    );
-END;
+/* Remove the sequence/allocator objects from the earlier draft of this patch.
+   ApprovalEventID is now generated with MAX+1 under a table lock in the same transaction. */
+IF OBJECT_ID('dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange','P') IS NOT NULL
+    DROP PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange;
 GO
-
-DECLARE @ApprovalHistoryMaxID BIGINT;
-SELECT @ApprovalHistoryMaxID=ISNULL(MAX(ApprovalEventID),0)
-FROM dbo.PIP_T_InspectionApprovalHistory;
-
-IF NOT EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistorySequence WHERE SequenceID=1)
-    INSERT dbo.PIP_T_InspectionApprovalHistorySequence(SequenceID,LastApprovalEventID)
-    VALUES(1,@ApprovalHistoryMaxID);
-ELSE
-    UPDATE dbo.PIP_T_InspectionApprovalHistorySequence
-    SET LastApprovalEventID=CASE WHEN LastApprovalEventID<@ApprovalHistoryMaxID
-                                 THEN @ApprovalHistoryMaxID ELSE LastApprovalEventID END
-    WHERE SequenceID=1;
-GO
-
-IF OBJECT_ID('dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange','P') IS NULL
-    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange AS RETURN 0;');
-GO
-ALTER PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
-    @p_Count INT,
-    @p_FirstApprovalEventID BIGINT OUTPUT
-AS
-BEGIN
-    SET NOCOUNT ON;
-    SET XACT_ABORT ON;
-
-    IF @p_Count IS NULL OR @p_Count<1
-    BEGIN
-        RAISERROR('Approval history ID allocation count must be greater than zero.',16,1);
-        RETURN;
-    END;
-
-    DECLARE @Allocated TABLE (FirstApprovalEventID BIGINT NOT NULL);
-
-    UPDATE dbo.PIP_T_InspectionApprovalHistorySequence WITH (UPDLOCK,HOLDLOCK)
-    SET LastApprovalEventID=LastApprovalEventID+CONVERT(BIGINT,@p_Count)
-    OUTPUT deleted.LastApprovalEventID+CONVERT(BIGINT,1)
-        INTO @Allocated(FirstApprovalEventID)
-    WHERE SequenceID=1;
-
-    IF @@ROWCOUNT<>1
-    BEGIN
-        RAISERROR('Approval history ID sequence row is missing. Run InspectionEmailApproval_Schema.sql.',16,1);
-        RETURN;
-    END;
-
-    SELECT @p_FirstApprovalEventID=FirstApprovalEventID
-    FROM @Allocated;
-END;
+IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistorySequence','U') IS NOT NULL
+    DROP TABLE dbo.PIP_T_InspectionApprovalHistorySequence;
 GO
 
 IF NOT EXISTS
