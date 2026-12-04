@@ -2656,16 +2656,14 @@ window.mountInspectionBatchSummary = function (record) {
             if (motorSummaryInput) {
                 motorSummaryInput.value = record.Summary || "";
                 motorSummaryInput.disabled = currentInspectionReadOnly;
-                if (!motorSummaryInput.dataset.summaryEventsWired) {
-                    motorSummaryInput.dataset.summaryEventsWired = "1";
-                    motorSummaryInput.addEventListener("input", function () {
-                        record.Summary = this.value;
-                        if (motorSummaryCounter) motorSummaryCounter.textContent = this.value.length + " / 500";
-                        record.SyncStatus = "PENDING";
-                        record.UpdatedAt = new Date().toISOString();
-                        scheduleInspectionAutosave();
-                    });
-                }
+                motorSummaryInput.oninput = function () {
+                    const activeRecord = currentInspectionRecord || record;
+                    activeRecord.Summary = this.value;
+                    if (motorSummaryCounter) motorSummaryCounter.textContent = this.value.length + " / 500";
+                    activeRecord.SyncStatus = "PENDING";
+                    activeRecord.UpdatedAt = new Date().toISOString();
+                    scheduleInspectionAutosave();
+                };
             }
             if (motorSummaryCounter)
                 motorSummaryCounter.textContent = String((record.Summary || "").length) + " / 500";
@@ -3674,7 +3672,8 @@ function focusBatchValidationTarget(error) {
         "followup-section": "#inspectionFollowUpSection",
         "followup-remark": "#txtInspectionFollowUpRemark"
     };
-    const selector = targetMap[error.target];
+    const selector = error.target === "summary" && isDynamicInspectionType(currentInspectionRecord)
+        ? "#txtInspectionMotorSummary" : targetMap[error.target];
     const target = selector && document.querySelector(selector);
     if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -3754,7 +3753,8 @@ async function goToNextBatchValidationIssue() {
     }
     if (typeof window.showInspectionMapWorkspace === "function")
         window.showInspectionMapWorkspace(currentInspectionRecord, true);
-    const target = nextError.target === "summary" ? document.getElementById("txtInspectionSummary") :
+    const target = nextError.target === "summary"
+        ? document.getElementById(isDynamicInspectionType(currentInspectionRecord) ? "txtInspectionMotorSummary" : "txtInspectionSummary") :
         nextError.target === "followup-section" ? document.getElementById("inspectionFollowUpSection") :
         nextError.target === "followup-remark" ? document.getElementById("txtInspectionFollowUpRemark") : null;
     if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.focus(); }
