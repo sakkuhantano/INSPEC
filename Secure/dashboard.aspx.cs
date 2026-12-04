@@ -489,7 +489,8 @@ WHERE T.IsActive=1 AND D.IsActive=1
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     "@SectionList=" + section + GF.Str2 +
                     "@CompanyID=" + companyId + GF.Str2 +
-                    "@LocationID=" + locationId);
+                    "@LocationID=" + locationId + GF.Str2 +
+                    "@EmployeeID=" + employeeId);
 
                 var typeRows = types.AsEnumerable().Select(row => new
                 {
