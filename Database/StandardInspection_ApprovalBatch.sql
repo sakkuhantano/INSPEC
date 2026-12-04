@@ -655,8 +655,8 @@ BEGIN
         IF @BatchParamCount>0
         BEGIN
             DECLARE @HistoryFirstID BIGINT;
-            EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
-                 @p_Count=@BatchParamCount,@p_FirstApprovalEventID=@HistoryFirstID OUTPUT;
+            SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
+            FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
 
             ;WITH ApprovalHistoryRows AS
             (
