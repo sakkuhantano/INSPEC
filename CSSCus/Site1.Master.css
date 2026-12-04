@@ -945,3 +945,133 @@ body {
         right: -2px !important;
     }
 }
+
+
+/* =====================================================
+   MOBILE VIEWPORT + SIDEBAR PROFILE FIX
+   Keep the sidebar inside the visible screen; only its menu scrolls.
+   ===================================================== */
+html, body {
+    min-height: 100%;
+}
+.wrapper {
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+#sidebar {
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow: hidden !important;
+    overscroll-behavior: contain;
+}
+#sidebar .sidebar-logo-container,
+#sidebar > .px-3.mt-auto {
+    flex: 0 0 auto;
+}
+#sidebarMenu.sidebar-menu-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    padding-bottom: .75rem;
+}
+#sidebar > .px-3.mt-auto {
+    margin-top: auto !important;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+    background: var(--sidebar-bg);
+}
+#content {
+    min-width: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+#contentbody {
+    box-sizing: border-box;
+    min-width: 0;
+    flex: 1 0 auto;
+}
+.master-footer {
+    flex: 0 0 auto;
+}
+.profile-topbar-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--primary-container);
+    background: rgba(4, 93, 93, .08);
+    border: 1px solid rgba(4, 93, 93, .16);
+    font-size: 1.2rem;
+    transition: background .2s ease, transform .2s ease;
+}
+.profile-topbar-btn:hover,
+.profile-topbar-btn:focus {
+    color: #fff;
+    background: var(--primary-container);
+    transform: translateY(-1px);
+}
+.profile-topbar-btn:after { display: none; }
+.profile-dropdown {
+    width: min(290px, calc(100vw - 24px));
+    border: 1px solid rgba(0,0,0,.06);
+    border-radius: 1rem;
+    box-shadow: 0 16px 40px rgba(20, 35, 40, .16);
+}
+.profile-dropdown-avatar {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: #fff;
+    background: linear-gradient(135deg, #045d5d, #0a8a8a);
+    font-size: 1.25rem;
+}
+.profile-dropdown-name {
+    max-width: 195px;
+    font-size: .9rem;
+    font-weight: 700;
+    color: var(--bs-body-color);
+}
+.profile-dropdown-nik { font-size: .75rem; }
+[data-bs-theme="dark"] .profile-topbar-btn {
+    color: #e9ecef;
+    background: #22262c;
+    border-color: #343a40;
+}
+[data-bs-theme="dark"] .profile-dropdown {
+    background: #1a1d23;
+    border-color: #343a40;
+}
+@media (max-width: 991.98px) {
+    #sidebar {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: min(var(--sidebar-width), 86vw);
+        min-width: min(var(--sidebar-width), 86vw);
+    }
+    #sidebarMenu.sidebar-menu-scroll {
+        min-height: 0;
+    }
+    .overlay {
+        height: 100vh;
+        height: 100dvh;
+    }
+    #contentbody {
+        padding-left: .75rem !important;
+        padding-right: .75rem !important;
+    }
+}
+@media (max-height: 620px) {
+    #sidebar .sidebar-logo-container { padding-top: .65rem; padding-bottom: .65rem; }
+    #sidebar .sidebar-logo { max-height: 38px; }
+    #sidebar > .px-3.mt-auto { padding-bottom: max(.5rem, env(safe-area-inset-bottom)) !important; }
+}
