@@ -24,6 +24,13 @@ BEGIN
 END;
 GO
 
+IF COL_LENGTH('dbo.PIP_T_InspectionApprovalHistory','ApprovalEventID') IS NULL
+BEGIN
+    RAISERROR('ApprovalEventID column is missing from PIP_T_InspectionApprovalHistory.',16,1);
+    RETURN;
+END;
+GO
+
 DECLARE @IsIdentity INT;
 SELECT @IsIdentity=COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity');
 
@@ -234,7 +241,7 @@ BEGIN
                                          THEN @MaxApprovalEventID ELSE LastApprovalEventID END
             WHERE SequenceID=1;
 
-        IF COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity')<>0
+        IF ISNULL(COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity'),-1)<>0
             RAISERROR('ApprovalEventID is still marked as IDENTITY after replacement.',16,1);
 
         COMMIT TRANSACTION;
@@ -320,6 +327,6 @@ BEGIN
 END;
 GO
 
-IF COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity')<>0
+IF ISNULL(COLUMNPROPERTY(OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),'ApprovalEventID','IsIdentity'),-1)<>0
     RAISERROR('Verification failed: ApprovalEventID must not be IDENTITY.',16,1);
 GO
