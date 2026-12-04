@@ -7951,7 +7951,6 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnInspectionApprovalPreview", "click", previewSelectedInspections);
     addInspectionApprovalListener("btnCreateStandardApprovalBatch", "click", createStandardApprovalBatch);
     addInspectionApprovalListener("btnOpenChiefBatchApproval", "click", showChiefBatchPanel);
-    addInspectionApprovalListener("btnBackToSpvApproval", "click", showSpvApprovalPanel);
     addInspectionApprovalListener("btnRefreshChiefBatchQueue", "click", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("selChiefBatchSection", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
@@ -10302,10 +10301,11 @@ async function loadInspectionApprovalDetail(inspectionId) {
         document.getElementById("btnVoidInspection").disabled = isApproved;
     } catch (err) {
         selectedInspectionApproval = null;
-        document.getElementById("inspectionApprovalRemarkPanel").classList.remove("d-none");
-        document.getElementById("txtInspectionApprovalRemark").readOnly = false;
-        document.getElementById("btnApproveInspection").classList.remove("d-none");
-        document.getElementById("btnVoidInspection").classList.remove("d-none");
+        const isChiefBatchReview = currentChiefApprovalBatchID > 0;
+        document.getElementById("inspectionApprovalRemarkPanel").classList.toggle("d-none", isChiefBatchReview);
+        document.getElementById("txtInspectionApprovalRemark").readOnly = isChiefBatchReview;
+        document.getElementById("btnApproveInspection").classList.toggle("d-none", isChiefBatchReview);
+        document.getElementById("btnVoidInspection").classList.toggle("d-none", isChiefBatchReview);
         checklistHost.innerHTML = '<div class="alert alert-danger py-2 small">' + escInspection(err.message || "Gagal memuat detail.") + '</div>';
         document.getElementById("btnApproveInspection").disabled = true;
         document.getElementById("btnVoidInspection").disabled = true;
