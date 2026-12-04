@@ -9647,8 +9647,6 @@ async function initializeSpvApprovalSections() {
             locationId: inspectionLocationID
         });
         spvApprovalSections = Array.isArray(result.data) ? result.data : [];
-        const backButton = document.getElementById("btnBackToSpvApproval");
-        if (backButton) backButton.classList.toggle("d-none", spvApprovalSections.length === 0);
         const select = document.getElementById("selApprovalSection");
         if (select) {
             const previous = select.value;
@@ -9701,9 +9699,6 @@ function showChiefBatchPanel() {
     if (chiefPanel) chiefPanel.classList.remove("d-none");
     document.getElementById("chiefBatchListView").classList.remove("d-none");
     document.getElementById("chiefBatchDetailView").classList.add("d-none");
-    // The Chief workspace is intentionally independent from the SPV screen.
-    const spvBackButton = document.getElementById("btnBackToSpvApproval");
-    if (spvBackButton) spvBackButton.classList.add("d-none");
     loadChiefApprovalBatchQueue();
 }
 
