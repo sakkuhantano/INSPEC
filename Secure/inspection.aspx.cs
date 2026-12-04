@@ -6019,130 +6019,122 @@ WHERE I.ApprovalBatchID=@BatchID
                     ? approvalUrlsByEmployee[recipientEmployeeId]
                     : approvalUrl;
 
-                using (var message = new MailMessage())
+                string messageSubject = isScheduled
+                    ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
+                    : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
+
+                var body = new StringBuilder();
+                body.Append("<p>Dear Mr/Mrs ")
+                    .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(recipientName)
+                        ? "Chief" : recipientName))
+                    .Append(",</p>")
+                    .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
+                    .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
+                    .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
+                    .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
+                    .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
+                    .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
+
+                if (isScheduled)
                 {
-                    message.From = new MailAddress(fromAddress, fromName);
-                    if (isScheduled)
-                        message.To.Add(new MailAddress(recipientEmail));
-                    else
+                    body.Append("<h3>Monitoring Template Inspeksi</h3>")
+                        .Append("<p><b>Tanggal Approved SPV:</b> ")
+                        .Append(HttpUtility.HtmlEncode(dateText))
+                        .Append("<br/><b>Template tanpa inspeksi/approved SPV:</b> ")
+                        .Append(missingApprovedInspectionTypeCount.ToString(CultureInfo.InvariantCulture))
+                        .Append("</p>");
+
+                    if (missingApprovedInspectionTypeCount > 0)
                     {
-                        foreach (DataRow recipient in recipientRows.Rows)
-                            message.To.Add(new MailAddress(Convert.ToString(recipient["EmailAddress"]).Trim()));
-                    }
-                    foreach (string bccAddress in chiefBccAddresses)
-                        message.Bcc.Add(new MailAddress(bccAddress));
+                        var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
+                            .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
+                                StringComparer.OrdinalIgnoreCase)
+                            .Where(group => !String.IsNullOrWhiteSpace(group.Key))
+                            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
 
-                    message.Subject = isScheduled
-                        ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
-                        : "INSPEC - Chief Approval Required - " + sectionId + " - " + dateText + " - " + batchNo;
+                        body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
+                            .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th></tr>");
 
-                    var body = new StringBuilder();
-                    body.Append("<p>Dear Mr/Mrs ")
-                        .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(recipientName)
-                            ? "Chief" : recipientName))
-                        .Append(",</p>")
-                        .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
-                        .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
-                        .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
-                        .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
-                        .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
-                        .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
-
-                    if (isScheduled)
-                    {
-                        body.Append("<h3>Monitoring Template Inspeksi</h3>")
-                            .Append("<p><b>Tanggal Approved SPV:</b> ")
-                            .Append(HttpUtility.HtmlEncode(dateText))
-                            .Append("<br/><b>Template tanpa inspeksi/approved SPV:</b> ")
-                            .Append(missingApprovedInspectionTypeCount.ToString(CultureInfo.InvariantCulture))
-                            .Append("</p>");
-
-                        if (missingApprovedInspectionTypeCount > 0)
+                        int inspectionTypeRowNo = 0;
+                        foreach (var typeGroup in missingInspectionTypeGroups)
                         {
-                            var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
-                                .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
-                                    StringComparer.OrdinalIgnoreCase)
-                                .Where(group => !String.IsNullOrWhiteSpace(group.Key))
-                                .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+                            inspectionTypeRowNo++;
+                            string sections = String.Join(", ", typeGroup
+                                .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                                .Where(value => !String.IsNullOrWhiteSpace(value))
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                                .ToArray());
+                            string typeName = typeGroup
+                                .Select(row => Convert.ToString(row["InspectionTypeName"]).Trim())
+                                .FirstOrDefault(value => !String.IsNullOrWhiteSpace(value)) ?? "";
 
-                            body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                                .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th></tr>");
+                            body.Append("<tr><td>")
+                                .Append(inspectionTypeRowNo.ToString(CultureInfo.InvariantCulture))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(sections))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeName))
+                                .Append("</td></tr>");
 
-                            int inspectionTypeRowNo = 0;
-                            foreach (var typeGroup in missingInspectionTypeGroups)
+                            body.Append("<tr><td colspan=\"4\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
+                            foreach (DataRow templateRow in typeGroup)
                             {
-                                inspectionTypeRowNo++;
-                                string sections = String.Join(", ", typeGroup
-                                    .Select(row => Convert.ToString(row["SectionID"]).Trim())
-                                    .Where(value => !String.IsNullOrWhiteSpace(value))
-                                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                                    .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-                                    .ToArray());
-                                string typeName = typeGroup
-                                    .Select(row => Convert.ToString(row["InspectionTypeName"]).Trim())
-                                    .FirstOrDefault(value => !String.IsNullOrWhiteSpace(value)) ?? "";
-
-                                body.Append("<tr><td>")
-                                    .Append(inspectionTypeRowNo.ToString(CultureInfo.InvariantCulture))
-                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(sections))
-                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key))
-                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeName))
-                                    .Append("</td></tr>");
-
-                                body.Append("<tr><td colspan=\"4\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
-                                foreach (DataRow templateRow in typeGroup)
-                                {
-                                    string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
-                                    string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
-                                    string templateLabel = (templateNo + " " + templateName).Trim();
-                                    body.Append("<li>").Append(HttpUtility.HtmlEncode(templateLabel)).Append("</li>");
-                                }
-                                body.Append("</ul></td></tr>");
+                                string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
+                                string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
+                                string templateLabel = (templateNo + " " + templateName).Trim();
+                                body.Append("<li>").Append(HttpUtility.HtmlEncode(templateLabel)).Append("</li>");
                             }
-
-                            body.Append("</table>");
-                        }
-                        else
-                        {
-                            body.Append("<p>Tidak ditemukan template aktif tanpa inspeksi approved SPV pada tanggal tersebut.</p>");
+                            body.Append("</ul></td></tr>");
                         }
 
-                        body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
-                            .Append("\"><b>Download Reports</b></a></p>")
-                            .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
-                            .Append("\"><b>Approve All Inspection</b></a></p>")
-                            .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
-                            .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
-                            .Append("<p>Best Regards,<br/>IT Software</p>");
+                        body.Append("</table>");
                     }
                     else
                     {
-                        body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
-                            .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
-                            .Append("\">Open INSPEC Chief Batch Approval</a></p>")
-                            .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>")
-                            .Append("<p>Best Regards,<br/>IT Software</p>");
+                        body.Append("<p>Tidak ditemukan template aktif tanpa inspeksi approved SPV pada tanggal tersebut.</p>");
                     }
-                    message.Body = body.ToString();
-                    message.IsBodyHtml = true;
 
-                    using (var smtp = new SmtpClient(host, port))
-                    {
-                        string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
-                        string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
-                        bool useSsl = String.Equals(ConfigurationManager.AppSettings["smtpUseSSL"], "true",
-                            StringComparison.OrdinalIgnoreCase);
-                        smtp.EnableSsl = useSsl;
-                        smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
-                        smtp.Timeout = 60000;
-                        if (!String.IsNullOrWhiteSpace(smtpUser))
-                        {
-                            smtp.UseDefaultCredentials = false;
-                            smtp.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPassword ?? "");
-                        }
-                        smtp.Send(message);
-                    }
+                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                        .Append("\"><b>Download Reports</b></a></p>")
+                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
+                        .Append("\"><b>Approve All Inspection</b></a></p>")
+                        .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
+                        .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
+                        .Append("<p>Best Regards,<br/>IT Software</p>");
                 }
+                else
+                {
+                    body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
+                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
+                        .Append("\">Open INSPEC Chief Batch Approval</a></p>")
+                        .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>")
+                        .Append("<p>Best Regards,<br/>IT Software</p>");
+                }
+
+                string chiefBcc = String.Join(";", chiefBccAddresses);
+                string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
+                string smtpUseSSL = ConfigurationManager.AppSettings["smtpUseSSL"];
+                string smtpHost = ConfigurationManager.AppSettings["smtpHost"];
+                string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+                string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
+
+                if (!GF.SendEmail(
+                        fromAddress,
+                        fromName,
+                        isScheduled ? recipientEmail : emailTo,
+                        messageSubject,
+                        body.ToString(),
+                        "",
+                        chiefBcc,
+                        "",
+                        "",
+                        MailPriority.Normal,
+                        smtpPort,
+                        smtpUseSSL,
+                        smtpHost,
+                        smtpUser,
+                        smtpPassword))
+                    throw new InvalidOperationException("GF.SendEmail returned false.");
             }
             return emailTo;
         }
@@ -8339,61 +8331,6 @@ ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
                 throw new HttpException(403, "Cross-origin approval requests are not allowed.");
         }
 
-        private static string GetInspectionChiefOutboxBccs(long emailOutboxId, string toAddress)
-        {
-            // Keep Outbox BCC behavior aligned with SendStandardBatchEmail.
-            // BCC is optional: absent/deleted/empty configuration must not block delivery.
-            try
-            {
-                using (var br = new WAL.BR.CF())
-                {
-                    DataTable rows = br.EQueryP(@"
-SELECT DISTINCT LTRIM(RTRIM(E.emailaddress)) AS EmailAddress
-FROM dbo.PIP_T_InspectionEmailOutbox O
-INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
-INNER JOIN dbo.SysWebCommonValue C
-    ON C.AppID='INSPEC'
-   AND C.CommonGroup='Scheduler'
-   AND C.ID=I.CompanyID+I.LocationID+'_CHIEFBCC'
-   AND C.IsDelete=0
-CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(C.Description,''),';') X
-INNER JOIN dbo.M_HRD_Employee E
-    ON E.EmployeeID=LTRIM(RTRIM(X.val))
-WHERE O.EmailOutboxID=@OutboxID
-  AND O.EntityType='INSPECTION'
-  AND O.RecipientType='APPROVER'
-  AND
-  (
-      CHARINDEX(':CHIEF:',O.NotificationKey)>0
-      OR CHARINDEX(':CHIEF_SEC:',O.NotificationKey)>0
-      OR CHARINDEX(':CHIEF_ENG:',O.NotificationKey)>0
-      OR CHARINDEX(':CHIEF_HK:',O.NotificationKey)>0
-  )
-  AND LTRIM(RTRIM(ISNULL(X.val,'')))<>''
-  AND LTRIM(RTRIM(ISNULL(E.emailaddress,'')))<>''
-  AND ISNULL(E.TerminationDate,'')=''
-  AND LTRIM(RTRIM(E.emailaddress))<>LTRIM(RTRIM(ISNULL(@ToAddress,'')))",
-                        new SqlParameter[] {
-                            new SqlParameter("@OutboxID", emailOutboxId),
-                            new SqlParameter("@ToAddress", toAddress ?? "")
-                        });
-                    if (rows == null || rows.Rows.Count == 0) return "";
-
-                    return String.Join(";", rows.AsEnumerable()
-                        .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
-                        .Where(address => address.Length > 0)
-                        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-                }
-            }
-            catch (Exception ex)
-            {
-                // A missing or unavailable optional BCC configuration must not stop
-                // the primary approval notification from being delivered.
-                System.Diagnostics.Trace.TraceWarning("INSPEC Chief Outbox BCC lookup: " + ex.Message);
-                return "";
-            }
-        }
-
         private static object DispatchInspectionEmailOutbox(int batchSize, string senderEmployeeId, string companyId)
         {
             /* Email is an optional feature. If no explicit scope switch is enabled,
@@ -8540,8 +8477,6 @@ OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
                         if (String.IsNullOrWhiteSpace(fromAddress))
                             throw new InvalidOperationException("Email address login employee tidak ditemukan di M_HRD_Employee.");
 
-                        string bccAddresses = GetInspectionChiefOutboxBccs(outboxId, toAddress);
-
                         if (!GF.SendEmail(
                                 fromAddress,
                                 fromName,
@@ -8549,7 +8484,7 @@ OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
                                 subject,
                                 htmlBody,
                                 "",
-                                bccAddresses,
+                                "",
                                 "",
                                 ""))
                             throw new InvalidOperationException("GF.SendEmail returned false.");
