@@ -35,7 +35,7 @@ Run these scripts against the INSPEC testing database, in order:
 8. `Database/spUTL_PIP_T_Inspection_Batch_Sync.sql` — BATCH/PARAM sync procedure.
 9. `Database/LightningInspection_Sync_Procedure.sql` — dedicated BATCH/INSPECT sync procedure.
 10. `Database/StandardInspection_ApprovalBatch.sql` — batch header and Create/Approve procedures; multi-row history inserts use `MAX(ApprovalEventID)+1` and `ROW_NUMBER()` while holding an exclusive history-table lock in the existing batch transaction.
-11. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status; multi-row history inserts allocate a reserved ID range.
+11. `Database/StandardInspection_ApprovalBatch_Void.sql` — partial/full Void procedure and VOID status; multi-row history inserts use `MAX(ApprovalEventID)+1` and `ROW_NUMBER()` while holding an exclusive history-table lock in the existing batch transaction.
 12. `Database/InspectionScheduledChiefBatch.sql` — scheduler nonce, lock, and run-log objects.
 13. `Database/ApprovalBatch_Scheduler_NonIdentity_Migration.sql` — converts existing ApprovalBatchID and SchedulerSectionLog.ID identity columns to non-identity columns while preserving rows. Run after the ApprovalBatch Void and scheduler tables exist.
 14. `Database/StandardInspection_ApprovalBatch_ScheduledProfitCenter.sql` — scheduled ProfitCenter batch procedure, the per-Chief token table `PIP_T_Inspection_ApprovalBatchApproverToken`, and the token-based email approval procedure. Run after the ApprovalBatch non-identity migration because the token table has a foreign key to the batch header.
