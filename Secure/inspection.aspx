@@ -2627,7 +2627,7 @@
                 <h5 class="mb-0">Inspection Approval</h5>
                 <div class="inspection-muted">Inspeksi Complete dari teknisi pada section yang menjadi tanggung jawab Anda.</div>
             </div>
-            <div class="d-flex gap-2 flex-wrap"><button type="button" id="btnOpenChiefBatchApproval" class="btn btn-sm btn-outline-success d-none"><i class="bi bi-shield-check me-1"></i>Chief Batch Approval</button><button type="button" id="btnRefreshInspectionApproval" class="btn btn-sm btn-outline-primary">Refresh</button></div>
+            <div class="d-flex gap-2 flex-wrap"><button type="button" id="btnOpenChiefBatchApproval" class="btn btn-sm btn-outline-success d-none" aria-label="Switch to Chief Approval workspace"><i class="bi bi-arrow-left-right me-1"></i>Chief Approval</button><button type="button" id="btnRefreshInspectionApproval" class="btn btn-sm btn-outline-primary">Refresh</button></div>
         </div>
             <div class="inspection-approval-toolbar mb-3">
                 <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
@@ -2832,7 +2832,8 @@
                     <h5 class="mb-0">STANDARD Inspection Approval Batches</h5>
                     <div class="inspection-muted">Review all inspections assigned to your ProfitCenter and approve each batch.</div>
                 </div>
-                <div class="d-flex gap-2">
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" id="btnSwitchToSpvApproval" class="btn btn-sm btn-outline-primary d-none" aria-label="Switch to SPV Approval workspace"><i class="bi bi-arrow-left-right me-1"></i>SPV Approval</button>
                     <button type="button" id="btnRefreshChiefBatchQueue" class="btn btn-sm btn-outline-primary">Refresh</button>
                 </div>
             </div>
