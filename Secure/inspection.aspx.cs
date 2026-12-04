@@ -7178,33 +7178,30 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 .Append("<p>Batch yang sudah terbentuk tetap tersimpan. Periksa EmailStatus/EmailError pada approval batch sebelum melakukan pengiriman ulang.</p>")
                 .Append("<p>Best Regards,<br/>IT Software</p>");
 
-            using (var message = new MailMessage())
-            {
-                message.From = new MailAddress(fromAddress, fromName);
-                foreach (string address in emailAddresses)
-                    message.To.Add(new MailAddress(address));
-                message.Subject = "INSPEC - Scheduled Chief Batch Failure - " +
-                    inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
-                message.Body = body.ToString();
-                message.IsBodyHtml = true;
+            string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
+            string smtpUseSSL = ConfigurationManager.AppSettings["smtpUseSSL"];
+            string smtpHost = ConfigurationManager.AppSettings["smtpHost"];
+            string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+            string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
 
-                using (var smtp = new SmtpClient(host, port))
-                {
-                    string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
-                    string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
-                    bool useSsl = String.Equals(ConfigurationManager.AppSettings["smtpUseSSL"], "true",
-                        StringComparison.OrdinalIgnoreCase);
-                    smtp.EnableSsl = useSsl;
-                    smtp.DeliveryMethod = SmtpDeliveryMethod.Network;
-                    smtp.Timeout = 60000;
-                    if (!String.IsNullOrWhiteSpace(smtpUser))
-                    {
-                        smtp.UseDefaultCredentials = false;
-                        smtp.Credentials = new System.Net.NetworkCredential(smtpUser, smtpPassword ?? "");
-                    }
-                    smtp.Send(message);
-                }
-            }
+            if (!GF.SendEmail(
+                    fromAddress,
+                    fromName,
+                    String.Join(";", emailAddresses),
+                    "INSPEC - Scheduled Chief Batch Failure - " +
+                        inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                    body.ToString(),
+                    "",
+                    "",
+                    "",
+                    "",
+                    MailPriority.Normal,
+                    smtpPort,
+                    smtpUseSSL,
+                    smtpHost,
+                    smtpUser,
+                    smtpPassword))
+                throw new InvalidOperationException("GF.SendEmail returned false.");
         }
 
         // Called only after Login.aspx has validated the scheduler HMAC and one-time nonce.
