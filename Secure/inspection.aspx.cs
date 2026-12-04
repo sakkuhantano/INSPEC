@@ -6043,6 +6043,7 @@ WHERE I.ApprovalBatchID=@BatchID
                             var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
                                 .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
                                     StringComparer.OrdinalIgnoreCase)
+                                .Where(group => !String.IsNullOrWhiteSpace(group.Key))
                                 .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
 
                             body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
