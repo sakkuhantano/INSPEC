@@ -446,13 +446,32 @@ BEGIN
 
         /* Every inspection in a Chief-approved scheduled batch must receive
            the inspection-level Chief approval fields, including STANDARD. */
-        INSERT dbo.PIP_T_InspectionApprovalHistory
-            (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-        SELECT 'INSPECTION',I.InspectionID,@C,@L,I.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
-               @ApprovalDate,N'Chief approval by email link'
+        DECLARE @HistoryCount INT,@HistoryFirstID BIGINT;
+        SELECT @HistoryCount=COUNT(*)
         FROM dbo.PIP_T_Inspection I
         WHERE I.ApprovalBatchID=@BatchID
           AND ISNULL(I.IsApproved1,0)=0;
+
+        IF @HistoryCount>0
+        BEGIN
+            EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+                 @p_Count=@HistoryCount,@p_FirstApprovalEventID=@HistoryFirstID OUTPUT;
+
+            ;WITH ApprovalHistoryRows AS
+            (
+                SELECT I.InspectionID,I.SectionID,
+                       ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+                FROM dbo.PIP_T_Inspection I
+                WHERE I.ApprovalBatchID=@BatchID
+                  AND ISNULL(I.IsApproved1,0)=0
+            )
+            INSERT dbo.PIP_T_InspectionApprovalHistory
+                (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+            SELECT @HistoryFirstID+H.RowNumber-1,
+                   'INSPECTION',H.InspectionID,@C,@L,H.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
+                   @ApprovalDate,N'Chief approval by email link'
+            FROM ApprovalHistoryRows H;
+        END;
 
         UPDATE I
         SET IsApproved1=1,Approved1By=@ChiefEmployeeID,Approved1Date=@ApprovalDate,
