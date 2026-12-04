@@ -19,6 +19,7 @@ SET XACT_ABORT ON;
    Allows this script to be re-run in the same SSMS query session.
    Drop mapping tables first, then source snapshots.
 */
+IF OBJECT_ID('tempdb..#HistoryMap') IS NOT NULL DROP TABLE #HistoryMap;
 IF OBJECT_ID('tempdb..#PhotoMap') IS NOT NULL DROP TABLE #PhotoMap;
 IF OBJECT_ID('tempdb..#ResultMap') IS NOT NULL DROP TABLE #ResultMap;
 IF OBJECT_ID('tempdb..#PointMap') IS NOT NULL DROP TABLE #PointMap;
@@ -197,8 +198,14 @@ IF EXISTS
     WHERE C.object_id = OBJECT_ID('MULIATEST6.dbo.PIP_T_InspectionPhoto')
       AND C.name = 'InspectionPhotoID' AND C.is_identity = 1
 )
+ OR EXISTS
+(
+    SELECT 1 FROM MULIATEST6.sys.columns C
+    WHERE C.object_id = OBJECT_ID('MULIATEST6.dbo.PIP_T_InspectionApprovalHistory')
+      AND C.name = 'ApprovalEventID' AND C.is_identity = 1
+)
 BEGIN
-    RAISERROR('One or more transaction sequence keys are IDENTITY in MULIATEST6. This script expects manually-numbered keys and has stopped safely.', 16, 1);
+    RAISERROR('One or more transaction sequence keys (including ApprovalEventID) are IDENTITY in MULIATEST6. This script expects manually-numbered keys and has stopped safely.', 16, 1);
     RETURN;
 END;
 
@@ -657,9 +664,47 @@ BEGIN TRY
     EXEC sp_executesql @PhotoSQL;
 
     /* ----------------------- COPY APPROVAL AUDIT HISTORY ----------------- */
-    /* ApprovalEventID is an IDENTITY key, so target allocates it. EntityID is
-       translated to the new InspectionID. The email outbox is intentionally
-       not copied. */
+    /* ApprovalEventID is a manually allocated BIGINT key (non-IDENTITY).
+       Allocate fresh target IDs under an exclusive table lock in this same
+       transaction. EntityID is translated to the new InspectionID.
+       The email outbox is intentionally not copied. */
+    CREATE TABLE #HistoryMap
+    (
+        SourceApprovalEventID BIGINT NOT NULL PRIMARY KEY,
+        TargetApprovalEventID BIGINT NOT NULL,
+        NeedsInsert BIT NOT NULL
+    );
+
+    DECLARE @MaxHistoryEventID BIGINT;
+    SELECT @MaxHistoryEventID=ISNULL(MAX(ApprovalEventID),0)
+    FROM MULIATEST6.dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX, HOLDLOCK);
+
+    ;WITH MissingHistory AS
+    (
+        SELECT S.ApprovalEventID,
+               ROW_NUMBER() OVER (ORDER BY S.ApprovalEventID) AS RowNo
+        FROM #SourceHistory S
+        INNER JOIN #InspectionMap IM ON IM.SourceInspectionID=S.EntityID
+        WHERE NOT EXISTS
+        (
+            SELECT 1
+            FROM MULIATEST6.dbo.PIP_T_InspectionApprovalHistory T
+            WHERE T.EntityType=S.EntityType
+              AND T.EntityID=IM.TargetInspectionID
+              AND T.CompanyID=S.CompanyID
+              AND T.LocationID=S.LocationID
+              AND ISNULL(T.SectionID,'')=ISNULL(S.SectionID,'')
+              AND T.StageCode=S.StageCode
+              AND T.ActionCode=S.ActionCode
+              AND T.ActorEmployeeID=S.ActorEmployeeID
+              AND T.ActionDate=S.ActionDate
+              AND ISNULL(T.Remark,N'')=ISNULL(S.Remark,N'')
+        )
+    )
+    INSERT INTO #HistoryMap(SourceApprovalEventID, TargetApprovalEventID, NeedsInsert)
+    SELECT ApprovalEventID, @MaxHistoryEventID+RowNo, 1
+    FROM MissingHistory;
+
     DECLARE @HistCols NVARCHAR(MAX), @HistExpr NVARCHAR(MAX), @HistSQL NVARCHAR(MAX);
     SELECT @HistCols = STUFF
     (
@@ -667,19 +712,20 @@ BEGIN TRY
          FROM MULIA.sys.columns SC
          INNER JOIN MULIATEST6.sys.columns TC ON TC.object_id=OBJECT_ID('MULIATEST6.dbo.PIP_T_InspectionApprovalHistory') AND TC.name=SC.name
          WHERE SC.object_id=OBJECT_ID('MULIA.dbo.PIP_T_InspectionApprovalHistory')
-           AND SC.is_computed=0 AND SC.is_identity=0 AND SC.system_type_id<>189
+           AND SC.is_computed=0 AND SC.system_type_id<>189
            AND TC.is_computed=0 AND TC.is_identity=0 AND TC.system_type_id<>189
          ORDER BY SC.column_id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,1,N''
     );
     SELECT @HistExpr = STUFF
     (
-        (SELECT N',' + CASE WHEN SC.name='EntityID'
-                            THEN N'IM.TargetInspectionID'
+        (SELECT N',' + CASE
+                            WHEN SC.name='ApprovalEventID' THEN N'HM.TargetApprovalEventID'
+                            WHEN SC.name='EntityID' THEN N'IM.TargetInspectionID'
                             ELSE N'S.'+QUOTENAME(SC.name) END
          FROM MULIA.sys.columns SC
          INNER JOIN MULIATEST6.sys.columns TC ON TC.object_id=OBJECT_ID('MULIATEST6.dbo.PIP_T_InspectionApprovalHistory') AND TC.name=SC.name
          WHERE SC.object_id=OBJECT_ID('MULIA.dbo.PIP_T_InspectionApprovalHistory')
-           AND SC.is_computed=0 AND SC.is_identity=0 AND SC.system_type_id<>189
+           AND SC.is_computed=0 AND SC.system_type_id<>189
            AND TC.is_computed=0 AND TC.is_identity=0 AND TC.system_type_id<>189
          ORDER BY SC.column_id FOR XML PATH(''),TYPE).value('.','NVARCHAR(MAX)'),1,1,N''
     );
@@ -687,20 +733,8 @@ BEGIN TRY
                   SELECT '+@HistExpr+N'
                   FROM #SourceHistory S
                   INNER JOIN #InspectionMap IM ON IM.SourceInspectionID=S.EntityID
-                  WHERE NOT EXISTS
-                  (
-                      SELECT 1 FROM MULIATEST6.dbo.PIP_T_InspectionApprovalHistory T
-                      WHERE T.EntityType=S.EntityType
-                        AND T.EntityID=IM.TargetInspectionID
-                        AND T.CompanyID=S.CompanyID
-                        AND T.LocationID=S.LocationID
-                        AND ISNULL(T.SectionID,'''')=ISNULL(S.SectionID,'''')
-                        AND T.StageCode=S.StageCode
-                        AND T.ActionCode=S.ActionCode
-                        AND T.ActorEmployeeID=S.ActorEmployeeID
-                        AND T.ActionDate=S.ActionDate
-                        AND ISNULL(T.Remark,N'''')=ISNULL(S.Remark,N'''')
-                  );';
+                  INNER JOIN #HistoryMap HM ON HM.SourceApprovalEventID=S.ApprovalEventID
+                  WHERE HM.NeedsInsert=1;';
     EXEC sp_executesql @HistSQL;
 
     COMMIT TRANSACTION;
@@ -715,6 +749,7 @@ BEGIN TRY
            (SELECT COUNT(1) FROM #ResultMap WHERE NeedsInsert=1) AS NewInspectionResultsInserted,
            (SELECT COUNT(1) FROM #SourceResultValues) AS SourceResultValues,
            (SELECT COUNT(1) FROM #PhotoMap WHERE NeedsInsert=1) AS NewPhotoMetadataRowsInserted,
+           (SELECT COUNT(1) FROM #HistoryMap WHERE NeedsInsert=1) AS NewApprovalHistoryRowsInserted,
            (SELECT COUNT(1) FROM #SourceHistory) AS SourceApprovalHistoryRows;
 
     SELECT M.SourceInspectionID, M.TargetInspectionID, H.ClientInspectionID,
