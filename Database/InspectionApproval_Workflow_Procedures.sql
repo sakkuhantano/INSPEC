@@ -240,18 +240,20 @@ BEGIN
       UpdateUser=@p_ActorEmployeeID,UpdateDate=GETDATE()
   WHERE InspectionID=@p_InspectionID;
 
+  EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+       @p_Count=1,@p_FirstApprovalEventID=@EventID OUTPUT;
   INSERT dbo.PIP_T_InspectionApprovalHistory
-   (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-  VALUES('INSPECTION',@p_InspectionID,@C,@L,@S,'TECHNICIAN',@Action,@p_ActorEmployeeID,GETDATE(),NULL);
-  SET @EventID=CONVERT(BIGINT,SCOPE_IDENTITY());
+   (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+  VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'TECHNICIAN',@Action,@p_ActorEmployeeID,GETDATE(),NULL);
 
   IF @IsActorSPV=1
   BEGIN
+   EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+        @p_Count=1,@p_FirstApprovalEventID=@EventID OUTPUT;
    INSERT dbo.PIP_T_InspectionApprovalHistory
-    (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-   VALUES('INSPECTION',@p_InspectionID,@C,@L,@S,'SPV','APPROVED',@p_ActorEmployeeID,GETDATE(),
+    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'SPV','APPROVED',@p_ActorEmployeeID,GETDATE(),
           N'Auto-approved: inspection owner is a configured SPV.');
-   SET @EventID=CONVERT(BIGINT,SCOPE_IDENTITY());
   END;
 
   IF @EmailSPV=1 AND @IsActorSPV=0
@@ -310,7 +312,7 @@ BEGIN
          @StageCode VARCHAR(20),@EmailStage BIT,@EmailNext BIT,
          @TechName NVARCHAR(200),@ActorName NVARCHAR(200),@TechEmail VARCHAR(320),
          @SPVEmail VARCHAR(4000),@ChiefEmail VARCHAR(4000),@ConfigScope VARCHAR(30),
-         @EventID BIGINT,@NextStatus VARCHAR(30);
+         @EventID BIGINT,@SkipEventID BIGINT,@NextStatus VARCHAR(30);
  SELECT @C=I.CompanyID,@L=I.LocationID,@S=I.SectionID,@Owner=I.OwnerEmployeeID,@No=I.InspectionNo,
         @Mode=ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
         @ScheduleMode=ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')
@@ -384,12 +386,13 @@ BEGIN
  BEGIN RAISERROR('Email address is missing for configured Chief recipients.',16,1); RETURN; END;
 
  BEGIN TRY
+  EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+       @p_Count=1,@p_FirstApprovalEventID=@EventID OUTPUT;
   INSERT dbo.PIP_T_InspectionApprovalHistory
-   (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-  VALUES('INSPECTION',@p_InspectionID,@C,@L,@S,@StageCode,
+   (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+  VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,@StageCode,
          CASE WHEN @p_Action='APPROVE' THEN 'APPROVED' ELSE 'VOIDED' END,
          @p_ActorEmployeeID,GETDATE(),NULLIF(@p_Remark,N''));
-  SET @EventID=CONVERT(BIGINT,SCOPE_IDENTITY());
 
   IF @p_Action='VOID'
   BEGIN
@@ -437,9 +440,11 @@ BEGIN
     WHERE InspectionID=@p_InspectionID;
 
     IF @IsChiefWorkflow=1 AND ISNULL(@Chief,'')=''
+     EXEC dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange
+          @p_Count=1,@p_FirstApprovalEventID=@SkipEventID OUTPUT;
      INSERT dbo.PIP_T_InspectionApprovalHistory
-      (EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-     VALUES('INSPECTION',@p_InspectionID,@C,@L,@S,@ChiefRole,'SKIPPED',@p_ActorEmployeeID,GETDATE(),
+      (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+     VALUES(@SkipEventID,'INSPECTION',@p_InspectionID,@C,@L,@S,@ChiefRole,'SKIPPED',@p_ActorEmployeeID,GETDATE(),
             N'Auto-skipped: no '+@ChiefRole+' mapping; Approved1By is stamped with the actual SPV approver.');
    END;
 
