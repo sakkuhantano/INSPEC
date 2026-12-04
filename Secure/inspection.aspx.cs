@@ -5729,6 +5729,7 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                     scheduledTemplateMonitoring = br.EQueryP(@"
 SELECT DISTINCT
        T.IDTemplate,
+       T.TemplateNo,
        T.TemplateName,
        T.InspectionTypeCode,
        ISNULL(IT.InspectionTypeName,'') AS InspectionTypeName,
@@ -5812,6 +5813,39 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                     String.IsNullOrWhiteSpace(report["Error"]));
                 scheduledReportFailures = scheduledReports.Where(report =>
                     !String.IsNullOrWhiteSpace(report["Error"])).ToList();
+
+                if (scheduledReportFailures.Count > 0)
+                {
+                    var reportFailureNotices = scheduledReportFailures.Select(report =>
+                        new ScheduledChiefFailure
+                        {
+                            CompanyID = companyId,
+                            LocationID = locationId,
+                            ProfitCenterNo = Convert.ToString(batch["ProfitCenterNo"]),
+                            SectionIDs = Convert.ToString(batch["SectionID"]),
+                            InspectionDate = Convert.ToDateTime(batch["InspectionDate"]).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                            ApprovalBatchID = approvalBatchId,
+                            BatchNo = Convert.ToString(batch["BatchNo"]),
+                            FailureStage = "Generate XLSX",
+                            InspectionTypeCode = Convert.ToString(report["InspectionTypeCode"]),
+                            InspectionTypeName = Convert.ToString(report["InspectionTypeName"]),
+                            TemplateNo = Convert.ToString(report["TemplateNo"]),
+                            TemplateName = Convert.ToString(report["TemplateName"]),
+                            ErrorMessage = Convert.ToString(report["TechnicalError"])
+                        }).ToList();
+                    try
+                    {
+                        SendScheduledChiefFailureNotification(Guid.Empty,
+                            Convert.ToDateTime(batch["InspectionDate"]).Date, reportFailureNotices);
+                    }
+                    catch (Exception notifyError)
+                    {
+                        System.Diagnostics.Trace.TraceError(
+                            "INSPEC XLSX failure notification failed. ApprovalBatchID={0}; Error={1}",
+                            approvalBatchId, notifyError);
+                    }
+                }
+
                 string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
                 downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
                     HttpUtility.UrlEncode(downloadToken);
@@ -5885,11 +5919,14 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                         body.Append("<h3>Perhatian: Sebagian XLSX gagal dibuat</h3>")
                             .Append("<p>Email dan proses approval tetap dilanjutkan. ZIP hanya berisi report yang berhasil dibuat. Report berikut perlu diperiksa Admin:</p>")
                             .Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                            .Append("<tr><th>Inspection Type Code</th><th>Keterangan</th></tr>");
+                            .Append("<tr><th>Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th><th>Keterangan</th></tr>");
                         foreach (Dictionary<string, string> failedReport in scheduledReportFailures)
                         {
                             body.Append("<tr><td>")
                                 .Append(HttpUtility.HtmlEncode(failedReport["InspectionTypeCode"]))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["InspectionTypeName"]))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["TemplateNo"]))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(failedReport["TemplateName"]))
                                 .Append("</td><td>")
                                 .Append(HttpUtility.HtmlEncode(failedReport["Error"]))
                                 .Append("</td></tr>");
@@ -5911,7 +5948,7 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                         if (missingApprovedInspectionTemplateCount > 0)
                         {
                             body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                                .Append("<tr><th>Template Name</th><th>Inspection Type Code</th><th>Inspection Type Name</th></tr>");
+                                .Append("<tr><th>Template No</th><th>Template Name</th><th>Code</th><th>Inspection Type Name</th></tr>");
 
                             foreach (DataRow templateRow in scheduledTemplateMonitoring.Rows)
                             {
@@ -5919,6 +5956,8 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                                     continue;
 
                                 body.Append("<tr><td>")
+                                    .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateNo"])))
+                                    .Append("</td><td>")
                                     .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateName"])))
                                     .Append("</td><td>")
                                     .Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeCode"])))
@@ -6845,6 +6884,10 @@ WHERE ApprovalBatchID=@BatchID",
             public string BatchNo { get; set; }
             public string FailureStage { get; set; }
             public string ErrorMessage { get; set; }
+            public string InspectionTypeCode { get; set; }
+            public string InspectionTypeName { get; set; }
+            public string TemplateNo { get; set; }
+            public string TemplateName { get; set; }
         }
 
         // One consolidated notice is sent to the NIK list configured in COMVAL:
@@ -6946,7 +6989,8 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 .Append("<br/><b>Jumlah kegagalan:</b> ").Append(failures.Count.ToString(CultureInfo.InvariantCulture))
                 .Append("</p><table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse\">")
                 .Append("<tr><th>Company</th><th>Location</th><th>ProfitCenter</th><th>Section</th>")
-                .Append("<th>Batch</th><th>Tahap</th><th>Gagal karena</th></tr>");
+                .Append("<th>Batch</th><th>Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th>")
+                .Append("<th>Tahap</th><th>Detail Teknis Kegagalan</th></tr>");
 
             foreach (ScheduledChiefFailure failure in failures)
             {
@@ -6968,6 +7012,10 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(failure.BatchNo)
                             ? (failure.ApprovalBatchID > 0 ? failure.ApprovalBatchID.ToString(CultureInfo.InvariantCulture) : "-")
                             : failure.BatchNo))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.InspectionTypeCode))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.InspectionTypeName))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.TemplateNo))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.TemplateName))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.FailureStage))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ErrorMessage))
                         .Append("</td></tr>");
