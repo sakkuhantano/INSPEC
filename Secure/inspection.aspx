@@ -610,6 +610,30 @@
         .inspection-section-tab { padding: .4rem .55rem; font-size: .8rem; }
     }
 
+    /* Approval workspaces: keep filters, actions and status navigation in distinct rows. */
+    .inspection-approval-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.4rem; }
+    .inspection-approval-tab-row, .chief-batch-tab-row { min-width:0; overflow:hidden; }
+    #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { display:flex; flex-wrap:nowrap; gap:.15rem; width:max-content; min-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
+    #inspectionApprovalQueueTabs .nav-item, #chiefBatchStatusTabs .nav-item { flex:0 0 auto; }
+    #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { white-space:nowrap; }
+    #chiefBatchPanel .table { font-size:.78rem; }
+    #chiefBatchPanel .table > :not(caption) > * > * { padding:.35rem .45rem; }
+    #chiefBatchPanel .btn { white-space:nowrap; }
+    #chiefBatchPanel .chief-batch-filters > * { min-width:0; }
+    @media (max-width:575.98px) {
+        #inspectionApprovalListHeader .btn, #chiefBatchListView > .d-flex:first-child .btn { white-space:nowrap; }
+        #inspectionApprovalBatchActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); justify-content:stretch; width:100%; gap:.4rem; }
+        #inspectionApprovalBatchActions > span { grid-column:1 / -1; }
+        #inspectionApprovalBatchActions .btn { width:100%; min-width:0; padding:.38rem .4rem; font-size:.76rem; }
+        .inspection-approval-tab-row, .chief-batch-tab-row { overflow-x:auto; }
+        #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { width:max-content; min-width:100%; }
+        #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { padding:.48rem .55rem; font-size:.76rem; }
+        #inspectionApprovalQueueTabs .nav-item, #chiefBatchStatusTabs .nav-item { flex:0 0 auto; }
+        .chief-batch-filters .inspection-filter-control, .chief-batch-filters .inspection-date-control { flex:1 1 100%; width:100%; }
+        #chiefBatchPanel .table { font-size:.74rem; }
+        #chiefBatchPanel .table > :not(caption) > * > * { padding:.3rem .35rem; }
+    }
+
     /* Supervisor approval: compact, equal-width status tabs. */
     #inspectionApprovalQueueTabs { min-width: 0; }
     #inspectionApprovalQueueTabs .nav-item { min-width: 0; }
@@ -2627,7 +2651,7 @@
                 <h5 class="mb-0">Inspection Approval</h5>
                 <div class="inspection-muted">Inspeksi Complete dari teknisi pada section yang menjadi tanggung jawab Anda.</div>
             </div>
-            <div class="d-flex gap-2 flex-wrap"><button type="button" id="btnOpenChiefBatchApproval" class="btn btn-sm btn-outline-success d-none" aria-label="Switch to Chief Approval workspace"><i class="bi bi-arrow-left-right me-1"></i>Chief Approval</button><button type="button" id="btnRefreshInspectionApproval" class="btn btn-sm btn-outline-primary">Refresh</button></div>
+            <div class="d-flex gap-2 flex-wrap"><button type="button" id="btnOpenChiefBatchApproval" class="btn btn-sm btn-outline-success d-none" aria-label="Switch to Chief Approval workspace" title="Switch to Chief Approval"><i class="bi bi-arrow-left-right me-1"></i>Chief</button><button type="button" id="btnRefreshInspectionApproval" class="btn btn-sm btn-outline-primary">Refresh</button></div>
         </div>
             <div class="inspection-approval-toolbar mb-3">
                 <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
@@ -2662,37 +2686,21 @@
                 <div class="inspection-date-control"><label for="txtApprovalDateThru" class="form-label small mb-1">Approved Date Thru</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Approved date thru" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalDateThru" class="inspection-native-date-overlay" aria-label="Open approved date thru calendar" /></span></div></div>
                 </div>
                 </div>
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-            <ul class="nav nav-tabs inspection-approval-tabs mb-0" id="inspectionApprovalQueueTabs" role="tablist">
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link active" id="btnInspectionApprovalOutstanding" role="tab" aria-selected="true">
-                        Outstanding <span id="inspectionApprovalOutstandingCount" class="badge text-bg-secondary ms-1">0</span>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link" id="btnInspectionApprovalApproved" role="tab" aria-selected="false">
-                        Approved <span id="inspectionApprovalApprovedCount" class="badge text-bg-secondary ms-1">0</span>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link" id="btnInspectionApprovalBatchSubmitted" role="tab" aria-selected="false">
-                        Batch Submitted <span id="inspectionApprovalBatchSubmittedCount" class="badge text-bg-secondary ms-1">0</span>
-                    </button>
-                </li>
-                <li class="nav-item" role="presentation">
-                    <button type="button" class="nav-link" id="btnInspectionApprovalVoid" role="tab" aria-selected="false">
-                        Void <span id="inspectionApprovalVoidCount" class="badge text-bg-secondary ms-1">0</span>
-                    </button>
-                </li>
-            </ul>
-            <div id="inspectionApprovalBatchActions" class="d-flex flex-wrap align-items-center gap-1">
-                <span class="small text-muted align-self-center me-1">Selected: <strong id="inspectionApprovalSelectedCount">0</strong></span>
-                <button type="button" id="btnInspectionApprovalPreview" class="btn btn-sm btn-outline-primary" disabled title="Select inspections to enable Preview"><i class="bi bi-file-earmark-excel me-1"></i>Preview</button>
-                <button type="button" id="btnCreateStandardApprovalBatch" class="btn btn-sm btn-outline-success d-none" disabled title="Select SPV-approved STANDARD or BATCH/PARAM inspections in one workflow mode"><i class="bi bi-send me-1"></i>Send to CHIEF</button>
-                <button type="button" id="btnApprovalSelectAll" class="btn btn-sm btn-outline-secondary" title="Select all filtered inspections" aria-label="Select all filtered inspections">Select All</button>
-                <button type="button" id="btnBatchApproveInspection" class="btn btn-sm btn-success" title="Approve selected inspections" aria-label="Approve selected inspections">Approve</button>
-                <button type="button" id="btnBatchVoidInspection" class="btn btn-sm btn-outline-danger" title="Void selected inspections" aria-label="Void selected inspections">Void</button>
-            </div>
+                <div id="inspectionApprovalBatchActions" class="inspection-approval-actions mb-2">
+                    <span class="small text-muted align-self-center me-1">Selected: <strong id="inspectionApprovalSelectedCount">0</strong></span>
+                    <button type="button" id="btnInspectionApprovalPreview" class="btn btn-sm btn-outline-primary" disabled title="Select inspections to enable Preview"><i class="bi bi-file-earmark-excel me-1"></i>Preview</button>
+                    <button type="button" id="btnCreateStandardApprovalBatch" class="btn btn-sm btn-outline-success d-none" disabled title="Select SPV-approved STANDARD or BATCH/PARAM inspections in one workflow mode"><i class="bi bi-send me-1"></i>Send to CHIEF</button>
+                    <button type="button" id="btnApprovalSelectAll" class="btn btn-sm btn-outline-secondary" title="Select all filtered inspections" aria-label="Select all filtered inspections">Select All</button>
+                    <button type="button" id="btnBatchApproveInspection" class="btn btn-sm btn-success" title="Approve selected inspections" aria-label="Approve selected inspections">Approve</button>
+                    <button type="button" id="btnBatchVoidInspection" class="btn btn-sm btn-outline-danger" title="Void selected inspections" aria-label="Void selected inspections">Void</button>
+                </div>
+                <div class="inspection-approval-tab-row mb-2">
+                    <ul class="nav nav-tabs inspection-approval-tabs mb-0" id="inspectionApprovalQueueTabs" role="tablist">
+                        <li class="nav-item" role="presentation"><button type="button" class="nav-link active" id="btnInspectionApprovalOutstanding" role="tab" aria-selected="true">Outstanding <span id="inspectionApprovalOutstandingCount" class="badge text-bg-secondary ms-1">0</span></button></li>
+                        <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="btnInspectionApprovalApproved" role="tab" aria-selected="false">Approved <span id="inspectionApprovalApprovedCount" class="badge text-bg-secondary ms-1">0</span></button></li>
+                        <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="btnInspectionApprovalBatchSubmitted" role="tab" aria-selected="false">Batch Submitted <span id="inspectionApprovalBatchSubmittedCount" class="badge text-bg-secondary ms-1">0</span></button></li>
+                        <li class="nav-item" role="presentation"><button type="button" class="nav-link" id="btnInspectionApprovalVoid" role="tab" aria-selected="false">Void <span id="inspectionApprovalVoidCount" class="badge text-bg-secondary ms-1">0</span></button></li>
+                    </ul>
                 </div>
             </div>
         
@@ -2833,11 +2841,11 @@
                     <div class="inspection-muted">Review all inspections assigned to your ProfitCenter and approve each batch.</div>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
-                    <button type="button" id="btnSwitchToSpvApproval" class="btn btn-sm btn-outline-primary d-none" aria-label="Switch to SPV Approval workspace"><i class="bi bi-arrow-left-right me-1"></i>SPV Approval</button>
+                    <button type="button" id="btnSwitchToSpvApproval" class="btn btn-sm btn-outline-primary d-none" aria-label="Switch to SPV Approval workspace" title="Switch to SPV Approval"><i class="bi bi-arrow-left-right me-1"></i>SPV</button>
                     <button type="button" id="btnRefreshChiefBatchQueue" class="btn btn-sm btn-outline-primary">Refresh</button>
                 </div>
             </div>
-            <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div class="chief-batch-filters d-flex flex-wrap align-items-end gap-2 mb-2">
                 <div class="inspection-filter-control">
                     <label for="selChiefBatchSection" class="form-label small mb-1">Section</label>
                     <select id="selChiefBatchSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
@@ -2850,12 +2858,12 @@
                     <label for="txtChiefBatchDateThru" class="form-label small mb-1">Approved Date Thru</label>
                     <input type="date" id="txtChiefBatchDateThru" class="form-control form-control-sm" />
                 </div>
-                <div class="d-flex align-items-end">
-                    <ul class="nav nav-tabs mb-0" id="chiefBatchStatusTabs" role="tablist">
-                        <li class="nav-item"><button type="button" class="nav-link active" id="btnChiefBatchPending" aria-selected="true">Outstanding Batch</button></li>
-                        <li class="nav-item"><button type="button" class="nav-link" id="btnChiefBatchApproved" aria-selected="false">Batch Approved</button></li>
-                    </ul>
-                </div>
+            </div>
+            <div class="chief-batch-tab-row mb-2">
+                <ul class="nav nav-tabs mb-0" id="chiefBatchStatusTabs" role="tablist">
+                    <li class="nav-item"><button type="button" class="nav-link active" id="btnChiefBatchPending" aria-selected="true">Outstanding Batch</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" id="btnChiefBatchApproved" aria-selected="false">Batch Approved</button></li>
+                </ul>
             </div>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
