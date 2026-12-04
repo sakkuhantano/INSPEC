@@ -3028,22 +3028,12 @@
 
         var dynamicListMode = isDynamicMotorRecord(record);
         if (dynamicListMode) {
-            var motorReadOnly = String(record.Status || "DRAFT").toUpperCase() !== "DRAFT" ||
-                flagEnabled(record.IsSubmitted) || currentInspectionReadOnly;
-            if (motorReadOnly) {
-                // A submitted Motor transaction opens in the same compact card layout
-                // as entry mode, with the first vehicle expanded so its checklist and
-                // per-vehicle photos are immediately visible. Other vehicles stay collapsed.
-                if (!motorExpandedPointId ||
-                    !currentPoints.some(function (point) { return String(point.InspectionPointID) === String(motorExpandedPointId); }))
-                    motorExpandedPointId = currentPoints.length ? String(currentPoints[0].InspectionPointID) : "";
-            } else {
-                if (motorExpandedPointId &&
-                    !currentPoints.some(function (point) { return String(point.InspectionPointID) === String(motorExpandedPointId); }))
-                    motorExpandedPointId = "";
-                if (!motorExpandedPointId && currentPoints.length)
-                    motorExpandedPointId = String(currentPoints[0].InspectionPointID);
-            }
+            // Opening an inspection transaction shows the Motor list in a compact state.
+            // Expand a vehicle only when the operator explicitly selects its header
+            // (or when validation navigation targets a specific vehicle).
+            if (motorExpandedPointId &&
+                !currentPoints.some(function (point) { return String(point.InspectionPointID) === String(motorExpandedPointId); }))
+                motorExpandedPointId = "";
         }
         if (activate && dynamicListMode) {
             // Dynamic Motor is a checklist workflow, not a map workflow.
