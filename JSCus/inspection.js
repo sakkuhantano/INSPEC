@@ -379,15 +379,46 @@ document.addEventListener("DOMContentLoaded", async function () {
             });
             document.getElementById("inspectionApprovalPanel").classList.remove("d-none");
             wireInspectionApprovalEvents();
-            await loadInspectionApprovalQueue();
-            await initializeSpvApprovalSections();
-            await initializeChiefBatchApproval();
-            const approvalView = new URLSearchParams(window.location.search).get("view");
-            if (approvalView === "chiefbatch") {
-                showChiefBatchPanel();
-                const linkedBatchId = Number(new URLSearchParams(window.location.search).get("batchId") || 0);
-                if (linkedBatchId > 0) openChiefApprovalBatchDetail(linkedBatchId);
+
+            // Resolve the employee's approval roles before rendering either workspace.
+            // Chief users must land directly in the dedicated Chief workspace; never
+            // load the SPV queue first and then leave SPV controls visible underneath.
+            const approvalParams = new URLSearchParams(window.location.search);
+            const approvalView = String(approvalParams.get("view") || "").toLowerCase();
+            const spvSections = await initializeSpvApprovalSections();
+            const chiefSections = await initializeChiefBatchApproval();
+            const hasSpvApproval = spvSections.length > 0;
+            const hasChiefApproval = chiefSections.length > 0;
+
+            if (approvalView === "spv") {
+                if (!hasSpvApproval) {
+                    showToast("Akun ini tidak memiliki section untuk SPV Approval.", "warning");
+                    return;
+                }
+                showSpvApprovalPanel();
+                return;
             }
+
+            // Chief has a separate landing workspace and takes precedence when the
+            // employee is configured for both roles. SPV can be opened explicitly
+            // with ?type=approval&view=spv, without mixing the two interfaces.
+            if (hasChiefApproval) {
+                showChiefBatchPanel();
+                const linkedBatchId = Number(approvalParams.get("batchId") || 0);
+                if (approvalView === "chiefbatch" && linkedBatchId > 0)
+                    openChiefApprovalBatchDetail(linkedBatchId);
+                return;
+            }
+
+            if (approvalView === "chiefbatch")
+                showToast("Akun ini tidak memiliki section untuk Chief Batch Approval.", "warning");
+
+            if (hasSpvApproval) {
+                showSpvApprovalPanel();
+                return;
+            }
+
+            showToast("Akun ini belum terdaftar sebagai approver SPV maupun Chief untuk company/location aktif.", "warning");
             return;
         }
 
@@ -8926,8 +8957,22 @@ function openInspectionApprovalDetail(inspectionId) {
     if (!detailPanel || !inspectionId) return;
     const listView = document.getElementById("inspectionApprovalListView");
     const listHeader = document.getElementById("inspectionApprovalListHeader");
+    const isChiefBatchReview = currentChiefApprovalBatchID > 0;
     if (listView) listView.classList.add("d-none");
     if (listHeader) listHeader.classList.add("d-none");
+    const detailTitle = detailPanel.querySelector("h5");
+    if (detailTitle) detailTitle.textContent = isChiefBatchReview ? "Chief Review · Inspection Detail" : "Inspection Detail";
+    const backButton = document.getElementById("btnBackToInspectionApprovalList");
+    if (backButton) {
+        backButton.innerHTML = isChiefBatchReview
+            ? '<i class="bi bi-arrow-left"></i> Back to Batch'
+            : '<i class="bi bi-arrow-left"></i> Back to List';
+    }
+    if (isChiefBatchReview) {
+        document.getElementById("inspectionApprovalRemarkPanel").classList.add("d-none");
+        document.getElementById("btnApproveInspection").classList.add("d-none");
+        document.getElementById("btnVoidInspection").classList.add("d-none");
+    }
     if (currentChiefApprovalBatchID > 0) {
         const chiefDetail = document.getElementById("chiefBatchDetailView");
         const chiefPanel = document.getElementById("chiefBatchPanel");
@@ -9613,9 +9658,11 @@ async function initializeSpvApprovalSections() {
                     escInspection(row.SectionID) + '</option>').join("");
             if (spvApprovalSections.some(row => String(row.SectionID) === previous)) select.value = previous;
         }
-        renderInspectionApprovalQueue();
+        return spvApprovalSections;
     } catch (error) {
+        spvApprovalSections = [];
         console.warn("Unable to load authorized SPV sections:", error);
+        return [];
     }
 }
 
@@ -9635,8 +9682,10 @@ async function initializeChiefBatchApproval() {
         }
         const button = document.getElementById("btnOpenChiefBatchApproval");
         if (button) button.classList.toggle("d-none", rows.length === 0);
+        return rows;
     } catch (error) {
         console.warn("Chief batch approval is not available for this employee:", error);
+        return [];
     }
 }
 
@@ -9653,6 +9702,9 @@ function showChiefBatchPanel() {
     if (chiefPanel) chiefPanel.classList.remove("d-none");
     document.getElementById("chiefBatchListView").classList.remove("d-none");
     document.getElementById("chiefBatchDetailView").classList.add("d-none");
+    // The Chief workspace is intentionally independent from the SPV screen.
+    const spvBackButton = document.getElementById("btnBackToSpvApproval");
+    if (spvBackButton) spvBackButton.classList.add("d-none");
     loadChiefApprovalBatchQueue();
 }
 
@@ -10077,6 +10129,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
         const isApproved = isInspectionApprovalApproved(h);
         const isVoided = isInspectionApprovalVoided(h);
         const isFinalized = isApproved || isVoided;
+        const isChiefBatchReview = currentChiefApprovalBatchID > 0;
         const remarkPanel = document.getElementById("inspectionApprovalRemarkPanel");
         const initialRemark = h.ApprovalRemark || h.ReasonVoid || "";
         remarkPanel.innerHTML =
@@ -10106,9 +10159,9 @@ async function loadInspectionApprovalDetail(inspectionId) {
             const counter = document.getElementById("inspectionApprovalRemarkCounter");
             if (counter) counter.textContent = String(remarkInput.value.length) + " / 500";
         });
-        remarkPanel.classList.toggle("d-none", isFinalized && !initialRemark);
-        document.getElementById("btnApproveInspection").classList.toggle("d-none", isFinalized);
-        document.getElementById("btnVoidInspection").classList.toggle("d-none", isFinalized);
+        remarkPanel.classList.toggle("d-none", isChiefBatchReview || (isFinalized && !initialRemark));
+        document.getElementById("btnApproveInspection").classList.toggle("d-none", isChiefBatchReview || isFinalized);
+        document.getElementById("btnVoidInspection").classList.toggle("d-none", isChiefBatchReview || isFinalized);
         const items = result.items || [];
         const photos = result.photos || [];
         const batchPoints = result.points || [];
