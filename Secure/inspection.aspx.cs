@@ -5482,9 +5482,11 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             {
                 members = br.EQueryP(@"
 SELECT I.InspectionID,I.InspectionTypeCode,I.InspectionTypeName,
+       I.TemplateNo,T.TemplateName,
        B.ReportSnapshotFolder,B.EmailStatus
 FROM dbo.PIP_T_Inspection_ApprovalBatch B
 JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+LEFT JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=I.IDTemplate
 WHERE B.ApprovalBatchID=@BatchID
   AND B.CompanyID=@CompanyID AND B.LocationID=@LocationID
 ORDER BY I.InspectionTypeCode,I.InspectionID",
@@ -5572,15 +5574,21 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     reports.Add(new Dictionary<string, string>
                     {
                         { "InspectionTypeCode", typeCode },
+                        { "InspectionTypeName", Convert.ToString(group.First()["InspectionTypeName"]) },
+                        { "TemplateNo", String.Join(", ", group.Select(row => Convert.ToString(row["TemplateNo"]).Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()) },
+                        { "TemplateName", String.Join(", ", group.Select(row => Convert.ToString(row["TemplateName"]).Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()) },
                         { "FileName", reportName },
                         { "StoragePath", reportPath },
-                        { "Error", "" }
+                        { "Error", "" },
+                        { "TechnicalError", "" }
                     });
                 }
                 catch (Exception reportError)
                 {
                     string detail = reportError.GetBaseException().Message ?? reportError.Message ?? "Unknown report error.";
                     if (detail.Length > 1500) detail = detail.Substring(0, 1500);
+                    string technicalDetail = reportError.ToString() ?? detail;
+                    if (technicalDetail.Length > 7000) technicalDetail = technicalDetail.Substring(0, 7000);
                     string ids = String.Join(",", memberIds.Select(id =>
                         id.ToString(CultureInfo.InvariantCulture)).ToArray());
 
@@ -5593,9 +5601,13 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     reports.Add(new Dictionary<string, string>
                     {
                         { "InspectionTypeCode", typeCode },
+                        { "InspectionTypeName", Convert.ToString(group.First()["InspectionTypeName"]) },
+                        { "TemplateNo", String.Join(", ", group.Select(row => Convert.ToString(row["TemplateNo"]).Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()) },
+                        { "TemplateName", String.Join(", ", group.Select(row => Convert.ToString(row["TemplateName"]).Trim()).Where(value => value.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray()) },
                         { "FileName", "" },
                         { "StoragePath", "" },
-                        { "Error", detail }
+                        { "Error", detail },
+                        { "TechnicalError", technicalDetail }
                     });
                 }
             }
