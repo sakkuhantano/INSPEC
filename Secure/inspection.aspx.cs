@@ -5512,71 +5512,92 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             foreach (var group in groups)
             {
                 string typeCode = group.Key;
-                if (String.IsNullOrWhiteSpace(typeCode))
-                    throw new InvalidOperationException("InspectionTypeCode kosong pada salah satu anggota batch.");
-
                 long[] memberIds = group.Select(row => Convert.ToInt64(row["InspectionID"]))
                     .OrderBy(id => id).ToArray();
-                string memberKey = String.Join(",", memberIds.Select(id =>
-                    id.ToString(CultureInfo.InvariantCulture)).ToArray());
-                byte[] signatureBytes;
-                using (var sha = System.Security.Cryptography.SHA256.Create())
-                    signatureBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(memberKey));
-                string memberSignature = BitConverter.ToString(signatureBytes, 0, 8)
-                    .Replace("-", "").ToLowerInvariant();
-                string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + memberSignature + "_";
 
-                string existingSnapshot = null;
-                if (Directory.Exists(snapshotFolder))
-                    existingSnapshot = Directory.GetFiles(snapshotFolder, prefix + "*.xlsx")
-                        .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
-
-                string reportPath = existingSnapshot;
-                string reportName = existingSnapshot == null ? "" : Path.GetFileName(existingSnapshot);
-
-                if (String.IsNullOrWhiteSpace(reportPath))
+                try
                 {
-                    DataTable selected = new DataTable();
-                    selected.Columns.Add("InspectionID", typeof(long));
-                    foreach (DataRow row in group)
-                        selected.Rows.Add(Convert.ToInt64(row["InspectionID"]));
+                    if (String.IsNullOrWhiteSpace(typeCode))
+                        throw new InvalidOperationException("InspectionTypeCode kosong pada anggota batch.");
 
-                    // Reuse the same authenticated employee export folder as the existing Preview.
-                    // The generated file is moved to a per-type batch snapshot immediately below,
-                    // freeing the original filename before the next InspectionTypeCode is generated.
-                    var report = R_Report.GenerateInspectionXlsx(
-                        selected, companyId, locationId, employeeId);
-                    if (report == null || !report.Success ||
-                        String.IsNullOrWhiteSpace(report.StoragePath) || !File.Exists(report.StoragePath))
-                        throw new InvalidOperationException(
-                            report != null && !String.IsNullOrWhiteSpace(report.Message)
-                                ? report.Message : "R_Report gagal membuat XLSX untuk InspectionTypeCode " + typeCode + ".");
+                    string memberKey = String.Join(",", memberIds.Select(id =>
+                        id.ToString(CultureInfo.InvariantCulture)).ToArray());
+                    byte[] signatureBytes;
+                    using (var sha = System.Security.Cryptography.SHA256.Create())
+                        signatureBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(memberKey));
+                    string memberSignature = BitConverter.ToString(signatureBytes, 0, 8)
+                        .Replace("-", "").ToLowerInvariant();
+                    string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + memberSignature + "_";
 
-                    string generatedFileName = String.IsNullOrWhiteSpace(report.FileName)
-                        ? Path.GetFileName(report.StoragePath) : Path.GetFileName(report.FileName);
-                    reportName = prefix + generatedFileName;
-                    reportPath = report.StoragePath;
+                    string existingSnapshot = null;
+                    if (Directory.Exists(snapshotFolder))
+                        existingSnapshot = Directory.GetFiles(snapshotFolder, prefix + "*.xlsx")
+                            .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 
-                    if (createSnapshot || Directory.Exists(snapshotFolder))
+                    string reportPath = existingSnapshot;
+                    string reportName = existingSnapshot == null ? "" : Path.GetFileName(existingSnapshot);
+
+                    if (String.IsNullOrWhiteSpace(reportPath))
                     {
-                        if (!Directory.Exists(snapshotFolder))
-                            Directory.CreateDirectory(snapshotFolder);
-                        string snapshotPath = Path.Combine(snapshotFolder, reportName);
-                        if (File.Exists(snapshotPath)) File.Delete(snapshotPath);
-                        // Move the generated file out of the per-user export folder immediately.
-                        // This also frees the original R_Report filename before the next type is generated.
-                        File.Move(report.StoragePath, snapshotPath);
-                        TryDeleteEmptyInspectionExportFolder(report.StoragePath);
-                        reportPath = snapshotPath;
-                    }
-                }
+                        DataTable selected = new DataTable();
+                        selected.Columns.Add("InspectionID", typeof(long));
+                        foreach (DataRow row in group)
+                            selected.Rows.Add(Convert.ToInt64(row["InspectionID"]));
 
-                reports.Add(new Dictionary<string, string>
+                        var report = R_Report.GenerateInspectionXlsx(
+                            selected, companyId, locationId, employeeId);
+                        if (report == null || !report.Success ||
+                            String.IsNullOrWhiteSpace(report.StoragePath) || !File.Exists(report.StoragePath))
+                            throw new InvalidOperationException(
+                                report != null && !String.IsNullOrWhiteSpace(report.Message)
+                                    ? report.Message : "R_Report gagal membuat XLSX.");
+
+                        string generatedFileName = String.IsNullOrWhiteSpace(report.FileName)
+                            ? Path.GetFileName(report.StoragePath) : Path.GetFileName(report.FileName);
+                        reportName = prefix + generatedFileName;
+                        reportPath = report.StoragePath;
+
+                        if (createSnapshot || Directory.Exists(snapshotFolder))
+                        {
+                            if (!Directory.Exists(snapshotFolder))
+                                Directory.CreateDirectory(snapshotFolder);
+                            string snapshotPath = Path.Combine(snapshotFolder, reportName);
+                            if (File.Exists(snapshotPath)) File.Delete(snapshotPath);
+                            File.Move(report.StoragePath, snapshotPath);
+                            TryDeleteEmptyInspectionExportFolder(report.StoragePath);
+                            reportPath = snapshotPath;
+                        }
+                    }
+
+                    reports.Add(new Dictionary<string, string>
+                    {
+                        { "InspectionTypeCode", typeCode },
+                        { "FileName", reportName },
+                        { "StoragePath", reportPath },
+                        { "Error", "" }
+                    });
+                }
+                catch (Exception reportError)
                 {
-                    { "InspectionTypeCode", typeCode },
-                    { "FileName", reportName },
-                    { "StoragePath", reportPath }
-                });
+                    string detail = reportError.GetBaseException().Message ?? reportError.Message ?? "Unknown report error.";
+                    if (detail.Length > 1500) detail = detail.Substring(0, 1500);
+                    string ids = String.Join(",", memberIds.Select(id =>
+                        id.ToString(CultureInfo.InvariantCulture)).ToArray());
+
+                    // A single broken InspectionTypeCode must not block the other reports
+                    // or the scheduled Chief email. Keep the failure visible and traceable.
+                    System.Diagnostics.Trace.TraceError(
+                        "INSPEC batch XLSX failed. ApprovalBatchID={0}; InspectionTypeCode={1}; InspectionIDs={2}; Error={3}",
+                        approvalBatchId, typeCode, ids, reportError);
+
+                    reports.Add(new Dictionary<string, string>
+                    {
+                        { "InspectionTypeCode", typeCode },
+                        { "FileName", "" },
+                        { "StoragePath", "" },
+                        { "Error", detail }
+                    });
+                }
             }
 
             if (createSnapshot)
@@ -5779,12 +5800,18 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
             string approvalUrl = "";
             string downloadUrl = "";
             int scheduledReportTypeCount = reportTypeCount;
+            List<Dictionary<string, string>> scheduledReportFailures =
+                new List<Dictionary<string, string>>();
             DateTime approvalTokenExpiresUtc = DateTime.UtcNow.AddDays(30);
             if (isScheduled)
             {
                 List<Dictionary<string, string>> scheduledReports = GenerateStandardBatchReports(
                     approvalBatchId, employeeId, companyId, locationId, true);
-                scheduledReportTypeCount = scheduledReports.Count;
+                scheduledReportTypeCount = scheduledReports.Count(report =>
+                    !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
+                    String.IsNullOrWhiteSpace(report["Error"]));
+                scheduledReportFailures = scheduledReports.Where(report =>
+                    !String.IsNullOrWhiteSpace(report["Error"])).ToList();
                 string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
                 downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
                     HttpUtility.UrlEncode(downloadToken);
@@ -5852,6 +5879,23 @@ ORDER BY T.TemplateName,T.InspectionTypeCode",
                         .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
                         .Append("<br/><b>Total inspections:</b> ").Append(Convert.ToInt32(batch["InspectionCount"]).ToString("N0", CultureInfo.InvariantCulture))
                         .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
+
+                    if (isScheduled && scheduledReportFailures.Count > 0)
+                    {
+                        body.Append("<h3>Perhatian: Sebagian XLSX gagal dibuat</h3>")
+                            .Append("<p>Email dan proses approval tetap dilanjutkan. ZIP hanya berisi report yang berhasil dibuat. Report berikut perlu diperiksa Admin:</p>")
+                            .Append("<table border=\\"1\\" cellpadding=\\"5\\" cellspacing=\\"0\\" style=\\"border-collapse:collapse;width:100%\\">")
+                            .Append("<tr><th>Inspection Type Code</th><th>Keterangan</th></tr>");
+                        foreach (Dictionary<string, string> failedReport in scheduledReportFailures)
+                        {
+                            body.Append("<tr><td>")
+                                .Append(HttpUtility.HtmlEncode(failedReport["InspectionTypeCode"]))
+                                .Append("</td><td>")
+                                .Append(HttpUtility.HtmlEncode(failedReport["Error"]))
+                                .Append("</td></tr>");
+                        }
+                        body.Append("</table>");
+                    }
 
                     if (isScheduled)
                     {
@@ -6234,6 +6278,11 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 var links = new List<Dictionary<string, string>>();
                 foreach (Dictionary<string, string> report in reports)
                 {
+                    if (String.IsNullOrWhiteSpace(report["StoragePath"]) ||
+                        !String.IsNullOrWhiteSpace(report["Error"]) ||
+                        !File.Exists(report["StoragePath"]))
+                        continue;
+
                     string token = Guid.NewGuid().ToString("N");
                     HttpContext.Current.Session["InspectionReport_" + token] = report["StoragePath"];
                     HttpContext.Current.Session["InspectionReportName_" + token] = report["FileName"];
