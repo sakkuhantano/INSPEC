@@ -8339,6 +8339,61 @@ ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
                 throw new HttpException(403, "Cross-origin approval requests are not allowed.");
         }
 
+        private static string GetInspectionChiefOutboxBccs(long emailOutboxId, string toAddress)
+        {
+            // Keep Outbox BCC behavior aligned with SendStandardBatchEmail.
+            // BCC is optional: absent/deleted/empty configuration must not block delivery.
+            try
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable rows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(E.emailaddress)) AS EmailAddress
+FROM dbo.PIP_T_InspectionEmailOutbox O
+INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
+INNER JOIN dbo.SysWebCommonValue C
+    ON C.AppID='INSPEC'
+   AND C.CommonGroup='Scheduler'
+   AND C.ID=I.CompanyID+I.LocationID+'_CHIEFBCC'
+   AND C.IsDelete=0
+CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(C.Description,''),';') X
+INNER JOIN dbo.M_HRD_Employee E
+    ON E.EmployeeID=LTRIM(RTRIM(X.val))
+WHERE O.EmailOutboxID=@OutboxID
+  AND O.EntityType='INSPECTION'
+  AND O.RecipientType='APPROVER'
+  AND
+  (
+      CHARINDEX(':CHIEF:',O.NotificationKey)>0
+      OR CHARINDEX(':CHIEF_SEC:',O.NotificationKey)>0
+      OR CHARINDEX(':CHIEF_ENG:',O.NotificationKey)>0
+      OR CHARINDEX(':CHIEF_HK:',O.NotificationKey)>0
+  )
+  AND LTRIM(RTRIM(ISNULL(X.val,'')))<>''
+  AND LTRIM(RTRIM(ISNULL(E.emailaddress,'')))<>''
+  AND ISNULL(E.TerminationDate,'')=''
+  AND LTRIM(RTRIM(E.emailaddress))<>LTRIM(RTRIM(ISNULL(@ToAddress,'')))",
+                        new SqlParameter[] {
+                            new SqlParameter("@OutboxID", emailOutboxId),
+                            new SqlParameter("@ToAddress", toAddress ?? "")
+                        });
+                    if (rows == null || rows.Rows.Count == 0) return "";
+
+                    return String.Join(";", rows.AsEnumerable()
+                        .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                        .Where(address => address.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+                }
+            }
+            catch (Exception ex)
+            {
+                // A missing or unavailable optional BCC configuration must not stop
+                // the primary approval notification from being delivered.
+                System.Diagnostics.Trace.TraceWarning("INSPEC Chief Outbox BCC lookup: " + ex.Message);
+                return "";
+            }
+        }
+
         private static object DispatchInspectionEmailOutbox(int batchSize, string senderEmployeeId, string companyId)
         {
             /* Email is an optional feature. If no explicit scope switch is enabled,
@@ -8485,6 +8540,8 @@ OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
                         if (String.IsNullOrWhiteSpace(fromAddress))
                             throw new InvalidOperationException("Email address login employee tidak ditemukan di M_HRD_Employee.");
 
+                        string bccAddresses = GetInspectionChiefOutboxBccs(outboxId, toAddress);
+
                         if (!GF.SendEmail(
                                 fromAddress,
                                 fromName,
@@ -8492,7 +8549,7 @@ OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
                                 subject,
                                 htmlBody,
                                 "",
-                                "",
+                                bccAddresses,
                                 "",
                                 ""))
                             throw new InvalidOperationException("GF.SendEmail returned false.");
