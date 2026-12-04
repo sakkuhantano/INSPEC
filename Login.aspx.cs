@@ -139,7 +139,20 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
             if (request.QueryString.Count != 1 || !String.Equals(request.QueryString["task"], "scheduledChiefBatch", StringComparison.Ordinal))
                 throw new HttpException(400, "Scheduler request tidak valid.");
 
-            string allowedIps = ConfigurationManager.AppSettings["INSPECSchedulerAllowedIPs"] ?? String.Empty;
+            string allowedIps = String.Empty;
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable allowedIpConfig = br.EQueryP(@"
+SELECT TOP 1 LTRIM(RTRIM(ISNULL(Description,''))) AllowedIPs
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
+  AND ID='CHIEF_BATCH_ALLOWED_IPS' AND IsDelete=0",
+                    new SqlParameter[] { });
+                if (allowedIpConfig != null && allowedIpConfig.Rows.Count > 0)
+                    allowedIps = Convert.ToString(allowedIpConfig.Rows[0]["AllowedIPs"]).Trim();
+            }
+
+            // Empty/missing/inactive COMVAL preserves the previous optional allow-list behavior.
             if (!String.IsNullOrWhiteSpace(allowedIps))
             {
                 string remoteIp = (request.UserHostAddress ?? String.Empty).Trim();
