@@ -179,7 +179,7 @@
 <label class="avatar-edit-badge" for="filePersonalPhoto" role="button" tabindex="0" title="Ganti foto profil">
 <i class="bi bi-camera-fill"></i>
 </label>
-<input type="file" id="filePersonalPhoto" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" class="d-none"/>
+<input type="file" id="filePersonalPhoto" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp,image/x-ms-bmp" class="d-none"/>
 </div>
 <div class="text-center text-md-start">
 <h1 class="h2 fw-extrabold mb-1" style="color: var(--primary-teal); font-weight: 800;"><span id="lblUserNameSetting"></span></h1>
@@ -288,7 +288,7 @@
         if (personalPhotoInput) personalPhotoInput.addEventListener("change", async function () {
             var file = this.files && this.files[0];
             if (!file) return;
-            if (!["image/jpeg", "image/png", "image/bmp"].includes(String(file.type || "").toLowerCase()) || !/\.(jpe?g|png|bmp)$/i.test(file.name)) {
+            if (!["image/jpeg", "image/png", "image/bmp", "image/x-ms-bmp"].includes(String(file.type || "").toLowerCase()) || !/\.(jpe?g|png|bmp)$/i.test(file.name)) {
                 showToast("Format foto harus JPG, PNG, atau BMP.", "error"); this.value = ""; return;
             }
             if (file.size > 3 * 1024 * 1024) { showToast("Ukuran foto maksimal 3 MB.", "error"); this.value = ""; return; }
