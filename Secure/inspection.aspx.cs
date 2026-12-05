@@ -5744,7 +5744,8 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
 
         private static string SendStandardBatchEmail(
             long approvalBatchId, string employeeId, string companyId, string locationId,
-            DataRow batch, int reportTypeCount, bool isScheduled)
+            DataRow batch, int reportTypeCount, bool isScheduled,
+            IList<ScheduledChiefFailure> reportFailureCollector)
         {
             string recipients = Convert.ToString(batch["ChiefRecipients"]);
             DataTable recipientRows;
@@ -6014,17 +6015,16 @@ WHERE I.ApprovalBatchID=@BatchID
                             TemplateName = Convert.ToString(report["TemplateName"]),
                             ErrorMessage = Convert.ToString(report["TechnicalError"])
                         }).ToList();
-                    try
-                    {
-                        SendScheduledChiefFailureNotification(Guid.Empty,
-                            Convert.ToDateTime(batch["InspectionDate"]).Date, reportFailureNotices);
-                    }
-                    catch (Exception notifyError)
-                    {
+
+                    // Collect failures across all ProfitCenters. The scheduler sends
+                    // one consolidated report-error notification after every department
+                    // has completed; Chief approval emails remain per ProfitCenter.
+                    if (reportFailureCollector != null)
+                        reportFailureCollector.AddRange(reportFailureNotices);
+                    else
                         System.Diagnostics.Trace.TraceError(
-                            "INSPEC XLSX failure notification failed. ApprovalBatchID={0}; Error={1}",
-                            approvalBatchId, notifyError);
-                    }
+                            "INSPEC XLSX failures could not be added to the scheduler notification collector. ApprovalBatchID={0}; Count={1}",
+                            approvalBatchId, reportFailureNotices.Count);
                 }
 
                 string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
@@ -6993,7 +6993,8 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
 
         // The manual SPV action and daily 06:00 scheduler share this single batch processor.
         private static StandardBatchProcessResult CreateStandardApprovalBatchCore(
-            long[] inspectionIds, string employeeId, string companyId, string locationId, bool isScheduled)
+            long[] inspectionIds, string employeeId, string companyId, string locationId, bool isScheduled,
+            IList<ScheduledChiefFailure> reportFailureCollector = null)
         {
             if (!IsInspectionSyncUploadEnabled())
                 throw new InvalidOperationException(InspectionSyncMaintenanceMessage);
@@ -7050,7 +7051,7 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
                 try
                 {
                     string emailTo = SendStandardBatchEmail(batchId, employeeId, companyId, locationId,
-                        created.Rows[0], reportTypeCount, isScheduled);
+                        created.Rows[0], reportTypeCount, isScheduled, reportFailureCollector);
                     emailStatus = "SENT";
                     using (var br = new WAL.BR.CF())
                     {
@@ -7321,7 +7322,9 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
             int groupsProcessed = 0, groupsFailed = 0, batchesCreated = 0;
             int inspectionsBatched = 0, emailsSent = 0, emailsFailed = 0;
             var failureNotifications = new List<ScheduledChiefFailure>();
+            var reportGenerationFailures = new List<ScheduledChiefFailure>();
             string failureNotificationStatus = "NOT_REQUIRED";
+            string reportFailureNotificationStatus = "NOT_REQUIRED";
             DataTable lockResult;
             using (var br = new WAL.BR.CF())
             {
@@ -7486,7 +7489,7 @@ ORDER BY I.InspectionID",
                                 long[] ids = queued.AsEnumerable()
                                     .Select(row => Convert.ToInt64(row["InspectionID"])).ToArray();
                                 StandardBatchProcessResult result = CreateStandardApprovalBatchCore(
-                                    ids, systemEmployeeId, companyId, locationId, true);
+                                    ids, systemEmployeeId, companyId, locationId, true, reportGenerationFailures);
                                 groupBatches = 1;
                                 groupInspections = result.inspectionCount;
                                 groupBatchId = result.approvalBatchId;
@@ -7567,6 +7570,35 @@ FROM dbo.INSPEC_SchedulerSectionLog WITH (TABLOCKX,HOLDLOCK)",
                     }
                 }
 
+                // Report-generation failures are sent separately from department-level
+                // Chief delivery/scheduler failures, but only once for the entire run.
+                if (reportGenerationFailures.Count > 0)
+                {
+                    try
+                    {
+                        DateTime reportNotificationDate = approvedDateOverride.HasValue
+                            ? approvedDateOverride.Value
+                            : DateTime.Today.AddDays(-1);
+                        SendScheduledChiefFailureNotification(runId,
+                            reportNotificationDate, reportGenerationFailures);
+                        reportFailureNotificationStatus = "SENT";
+                    }
+                    catch (Exception reportNotifyException)
+                    {
+                        reportFailureNotificationStatus = "FAILED";
+                        System.Diagnostics.Trace.TraceError(
+                            "Scheduled Chief report-generation failure notification: " + reportNotifyException);
+                        try
+                        {
+                            WriteInspectionSyncError("Scheduled Chief report-generation failure notification", "",
+                                systemEmployeeId, null, reportNotifyException,
+                                "SendScheduledChiefFailureNotification", null,
+                                "REPORT_FAILURE_NOTIFICATION_FAILED");
+                        }
+                        catch { }
+                    }
+                }
+
                 if (failureNotifications.Count > 0)
                 {
                     try
@@ -7635,7 +7667,8 @@ WHERE B.EmailStatus='FAILED' AND B.FailureNoticeSentDate IS NULL",
                     "; EmailsSent=" + emailsSent.ToString(CultureInfo.InvariantCulture) +
                     "; EmailsFailed=" + emailsFailed.ToString(CultureInfo.InvariantCulture) +
                     "; ProfitCentersFailed=" + groupsFailed.ToString(CultureInfo.InvariantCulture) +
-                    "; FailureNotification=" + failureNotificationStatus;
+                    "; FailureNotification=" + failureNotificationStatus +
+                    "; ReportFailureNotification=" + reportFailureNotificationStatus;
                 using (var br = new WAL.BR.CF())
                 {
                     br.EQueryP(@"
@@ -7660,7 +7693,9 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     profitCentersProcessed = groupsProcessed, profitCentersFailed = groupsFailed,
                     batchesCreated = batchesCreated, inspectionsBatched = inspectionsBatched,
                     emailsSent = emailsSent, emailsFailed = emailsFailed,
-                    failureNotificationStatus = failureNotificationStatus, summary = summary
+                    failureNotificationStatus = failureNotificationStatus,
+                    reportFailureNotificationStatus = reportFailureNotificationStatus,
+                    summary = summary
                 };
             }
             catch (Exception runException)
