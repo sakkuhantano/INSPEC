@@ -2903,6 +2903,73 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             return filters;
         }
 
+        private static string GetInspectionApprovalOptimizationSql()
+        {
+            // Materialize role membership, user scope and approval history once per queue request.
+            // A VOIDED event is superseded only by a strictly later SUBMITTED/RESUBMITTED event.
+            return @"
+SET NOCOUNT ON;
+IF OBJECT_ID('tempdb..#EmployeeApprovalConfig') IS NOT NULL DROP TABLE #EmployeeApprovalConfig;
+IF OBJECT_ID('tempdb..#ApprovalSectionRole') IS NOT NULL DROP TABLE #ApprovalSectionRole;
+IF OBJECT_ID('tempdb..#ApprovalHistorySummary') IS NOT NULL DROP TABLE #ApprovalHistorySummary;
+
+DECLARE @ApprovalUserScopeValid BIT;
+SELECT @ApprovalUserScopeValid =
+    CASE WHEN EXISTS
+    (
+        SELECT 1 FROM dbo.SysWebUser SU
+        WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
+          AND (@IsAdministrator=1 OR EXISTS
+              (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022'))
+          AND
+          (
+              EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
+                      WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                        AND C.CompanyID=@CompanyID AND C.LocationID=@LocationID)
+              OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L
+                         WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID)
+          )
+    ) THEN 1 ELSE 0 END;
+
+SELECT DISTINCT C.ID
+INTO #EmployeeApprovalConfig
+FROM dbo.SysWebCommonValue C
+WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+  AND C.ID LIKE @CompanyID + @LocationID + ';%'
+  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
+              WHERE LTRIM(RTRIM(X.val))=@EmployeeID);
+
+SELECT S.SectionID, dbo.fnINSPEC_ChiefRoleForSection(S.SectionID) ChiefRole
+INTO #ApprovalSectionRole
+FROM
+(
+    SELECT DISTINCT I.SectionID
+    FROM dbo.PIP_T_Inspection I
+    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID IS NOT NULL
+) S;
+
+SELECT H.EntityType,H.EntityID,H.StageCode,
+       MAX(CASE WHEN H.ActionCode='VOIDED' THEN H.ActionDate END) LastVoidDate,
+       MAX(CASE WHEN H.ActionCode IN ('SUBMITTED','RESUBMITTED') THEN H.ActionDate END) LastResubmitDate,
+       MAX(CASE WHEN H.ActionCode='VOIDED' THEN 1 ELSE 0 END) HasVoid,
+       MAX(CASE WHEN H.ActionCode='VOIDED' AND H.ActionDate IS NULL THEN 1 ELSE 0 END) HasVoidWithoutDate,
+       MAX(CASE WHEN H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom
+                     AND H.ActionDate<DATEADD(DAY,1,@DateThru)
+                THEN 1 ELSE 0 END) HasApprovedInRange
+INTO #ApprovalHistorySummary
+FROM dbo.PIP_T_InspectionApprovalHistory H
+INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.EntityID
+WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+  AND H.EntityType IN ('INSPECTION','LIGHTNING')
+  AND H.ActionCode IN ('VOIDED','SUBMITTED','RESUBMITTED','APPROVED')
+GROUP BY H.EntityType,H.EntityID,H.StageCode;
+
+CREATE UNIQUE CLUSTERED INDEX IX_EmployeeApprovalConfig ON #EmployeeApprovalConfig(ID);
+CREATE UNIQUE CLUSTERED INDEX IX_ApprovalSectionRole ON #ApprovalSectionRole(SectionID);
+CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySummary(EntityType,EntityID,StageCode);
+";
+        }
+
         private static bool IsInspectionDeadlockException(Exception exception)
         {
             while (exception != null)
@@ -2979,7 +3046,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             if (!allowedSortColumns.Contains(sortColumn))
                 sortColumn = "InspectionDate";
 
-            string sql = @"
+            string sql = GetInspectionApprovalOptimizationSql() + @"
 SET NOCOUNT ON;
 
 IF OBJECT_ID('tempdb..#Ranked') IS NOT NULL DROP TABLE #Ranked;
@@ -3072,7 +3139,7 @@ SELECT
          WHEN ISNULL(I.IsApproved,0)=1 THEN 'SPV APPROVED'
          WHEN ISNULL(I.IsSubmitted,0)=1 THEN 'PENDING SPV' ELSE I.Status END,
     CASE WHEN ISNULL(I.IsApproved,0)=0 THEN 'SPV'
-         WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0 THEN dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
+         WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0 THEN (SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
          ELSE 'COMPLETED' END,
     CASE WHEN I.ApprovalBatchID IS NULL THEN NULL ELSE B.BatchStatus END
 FROM dbo.PIP_T_Inspection I
@@ -3084,19 +3151,19 @@ CROSS APPLY
     SELECT
       CASE WHEN EXISTS
       (
-        SELECT 1 FROM dbo.SysWebCommonValue C
-        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        SELECT 1 FROM #EmployeeApprovalConfig C
+        WHERE 1=1
           AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
-          AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+          
       ) THEN 1 ELSE 0 END IsSPV,
       CASE WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
              AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
              AND EXISTS
       (
-        SELECT 1 FROM dbo.SysWebCommonValue C
-        WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-          AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
-          AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+        SELECT 1 FROM #EmployeeApprovalConfig C
+        WHERE 1=1
+          AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
+          
       ) THEN 1 ELSE 0 END IsBatchChief
 ) R
 CROSS APPLY
@@ -3104,33 +3171,9 @@ CROSS APPLY
     SELECT
       CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND
         (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-         OR EXISTS
-         (
-           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-           WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-             AND H.StageCode='SPV' AND H.ActionCode='VOIDED'
-             AND NOT EXISTS
-             (
-               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-                 AND X.StageCode=H.StageCode
-                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-             )
-         )) THEN 1 ELSE 0 END VoidSPV,
+         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidSPV,
       CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
-        EXISTS
-        (
-          SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-          WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-            AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AND H.ActionCode='VOIDED'
-            AND NOT EXISTS
-            (
-              SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-              WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-                AND X.StageCode=H.StageCode
-                AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-            )
-        ) THEN 1 ELSE 0 END VoidBatchChief
+        EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) THEN 1 ELSE 0 END VoidBatchChief
 ) V
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
   AND ISNULL(IT.InspectionMode,'STANDARD') IN ('STANDARD','BATCH')
@@ -3142,15 +3185,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
       AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
   )
-  AND EXISTS
-  (
-    SELECT 1 FROM dbo.SysWebUser SU
-    WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
-      AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022')
-      )
-      AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID))
-  )
+  AND @ApprovalUserScopeValid=1
   AND
   (
     (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
@@ -3166,10 +3201,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
       AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
       AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
-      AND (@IsAdministrator=1 OR R.IsSPV=1 OR (R.IsBatchChief=1 AND EXISTS
-        (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-         AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AND H.ActionCode='APPROVED'
-         AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))))
+      AND (@IsAdministrator=1 OR R.IsSPV=1 OR (R.IsBatchChief=1 AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasApprovedInRange=1))))
     OR
     (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
@@ -3232,74 +3264,34 @@ LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
 CROSS APPLY
 (
     SELECT
-      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+      CASE WHEN EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1
         AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
-        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsSPV,
-      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        ) THEN 1 ELSE 0 END IsSPV,
+      CASE WHEN EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1
         AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_SEC'
-        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCS,
-      CASE WHEN EXISTS (SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+        ) THEN 1 ELSE 0 END IsCS,
+      CASE WHEN EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1
         AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG'
-        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCE
+        ) THEN 1 ELSE 0 END IsCE
 ) R
 CROSS APPLY
 (
     SELECT
       CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND
         (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-         OR EXISTS
-         (
-           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
-             AND H.StageCode='SPV' AND H.ActionCode='VOIDED'
-             AND NOT EXISTS
-             (
-               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-                 AND X.StageCode=H.StageCode
-                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-             )
-         )) THEN 1 ELSE 0 END VoidSPV,
+         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidSPV,
       CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
         (ISNULL(I.Approved1Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-         OR EXISTS
-         (
-           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
-             AND H.StageCode='CHIEF_SEC' AND H.ActionCode='VOIDED'
-             AND NOT EXISTS
-             (
-               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-                 AND X.StageCode=H.StageCode
-                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-             )
-         )) THEN 1 ELSE 0 END VoidCE,
+         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCE,
       CASE WHEN ISNULL(I.ReasonVoid2,'')<>'' AND
         (ISNULL(I.Approved2Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-         OR EXISTS
-         (
-           SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-           WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
-             AND H.StageCode='CHIEF_ENG' AND H.ActionCode='VOIDED'
-             AND NOT EXISTS
-             (
-               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-               WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-                 AND X.StageCode=H.StageCode
-                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-             )
-         )) THEN 1 ELSE 0 END VoidCS
+         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCS
 ) V
 WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
   AND I.InspectionMode='BATCH'
   AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
-  AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
-      AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022'))
-      AND (EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
-        OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID))
-  )
+  AND @ApprovalUserScopeValid=1
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
       AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
@@ -3317,13 +3309,9 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
          OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
        OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
        OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
-           AND EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-                       WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC'
-                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+           AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasApprovedInRange=1))
        OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
-           AND EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-                       WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG'
-                         AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))))
+           AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasApprovedInRange=1))))
     OR
     (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0
       AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
@@ -3546,51 +3534,27 @@ LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeC
 CROSS APPLY (SELECT
  CASE WHEN EXISTS
  (
-   SELECT 1 FROM dbo.SysWebCommonValue C
-   WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+   SELECT 1 FROM #EmployeeApprovalConfig C
+   WHERE 1=1
      AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
-     AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+     
  ) THEN 1 ELSE 0 END IsSPV,
  CASE WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
         AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
         AND EXISTS
         (
-          SELECT 1 FROM dbo.SysWebCommonValue C
-          WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-            AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
-            AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+          SELECT 1 FROM #EmployeeApprovalConfig C
+          WHERE 1=1
+            AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
+            
         ) THEN 1 ELSE 0 END IsBatchChief
 ) R
 CROSS APPLY (SELECT
  CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND
    (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-    OR EXISTS
-    (
-      SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-      WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-        AND H.StageCode='SPV' AND H.ActionCode='VOIDED'
-        AND NOT EXISTS
-        (
-          SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-          WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode
-            AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-        )
-    )) THEN 1 ELSE 0 END VoidSPV,
+    OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidSPV,
  CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
-   EXISTS
-   (
-     SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-     WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-       AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AND H.ActionCode='VOIDED'
-       AND NOT EXISTS
-       (
-         SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-         WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode
-           AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate
-       )
-   ) THEN 1 ELSE 0 END VoidBatchChief
+   EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) THEN 1 ELSE 0 END VoidBatchChief
 ) V
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
  AND ISNULL(IT.InspectionMode,'STANDARD') IN ('STANDARD','BATCH')
@@ -3603,19 +3567,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
      AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
  )
- AND EXISTS
- (
-   SELECT 1 FROM dbo.SysWebUser SU
-   WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
-     AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022'))
-     AND
-     (
-       EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
-               WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L
-                  WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID)
-     )
- )
+ AND @ApprovalUserScopeValid=1
  AND
  (
    (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
@@ -3635,11 +3587,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
       AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR
-           (R.IsBatchChief=1 AND EXISTS
-             (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H
-              WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
-                AND H.StageCode=dbo.fnINSPEC_ChiefRoleForSection(I.SectionID)
-                AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))))
+           (R.IsBatchChief=1 AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasApprovedInRange=1))))
    OR
    (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
@@ -3687,13 +3635,13 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
                 // inspection row (and also ran the filter query) seven times for tab badges.
                 if (countOnly)
                 {
-                    DataTable countRows = br.EQueryP("SELECT COUNT(1) AS TotalCount " + fromWhere,
+                    DataTable countRows = br.EQueryP(GetInspectionApprovalOptimizationSql() + "SELECT COUNT(1) AS TotalCount " + fromWhere,
                         filterOptionParameters);
                     return countRows == null || countRows.Rows.Count == 0 || countRows.Rows[0]["TotalCount"] == DBNull.Value
                         ? 0 : Convert.ToInt32(countRows.Rows[0]["TotalCount"]);
                 }
 
-                DataTable rows = br.EQueryP(@"
+                DataTable rows = br.EQueryP(GetInspectionApprovalOptimizationSql() + @"
 SET NOCOUNT ON;
 SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID,
        I.InspectionTypeCode, I.InspectionTypeName, I.InspectionTypeDetailCode, I.InspectionTypeDetailName,
@@ -4039,23 +3987,20 @@ ORDER BY P.SeqNo",
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 CROSS APPLY (SELECT
- CASE WHEN EXISTS(SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsSPV,
- CASE WHEN EXISTS(SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG' AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCE,
- CASE WHEN EXISTS(SELECT 1 FROM dbo.SysWebCommonValue C WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_SEC' AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@EmployeeID)) THEN 1 ELSE 0 END IsCS
+ CASE WHEN EXISTS(SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID ) THEN 1 ELSE 0 END IsSPV,
+ CASE WHEN EXISTS(SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG' ) THEN 1 ELSE 0 END IsCE,
+ CASE WHEN EXISTS(SELECT 1 FROM #EmployeeApprovalConfig C WHERE 1=1 AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_SEC' ) THEN 1 ELSE 0 END IsCS
 ) R
 CROSS APPLY (SELECT
- CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.ActionCode='VOIDED' AND NOT EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate))) THEN 1 ELSE 0 END VoidSPV,
- CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND (ISNULL(I.Approved1Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.ActionCode='VOIDED' AND NOT EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate))) THEN 1 ELSE 0 END VoidCE,
- CASE WHEN ISNULL(I.ReasonVoid2,'')<>'' AND (ISNULL(I.Approved2Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.ActionCode='VOIDED' AND NOT EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X WHERE X.EntityType=H.EntityType AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode AND X.ActionCode IN ('SUBMITTED','RESUBMITTED') AND X.ActionDate>H.ActionDate))) THEN 1 ELSE 0 END VoidCS
+ CASE WHEN ISNULL(I.ReasonVoid,'')<>'' AND (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidSPV,
+ CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND (ISNULL(I.Approved1Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCE,
+ CASE WHEN ISNULL(I.ReasonVoid2,'')<>'' AND (ISNULL(I.Approved2Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112) OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCS
 ) V
 WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
  AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
  AND I.InspectionMode='BATCH'
  AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
- AND EXISTS(SELECT 1 FROM dbo.SysWebUser SU WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND (@IsAdministrator=1 OR EXISTS(SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022')) AND (EXISTS(SELECT 1 FROM dbo.SysWebUserCompanyLocation C WHERE C.UserID=SU.EmployeeID AND C.AppID='pip' AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID) OR EXISTS(SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID)))
+ AND @ApprovalUserScopeValid=1
  AND (
   (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND (
     (@IsAdministrator=1 AND ISNULL(I.IsApproved2,0)=0)
@@ -4068,15 +4013,15 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
     (@IsAdministrator=1 AND (
       (ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
       OR (ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
-       AND EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+       AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasApprovedInRange=1))
       OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
-       AND EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+       AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasApprovedInRange=1))
     ))
     OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
     OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
-      AND EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+      AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasApprovedInRange=1))
     OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
-      AND EXISTS(SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom AND H.ActionDate<DATEADD(DAY,1,@DateThru)))
+      AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasApprovedInRange=1))
   ))
   OR
   (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
@@ -4097,12 +4042,12 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
 
                 if (countOnly)
                 {
-                    DataTable countRows = br.EQueryP("SELECT COUNT(1) AS TotalCount " + scope, createParameters(false));
+                    DataTable countRows = br.EQueryP(GetInspectionApprovalOptimizationSql() + "SELECT COUNT(1) AS TotalCount " + scope, createParameters(false));
                     return countRows == null || countRows.Rows.Count == 0 || countRows.Rows[0]["TotalCount"] == DBNull.Value
                         ? 0 : Convert.ToInt32(countRows.Rows[0]["TotalCount"]);
                 }
 
-                DataTable rows = br.EQueryP(@"
+                DataTable rows = br.EQueryP(GetInspectionApprovalOptimizationSql() + @"
 SET NOCOUNT ON;
 SELECT I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.TenantID,I.SuiteNo,I.SectionID,
        I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
