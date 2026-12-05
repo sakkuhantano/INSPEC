@@ -5658,9 +5658,18 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                             selected, companyId, locationId, employeeId);
                         if (report == null || !report.Success ||
                             String.IsNullOrWhiteSpace(report.StoragePath) || !File.Exists(report.StoragePath))
-                            throw new InvalidOperationException(
-                                report != null && !String.IsNullOrWhiteSpace(report.Message)
-                                    ? report.Message : "R_Report gagal membuat XLSX.");
+                        {
+                            string reportFailureMessage = report != null &&
+                                !String.IsNullOrWhiteSpace(report.Message)
+                                    ? report.Message : "R_Report gagal membuat XLSX.";
+
+                            if (report != null && !String.IsNullOrWhiteSpace(report.TechnicalMessage))
+                                reportFailureMessage += Environment.NewLine +
+                                    "Technical report detail:" + Environment.NewLine +
+                                    report.TechnicalMessage;
+
+                            throw new InvalidOperationException(reportFailureMessage);
+                        }
 
                         string generatedFileName = String.IsNullOrWhiteSpace(report.FileName)
                             ? Path.GetFileName(report.StoragePath) : Path.GetFileName(report.FileName);
