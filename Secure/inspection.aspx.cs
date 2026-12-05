@@ -5536,8 +5536,54 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return clean.Length == 0 ? "TYPE" : clean.Substring(0, Math.Min(40, clean.Length));
         }
 
+        private static void WriteReportErrorsLog(
+            string processMode, long approvalBatchId, string batchNo, string inspectionTypeCode,
+            string inspectionIds, Exception error)
+        {
+            try
+            {
+                HttpContext context = HttpContext.Current;
+                if (context == null || context.Server == null)
+                    throw new InvalidOperationException("ASP.NET context is unavailable for report error logging.");
+
+                string appDataPath = context.Server.MapPath("~/App_Data");
+                if (String.IsNullOrWhiteSpace(appDataPath))
+                    throw new InvalidOperationException("App_Data path could not be resolved.");
+
+                Directory.CreateDirectory(appDataPath);
+                DateTime jakartaNow = TimeZoneInfo.ConvertTimeFromUtc(
+                    DateTime.UtcNow,
+                    TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"));
+
+                string entry = String.Format(
+                    CultureInfo.InvariantCulture,
+                    "===== {0:yyyy-MM-dd HH:mm:ss.fff} WIB (Asia/Jakarta) ====={1}ProcessMode: {2}{1}ApprovalBatchID: {3}{1}BatchNo: {4}{1}InspectionTypeCode: {5}{1}InspectionIDs: {6}{1}Error: {7}{1}{1}",
+                    jakartaNow,
+                    Environment.NewLine,
+                    Limit(processMode, 80),
+                    approvalBatchId,
+                    Limit(batchNo, 80),
+                    Limit(inspectionTypeCode, 80),
+                    Limit(inspectionIds, 2000),
+                    error == null ? "Unknown report error." : error.ToString());
+
+                string logPath = Path.Combine(appDataPath, "reporterrors.log");
+                lock (typeof(inspection))
+                {
+                    File.AppendAllText(logPath, entry, Encoding.UTF8);
+                }
+            }
+            catch (Exception logError)
+            {
+                System.Diagnostics.Trace.TraceError(
+                    "Unable to write App_Data/reporterrors.log. ReportMode={0}; BatchID={1}; Error={2}; LogError={3}",
+                    processMode, approvalBatchId, error, logError);
+            }
+        }
+
         private static List<Dictionary<string, string>> GenerateStandardBatchReports(
-            long approvalBatchId, string employeeId, string companyId, string locationId, bool createSnapshot)
+            long approvalBatchId, string employeeId, string companyId, string locationId,
+            bool createSnapshot, string processMode)
         {
             DataTable members;
             using (var br = new WAL.BR.CF())
@@ -5656,9 +5702,12 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
 
                     // A single broken InspectionTypeCode must not block the other reports
                     // or the scheduled Chief email. Keep the failure visible and traceable.
+                    WriteReportErrorsLog(
+                        processMode, approvalBatchId, Convert.ToString(group.First()["BatchNo"]),
+                        typeCode, ids, reportError);
                     System.Diagnostics.Trace.TraceError(
-                        "INSPEC batch XLSX failed. ApprovalBatchID={0}; InspectionTypeCode={1}; InspectionIDs={2}; Error={3}",
-                        approvalBatchId, typeCode, ids, reportError);
+                        "INSPEC batch XLSX failed. Mode={0}; ApprovalBatchID={1}; InspectionTypeCode={2}; InspectionIDs={3}; Error={4}",
+                        processMode, approvalBatchId, typeCode, ids, reportError);
 
                     reports.Add(new Dictionary<string, string>
                     {
@@ -5921,7 +5970,7 @@ ORDER BY
             if (isScheduled)
             {
                 List<Dictionary<string, string>> scheduledReports = GenerateStandardBatchReports(
-                    approvalBatchId, employeeId, companyId, locationId, true);
+                    approvalBatchId, employeeId, companyId, locationId, true, "SCHEDULED_SEND_TO_CHIEF");
                 scheduledReportTypeCount = scheduledReports.Count(report =>
                     !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
                     String.IsNullOrWhiteSpace(report["Error"]));
@@ -6459,7 +6508,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 // Keep the batch currently being opened even if its retention age has elapsed.
                 CleanupInspectionReportStorage(approvalBatchId);
                 List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
-                    approvalBatchId, employeeId, companyId, locationId, true);
+                    approvalBatchId, employeeId, companyId, locationId, true, "CHIEF_BATCH_REPORT_PREVIEW");
                 var links = new List<Dictionary<string, string>>();
                 foreach (Dictionary<string, string> report in reports)
                 {
@@ -6481,6 +6530,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             }
             catch (Exception ex)
             {
+                WriteReportErrorsLog("CHIEF_BATCH_REPORT_PREVIEW", approvalBatchId, "", "", "", ex);
                 System.Diagnostics.Trace.TraceError("GenerateChiefApprovalBatchReports: " + ex);
                 return new { success = false, message = HttpContext.Current.IsDebuggingEnabled
                     ? ex.GetBaseException().Message : "Gagal membuat report batch CHIEF." };
@@ -7761,6 +7811,10 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     catch { }
                 }
 
+                WriteReportErrorsLog(
+                    "SPV_MANUAL_REPORT_PREVIEW", 0, "",
+                    "", String.Join(",", (inspectionIds ?? new long[0]).Select(id =>
+                        id.ToString(CultureInfo.InvariantCulture)).ToArray()), ex);
                 System.Diagnostics.Trace.TraceError("GenerateReport: " + ex);
                 return new
                 {
