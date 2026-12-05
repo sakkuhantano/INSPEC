@@ -5663,11 +5663,6 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                                 !String.IsNullOrWhiteSpace(report.Message)
                                     ? report.Message : "R_Report gagal membuat XLSX.";
 
-                            if (report != null && !String.IsNullOrWhiteSpace(report.TechnicalMessage))
-                                reportFailureMessage += Environment.NewLine +
-                                    "Technical report detail:" + Environment.NewLine +
-                                    report.TechnicalMessage;
-
                             throw new InvalidOperationException(reportFailureMessage);
                         }
 
