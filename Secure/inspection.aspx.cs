@@ -6289,25 +6289,30 @@ SET @CanChiefSEC=0;
 SET @CanChiefHK=0;
 
 IF OBJECT_ID('tempdb..#ChiefApprovalConfig') IS NOT NULL DROP TABLE #ChiefApprovalConfig;
-SELECT DISTINCT C.ID
-INTO #ChiefApprovalConfig
-FROM dbo.SysWebCommonValue C
-CROSS APPLY dbo.SplitStringConvertToTable(C.Description,';') X
-WHERE C.AppID='INSPEC'
-  AND C.CommonGroup='EmailApproval'
-  AND C.IsDelete=0
-  AND C.ID IN
-  (
-      @CompanyID + @LocationID + ';CHIEF_ENG',
-      @CompanyID + @LocationID + ';CHIEF_SEC',
-      @CompanyID + @LocationID + ';CHIEF_HK'
-  )
-  AND LTRIM(RTRIM(X.val))=@EmployeeID;
+CREATE TABLE #ChiefApprovalConfig (ID VARCHAR(255) NOT NULL PRIMARY KEY);
+
+IF @IsAdministrator=0
+BEGIN
+    INSERT INTO #ChiefApprovalConfig(ID)
+    SELECT DISTINCT C.ID
+    FROM dbo.SysWebCommonValue C
+    CROSS APPLY dbo.SplitStringConvertToTable(C.Description,';') X
+    WHERE C.AppID='INSPEC'
+      AND C.CommonGroup='EmailApproval'
+      AND C.IsDelete=0
+      AND C.ID IN
+      (
+          @CompanyID + @LocationID + ';CHIEF_ENG',
+          @CompanyID + @LocationID + ';CHIEF_SEC',
+          @CompanyID + @LocationID + ';CHIEF_HK'
+      )
+      AND LTRIM(RTRIM(X.val))=@EmployeeID;
+END;
 
 SELECT
-    @CanChiefENG=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_ENG' THEN 1 ELSE 0 END),
-    @CanChiefSEC=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_SEC' THEN 1 ELSE 0 END),
-    @CanChiefHK=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_HK' THEN 1 ELSE 0 END)
+    @CanChiefENG=ISNULL(MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_ENG' THEN 1 ELSE 0 END),0),
+    @CanChiefSEC=ISNULL(MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_SEC' THEN 1 ELSE 0 END),0),
+    @CanChiefHK=ISNULL(MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_HK' THEN 1 ELSE 0 END),0)
 FROM #ChiefApprovalConfig;
 
 ;WITH FilteredBatch AS
