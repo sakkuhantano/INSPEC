@@ -70,10 +70,12 @@ ORDER BY S.SectionID",
             string[] extensions = new string[] { ".jpg", ".jpeg", ".png", ".bmp" };
             string baseUrl = (ConfigurationManager.AppSettings["Url_WebFolder1"] ?? "/ToolsLib/").TrimEnd('/') + "/INSPEC/PersonalPhoto/";
             foreach (string extension in extensions)
+            {
                 string photoPath = Path.Combine(directory, employeeID + extension);
                 if (File.Exists(photoPath))
                     return baseUrl + HttpUtility.UrlEncode(employeeID) + extension +
                         "?v=" + File.GetLastWriteTimeUtc(photoPath).Ticks.ToString();
+            }
             return String.Empty;
         }
 
