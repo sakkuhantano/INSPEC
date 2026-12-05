@@ -3834,13 +3834,14 @@ FROM ApprovalEvents;",
                     new SqlParameter("@DateThru", SqlDbType.DateTime) { Value = DBNull.Value }
                 });
 
-                // Count with the same SQL scope used by both Approval OUTSTANDING queries.
-                int pendingStandard = Convert.ToInt32(GetInspectionApprovalQueueInternal(
-                    employeeId, companyId, locationId, "OUTSTANDING", "", "", "", "", "", "", true, false));
-                int pendingLightning = Convert.ToInt32(GetLightningInspectionApprovalQueueInternal(
-                    employeeId, companyId, locationId, "OUTSTANDING", "", "", "", "", "", "", true, false));
-                int pendingApprovalCount = pendingStandard + pendingLightning;
-
+                // One unified queue count covers STANDARD and Lightning in a single history aggregation.
+                object pendingQueue = GetInspectionApprovalQueueUnified(
+                    employeeId, companyId, locationId, "OUTSTANDING", "", "",
+                    "", "", "", "", "", "", "", "", 1, 1, "InspectionDate", "DESC");
+                System.Reflection.PropertyInfo pendingCountProperty = pendingQueue == null
+                    ? null : pendingQueue.GetType().GetProperty("totalCount");
+                int pendingApprovalCount = pendingCountProperty == null
+                    ? 0 : Convert.ToInt32(pendingCountProperty.GetValue(pendingQueue, null));
                 if (rows.Rows.Count == 0)
                     return new { success = true, pendingApproval = pendingApprovalCount, approvedToday = 0, voidCount = 0, showApprovalCards = false };
                 DataRow row = rows.Rows[0];
