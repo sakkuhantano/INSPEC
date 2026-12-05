@@ -2347,19 +2347,36 @@ function isInspectionFlagEnabled(value, defaultValue) {
     return !(value === false || value === 0 || value === "0" || String(value).toLowerCase() === "false");
 }
 
+function getInspectionSummaryFlagValues(template) {
+    if (!template) return [];
+    const sources = [
+        template.VersionInfo,
+        template.versionInfo,
+        template
+    ];
+    const values = [];
+    sources.forEach(function (source) {
+        if (!source || typeof source !== "object") return;
+        [
+            source.isSummaryRequired,
+            source.IsSummaryRequired,
+            source.versionIsSummaryRequired,
+            source.VersionIsSummaryRequired
+        ].forEach(function (value) {
+            if (value !== undefined && value !== null && value !== "")
+                values.push(value);
+        });
+    });
+    return values;
+}
+
 function inspectionTemplateRequiresSummary(template) {
     if (!template) return true;
-    const versionInfo = template.VersionInfo || template.versionInfo || {};
-    const values = [
-        versionInfo.isSummaryRequired,
-        versionInfo.IsSummaryRequired,
-        template.isSummaryRequired,
-        template.IsSummaryRequired
-    ].filter(function (value) { return value !== undefined && value !== null && value !== ""; });
+    const values = getInspectionSummaryFlagValues(template);
 
-    // Some cached template rows contain both the normalized and original
-    // casing of this flag. If either explicit version-level value is true,
-    // do not let a stale false alias hide the Summary panel.
+    // Cached master data can expose the version flag either directly on the
+    // template or under VersionInfo/versionInfo. An explicit TRUE wins over
+    // stale aliases; otherwise an explicit FALSE hides the optional panel.
     if (values.some(function (value) { return isInspectionFlagEnabled(value, false); }))
         return true;
     if (values.length) return false;
@@ -2371,9 +2388,8 @@ function getInspectionSummaryRequirementTemplate(record) {
     if (!record || !Number(record.IDTemplate || 0)) return snapshot;
 
     // Old Motor drafts keep the TemplateSnapshot captured when the inspection
-    // was created. Resolve only this version-level flag from the current cached
-    // master so a later IsSummaryRequired change is reflected when the draft
-    // is reopened; never replace the historical checklist sections/items.
+    // was created. Resolve only the current version-level Summary flag from
+    // the matching cached master; never replace historical checklist sections.
     const cachedTemplate = inspectionTemplates.find(item =>
         Number(item.IDTemplate) === Number(record.IDTemplate) &&
         Number(item.IDVersion) === Number(record.IDVersion)
@@ -2382,12 +2398,10 @@ function getInspectionSummaryRequirementTemplate(record) {
     );
     if (!cachedTemplate) return snapshot;
 
-    const versionInfo = cachedTemplate.VersionInfo || cachedTemplate.versionInfo || cachedTemplate;
-    const value = versionInfo.isSummaryRequired !== undefined
-        ? versionInfo.isSummaryRequired : versionInfo.IsSummaryRequired;
-    return value === undefined || value === null || value === ""
-        ? snapshot
-        : cachedTemplate;
+    // Do not let an empty VersionInfo object mask an explicit flag on the
+    // template root (or vice versa).
+    return getInspectionSummaryFlagValues(cachedTemplate).length
+        ? cachedTemplate : snapshot;
 }
 
 function inspectionTemplateRequiresFollowUp(template) {
