@@ -8495,19 +8495,23 @@ ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
 
         private static object DispatchInspectionEmailOutbox(int batchSize, string senderEmployeeId, string companyId)
         {
-            /* Email is an optional feature. If no explicit scope switch is enabled,
-               do not inspect sender details, touch old outbox rows, or report a send failure. */
-            bool emailConfigured = false;
-            using (var configBr = new WAL.BR.CF())
+            /* Email is optional. Eligible rows are materialized once, then reused for the
+               UPDLOCK/READPAST claim so the expensive approval-email function is not
+               repeated inside the claim subquery. */
+            using (var br = new WAL.BR.CF())
             {
-                DataTable emailConfig = configBr.EQueryP(@"
-SELECT TOP 1 1 AS IsEnabled
+                DataTable queue = br.EQueryP(@"
+SET NOCOUNT ON;
+IF OBJECT_ID('tempdb..#EligibleOutbox') IS NOT NULL DROP TABLE #EligibleOutbox;
+IF OBJECT_ID('tempdb..#ClaimedOutbox') IS NOT NULL DROP TABLE #ClaimedOutbox;
+
+SELECT DISTINCT O.EmailOutboxID,I.CompanyID
+INTO #EligibleOutbox
 FROM dbo.PIP_T_InspectionEmailOutbox O
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.ApprovalEventID=O.ApprovalEventID
 WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
-  AND I.CompanyID=@C
   AND O.DeliveryStatus IN ('PENDING','FAILED')
   AND O.AttemptCount<5
   AND O.NextAttemptDate<=GETDATE()
@@ -8529,103 +8533,111 @@ WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
           WHEN O.RecipientType='TECHNICIAN' AND O.EntityType='INSPECTION' AND H.StageCode IN ('CHIEF_ENG','CHIEF_SEC','CHIEF_HK') THEN 'CHIEF'
           WHEN O.RecipientType='TECHNICIAN' THEN H.StageCode
           ELSE '' END
-  )=1",
-                    new SqlParameter[] { new SqlParameter("@C", companyId ?? "") });
-                emailConfigured = emailConfig != null && emailConfig.Rows.Count > 0;
-            }
+  )=1;
 
-            if (!emailConfigured)
-                return new { attempted = 0, sent = 0, failed = 0, pending = 0, configured = false };
+CREATE UNIQUE CLUSTERED INDEX IX_EligibleOutbox ON #EligibleOutbox(EmailOutboxID);
 
-            string fromAddress = "";
-            string fromName = "";
-            using (var senderBr = new WAL.BR.CF())
-            {
-                DataTable sender = senderBr.EQueryP(@"
+DECLARE @EmailConfigured BIT;
+SET @EmailConfigured=CASE WHEN EXISTS
+(
+    SELECT 1 FROM #EligibleOutbox E WHERE E.CompanyID=@C
+) THEN 1 ELSE 0 END;
+
+SELECT TOP 0
+       CAST(O.EmailOutboxID AS BIGINT) EmailOutboxID,
+       O.EntityType,O.EntityID,O.RecipientEmail,O.EmailSubject,O.HtmlBody,O.PlainBody,
+       CAST(0 AS INT) AttemptCount,
+       CAST(0 AS BIT) IsConfigured
+INTO #ClaimedOutbox
+FROM dbo.PIP_T_InspectionEmailOutbox O;
+
+IF @EmailConfigured=1
+BEGIN
+    /* Keep the existing gate: do not clean or claim outbox rows when the requested
+       company has no notification eligible for delivery. */
+    UPDATE O
+    SET DeliveryStatus='FAILED',
+        AttemptCount=5,
+        LastError=N'SKIPPED: recipient employee is terminated or no longer exists; notification was not sent.',
+        NextAttemptDate=GETDATE()
+    FROM dbo.PIP_T_InspectionEmailOutbox O
+    JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
+    LEFT JOIN dbo.M_HRD_Employee E
+      ON E.EmployeeID=O.RecipientEmployeeID AND E.CompanyID=I.CompanyID
+    WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
+      AND O.RecipientType='APPROVER'
+      AND O.DeliveryStatus IN ('PENDING','FAILED')
+      AND O.AttemptCount<5
+      AND I.CompanyID=@C
+      AND (E.EmployeeID IS NULL OR ISNULL(E.TerminationDate,'')<>'');
+
+    ;WITH EmailQueue AS
+    (
+        SELECT TOP (@BatchSize) O.*
+        FROM dbo.PIP_T_InspectionEmailOutbox O WITH (UPDLOCK,READPAST,ROWLOCK)
+        INNER JOIN #EligibleOutbox E ON E.EmailOutboxID=O.EmailOutboxID
+        WHERE O.DeliveryStatus IN ('PENDING','FAILED')
+          AND O.NextAttemptDate<=GETDATE()
+          AND O.AttemptCount<5
+        ORDER BY O.EmailOutboxID
+    )
+    UPDATE EmailQueue
+    SET DeliveryStatus='SENDING',AttemptCount=AttemptCount+1,LastAttemptDate=GETDATE()
+    OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
+           inserted.RecipientEmail,inserted.EmailSubject,inserted.HtmlBody,inserted.PlainBody,inserted.AttemptCount
+    INTO #ClaimedOutbox
+    (
+        EmailOutboxID,EntityType,EntityID,RecipientEmail,EmailSubject,HtmlBody,PlainBody,AttemptCount
+    );
+END;
+
+IF NOT EXISTS (SELECT 1 FROM #ClaimedOutbox)
+    INSERT INTO #ClaimedOutbox
+        (EmailOutboxID,EntityType,EntityID,RecipientEmail,EmailSubject,HtmlBody,PlainBody,AttemptCount,IsConfigured)
+    VALUES (NULL,NULL,NULL,NULL,NULL,NULL,NULL,0,@EmailConfigured);
+ELSE
+    UPDATE #ClaimedOutbox SET IsConfigured=@EmailConfigured;
+
+SELECT EmailOutboxID,EntityType,EntityID,RecipientEmail,EmailSubject,HtmlBody,PlainBody,AttemptCount,IsConfigured
+FROM #ClaimedOutbox
+ORDER BY EmailOutboxID;",
+                    new SqlParameter[] {
+                        new SqlParameter("@C", companyId ?? ""),
+                        new SqlParameter("@BatchSize", Math.Max(1, Math.Min(batchSize, 50)))
+                    }, false, true);
+
+                bool emailConfigured = queue != null && queue.Rows.Count > 0 &&
+                    queue.Rows[0]["IsConfigured"] != DBNull.Value &&
+                    Convert.ToBoolean(queue.Rows[0]["IsConfigured"]);
+                if (!emailConfigured)
+                    return new { attempted = 0, sent = 0, failed = 0, pending = 0, configured = false };
+
+                string fromAddress = "";
+                string fromName = "";
+                using (var senderBr = new WAL.BR.CF())
+                {
+                    DataTable sender = senderBr.EQueryP(@"
 SELECT TOP 1 ISNULL(LTRIM(RTRIM(emailaddress)),'') AS EmailAddress, ISNULL(LTRIM(RTRIM(Name)),'') AS EmployeeName
 FROM dbo.M_HRD_Employee
 WHERE EmployeeID=@E AND CompanyID=@C AND ISNULL(TerminationDate,'')=''
   AND ISNULL(LTRIM(RTRIM(emailaddress)),'')<>''",
-                    new SqlParameter[] {
-                        new SqlParameter("@E", senderEmployeeId ?? ""),
-                        new SqlParameter("@C", companyId ?? "")
-                    });
-                if (sender != null && sender.Rows.Count > 0)
-                {
-                    fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
-                    fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+                        new SqlParameter[] {
+                            new SqlParameter("@E", senderEmployeeId ?? ""),
+                            new SqlParameter("@C", companyId ?? "")
+                        });
+                    if (sender != null && sender.Rows.Count > 0)
+                    {
+                        fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
+                        fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+                    }
                 }
-            }
 
-            using (var br = new WAL.BR.CF())
-            {
-                // Outbox rows are created only for active approvers, but an employee can
-                // be terminated after submission and before the dispatcher sends the email.
-                // Retire those pending recipients so they can never be delivered or retried.
-                br.EQueryP(@"
-UPDATE O
-SET DeliveryStatus='FAILED',
-    AttemptCount=5,
-    LastError=N'SKIPPED: recipient employee is terminated or no longer exists; notification was not sent.',
-    NextAttemptDate=GETDATE()
-FROM dbo.PIP_T_InspectionEmailOutbox O
-JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
-LEFT JOIN dbo.M_HRD_Employee E
-  ON E.EmployeeID=O.RecipientEmployeeID AND E.CompanyID=I.CompanyID
-WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
-  AND O.RecipientType='APPROVER'
-  AND O.DeliveryStatus IN ('PENDING','FAILED')
-  AND O.AttemptCount<5
-  AND I.CompanyID=@C
-  AND (E.EmployeeID IS NULL OR ISNULL(E.TerminationDate,'')<>'')",
-                    new SqlParameter[] { new SqlParameter("@C", companyId ?? "") });
-
-                DataTable queue = br.EQueryP(@"
-;WITH EmailQueue AS
-(
-    SELECT TOP (@BatchSize) *
-    FROM dbo.PIP_T_InspectionEmailOutbox O WITH (UPDLOCK,READPAST,ROWLOCK)
-    WHERE O.DeliveryStatus IN ('PENDING','FAILED')
-      AND O.NextAttemptDate<=GETDATE()
-      AND O.AttemptCount<5
-      /* Re-check the specific notification stage at dispatch time. */
-       AND EXISTS
-       (
-           SELECT 1
-           FROM dbo.PIP_T_Inspection I
-           LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-           LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.ApprovalEventID=O.ApprovalEventID
-           WHERE I.InspectionID=O.EntityID
-             AND dbo.fnINSPEC_ApprovalEmailEnabled
-             (
-                 I.CompanyID,I.LocationID,
-                 CASE WHEN O.EntityType='LIGHTNING'
-                            OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT')
-                      THEN 'BATCH;INSPECT'
-                      WHEN ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
-                      THEN 'STANDARD' ELSE 'BATCH;PARAM' END,
-                 CASE
-                     WHEN O.RecipientType='APPROVER' AND CHARINDEX(':SPV:',O.NotificationKey)>0 THEN 'SPV'
-                     WHEN O.RecipientType='APPROVER' AND CHARINDEX(':CHIEF:',O.NotificationKey)>0 THEN 'CHIEF'
-          WHEN O.RecipientType='APPROVER' AND CHARINDEX(':CHIEF_SEC:',O.NotificationKey)>0 THEN 'CHIEF_SEC'
-                     WHEN O.RecipientType='APPROVER' AND CHARINDEX(':CHIEF_ENG:',O.NotificationKey)>0
-                          THEN CASE WHEN O.EntityType='LIGHTNING' THEN 'CHIEF_ENG' ELSE 'CHIEF' END
-                     WHEN O.RecipientType='TECHNICIAN' AND H.StageCode IN ('TECHNICIAN','SPV') THEN 'SPV'
-                     WHEN O.RecipientType='TECHNICIAN' AND O.EntityType='INSPECTION' AND H.StageCode IN ('CHIEF_ENG','CHIEF_SEC','CHIEF_HK') THEN 'CHIEF'
-                     WHEN O.RecipientType='TECHNICIAN' THEN H.StageCode
-                     ELSE '' END
-             )=1
-       )
-       ORDER BY EmailOutboxID
-)
-UPDATE EmailQueue
-SET DeliveryStatus='SENDING',AttemptCount=AttemptCount+1,LastAttemptDate=GETDATE()
-OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
-       inserted.RecipientEmail,inserted.EmailSubject,inserted.HtmlBody,inserted.PlainBody,inserted.AttemptCount;",
-                    new SqlParameter[] { new SqlParameter("@BatchSize", Math.Max(1, Math.Min(batchSize, 50))) }, false, true);
-
-                int sent = 0, failed = 0;
+                int sent = 0, failed = 0, attempted = 0;
                 foreach (DataRow row in queue.Rows)
+                {
+                    if (row["EmailOutboxID"] == DBNull.Value) continue;
+                    attempted++;
+                    long outboxId
                 {
                     long outboxId = Convert.ToInt64(row["EmailOutboxID"]);
                     try
@@ -8709,7 +8721,7 @@ WHERE O.DeliveryStatus IN ('PENDING','FAILED','SENDING')
   )");
                 return new
                 {
-                    attempted = queue.Rows.Count,
+                    attempted = attempted,
                     sent = sent,
                     failed = failed,
                     pending = pending.Rows.Count > 0 ? Convert.ToInt32(pending.Rows[0]["PendingCount"]) : 0,
