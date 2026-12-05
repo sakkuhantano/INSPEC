@@ -74,8 +74,9 @@
 <div class="card-custom p-2 air-shadow mb-2">
 <button aria-expanded="false" class="p-2 hover:bg-surface-container rounded-full transition-colors relative border-0 bg-transparent text-slate-600 no-caret" type="button" id="btnProfile">
 <div class="d-flex align-items-center gap-2">
-<div class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0" style="width: 32px; height: 32px; background-color: var(--primary-container);">
-<i class="bi bi-person-circle"></i>
+<div class="rounded-circle d-flex align-items-center justify-content-center text-white flex-shrink-0 overflow-hidden" style="width:32px;height:32px;background-color:var(--primary-container);">
+<i class="bi bi-person-circle sidebar-profile-fallback"></i>
+<img id="imgSidebarPersonalPhoto" class="d-none" alt="Foto profil" style="width:32px;height:32px;border-radius:50%;object-fit:cover;"/>
 </div>
 <div class="overflow-hidden">
 <p class="mb-0 small fw-bold text-truncate"><span id="lblUserName"></span><span class="d-none" id="lblUserID"></span></p>
@@ -242,12 +243,13 @@ class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-
 
 <!-- USER PROFILE BUTTON -->
 <div class="dropdown">
-<button class="btn profile-topbar-btn rounded-circle d-flex align-items-center justify-content-center" id="btnProfileTopBar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Informasi pengguna" title="Informasi pengguna">
-<i class="bi bi-person-circle"></i>
+<button class="btn profile-topbar-btn rounded-circle d-flex align-items-center justify-content-center overflow-hidden" id="btnProfileTopBar" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Informasi pengguna" title="Informasi pengguna">
+<i class="bi bi-person-circle profile-topbar-fallback"></i>
+<img id="imgTopbarPersonalPhoto" class="d-none" alt="Foto profil" style="width:100%;height:100%;border-radius:50%;object-fit:cover;"/>
 </button>
 <div class="dropdown-menu dropdown-menu-end profile-dropdown p-3 mt-2" aria-labelledby="btnProfileTopBar">
 <div class="d-flex align-items-center gap-3">
-<div class="profile-dropdown-avatar"><i class="bi bi-person-fill"></i></div>
+<div class="profile-dropdown-avatar" style="overflow:hidden;"><i class="bi bi-person-fill profile-dropdown-fallback"></i><img id="imgDropdownPersonalPhoto" class="d-none" alt="Foto profil" style="width:44px;height:44px;border-radius:50%;object-fit:cover;"/></div>
 <div class="overflow-hidden">
 <div class="profile-dropdown-name text-truncate" id="lblTopUserName">-</div>
 <div class="profile-dropdown-nik text-muted">NIK: <span id="lblTopNIK">-</span></div>
@@ -279,6 +281,7 @@ class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-
 <asp:HiddenField ID="hfMnMPPosition" ClientIDMode="Static" runat="server" />
 <asp:HiddenField ID="hfMnIsByPassLogonUser" ClientIDMode="Static" runat="server" />
 <asp:HiddenField ID="hfLegacyLoginData" ClientIDMode="Static" runat="server" />
+<input type="hidden" id="hfPersonalPhotoEndpoint" value="<%= ResolveUrl("~/Secure/profilesetting.aspx/GetPersonalPhotoUrl") %>" />
 
 <%--<div class="container-fluid px-3 px-lg-4 px-xl-5 py-4" id="contentbody" style="margin-top: 38px;">--%>
 <div class="container-fluid px-3 px-lg-4 px-xl-5 py-2" id="contentbody">
