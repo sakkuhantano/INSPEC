@@ -449,14 +449,30 @@ function syncLegacyMasterCompanyFields(data) {
     }, { passive: true });
 })();
 
+// Default illustrated avatar used whenever the employee has not uploaded a photo.
+var DEFAULT_PROFILE_AVATAR = "https://lh3.googleusercontent.com/aida-public/AB6AXuCRAUnXTKshc_TR2GVRRQZ5z0zeGzxLrNg1eewpo8gBc5hcZ9GZI6HRKxOCfc-PjoY0WaOqKPSH3VDf3jmYBvvyClWVRm5sin4fUu4iKG_SZvWzkoLNgZxhQZ9wQwY-sccaaIvTaapi_LShCDedR22LbaMUdfoTBOKdfYCfMpEjplDE5bGZq0NI6uAtgP4245Uz_WLqH2o9CTzqUyq6Ma66EpEdpI9uQhfXB3eWR3btemh8OxP3mUwbHT_jiNsAZki4xwUi_n9I6i2D";
+
 window.applyPersonalPhotoUrl = function (url) {
     ["imgSidebarPersonalPhoto","imgTopbarPersonalPhoto","imgDropdownPersonalPhoto","imgProfileAvatar"].forEach(function(id) {
-        var img=document.getElementById(id); if(!img) return;
-        if(!url){img.classList.add("d-none");return;}
-        var fallbackClass=id==="imgSidebarPersonalPhoto"?".sidebar-profile-fallback":(id==="imgTopbarPersonalPhoto"?".profile-topbar-fallback":(id==="imgDropdownPersonalPhoto"?".profile-dropdown-fallback":""));
-        img.onerror=function(){img.classList.add("d-none");var f=fallbackClass&&img.parentNode?img.parentNode.querySelector(fallbackClass):null;if(f)f.classList.remove("d-none");};
-        img.onload=function(){img.classList.remove("d-none");var f=fallbackClass&&img.parentNode?img.parentNode.querySelector(fallbackClass):null;if(f)f.classList.add("d-none");};
-        img.src=url;
+        var img = document.getElementById(id);
+        if (!img) return;
+
+        var fallbackClass = id === "imgSidebarPersonalPhoto" ? ".sidebar-profile-fallback" :
+            (id === "imgTopbarPersonalPhoto" ? ".profile-topbar-fallback" :
+            (id === "imgDropdownPersonalPhoto" ? ".profile-dropdown-fallback" : ""));
+        var fallback = fallbackClass && img.parentNode ? img.parentNode.querySelector(fallbackClass) : null;
+
+        img.onerror = function () {
+            img.classList.add("d-none");
+            if (fallback) fallback.classList.remove("d-none");
+        };
+        img.onload = function () {
+            img.classList.remove("d-none");
+            if (fallback) fallback.classList.add("d-none");
+        };
+
+        // A missing personal photo must show the illustrated default avatar, not an empty area.
+        img.src = url || DEFAULT_PROFILE_AVATAR;
     });
 };
 async function loadPersonalPhoto() {
