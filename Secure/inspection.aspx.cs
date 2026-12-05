@@ -5249,6 +5249,35 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return Path.Combine(GetInspectionApprovalBatchRoot(), "ZIP");
         }
 
+        private static void TryDeleteScheduledChiefZipLock(string lockPath)
+        {
+            try
+            {
+                if (!File.Exists(lockPath))
+                    return;
+
+                // Probe the lock exclusively. If a download still owns it, opening
+                // this file throws IOException and the active download is left alone.
+                using (var probe = new FileStream(lockPath, FileMode.Open,
+                    FileAccess.ReadWrite, FileShare.None))
+                {
+                }
+
+                if (File.Exists(lockPath))
+                    File.Delete(lockPath);
+            }
+            catch (IOException)
+            {
+                // Active download: keep its lock file.
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Scheduled Chief ZIP lock cleanup skipped for " +
+                    lockPath + ": " + ex.Message);
+            }
+        }
+
         private static void CleanupScheduledChiefZipFiles()
         {
             try
@@ -5297,20 +5326,14 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                     }
 
                     if (deleted)
-                    {
-                        try
-                        {
-                            if (File.Exists(lockPath))
-                                File.Delete(lockPath);
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Trace.TraceWarning(
-                                "Scheduled Chief ZIP lock cleanup skipped for " +
-                                lockPath + ": " + ex.Message);
-                        }
-                    }
+                        TryDeleteScheduledChiefZipLock(lockPath);
                 }
+
+                // Also remove stale locks for recent ZIPs and orphan locks whose ZIP
+                // no longer exists. An active download keeps the lock exclusively open,
+                // so it cannot be removed by this sweep.
+                foreach (string lockPath in Directory.GetFiles(zipRoot, "*.zip.lock"))
+                    TryDeleteScheduledChiefZipLock(lockPath);
             }
             catch (Exception ex)
             {
@@ -6726,18 +6749,24 @@ WHERE ApprovalBatchID=@BatchID",
             finally
             {
                 if (zipLease != null)
-                    zipLease.Dispose();
-
-                // Remove orphan lock files left by failed ZIP generation.
-                if (!File.Exists(zipPath))
                 {
-                    try { if (File.Exists(zipLockPath)) File.Delete(zipLockPath); }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Trace.TraceWarning(
-                            "Scheduled Chief ZIP lock cleanup skipped for " +
-                            zipLockPath + ": " + ex.Message);
-                    }
+                    zipLease.Dispose();
+                    zipLease = null;
+                }
+
+                // The response has been flushed (or the request has failed), so this
+                // download no longer needs its lease. Delete the lock even when the
+                // ZIP itself was created successfully.
+                try
+                {
+                    if (File.Exists(zipLockPath))
+                        File.Delete(zipLockPath);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Scheduled Chief ZIP lock cleanup skipped for " +
+                        zipLockPath + ": " + ex.Message);
                 }
             }
         }
