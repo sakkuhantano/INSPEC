@@ -124,6 +124,7 @@ document.addEventListener(
         if (page.indexOf("login.aspx") >= 0)
             return;
         if (!await checkLogin()) return;
+        await loadPersonalPhoto();
         // Show browser connectivity immediately; server ping will refine the status.
         setConnectionStatus(navigator.onLine);
         updateConnectionStatus();
@@ -447,6 +448,22 @@ function syncLegacyMasterCompanyFields(data) {
         positionField.value = String(window.pageYOffset || document.documentElement.scrollTop || 0);
     }, { passive: true });
 })();
+
+window.applyPersonalPhotoUrl = function (url) {
+    ["imgSidebarPersonalPhoto","imgTopbarPersonalPhoto","imgDropdownPersonalPhoto","imgProfileAvatar"].forEach(function(id) {
+        var img=document.getElementById(id); if(!img) return;
+        if(!url){img.classList.add("d-none");return;}
+        var fallbackClass=id==="imgSidebarPersonalPhoto"?".sidebar-profile-fallback":(id==="imgTopbarPersonalPhoto"?".profile-topbar-fallback":(id==="imgDropdownPersonalPhoto"?".profile-dropdown-fallback":""));
+        img.onerror=function(){img.classList.add("d-none");var f=fallbackClass&&img.parentNode?img.parentNode.querySelector(fallbackClass):null;if(f)f.classList.remove("d-none");};
+        img.onload=function(){img.classList.remove("d-none");var f=fallbackClass&&img.parentNode?img.parentNode.querySelector(fallbackClass):null;if(f)f.classList.add("d-none");};
+        img.src=url;
+    });
+};
+async function loadPersonalPhoto() {
+    var endpoint=document.getElementById("hfPersonalPhotoEndpoint"); if(!endpoint||!endpoint.value)return;
+    try { var response=await fetch(endpoint.value,{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}); if(!response.ok)return; var result=await response.json(); window.applyPersonalPhotoUrl((result.d||{}).url||""); }
+    catch(error){console.warn("Unable to load personal photo:",error);}
+}
 
 function getMasterCompanyList(data) {
     if (!data) return [];
