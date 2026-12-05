@@ -4107,34 +4107,29 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Approver identity is required.");
 
-            // Authorization and company/location scope are validated once at this WebMethod boundary.
-            // Count-only queue scans reuse that validated identity rather than repeating authorization lookups.
-            // No email dispatch and no type/template/schedule filters are applied.
-            int outstandingStandard = Convert.ToInt32(GetInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "OUTSTANDING", "", "", "", "", "", "", true, false, "", "", "", true));
-            int outstandingLightning = Convert.ToInt32(GetLightningInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "OUTSTANDING", "", "", "", "", "", "", true, false, "", "", "", true));
+            // The unified queue calculates both STANDARD and Lightning totals in one SQL pass per tab.
+            // A single returned row is enough because totalCount is calculated before pagination.
+            Func<string, string, string, int> getUnifiedCount = delegate(string tab, string from, string thru)
+            {
+                object result = GetInspectionApprovalQueueUnified(
+                    employeeId, companyId, locationId, tab, from, thru,
+                    "", "", "", "", "", "", "", "", 1, 1, "InspectionDate", "DESC");
+                System.Reflection.PropertyInfo countProperty = result == null
+                    ? null : result.GetType().GetProperty("totalCount");
+                return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
+            };
 
-            // Approved follows the date range shown by the Approved tab (default: today).
-            int approvedStandard = Convert.ToInt32(GetInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "APPROVED", dateFrom, dateThru, "", "", "", "", true, false, "", "", "", true));
-            int approvedLightning = Convert.ToInt32(GetLightningInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "APPROVED", dateFrom, dateThru, "", "", "", "", true, false, "", "", "", true));
-
-            int voidStandard = Convert.ToInt32(GetInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "VOID", "", "", "", "", "", "", true, false, "", "", "", true));
-            int voidLightning = Convert.ToInt32(GetLightningInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "VOID", "", "", "", "", "", "", true, false, "", "", "", true));
-            int batchSubmittedStandard = Convert.ToInt32(GetInspectionApprovalQueueInternal(
-                employeeId, companyId, locationId, "BATCH_SUBMITTED", "", "", "", "", "", "", true, false, "", "", "", true));
-
+            int outstanding = getUnifiedCount("OUTSTANDING", "", "");
+            int approved = getUnifiedCount("APPROVED", dateFrom, dateThru);
+            int voided = getUnifiedCount("VOID", "", "");
+            int batchSubmitted = getUnifiedCount("BATCH_SUBMITTED", "", "");
             return new
             {
                 success = true,
-                outstanding = outstandingStandard + outstandingLightning,
-                approved = approvedStandard + approvedLightning,
-                batchSubmitted = batchSubmittedStandard,
-                voided = voidStandard + voidLightning
+                outstanding = outstanding,
+                approved = approved,
+                batchSubmitted = batchSubmitted,
+                voided = voided
             };
         }
 
