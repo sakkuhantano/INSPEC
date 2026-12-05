@@ -5591,7 +5591,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 members = br.EQueryP(@"
 SELECT I.InspectionID,I.InspectionTypeCode,I.InspectionTypeName,
        I.TemplateNo,T.TemplateName,
-       B.ReportSnapshotFolder,B.EmailStatus
+       B.BatchNo,B.ReportSnapshotFolder,B.EmailStatus
 FROM dbo.PIP_T_Inspection_ApprovalBatch B
 JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=I.IDTemplate
