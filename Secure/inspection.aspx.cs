@@ -2914,6 +2914,8 @@ IF OBJECT_ID('tempdb..#ApprovalSectionRole') IS NOT NULL DROP TABLE #ApprovalSec
 IF OBJECT_ID('tempdb..#ApprovalHistorySummary') IS NOT NULL DROP TABLE #ApprovalHistorySummary;
 
 DECLARE @ApprovalUserScopeValid BIT;
+DECLARE @ApprovalToday DATETIME;
+SET @ApprovalToday=CONVERT(DATETIME,CONVERT(VARCHAR(10),GETDATE(),120),120);
 SELECT @ApprovalUserScopeValid =
     CASE WHEN EXISTS
     (
@@ -2955,7 +2957,10 @@ SELECT H.EntityType,H.EntityID,H.StageCode,
        MAX(CASE WHEN H.ActionCode='VOIDED' AND H.ActionDate IS NULL THEN 1 ELSE 0 END) HasVoidWithoutDate,
        MAX(CASE WHEN H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom
                      AND H.ActionDate<DATEADD(DAY,1,@DateThru)
-                THEN 1 ELSE 0 END) HasApprovedInRange
+                THEN 1 ELSE 0 END) HasApprovedInRange,
+       MAX(CASE WHEN H.ActionCode='APPROVED' AND H.ActionDate>=@ApprovalToday
+                     AND H.ActionDate<DATEADD(DAY,1,@ApprovalToday)
+                THEN 1 ELSE 0 END) HasApprovedToday
 INTO #ApprovalHistorySummary
 FROM dbo.PIP_T_InspectionApprovalHistory H
 INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.EntityID
@@ -3744,7 +3749,7 @@ DROP TABLE #InspectionApprovalQueue",
             using (var br = new WAL.BR.CF())
             {
 
-                DataTable rows = br.EQueryP(@"
+                DataTable rows = br.EQueryP(GetInspectionApprovalOptimizationSql() + @"
                 DECLARE @Today DATETIME;
 SET @Today=CONVERT(DATETIME,CONVERT(VARCHAR(10),GETDATE(),120),120);
 DECLARE @Tomorrow DATETIME;
@@ -3755,9 +3760,10 @@ SET @Tomorrow=DATEADD(DAY,1,@Today);
     SELECT I.InspectionID,I.CompanyID,I.LocationID,I.SectionID,I.Status,
            I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,
            IT.InspectionMode,IT.ScheduleSelectionMode,
-           dbo.fnINSPEC_ChiefRoleForSection(I.SectionID) AS ChiefRole
+           SR.ChiefRole AS ChiefRole
     FROM dbo.PIP_T_Inspection I
     LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+    LEFT JOIN #ApprovalSectionRole SR ON SR.SectionID=I.SectionID
     WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
       AND ISNULL(I.IsActive,1)=1
       AND EXISTS
@@ -3773,63 +3779,47 @@ SET @Tomorrow=DATEADD(DAY,1,@Today);
 ),
 ApprovalEvents AS
 (
-    SELECT H.EntityType,H.EntityID,H.StageCode,H.ActionCode,H.ActionDate,I.Status,
-           CASE WHEN NOT EXISTS
-           (
-               SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory X
-               WHERE X.EntityType=H.EntityType
-                 AND X.EntityID=H.EntityID
-            AND X.StageCode=H.StageCode
-                 AND X.ActionCode IN ('SUBMITTED','RESUBMITTED')
-                 AND X.ActionDate>H.ActionDate
-           ) THEN 1 ELSE 0 END AS IsLatestVoid,
-           CASE
-             WHEN @IsAdministrator=1 THEN 1
-             WHEN H.StageCode='SPV' AND EXISTS
-             (
-                 SELECT 1 FROM dbo.SysWebCommonValue C
-                 WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-                   AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
-                   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
-                               WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
-             ) THEN 1
-             WHEN H.EntityType='INSPECTION'
-                  AND ISNULL(I.InspectionMode,'STANDARD')='BATCH'
-                  AND ISNULL(I.ScheduleSelectionMode,'PARAM')='PARAM'
-                  AND H.StageCode=I.ChiefRole
-                  AND EXISTS
-                  (
-                      SELECT 1 FROM dbo.SysWebCommonValue C
-                      WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-                        AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+I.ChiefRole
-                        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
-                                    WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
-                  ) THEN 1
-             WHEN H.EntityType='LIGHTNING' AND H.StageCode IN ('CHIEF_SEC','CHIEF_ENG')
-                  AND EXISTS
-                  (
-                      SELECT 1 FROM dbo.SysWebCommonValue C
-                      WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-                        AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+H.StageCode
-                        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
-                                    WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
-                  ) THEN 1
-             ELSE 0
-           END AS IsVisible
-    FROM dbo.PIP_T_InspectionApprovalHistory H
+    SELECT
+        H.EntityType,
+        H.EntityID,
+        H.StageCode,
+        I.Status,
+        H.HasApprovedToday,
+        CASE WHEN H.HasVoid=1
+                  AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL
+                       OR H.LastVoidDate>=H.LastResubmitDate)
+             THEN 1 ELSE 0 END AS IsLatestVoid,
+        CASE
+          WHEN @IsAdministrator=1 THEN 1
+          WHEN H.StageCode='SPV'
+               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
+                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID)
+               THEN 1
+          WHEN H.EntityType='INSPECTION'
+               AND ISNULL(I.InspectionMode,'STANDARD')='BATCH'
+               AND ISNULL(I.ScheduleSelectionMode,'PARAM')='PARAM'
+               AND H.StageCode=I.ChiefRole
+               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
+                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+I.ChiefRole)
+               THEN 1
+          WHEN H.EntityType='LIGHTNING'
+               AND H.StageCode IN ('CHIEF_SEC','CHIEF_ENG')
+               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
+                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+H.StageCode)
+               THEN 1
+          ELSE 0
+        END AS IsVisible
+    FROM #ApprovalHistorySummary H
     JOIN ScopeInspection I ON I.InspectionID=H.EntityID
-    WHERE H.EntityType IN ('INSPECTION','LIGHTNING')
-      AND H.ActionCode IN ('APPROVED','VOIDED')
+    WHERE H.HasVoid=1 OR H.HasApprovedToday=1
 )
 SELECT
-    COUNT(DISTINCT CASE WHEN ActionCode='APPROVED' AND ActionDate>=@Today AND ActionDate<@Tomorrow
-                        AND IsVisible=1
+    COUNT(DISTINCT CASE WHEN HasApprovedToday=1 AND IsVisible=1
                         THEN EntityType+':'+CONVERT(VARCHAR(20),EntityID) END) AS ApprovedToday,
     CASE WHEN @IsAdministrator=1
            OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022')
          THEN 1 ELSE 0 END AS ShowApprovalCards,
-    COUNT(DISTINCT CASE WHEN ActionCode='VOIDED' AND IsVisible=1 AND Status='DRAFT'
-                        AND IsLatestVoid=1
+    COUNT(DISTINCT CASE WHEN IsVisible=1 AND Status='DRAFT' AND IsLatestVoid=1
                         THEN EntityType+':'+CONVERT(VARCHAR(20),EntityID) END) AS VoidCount
 FROM ApprovalEvents;",
                                 new SqlParameter[]
@@ -3839,7 +3829,9 @@ FROM ApprovalEvents;",
                     new SqlParameter("@SectionList",
                         GFC.GetEmployeeSection(employeeId)),
                     new SqlParameter("@CompanyID", companyId),
-                    new SqlParameter("@LocationID", locationId)
+                    new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@DateFrom", SqlDbType.DateTime) { Value = DBNull.Value },
+                    new SqlParameter("@DateThru", SqlDbType.DateTime) { Value = DBNull.Value }
                 });
 
                 // Count with the same SQL scope used by both Approval OUTSTANDING queries.
