@@ -4,7 +4,6 @@
 <style>
     .inspection-motor-workspace{min-height:0;overflow:visible}
     #inspectionMotorPointList{min-width:0;padding:0;background:transparent}
-    .inspection-motor-summary-host{position:relative;z-index:1;clear:both}
     #inspectionMotorPointList .inspection-motor-card{width:100%}
     #inspectionMotorPointList .inspection-motor-checklist{min-width:0}
     .inspection-motor-list-intro{padding:.2rem .1rem}
@@ -3262,7 +3261,7 @@
             </div>
         </div>
         <div id="inspectionMotorPointList"></div>
-        <div id="inspectionMotorSummaryHost" class="inspection-motor-summary-host mt-3"></div>
+        <div id="inspectionMotorSummaryHost" class="d-none"></div>
     </section>
     <div class="modal fade" id="inspectionPointListModal" tabindex="-1" aria-labelledby="inspectionPointListTitle" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-md-down">
