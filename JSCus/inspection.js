@@ -2725,7 +2725,8 @@ window.mountInspectionBatchSummary = function (record) {
             summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
         }
         if (reasonVoid) host.appendChild(reasonVoid);
-        host.classList.remove("d-none");
+        if (isMotor) host.classList.add("d-none");
+        else host.classList.remove("d-none");
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
         const readOnly = currentInspectionReadOnly;
         document.querySelectorAll('input[name="inspectionFollowUp"]').forEach(el => { el.disabled = readOnly; });
