@@ -8540,12 +8540,13 @@ SET @EmailConfigured=CASE WHEN EXISTS
 ) THEN 1 ELSE 0 END;
 
 SELECT TOP 0
-       CAST(O.EmailOutboxID AS BIGINT) EmailOutboxID,
-       O.EntityType,O.EntityID,O.RecipientEmail,O.EmailSubject,O.HtmlBody,O.PlainBody,
+       CAST(N.EmailOutboxID AS BIGINT) EmailOutboxID,
+       N.EntityType,N.EntityID,N.RecipientEmail,N.EmailSubject,N.HtmlBody,N.PlainBody,
        CAST(0 AS INT) AttemptCount,
        CAST(NULL AS BIT) IsConfigured
 INTO #ClaimedOutbox
-FROM dbo.PIP_T_InspectionEmailOutbox O;
+FROM dbo.PIP_T_InspectionEmailOutbox O
+LEFT JOIN dbo.PIP_T_InspectionEmailOutbox N ON 1=0;
 
 SELECT TOP 0
        ISNULL(LTRIM(RTRIM(E.emailaddress)),'') EmailAddress,
