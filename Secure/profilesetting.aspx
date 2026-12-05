@@ -175,10 +175,11 @@
 <div class="card profile-header-card border-0 mb-4">
 <div class="d-flex flex-column flex-md-row align-items-center gap-4">
 <div class="profile-avatar-container">
-<img alt="Avatar" class="profile-avatar" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRAUnXTKshc_TR2GVRRQZ5z0zeGzxLrNg1eewpo8gBc5hcZ9GZI6HRKxOCfc-PjoY0WaOqKPSH3VDf3jmYBvvyClWVRm5sin4fUu4iKG_SZvWzkoLNgZxhQZ9wQwY-sccaaIvTaapi_LShCDedR22LbaMUdfoTBOKdfYCfMpEjplDE5bGZq0NI6uAtgP4245Uz_WLqH2o9CTzqUyq6Ma66EpEdpI9uQhfXB3eWR3btemh8OxP3mUwbHT_jiNsAZki4xwUi_n9I6i2D"/>
-<div class="avatar-edit-badge">
+<img alt="Foto Profil" id="imgProfileAvatar" class="profile-avatar" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCRAUnXTKshc_TR2GVRRQZ5z0zeGzxLrNg1eewpo8gBc5hcZ9GZI6HRKxOCfc-PjoY0WaOqKPSH3VDf3jmYBvvyClWVRm5sin4fUu4iKG_SZvWzkoLNgZxhQZ9wQwY-sccaaIvTaapi_LShCDedR22LbaMUdfoTBOKdfYCfMpEjplDE5bGZq0NI6uAtgP4245Uz_WLqH2o9CTzqUyq6Ma66EpEdpI9uQhfXB3eWR3btemh8OxP3mUwbHT_jiNsAZki4xwUi_n9I6i2D"/>
+<label class="avatar-edit-badge" for="filePersonalPhoto" role="button" tabindex="0" title="Ganti foto profil">
 <i class="bi bi-camera-fill"></i>
-</div>
+</label>
+<input type="file" id="filePersonalPhoto" accept=".jpg,.jpeg,.png,.bmp,image/jpeg,image/png,image/bmp" class="d-none"/>
 </div>
 <div class="text-center text-md-start">
 <h1 class="h2 fw-extrabold mb-1" style="color: var(--primary-teal); font-weight: 800;"><span id="lblUserNameSetting"></span></h1>
@@ -281,6 +282,29 @@
                 else
                     btnDark.classList.add("active");
             }
+        });
+
+        var personalPhotoInput = document.getElementById("filePersonalPhoto");
+        if (personalPhotoInput) personalPhotoInput.addEventListener("change", async function () {
+            var file = this.files && this.files[0];
+            if (!file) return;
+            if (!["image/jpeg", "image/png", "image/bmp"].includes(String(file.type || "").toLowerCase()) || !/\.(jpe?g|png|bmp)$/i.test(file.name)) {
+                showToast("Format foto harus JPG, PNG, atau BMP.", "error"); this.value = ""; return;
+            }
+            if (file.size > 3 * 1024 * 1024) { showToast("Ukuran foto maksimal 3 MB.", "error"); this.value = ""; return; }
+            var reader = new FileReader();
+            reader.onload = async function () {
+                try {
+                    var response = await fetch("profilesetting.aspx/SavePersonalPhoto", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({p_dataUrl:reader.result}) });
+                    var result = await response.json(), data = result.d || {};
+                    if (data.message !== "ok" || !data.url) { showToast(data.message || "Upload foto gagal.", "error"); return; }
+                    if (typeof window.applyPersonalPhotoUrl === "function") window.applyPersonalPhotoUrl(data.url);
+                    showToast("Foto profil berhasil diperbarui.");
+                } catch (error) { console.error("Personal photo upload failed:", error); showToast("Upload foto profil gagal.", "error"); }
+                finally { personalPhotoInput.value = ""; }
+            };
+            reader.onerror = function () { showToast("File foto tidak dapat dibaca.", "error"); personalPhotoInput.value = ""; };
+            reader.readAsDataURL(file);
         });
 
         btnLight.addEventListener("click", function () {
