@@ -6024,7 +6024,10 @@ WHERE I.ApprovalBatchID=@BatchID
                     // one consolidated report-error notification after every department
                     // has completed; Chief approval emails remain per ProfitCenter.
                     if (reportFailureCollector != null)
-                        reportFailureCollector.AddRange(reportFailureNotices);
+                    {
+                        foreach (ScheduledChiefFailure reportFailure in reportFailureNotices)
+                            reportFailureCollector.Add(reportFailure);
+                    }
                     else
                         System.Diagnostics.Trace.TraceError(
                             "INSPEC XLSX failures could not be added to the scheduler notification collector. ApprovalBatchID={0}; Count={1}",
