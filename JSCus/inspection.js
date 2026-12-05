@@ -2700,6 +2700,21 @@ window.mountInspectionBatchSummary = function (record) {
                     '<div class="small text-muted text-end mt-1"><span id="inspectionMotorSummaryCounter">0 / 500</span></div>';
                 host.appendChild(motorSummaryPanel);
             }
+
+            // Normalize an already-existing panel too. Older markup may retain
+            // the original Bootstrap card classes from a previous render.
+            motorSummaryPanel.className = "inspection-item";
+            const motorSummaryLabel = motorSummaryPanel.querySelector("label");
+            if (motorSummaryLabel) motorSummaryLabel.className = "inspection-item-label";
+            const existingSummaryInput = motorSummaryPanel.querySelector("#txtInspectionMotorSummary");
+            if (existingSummaryInput) {
+                existingSummaryInput.className = "form-control form-control-sm";
+                existingSummaryInput.style.fontSize = ".75rem";
+                existingSummaryInput.style.padding = ".35rem .5rem";
+            }
+            const existingSummaryCounter = motorSummaryPanel.querySelector(".small");
+            if (existingSummaryCounter) existingSummaryCounter.className = "inspection-muted text-end mt-1";
+
             const motorSummaryInput = document.getElementById("txtInspectionMotorSummary");
             const motorSummaryCounter = document.getElementById("inspectionMotorSummaryCounter");
             if (motorSummaryInput) {
