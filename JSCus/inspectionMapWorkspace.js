@@ -577,6 +577,13 @@
         var masterPoints = Array.isArray(points) ? points : [];
         record.Points = Array.isArray(record.Points) ? record.Points : [];
 
+        var motorSummaryParkingHost = document.getElementById("inspectionMotorSummaryHost");
+        var motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
+        if (motorSummaryParkingHost && motorSummaryPanel &&
+            motorSummaryPanel.parentNode !== motorSummaryParkingHost) {
+            motorSummaryParkingHost.appendChild(motorSummaryPanel);
+        }
+
         var usedMotorInspectionPointIds = {};
         var usedMotorClientPointIds = {};
         var usedMotorTransactions = [];
@@ -1301,6 +1308,21 @@
                   renderMotorPageButtons()
                 : '') +
             '<div id="inspectionMotorSearchEmpty" class="text-muted small text-center py-3 d-none"></div>';
+
+        if (motorSummaryParkingHost && motorSummaryPanel) {
+            var expandedMotorCard = motorExpandedPointId
+                ? host.querySelector('[data-motor-point-id="' +
+                    String(motorExpandedPointId).replace(/"/g, '\\"') + '"]')
+                : null;
+            var expandedMotorChecklist = expandedMotorCard
+                ? expandedMotorCard.querySelector(".inspection-motor-checklist")
+                : null;
+            if (expandedMotorChecklist) {
+                expandedMotorChecklist.appendChild(motorSummaryPanel);
+            } else {
+                motorSummaryParkingHost.appendChild(motorSummaryPanel);
+            }
+        }
 
         var motorSearch = document.getElementById("inspectionMotorSearch");
         if (motorSearch) motorSearch.addEventListener("input", async function () {
