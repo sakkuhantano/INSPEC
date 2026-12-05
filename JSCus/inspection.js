@@ -8423,7 +8423,7 @@ function setInspectionApprovalTab(tab, reload) {
         if (button) button.classList.toggle("d-none", !outstanding);
     });
     const selectAllHeader = document.getElementById("thInspectionApprovalSelectAll");
-    if (selectAllHeader) selectAllHeader.classList.toggle("d-none", voided);
+    if (selectAllHeader) selectAllHeader.classList.toggle("d-none", !outstanding && !approved);
     const dateFilters = document.getElementById("inspectionApprovalDateFilters");
     if (dateFilters) dateFilters.classList.toggle("d-none", !approved);
     const filterVisibility = {
