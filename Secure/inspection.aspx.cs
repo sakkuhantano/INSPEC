@@ -6235,22 +6235,43 @@ ORDER BY S.SectionID",
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,
+       ISNULL(NULLIF(STUFF((
+           SELECT '; ' + X.SectionID
+           FROM
+           (
+               SELECT DISTINCT LTRIM(RTRIM(I2.SectionID)) SectionID
+               FROM dbo.PIP_T_Inspection I2
+               WHERE I2.ApprovalBatchID=B.ApprovalBatchID
+                 AND ISNULL(LTRIM(RTRIM(I2.SectionID)),'')<>''
+           ) X
+           ORDER BY X.SectionID
+           FOR XML PATH(''),TYPE
+       ).value('.','VARCHAR(500)'),1,2,''),''),ISNULL(B.SectionID,'')) SectionID,
+       B.InspectionDate,MIN(I.ApprovedDate) SPVApprovedDate,
        B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        ISNULL(EC.Name,B.CreatedBy) CreatedByName,
        ISNULL(EA.Name,B.ApprovedBy) ApprovedByName,
-       COUNT(I.InspectionID) InspectionCount,
-       COUNT(DISTINCT I.InspectionTypeCode) InspectionTypeCount
+       COUNT(DISTINCT I.InspectionTypeCode) InspectionCount,
+       COUNT(I.InspectionID) TotalRecordCount
 FROM dbo.PIP_T_Inspection_ApprovalBatch B
 LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=B.ApprovedBy
 WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID
   AND B.BatchStatus=@BatchStatus
-  AND (@SectionID='' OR B.SectionID=@SectionID)
-  AND (@HasFrom=0 OR B.InspectionDate>=@DateFrom)
-  AND (@HasThru=0 OR B.InspectionDate<DATEADD(DAY,1,@DateThru))
+  AND (@SectionID='' OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_Inspection SI
+       WHERE SI.ApprovalBatchID=B.ApprovalBatchID AND SI.SectionID=@SectionID))
+  AND (@HasFrom=0 OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_Inspection DF
+       WHERE DF.ApprovalBatchID=B.ApprovalBatchID
+         AND DF.ApprovedDate>=@DateFrom))
+  AND (@HasThru=0 OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_Inspection DT
+       WHERE DT.ApprovalBatchID=B.ApprovalBatchID
+         AND DT.ApprovedDate<DATEADD(DAY,1,@DateThru)))
   AND (@IsAdministrator=1 OR EXISTS
   (
       SELECT 1 FROM dbo.SysWebCommonValue C
