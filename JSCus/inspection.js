@@ -8125,10 +8125,12 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("btnChiefBatchPending", "click", () => setChiefBatchStatus("PENDING"));
     addInspectionApprovalListener("btnChiefBatchApproved", "click", () => setChiefBatchStatus("APPROVED"));
-    addInspectionApprovalListener("chiefBatchQueue", "click", function (event) {
+    const handleChiefBatchQueueClick = function (event) {
         const button = event.target.closest("[data-chief-batch-id]");
         if (button) openChiefApprovalBatchDetail(Number(button.dataset.chiefBatchId));
-    });
+    };
+    addInspectionApprovalListener("chiefBatchQueue", "click", handleChiefBatchQueueClick);
+    addInspectionApprovalListener("chiefBatchQueueCards", "click", handleChiefBatchQueueClick);
     addInspectionApprovalListener("chiefBatchInspectionRows", "click", function (event) {
         const button = event.target.closest("[data-chief-inspection-id]");
         if (button) openInspectionApprovalDetail(Number(button.dataset.chiefInspectionId));
