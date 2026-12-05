@@ -10005,13 +10005,56 @@ async function loadChiefApprovalBatchQueue() {
     const host = document.getElementById("chiefBatchQueue");
     const cardsHost = document.getElementById("chiefBatchQueueCards");
     if (!host) return;
-    const setQueueMessage = function (message, isError) {
-        host.innerHTML = '<tr><td colspan="8" class="' + (isError ? 'text-danger' : 'text-muted') +
-            ' text-center py-3">' + escInspection(message) + '</td></tr>';
-        if (cardsHost) cardsHost.innerHTML = '<div class="text-' + (isError ? 'danger' : 'muted') +
-            ' text-center py-3">' + escInspection(message) + '</div>';
+    const grid = document.getElementById("chiefBatchQueueGrid");
+    const listView = document.getElementById("chiefBatchListView");
+    const setQueueMessage = function (message, state) {
+        if (state === "loading") {
+            if (grid) grid.classList.add("d-none");
+            if (cardsHost) cardsHost.classList.add("d-none");
+            let panel = document.getElementById("chiefBatchQueueLoadingPanel");
+            if (!panel && listView) {
+                panel = document.createElement("div");
+                panel.id = "chiefBatchQueueLoadingPanel";
+                panel.className = "border rounded-3 my-3 p-4 p-md-5 text-center bg-body-tertiary";
+                panel.setAttribute("role", "status");
+                panel.setAttribute("aria-live", "polite");
+                const tabs = document.getElementById("chiefBatchStatusTabs");
+                if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(panel, tabs.parentNode.nextSibling);
+                else listView.appendChild(panel);
+            }
+            if (panel) {
+                panel.classList.remove("d-none");
+                panel.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                    '<div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem" role="status"><span class="visually-hidden">Loading...</span></div>' +
+                    '<div class="fw-bold fs-5">Mengambil data batch approval dari server</div>' +
+                    '<div class="text-muted small">' + escInspection(message) + '</div></div>';
+            }
+            return;
+        }
+        const panel = document.getElementById("chiefBatchQueueLoadingPanel");
+        if (panel) {
+            panel.classList.remove("d-none");
+            if (state === "error") {
+                panel.innerHTML = '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                    '<i class="bi bi-exclamation-triangle text-danger fs-1" aria-hidden="true"></i>' +
+                    '<div class="fw-bold fs-5">Batch approval gagal dimuat</div>' +
+                    '<div class="text-muted small">' + escInspection(message) + '</div>' +
+                    '<button type="button" id="btnRetryChiefBatchQueue" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Coba Lagi</button></div>';
+                const retry = document.getElementById("btnRetryChiefBatchQueue");
+                if (retry) retry.addEventListener("click", loadChiefApprovalBatchQueue);
+            } else {
+                panel.classList.add("d-none");
+                panel.innerHTML = "";
+            }
+        }
+        if (grid) grid.classList.remove("d-none");
+        if (cardsHost) cardsHost.classList.remove("d-none");
+        if (state === "empty") {
+            host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">' + escInspection(message) + '</td></tr>';
+            if (cardsHost) cardsHost.innerHTML = '<div class="text-muted text-center py-3">' + escInspection(message) + '</div>';
+        }
     };
-    setQueueMessage("Loading batches...", false);
+    setQueueMessage("Sedang menyiapkan daftar batch untuk tab " + currentChiefBatchStatus.replace(/_/g, " ") + ". Mohon tunggu sebentar.", "loading");
     currentChiefApprovalBatchID = 0;
     currentChiefApprovalBatch = null;
     const detail = document.getElementById("chiefBatchDetailView");
@@ -10019,7 +10062,7 @@ async function loadChiefApprovalBatchQueue() {
     const list = document.getElementById("chiefBatchListView");
     if (list) list.classList.remove("d-none");
     if (!navigator.onLine) {
-        setQueueMessage("Internet connection is required.", false);
+        setQueueMessage("Koneksi internet diperlukan. Hubungkan perangkat ke internet, lalu coba lagi.", "error");
         return;
     }
     try {
@@ -10034,7 +10077,7 @@ async function loadChiefApprovalBatchQueue() {
         });
         const rows = Array.isArray(result.data) ? result.data : [];
         if (!rows.length) {
-            setQueueMessage("No approval batch found.", false);
+            setQueueMessage("Tidak ada batch approval pada tab ini.", "empty");
             return;
         }
         host.innerHTML = rows.map((row, index) => {
