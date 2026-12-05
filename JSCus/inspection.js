@@ -10019,8 +10019,19 @@ async function loadChiefApprovalBatchQueue() {
                 panel.setAttribute("role", "status");
                 panel.setAttribute("aria-live", "polite");
                 const tabs = document.getElementById("chiefBatchStatusTabs");
-                if (tabs && tabs.parentNode) tabs.parentNode.insertBefore(panel, tabs.parentNode.nextSibling);
-                else listView.appendChild(panel);
+                const tabsRow = tabs ? tabs.parentNode : null;
+                const panelParent = tabsRow && tabsRow.parentNode ? tabsRow.parentNode : listView;
+                const beforeNode = tabsRow && tabsRow.parentNode === panelParent
+                    ? tabsRow.nextSibling
+                    : null;
+                if (panelParent) {
+                    // Insert after the whole tab row. The old code passed a sibling of
+                    // tabsRow to tabsRow.insertBefore(), which is not a valid child node.
+                    panelParent.insertBefore(
+                        panel,
+                        beforeNode && beforeNode.parentNode === panelParent ? beforeNode : null
+                    );
+                }
             }
             if (panel) {
                 panel.classList.remove("d-none");
