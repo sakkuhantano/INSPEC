@@ -6379,7 +6379,7 @@ LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=B.ApprovedBy
 WHERE (@SectionID='' OR ISNULL(S.HasSection,0)=1)
   AND (@HasFrom=0 OR ISNULL(S.HasFromDate,0)=1)
   AND (@HasThru=0 OR ISNULL(S.HasThruDate,0)=1)
-ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",,
+ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
