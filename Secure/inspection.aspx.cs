@@ -6293,55 +6293,93 @@ ORDER BY S.SectionID",
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,
-       ISNULL(NULLIF(STUFF((
-           SELECT '; ' + X.SectionID
-           FROM
-           (
-               SELECT DISTINCT LTRIM(RTRIM(I2.SectionID)) SectionID
-               FROM dbo.PIP_T_Inspection I2
-               WHERE I2.ApprovalBatchID=B.ApprovalBatchID
-                 AND ISNULL(LTRIM(RTRIM(I2.SectionID)),'')<>''
-           ) X
-           ORDER BY X.SectionID
-           FOR XML PATH(''),TYPE
-       ).value('.','VARCHAR(500)'),1,2,''),''),ISNULL(B.SectionID,'')) SectionID,
-       B.InspectionDate,MIN(I.ApprovedDate) SPVApprovedDate,
-       B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
-       B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
-       ISNULL(EC.Name,B.CreatedBy) CreatedByName,
-       ISNULL(EA.Name,B.ApprovedBy) ApprovedByName,
-       COUNT(DISTINCT I.InspectionTypeCode) InspectionCount,
-       COUNT(I.InspectionID) TotalRecordCount
-FROM dbo.PIP_T_Inspection_ApprovalBatch B
-LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+DECLARE @CanChiefENG BIT;
+DECLARE @CanChiefSEC BIT;
+DECLARE @CanChiefHK BIT;
+SET @CanChiefENG=0;
+SET @CanChiefSEC=0;
+SET @CanChiefHK=0;
+
+IF OBJECT_ID('tempdb..#ChiefApprovalConfig') IS NOT NULL DROP TABLE #ChiefApprovalConfig;
+SELECT DISTINCT C.ID
+INTO #ChiefApprovalConfig
+FROM dbo.SysWebCommonValue C
+CROSS APPLY dbo.SplitStringConvertToTable(C.Description,';') X
+WHERE C.AppID='INSPEC'
+  AND C.CommonGroup='EmailApproval'
+  AND C.IsDelete=0
+  AND C.ID IN
+  (
+      @CompanyID + @LocationID + ';CHIEF_ENG',
+      @CompanyID + @LocationID + ';CHIEF_SEC',
+      @CompanyID + @LocationID + ';CHIEF_HK'
+  )
+  AND LTRIM(RTRIM(X.val))=@EmployeeID;
+
+SELECT
+    @CanChiefENG=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_ENG' THEN 1 ELSE 0 END),
+    @CanChiefSEC=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_SEC' THEN 1 ELSE 0 END),
+    @CanChiefHK=MAX(CASE WHEN ID=@CompanyID+@LocationID+';CHIEF_HK' THEN 1 ELSE 0 END)
+FROM #ChiefApprovalConfig;
+
+;WITH FilteredBatch AS
+(
+    SELECT B.*
+    FROM dbo.PIP_T_Inspection_ApprovalBatch B
+    WHERE B.CompanyID=@CompanyID
+      AND B.LocationID=@LocationID
+      AND B.BatchStatus=@BatchStatus
+      AND
+      (
+          @IsAdministrator=1
+          OR (UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,''))))='PENG' AND @CanChiefENG=1)
+          OR (UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,''))))='PSEC' AND @CanChiefSEC=1)
+          OR (UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,''))))='PHKP' AND @CanChiefHK=1)
+      )
+),
+BatchInspectionSummary AS
+(
+    SELECT
+        I.ApprovalBatchID,
+        MIN(I.ApprovedDate) SPVApprovedDate,
+        COUNT(DISTINCT I.InspectionTypeCode) InspectionCount,
+        COUNT(I.InspectionID) TotalRecordCount,
+        MAX(CASE WHEN @SectionID='' OR I.SectionID=@SectionID THEN 1 ELSE 0 END) HasSection,
+        MAX(CASE WHEN I.ApprovedDate>=@DateFrom THEN 1 ELSE 0 END) HasFromDate,
+        MAX(CASE WHEN I.ApprovedDate<DATEADD(DAY,1,@DateThru) THEN 1 ELSE 0 END) HasThruDate
+    FROM dbo.PIP_T_Inspection I
+    INNER JOIN FilteredBatch FB ON FB.ApprovalBatchID=I.ApprovalBatchID
+    GROUP BY I.ApprovalBatchID
+)
+SELECT
+    B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,
+    ISNULL(NULLIF(STUFF((
+        SELECT '; ' + X.SectionID
+        FROM
+        (
+            SELECT DISTINCT LTRIM(RTRIM(I2.SectionID)) SectionID
+            FROM dbo.PIP_T_Inspection I2
+            WHERE I2.ApprovalBatchID=B.ApprovalBatchID
+              AND ISNULL(LTRIM(RTRIM(I2.SectionID)),'')<>''
+        ) X
+        ORDER BY X.SectionID
+        FOR XML PATH(''),TYPE
+    ).value('.','VARCHAR(500)'),1,2,''),''),ISNULL(B.SectionID,'')) SectionID,
+    B.InspectionDate,S.SPVApprovedDate,
+    B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
+    B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
+    ISNULL(EC.Name,B.CreatedBy) CreatedByName,
+    ISNULL(EA.Name,B.ApprovedBy) ApprovedByName,
+    ISNULL(S.InspectionCount,0) InspectionCount,
+    ISNULL(S.TotalRecordCount,0) TotalRecordCount
+FROM FilteredBatch B
+LEFT JOIN BatchInspectionSummary S ON S.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=B.ApprovedBy
-WHERE B.CompanyID=@CompanyID AND B.LocationID=@LocationID
-  AND B.BatchStatus=@BatchStatus
-  AND (@SectionID='' OR EXISTS
-      (SELECT 1 FROM dbo.PIP_T_Inspection SI
-       WHERE SI.ApprovalBatchID=B.ApprovalBatchID AND SI.SectionID=@SectionID))
-  AND (@HasFrom=0 OR EXISTS
-      (SELECT 1 FROM dbo.PIP_T_Inspection DF
-       WHERE DF.ApprovalBatchID=B.ApprovalBatchID
-         AND DF.ApprovedDate>=@DateFrom))
-  AND (@HasThru=0 OR EXISTS
-      (SELECT 1 FROM dbo.PIP_T_Inspection DT
-       WHERE DT.ApprovalBatchID=B.ApprovalBatchID
-         AND DT.ApprovedDate<DATEADD(DAY,1,@DateThru)))
-  AND (@IsAdministrator=1 OR EXISTS
-  (
-      SELECT 1 FROM dbo.SysWebCommonValue C
-      WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-        AND C.ID=CONVERT(VARCHAR(30),B.CompanyID)+CONVERT(VARCHAR(30),B.LocationID)+';'+CASE UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,'')))) WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END
-        AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
-                    WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
-  ))
-GROUP BY B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
-         B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
-         B.ApprovedBy,B.ApprovedDate,B.EmailStatus,EC.Name,EA.Name
-ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
+WHERE (@SectionID='' OR ISNULL(S.HasSection,0)=1)
+  AND (@HasFrom=0 OR ISNULL(S.HasFromDate,0)=1)
+  AND (@HasThru=0 OR ISNULL(S.HasThruDate,0)=1)
+ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",,
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
