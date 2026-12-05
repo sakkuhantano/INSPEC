@@ -6430,9 +6430,11 @@ WHERE B.ApprovalBatchID=@BatchID
 SELECT I.InspectionID,I.InspectionNo,I.SectionID,I.InspectionTypeCode,I.InspectionTypeName,
        I.InspectionTypeDetailCode,I.InspectionTypeDetailName,I.InspectionDate,
        I.TemplateNo,I.TemplateName,I.TemplateVersion,I.OwnerEmployeeID,
-       ISNULL(E.Name,I.OwnerEmployeeID) TechnicianName,I.ApprovedBy,I.ApprovedDate
+       ISNULL(E.Name,I.OwnerEmployeeID) TechnicianName,
+       I.ApprovedBy,ISNULL(SPV.Name,I.ApprovedBy) ApprovedByName,I.ApprovedDate
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=I.OwnerEmployeeID
+LEFT JOIN dbo.M_HRD_Employee SPV ON SPV.EmployeeID=I.ApprovedBy
 WHERE I.ApprovalBatchID=@BatchID
 ORDER BY I.InspectionTypeCode,I.InspectionID",
                     new SqlParameter[] { new SqlParameter("@BatchID", approvalBatchId) });
