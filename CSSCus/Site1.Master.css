@@ -149,7 +149,8 @@ body {
     /*position: fixed;*/
     position: sticky;
     top: 0;
-    z-index: 1040;
+    /* Keep the master header above sticky checklist panels. */
+    z-index: 1090;
     background: rgba(248, 250, 250, 0.85);
     backdrop-filter: blur(20px);
     width: 100%;
@@ -1016,7 +1017,9 @@ html, body {
 }
 .profile-topbar-btn:after { display: none; }
 .profile-dropdown {
-    width: min(290px, calc(100vw - 24px));
+        /* Parent navbar is a stacking context; keep the menu above checklist sticky panels. */
+    z-index: 1095 !important;
+width: min(290px, calc(100vw - 24px));
     border: 1px solid rgba(0,0,0,.06);
     border-radius: 1rem;
     box-shadow: 0 16px 40px rgba(20, 35, 40, .16);
