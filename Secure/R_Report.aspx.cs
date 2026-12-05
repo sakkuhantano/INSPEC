@@ -2075,8 +2075,7 @@ namespace INSPEC.Secure
                     Status = "FAILED",
                     FileName = String.Empty,
                     StoragePath = String.Empty,
-                    Message = isDebug ? ex.GetBaseException().Message : friendly,
-                    TechnicalMessage = ex.ToString()
+                    Message = isDebug ? ex.GetBaseException().Message : friendly
                 };
             }
         }
@@ -2236,8 +2235,7 @@ namespace INSPEC.Secure
                     Status = "FAILED",
                     FileName = String.Empty,
                     StoragePath = String.Empty,
-                    Message = isDebug ? "[DEBUG " + stage + "] " + ex.GetBaseException().Message : friendly,
-                    TechnicalMessage = ex.ToString()
+                    Message = isDebug ? "[DEBUG " + stage + "] " + ex.GetBaseException().Message : friendly
                 };
             }
         }
@@ -2624,8 +2622,5 @@ namespace INSPEC.Secure
         public string FileName { get; set; }
         public string StoragePath { get; set; }
         public string Message { get; set; }
-        // Full server-side exception (including SqlException procedure/line/message).
-        // Consumed only by the internal scheduled-report error notification/log.
-        public string TechnicalMessage { get; set; }
     }
 }
