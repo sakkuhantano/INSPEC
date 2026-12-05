@@ -2859,12 +2859,18 @@
                     <select id="selChiefBatchSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
                 </div>
                 <div class="inspection-date-control">
-                    <label for="txtChiefBatchDateFrom" class="form-label small mb-1">Approved Date From</label>
-                    <input type="date" id="txtChiefBatchDateFrom" class="form-control form-control-sm" />
+                    <label for="txtChiefBatchDateFrom" class="form-label small mb-1">SPV Approved From</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="txtChiefBatchDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="SPV approved date from" title="Format: dd-MMM-yyyy" />
+                        <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateFrom" class="inspection-native-date-overlay" aria-label="Open SPV approved date from calendar" /></span>
+                    </div>
                 </div>
                 <div class="inspection-date-control">
-                    <label for="txtChiefBatchDateThru" class="form-label small mb-1">Approved Date Thru</label>
-                    <input type="date" id="txtChiefBatchDateThru" class="form-control form-control-sm" />
+                    <label for="txtChiefBatchDateThru" class="form-label small mb-1">SPV Approved Thru</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="txtChiefBatchDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="SPV approved date thru" title="Format: dd-MMM-yyyy" />
+                        <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateThru" class="inspection-native-date-overlay" aria-label="Open SPV approved date thru calendar" /></span>
+                    </div>
                 </div>
             </div>
             <div class="chief-batch-tab-row mb-2">
@@ -2876,10 +2882,10 @@
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <thead><tr>
-                        <th>Batch</th><th>Section</th><th>Approved Date</th><th class="text-end">Inspections</th>
-                        <th class="text-end">Report Types</th><th>Sent</th><th>Status</th>
+                        <th class="text-center" style="width:44px">No.</th><th>Batch</th><th>Section</th><th>SPV Approved</th>
+                        <th class="text-end">Inspection</th><th class="text-end">Total Records</th><th>Sent</th><th>Status</th>
                     </tr></thead>
-                    <tbody id="chiefBatchQueue"><tr><td colspan="7" class="text-muted text-center py-3">Loading...</td></tr></tbody>
+                    <tbody id="chiefBatchQueue"><tr><td colspan="8" class="text-muted text-center py-3">Loading...</td></tr></tbody>
                 </table>
             </div>
         </div>
