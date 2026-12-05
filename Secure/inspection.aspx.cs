@@ -8540,7 +8540,7 @@ SELECT TOP 0
        CAST(O.EmailOutboxID AS BIGINT) EmailOutboxID,
        O.EntityType,O.EntityID,O.RecipientEmail,O.EmailSubject,O.HtmlBody,O.PlainBody,
        CAST(0 AS INT) AttemptCount,
-       CAST(0 AS BIT) IsConfigured
+       CAST(NULL AS BIT) IsConfigured
 INTO #ClaimedOutbox
 FROM dbo.PIP_T_InspectionEmailOutbox O;
 
