@@ -74,6 +74,15 @@
     #inspectionMotorPointList .inspection-motor-detail .inspection-item-label{
         font-size:.75rem
     }
+    #inspectionMotorPointList #inspectionMotorSummaryPanel .inspection-item-label{
+        font-size:.75rem;margin-bottom:.4rem
+    }
+    #inspectionMotorPointList #inspectionMotorSummaryPanel textarea{
+        font-size:.75rem;line-height:1.4
+    }
+    #inspectionMotorPointList #inspectionMotorSummaryPanel .small{
+        font-size:.68rem
+    }
     #inspectionMotorPointList .inspection-motor-search{width:min(100%,420px);flex:1 1 240px}
     #inspectionMotorPointList .inspection-motor-toolbar{min-width:0}
     #inspectionMotorPointList .inspection-motor-photo .inspection-photo-item img{
