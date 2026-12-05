@@ -5,6 +5,11 @@ using System.Web.Services;
 using System.Web.UI;
 using System.Data.SqlClient;
 using System.Collections.Generic;
+using System.Configuration;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Text.RegularExpressions;
 using WAL;
 
 namespace INSPEC.Secure
@@ -49,6 +54,85 @@ ORDER BY S.SectionID",
                 HttpUtility.HtmlEncode(String.Join(", ", sectionIDs.ToArray()));
             litProfitCenter.Text = profitCenters.Count == 0 ? "-" :
                 HttpUtility.HtmlEncode(String.Join(", ", profitCenters.ToArray()));
+        }
+
+        private static string GetPersonalPhotoDirectory()
+        {
+            string root = ConfigurationManager.AppSettings["Path_WebFolder1"];
+            if (String.IsNullOrWhiteSpace(root)) throw new ConfigurationErrorsException("Path_WebFolder1 is not configured.");
+            return Path.Combine(root, "INSPEC", "PersonalPhoto");
+        }
+
+        private static string GetPersonalPhotoUrl(string employeeID)
+        {
+            if (String.IsNullOrWhiteSpace(employeeID) || !Regex.IsMatch(employeeID, @"^[A-Za-z0-9_-]{1,30}$")) return String.Empty;
+            string directory = GetPersonalPhotoDirectory();
+            string[] extensions = new string[] { ".jpg", ".jpeg", ".png", ".bmp" };
+            string baseUrl = (ConfigurationManager.AppSettings["Url_WebFolder1"] ?? "/ToolsLib/").TrimEnd('/') + "/INSPEC/PersonalPhoto/";
+            foreach (string extension in extensions)
+                if (File.Exists(Path.Combine(directory, employeeID + extension)))
+                    return baseUrl + HttpUtility.UrlEncode(employeeID) + extension;
+            return String.Empty;
+        }
+
+        [WebMethod]
+        public static object GetPersonalPhotoUrl()
+        {
+            string employeeID = (GFC.CurrentEmployeeID() ?? "").Trim();
+            if (String.IsNullOrEmpty(employeeID)) throw new HttpException(401, "Authenticated employee could not be resolved.");
+            return new { url = GetPersonalPhotoUrl(employeeID) };
+        }
+
+        [WebMethod]
+        public static object SavePersonalPhoto(string p_dataUrl)
+        {
+            string employeeID = (GFC.CurrentEmployeeID() ?? "").Trim();
+            if (String.IsNullOrEmpty(employeeID) || !Regex.IsMatch(employeeID, @"^[A-Za-z0-9_-]{1,30}$"))
+                throw new HttpException(401, "Authenticated employee could not be resolved.");
+            if (String.IsNullOrWhiteSpace(p_dataUrl) || !p_dataUrl.StartsWith("data:image/", StringComparison.OrdinalIgnoreCase))
+                return new { message = "File foto tidak valid.", url = "" };
+            int comma = p_dataUrl.IndexOf(',');
+            if (comma < 0) return new { message = "Data foto tidak valid.", url = "" };
+            byte[] bytes;
+            try { bytes = Convert.FromBase64String(p_dataUrl.Substring(comma + 1)); }
+            catch { return new { message = "Data foto tidak valid.", url = "" }; }
+            if (bytes.Length == 0 || bytes.Length > 3 * 1024 * 1024) return new { message = "Ukuran foto maksimal 3 MB.", url = "" };
+
+            string extension;
+            try
+            {
+                using (MemoryStream stream = new MemoryStream(bytes))
+                using (Image image = Image.FromStream(stream, false, true))
+                {
+                    Guid format = image.RawFormat.Guid;
+                    if (format == ImageFormat.Jpeg.Guid) extension = ".jpg";
+                    else if (format == ImageFormat.Png.Guid) extension = ".png";
+                    else if (format == ImageFormat.Bmp.Guid) extension = ".bmp";
+                    else return new { message = "Format foto harus JPG, PNG, atau BMP.", url = "" };
+                    if (image.Width < 1 || image.Height < 1 || image.Width > 6000 || image.Height > 6000)
+                        return new { message = "Dimensi foto tidak valid atau terlalu besar.", url = "" };
+                }
+            }
+            catch { return new { message = "File bukan gambar yang valid.", url = "" }; }
+
+            string directory = GetPersonalPhotoDirectory();
+            if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
+            string tempPath = Path.Combine(directory, employeeID + ".uploading");
+            string finalPath = Path.Combine(directory, employeeID + extension);
+            string[] oldExtensions = new string[] { ".jpg", ".jpeg", ".png", ".bmp" };
+            try
+            {
+                File.WriteAllBytes(tempPath, bytes);
+                foreach (string oldExtension in oldExtensions)
+                {
+                    string oldPath = Path.Combine(directory, employeeID + oldExtension);
+                    if (File.Exists(oldPath) && !String.Equals(oldPath, finalPath, StringComparison.OrdinalIgnoreCase)) File.Delete(oldPath);
+                }
+                if (File.Exists(finalPath)) File.Delete(finalPath);
+                File.Move(tempPath, finalPath);
+            }
+            finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
+            return new { message = "ok", url = GetPersonalPhotoUrl(employeeID) };
         }
 
         [WebMethod]
