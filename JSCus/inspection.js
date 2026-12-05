@@ -10131,8 +10131,9 @@ async function loadChiefApprovalBatchQueue() {
                 '</article>';
             }).join("");
         }
+        setQueueMessage("", "hidden");
     } catch (error) {
-        setQueueMessage(error.message || "Failed to load Chief batches.", true);
+        setQueueMessage(error.message || "Gagal memuat batch Chief.", "error");
     }
 }
 async function openChiefApprovalBatchDetail(batchId) {
