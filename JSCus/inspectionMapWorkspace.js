@@ -578,6 +578,7 @@
         record.Points = Array.isArray(record.Points) ? record.Points : [];
 
         var usedMotorInspectionPointIds = {};
+        var usedMotorClientPointIds = {};
         var usedMotorTransactions = [];
         var nextMotorInspectionPointId = -1;
         var motorIdentityRepaired = false;
@@ -703,8 +704,20 @@
                 point.ClientPointID = fallbackClientPointId;
                 motorIdentityRepaired = true;
             }
-            if (String(masterPoint.ClientPointID || "") !== String(point.ClientPointID || "")) {
-                masterPoint.ClientPointID = point.ClientPointID;
+
+            // A duplicate ClientPointID would also make separate Motor rows
+            // share the same photo bucket. Keep every card's transaction/photo
+            // identity unique even when recovering an older corrupted draft.
+            var transactionClientPointId = String(point.ClientPointID || "").trim();
+            if (!transactionClientPointId || usedMotorClientPointIds[transactionClientPointId]) {
+                transactionClientPointId = newInspectionId();
+                point.ClientPointID = transactionClientPointId;
+                motorIdentityRepaired = true;
+            }
+            usedMotorClientPointIds[transactionClientPointId] = true;
+
+            if (String(masterPoint.ClientPointID || "") !== transactionClientPointId) {
+                masterPoint.ClientPointID = transactionClientPointId;
                 motorIdentityRepaired = true;
             }
             if (!point.PointCode) point.PointCode = String(masterPoint.PointCode || "");
