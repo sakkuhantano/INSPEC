@@ -2923,9 +2923,30 @@
             </div>
             <div id="chiefBatchInspectionPager" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
                 <small id="chiefBatchInspectionPageInfo" class="text-muted">0 inspections</small>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
-                    <button type="button" id="btnChiefBatchPrevPage" class="btn btn-outline-secondary" disabled>Previous</button>
-                    <button type="button" id="btnChiefBatchNextPage" class="btn btn-outline-secondary" disabled>Next</button>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <div class="input-group input-group-sm" style="width:145px">
+                        <label class="input-group-text" for="selChiefBatchPageSize">Rows</label>
+                        <select id="selChiefBatchPageSize" class="form-select" aria-label="Records per page">
+                            <option value="10">10</option>
+                            <option value="20" selected>20</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
+                        <button type="button" id="btnChiefBatchTopPage" class="btn btn-outline-secondary" title="Go to first page" disabled>Top</button>
+                        <button type="button" id="btnChiefBatchPrevPage" class="btn btn-outline-secondary" disabled>Previous</button>
+                    </div>
+                    <div class="input-group input-group-sm" style="width:132px">
+                        <span class="input-group-text">Page</span>
+                        <input type="number" id="txtChiefBatchGoPage" class="form-control text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" />
+                        <span class="input-group-text" id="chiefBatchPageCountLabel">/ 1</span>
+                    </div>
+                    <button type="button" id="btnChiefBatchGoPage" class="btn btn-sm btn-outline-primary">Go</button>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
+                        <button type="button" id="btnChiefBatchNextPage" class="btn btn-outline-secondary" disabled>Next</button>
+                        <button type="button" id="btnChiefBatchBottomPage" class="btn btn-outline-secondary" title="Go to last page" disabled>Bottom</button>
+                    </div>
                 </div>
             </div>
         </div>
