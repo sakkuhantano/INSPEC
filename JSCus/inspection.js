@@ -2693,10 +2693,10 @@ window.mountInspectionBatchSummary = function (record) {
             if (!motorSummaryPanel) {
                 motorSummaryPanel = document.createElement("div");
                 motorSummaryPanel.id = "inspectionMotorSummaryPanel";
-                motorSummaryPanel.className = "card border rounded-3 p-3 mb-3";
+                motorSummaryPanel.className = "inspection-item";
                 motorSummaryPanel.innerHTML =
-                    '<label class="form-label fw-semibold mb-2" for="txtInspectionMotorSummary">Summary</label>' +
-                    '<textarea id="txtInspectionMotorSummary" class="form-control" rows="3" maxlength="500" placeholder="Ringkasan hasil inspeksi motor..."></textarea>' +
+                    '<label class="inspection-item-label" for="txtInspectionMotorSummary">Summary</label>' +
+                    '<textarea id="txtInspectionMotorSummary" class="form-control" rows="3" maxlength="500" placeholder="Ringkasan hasil inspeksi motor..." style="font-size:.75rem;padding:.35rem .5rem"></textarea>' +
                     '<div class="small text-muted text-end mt-1"><span id="inspectionMotorSummaryCounter">0 / 500</span></div>';
                 host.appendChild(motorSummaryPanel);
             }
