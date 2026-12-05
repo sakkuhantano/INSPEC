@@ -10139,7 +10139,44 @@ async function loadChiefApprovalBatchQueue() {
 async function openChiefApprovalBatchDetail(batchId) {
     if (!batchId) return;
     const host = document.getElementById("chiefBatchInspectionRows");
-    host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Loading inspections...</td></tr>';
+    const grid = document.getElementById("chiefBatchInspectionGrid");
+    const cards = document.getElementById("chiefBatchInspectionCards");
+    const pager = document.getElementById("chiefBatchInspectionPager");
+    const setDetailLoading = function (state, message) {
+        let panel = document.getElementById("chiefBatchInspectionLoadingPanel");
+        if (!panel) {
+            panel = document.createElement("div");
+            panel.id = "chiefBatchInspectionLoadingPanel";
+            panel.className = "border rounded-3 my-3 p-4 p-md-5 text-center bg-body-tertiary";
+            panel.setAttribute("role", "status");
+            panel.setAttribute("aria-live", "polite");
+            const anchor = document.getElementById("chiefBatchReports");
+            if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+        }
+        const visible = state !== "hidden";
+        if (panel) {
+            panel.classList.toggle("d-none", !visible);
+            if (state === "loading") panel.innerHTML =
+                '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                '<div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem" role="status"><span class="visually-hidden">Loading...</span></div>' +
+                '<div class="fw-bold fs-5">Mengambil detail inspeksi dari server</div>' +
+                '<div class="text-muted small">Sedang memuat seluruh data batch. Mohon tunggu sebentar.</div></div>';
+            else if (state === "error") panel.innerHTML =
+                '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                '<i class="bi bi-exclamation-triangle text-danger fs-1"></i><div class="fw-bold fs-5">Detail batch gagal dimuat</div>' +
+                '<div class="text-muted small">' + escInspection(message || "Periksa koneksi, lalu coba lagi.") + '</div>' +
+                '<button type="button" id="btnRetryChiefBatchDetail" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Coba Lagi</button></div>';
+            else panel.innerHTML = "";
+        }
+        if (grid) grid.classList.toggle("d-none", visible);
+        if (cards) cards.classList.toggle("d-none", visible);
+        if (pager) pager.classList.toggle("d-none", visible);
+        if (state === "error") {
+            const retry = document.getElementById("btnRetryChiefBatchDetail");
+            if (retry) retry.addEventListener("click", function () { openChiefApprovalBatchDetail(batchId); });
+        }
+    };
+    setDetailLoading("loading");
     try {
         const result = await inspectionApprovalPost("GetChiefApprovalBatchDetail", {
             approvalBatchId: batchId,
@@ -10177,8 +10214,10 @@ async function openChiefApprovalBatchDetail(batchId) {
         document.querySelectorAll(".chief-batch-void-select-col").forEach(cell => cell.classList.toggle("d-none", status !== "PENDING"));
         document.getElementById("chiefBatchReports").innerHTML = "";
         renderChiefBatchInspectionRows();
+        setDetailLoading("hidden");
         updateInspectionScrollTools();
     } catch (error) {
+        setDetailLoading("error", error.message || "Gagal membuka detail approval batch.");
         showToast(error.message || "Gagal membuka detail approval batch.", "warning");
     }
 }
