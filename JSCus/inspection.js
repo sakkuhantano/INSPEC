@@ -8487,16 +8487,60 @@ async function inspectionApprovalPost(method, args) {
     return result;
 }
 
+function setInspectionApprovalLoadingState(state, message) {
+    const table = document.getElementById("inspectionApprovalTable");
+    const gridHost = table ? table.closest(".table-responsive") : null;
+    const pager = document.getElementById("inspectionApprovalPager");
+    if (!gridHost) return;
+
+    let panel = document.getElementById("inspectionApprovalLoadingPanel");
+    if (!panel) {
+        panel = document.createElement("div");
+        panel.id = "inspectionApprovalLoadingPanel";
+        panel.className = "border rounded-3 my-3 p-4 p-md-5 text-center bg-body-tertiary";
+        panel.setAttribute("role", "status");
+        panel.setAttribute("aria-live", "polite");
+        gridHost.parentNode.insertBefore(panel, gridHost);
+    }
+
+    const isLoading = state === "loading";
+    const isError = state === "error";
+    panel.classList.toggle("d-none", state === "hidden");
+    gridHost.classList.toggle("d-none", state !== "hidden");
+    if (pager) pager.classList.toggle("d-none", state !== "hidden");
+
+    if (isLoading) {
+        panel.innerHTML =
+            '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                '<div class="spinner-border text-primary" style="width:2.5rem;height:2.5rem" role="status"><span class="visually-hidden">Loading...</span></div>' +
+                '<div class="fw-bold fs-5">Mengambil data approval dari server</div>' +
+                '<div class="text-muted small">' + escInspection(message || "Sedang menyiapkan daftar inspeksi untuk tab yang dipilih. Mohon tunggu sebentar.") + '</div>' +
+            '</div>';
+    } else if (state === "error") {
+        panel.innerHTML =
+            '<div class="d-flex flex-column align-items-center justify-content-center gap-3">' +
+                '<i class="bi bi-exclamation-triangle text-danger fs-1" aria-hidden="true"></i>' +
+                '<div class="fw-bold fs-5">Data approval gagal dimuat</div>' +
+                '<div class="text-muted small">' + escInspection(message || "Periksa koneksi, lalu coba kembali.") + '</div>' +
+                '<button type="button" id="btnRetryInspectionApprovalQueue" class="btn btn-outline-primary btn-sm"><i class="bi bi-arrow-clockwise me-1"></i>Coba Lagi</button>' +
+            '</div>';
+        const retry = document.getElementById("btnRetryInspectionApprovalQueue");
+        if (retry) retry.addEventListener("click", loadInspectionApprovalQueue);
+    } else {
+        panel.innerHTML = "";
+    }
+}
+
 async function loadInspectionApprovalQueue() {
     showInspectionApprovalQueueView();
     const requestSequence = ++inspectionApprovalLoadSequence;
     const host = document.getElementById("inspectionApprovalQueue");
     if (!host) return;
-    host.innerHTML = '<tr><td colspan="10" class="text-muted py-2">Memuat dari server...</td></tr>';
+    setInspectionApprovalLoadingState("loading", "Sedang menyiapkan daftar inspeksi untuk tab " + currentInspectionApprovalTab.replace(/_/g, " ") + ". Mohon tunggu sebentar.");
     selectedInspectionApproval = null;
     if (!navigator.onLine) {
         showToast("Approval Supervisor memerlukan koneksi ke server. Mode approval offline belum didukung.", "warning");
-        host.innerHTML = '<tr><td colspan="10" class="text-muted py-2">Hubungkan internet lalu tekan Refresh.</td></tr>';
+        setInspectionApprovalLoadingState("error", "Approval Supervisor memerlukan koneksi ke server. Hubungkan internet, lalu coba lagi.");
         document.getElementById("inspectionApprovalDetail").innerHTML = '<div class="text-muted">Detail approval hanya dapat dibuka saat online.</div>';
         return;
     }
@@ -8507,6 +8551,7 @@ async function loadInspectionApprovalQueue() {
         if (currentInspectionApprovalTab === "APPROVED" &&
             ((dateFrom && dateFrom.value && !parseInspectionDateFilter(dateFrom.value)) ||
              (dateThru && dateThru.value && !parseInspectionDateFilter(dateThru.value)))) {
+            setInspectionApprovalLoadingState("hidden");
             showToast("Tanggal From/Thru tidak valid. Periksa rentang tanggal yang dipilih.", "warning");
             return;
         }
@@ -8521,10 +8566,12 @@ async function loadInspectionApprovalQueue() {
         if (usesInspectionDateFilter &&
             ((inspectionDateFromElement && inspectionDateFromElement.value && !inspectionDateFrom) ||
              (inspectionDateThruElement && inspectionDateThruElement.value && !inspectionDateThru))) {
+            setInspectionApprovalLoadingState("hidden");
             showToast("Inspection Date From/Thru tidak valid.", "warning");
             return;
         }
         if (inspectionDateFrom && inspectionDateThru && inspectionDateFrom > inspectionDateThru) {
+            setInspectionApprovalLoadingState("hidden");
             showToast("Inspection Date From tidak boleh melewati Inspection Date Thru.", "warning");
             return;
         }
@@ -8598,6 +8645,7 @@ async function loadInspectionApprovalQueue() {
 
         populateInspectionApprovalFilters((queueResult && queueResult.filters) || []);
         renderInspectionApprovalQueue(totalCount);
+        setInspectionApprovalLoadingState("hidden");
 
         if (!approvalInspectionDeepLinkHandled && window.location && window.location.search) {
             const query = new URLSearchParams(window.location.search);
@@ -8609,7 +8657,7 @@ async function loadInspectionApprovalQueue() {
         }
     } catch (err) {
         if (requestSequence !== inspectionApprovalLoadSequence) return;
-        host.innerHTML = '<tr><td colspan="9" class="text-danger py-2">' + escInspection(err.message || "Gagal memuat antrean approval.") + '</td></tr>';
+        setInspectionApprovalLoadingState("error", err.message || "Gagal memuat antrean approval.");
     }
 }
 function populateInspectionApprovalFilters(filterRows) {
