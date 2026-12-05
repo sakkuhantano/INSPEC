@@ -2350,13 +2350,20 @@ function isInspectionFlagEnabled(value, defaultValue) {
 function inspectionTemplateRequiresSummary(template) {
     if (!template) return true;
     const versionInfo = template.VersionInfo || template.versionInfo || {};
-    const value = versionInfo.isSummaryRequired !== undefined
-        ? versionInfo.isSummaryRequired
-        : (versionInfo.IsSummaryRequired !== undefined
-            ? versionInfo.IsSummaryRequired
-            : (template.isSummaryRequired !== undefined
-                ? template.isSummaryRequired : template.IsSummaryRequired));
-    return isInspectionFlagEnabled(value, true);
+    const values = [
+        versionInfo.isSummaryRequired,
+        versionInfo.IsSummaryRequired,
+        template.isSummaryRequired,
+        template.IsSummaryRequired
+    ].filter(function (value) { return value !== undefined && value !== null && value !== ""; });
+
+    // Some cached template rows contain both the normalized and original
+    // casing of this flag. If either explicit version-level value is true,
+    // do not let a stale false alias hide the Summary panel.
+    if (values.some(function (value) { return isInspectionFlagEnabled(value, false); }))
+        return true;
+    if (values.length) return false;
+    return true;
 }
 
 function getInspectionSummaryRequirementTemplate(record) {
