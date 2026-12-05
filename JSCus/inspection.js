@@ -2355,6 +2355,30 @@ function inspectionTemplateRequiresSummary(template) {
     return isInspectionFlagEnabled(value, true);
 }
 
+function getInspectionSummaryRequirementTemplate(record) {
+    const snapshot = record && record.TemplateSnapshot || {};
+    if (!record || !Number(record.IDTemplate || 0)) return snapshot;
+
+    // Old Motor drafts keep the TemplateSnapshot captured when the inspection
+    // was created. Resolve only this version-level flag from the current cached
+    // master so a later IsSummaryRequired change is reflected when the draft
+    // is reopened; never replace the historical checklist sections/items.
+    const cachedTemplate = inspectionTemplates.find(item =>
+        Number(item.IDTemplate) === Number(record.IDTemplate) &&
+        Number(item.IDVersion) === Number(record.IDVersion)
+    ) || inspectionTemplates.find(item =>
+        Number(item.IDTemplate) === Number(record.IDTemplate)
+    );
+    if (!cachedTemplate) return snapshot;
+
+    const versionInfo = cachedTemplate.VersionInfo || cachedTemplate.versionInfo || cachedTemplate;
+    const value = versionInfo.isSummaryRequired !== undefined
+        ? versionInfo.isSummaryRequired : versionInfo.IsSummaryRequired;
+    return value === undefined || value === null || value === ""
+        ? snapshot
+        : cachedTemplate;
+}
+
 function inspectionTemplateRequiresFollowUp(template) {
     if (!template) return true;
     const versionInfo = template.VersionInfo || template.versionInfo || template;
@@ -2667,7 +2691,8 @@ window.mountInspectionBatchSummary = function (record) {
             }
             if (motorSummaryCounter)
                 motorSummaryCounter.textContent = String((record.Summary || "").length) + " / 500";
-            motorSummaryPanel.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+            motorSummaryPanel.classList.toggle("d-none", !inspectionTemplateRequiresSummary(
+                getInspectionSummaryRequirementTemplate(record)));
         } else {
             const motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
             if (motorSummaryPanel) motorSummaryPanel.remove();
@@ -6387,6 +6412,19 @@ async function openSavedInspection(localId) {
     if (!login || record.OwnerEmployeeID !== login.employeeid) {
         showToast("Inspeksi ini bukan milik akun yang sedang login.", "danger");
         return;
+    }
+
+    // A Motor draft may have been created before the version's Summary flag
+    // was enabled. Refresh only the template master cache before rendering so
+    // the Summary visibility check can see the latest IsSummaryRequired value.
+    if (isDynamicInspectionType(record) && typeof db !== "undefined" && db &&
+        db.objectStoreNames.contains("inspection_templates")) {
+        try {
+            const cachedTemplates = await readInspectionStore("inspection_templates");
+            if (Array.isArray(cachedTemplates)) inspectionTemplates = cachedTemplates;
+        } catch (cacheError) {
+            console.warn("Unable to refresh cached template flags before opening Motor inspection:", cacheError);
+        }
     }
 
     currentInspectionRecord = record;
