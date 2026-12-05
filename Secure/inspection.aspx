@@ -629,6 +629,14 @@
     #chiefBatchPanel .table > :not(caption) > * > * { padding:.35rem .45rem; }
     #chiefBatchPanel .btn { white-space:nowrap; }
     #chiefBatchPanel .chief-batch-filters > * { min-width:0; }
+    .chief-batch-queue-card { width:100%; min-width:0; padding:.6rem .75rem; border:1px solid var(--bs-border-color); border-radius:.65rem; background:var(--bs-body-bg); box-shadow:0 .1rem .25rem rgba(0,0,0,.04); }
+    .chief-batch-queue-card-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; padding-bottom:.45rem; margin-bottom:.2rem; border-bottom:1px solid var(--bs-border-color); }
+    .chief-batch-queue-card-title { min-width:0; font-weight:600; overflow-wrap:anywhere; }
+    .chief-batch-queue-card-title .btn { white-space:normal; text-align:left; overflow-wrap:anywhere; }
+    .chief-batch-queue-card-fields { display:flex; flex-direction:column; }
+    .chief-batch-queue-card-field { display:grid; grid-template-columns:minmax(6.5rem,38%) minmax(0,1fr); gap:.5rem; padding:.32rem 0; min-width:0; font-size:.82rem; overflow-wrap:anywhere; }
+    .chief-batch-queue-card-label { color:var(--bs-secondary-color); font-size:.74rem; font-weight:600; }
+    .chief-batch-queue-card-value { min-width:0; overflow-wrap:anywhere; word-break:break-word; }
     /* Chief batch detail: mobile cards deliberately mirror the technician inspection cards. */
     #chiefBatchInspectionCards { display:none; }
     .chief-batch-mobile-card {
@@ -653,6 +661,8 @@
     .chief-batch-mobile-card-field-value { min-width:0; overflow-wrap:anywhere; word-break:break-word; }
     .chief-batch-mobile-card-select { flex:0 0 auto; display:flex; align-items:center; gap:.3rem; white-space:nowrap; font-size:.75rem; }
     @media (max-width:575.98px) {
+        #chiefBatchQueueGrid { display:none !important; }
+        #chiefBatchQueueCards { display:flex !important; flex-direction:column; gap:.65rem; width:100%; min-width:0; }
         #chiefBatchInspectionGrid { display:none !important; }
         #chiefBatchInspectionCards { display:flex !important; flex-direction:column; gap:.65rem; width:100%; min-width:0; }
         #chiefBatchInspectionCards .chief-batch-mobile-card-field:first-child { padding-top:.32rem; }
@@ -2915,7 +2925,7 @@
                     <li class="nav-item"><button type="button" class="nav-link" id="btnChiefBatchApproved" aria-selected="false">Batch Approved</button></li>
                 </ul>
             </div>
-            <div class="table-responsive">
+            <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <thead><tr>
                         <th class="text-center" style="width:44px">No.</th><th>Batch</th><th>Section</th><th>SPV Approved</th>
@@ -2924,6 +2934,7 @@
                     <tbody id="chiefBatchQueue"><tr><td colspan="8" class="text-muted text-center py-3">Loading...</td></tr></tbody>
                 </table>
             </div>
+            <div id="chiefBatchQueueCards" class="d-none" aria-label="Chief approval batches"></div>
         </div>
         <div id="chiefBatchDetailView" class="d-none">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
