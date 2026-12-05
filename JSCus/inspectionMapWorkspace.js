@@ -662,6 +662,8 @@
                 // that other vehicle's plate/checklist values.
                 if (clientPointIdAlreadyUsed) {
                     masterPoint.ClientPointID = "";
+                    masterPoint.PointName = "";
+                    masterPoint.Nopol = "";
                     masterPoint.Items = [];
                     motorIdentityRepaired = true;
                 }
