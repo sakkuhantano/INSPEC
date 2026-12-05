@@ -638,7 +638,7 @@
     .chief-batch-queue-card-label { color:var(--bs-secondary-color); font-size:.74rem; font-weight:600; }
     .chief-batch-queue-card-value { min-width:0; overflow-wrap:anywhere; word-break:break-word; }
     /* Chief batch detail: mobile cards deliberately mirror the technician inspection cards. */
-    #chiefBatchInspectionCards { display:none; }
+    #chiefBatchQueueCards, #chiefBatchInspectionCards { display:none; }
     .chief-batch-mobile-card {
         width:100%; min-width:0; padding:.55rem .7rem;
         border:1px solid var(--bs-border-color); border-radius:.65rem;
