@@ -8039,6 +8039,8 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnSwitchToSpvApproval", "click", showSpvApprovalPanel);
     addInspectionApprovalListener("btnRefreshChiefBatchQueue", "click", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("selChiefBatchSection", "change", loadChiefApprovalBatchQueue);
+    wireInspectionDatePicker("txtChiefBatchDateFrom", "pickerChiefBatchDateFrom");
+    wireInspectionDatePicker("txtChiefBatchDateThru", "pickerChiefBatchDateThru");
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("btnChiefBatchPending", "click", () => setChiefBatchStatus("PENDING"));
@@ -9826,7 +9828,7 @@ function setChiefBatchStatus(status) {
 async function loadChiefApprovalBatchQueue() {
     const host = document.getElementById("chiefBatchQueue");
     if (!host) return;
-    host.innerHTML = '<tr><td colspan="7" class="text-muted text-center py-3">Loading batches...</td></tr>';
+    host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Loading batches...</td></tr>';
     currentChiefApprovalBatchID = 0;
     currentChiefApprovalBatch = null;
     const detail = document.getElementById("chiefBatchDetailView");
@@ -9834,7 +9836,7 @@ async function loadChiefApprovalBatchQueue() {
     const list = document.getElementById("chiefBatchListView");
     if (list) list.classList.remove("d-none");
     if (!navigator.onLine) {
-        host.innerHTML = '<tr><td colspan="7" class="text-muted text-center py-3">Internet connection is required.</td></tr>';
+        host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Internet connection is required.</td></tr>';
         return;
     }
     try {
@@ -9843,33 +9845,34 @@ async function loadChiefApprovalBatchQueue() {
             companyId: inspectionCompanyID,
             locationId: inspectionLocationID,
             sectionId: document.getElementById("selChiefBatchSection").value || "",
-            dateFrom: document.getElementById("txtChiefBatchDateFrom").value || "",
-            dateThru: document.getElementById("txtChiefBatchDateThru").value || "",
+            dateFrom: parseInspectionDateFilter(document.getElementById("txtChiefBatchDateFrom").value),
+            dateThru: parseInspectionDateFilter(document.getElementById("txtChiefBatchDateThru").value),
             batchStatus: currentChiefBatchStatus
         });
         const rows = Array.isArray(result.data) ? result.data : [];
         if (!rows.length) {
-            host.innerHTML = '<tr><td colspan="7" class="text-muted text-center py-3">No approval batch found.</td></tr>';
+            host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">No approval batch found.</td></tr>';
             return;
         }
-        host.innerHTML = rows.map(row => {
+        host.innerHTML = rows.map((row, index) => {
             const id = Number(row.ApprovalBatchID || 0);
             const status = String(row.BatchStatus || "PENDING").toUpperCase();
             const emailStatus = String(row.EmailStatus || "").toUpperCase();
             const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
                 (emailStatus === "SENT" && row.SentDate ? formatInspectionDateDMY(row.SentDate) :
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
-            return '<tr><td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
+            return '<tr><td class="text-center text-muted small">' + (index + 1) + '</td>' +
+                '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
-                '<td>' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "") + '</td>' +
-                '<td class="text-end">' + escInspection(row.InspectionCount || 0) + '</td>' +
-                '<td class="text-end">' + escInspection(row.InspectionTypeCount || 0) + '</td>' +
+                '<td>' + escInspection(formatInspectionDateDMY(row.SPVApprovedDate) || "") + '</td>' +
+                '<td class="text-end fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
+                '<td class="text-end">' + escInspection(row.TotalRecordCount || 0) + '</td>' +
                 '<td>' + escInspection(sent) + '</td>' +
                 '<td><span class="badge ' + (status === "APPROVED" ? "text-bg-success" : "text-bg-warning") + '">' + escInspection(status) + '</span>' +
                 (row.EmailStatus === "FAILED" ? '<div class="small text-danger">Report/email failed</div>' : '') + '</td></tr>';
         }).join("");
     } catch (error) {
-        host.innerHTML = '<tr><td colspan="7" class="text-danger text-center py-3">' +
+        host.innerHTML = '<tr><td colspan="8" class="text-danger text-center py-3">' +
             escInspection(error.message || "Failed to load Chief batches.") + '</td></tr>';
     }
 }
