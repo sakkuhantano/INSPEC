@@ -8538,8 +8538,25 @@ SELECT TOP 0
 INTO #ClaimedOutbox
 FROM dbo.PIP_T_InspectionEmailOutbox O;
 
+SELECT TOP 0
+       ISNULL(LTRIM(RTRIM(E.emailaddress)),'') EmailAddress,
+       ISNULL(LTRIM(RTRIM(E.Name)),'') EmployeeName
+INTO #SenderDetails
+FROM dbo.M_HRD_Employee E;
+
 IF @EmailConfigured=1
 BEGIN
+    /* Sender lookup remains behind the feature gate and happens before any claim,
+       so a sender lookup failure cannot leave rows stranded in SENDING. */
+    INSERT INTO #SenderDetails(EmailAddress,EmployeeName)
+    SELECT TOP 1
+           ISNULL(LTRIM(RTRIM(E.emailaddress)),''),
+           ISNULL(LTRIM(RTRIM(E.Name)),'')
+    FROM dbo.M_HRD_Employee E
+    WHERE E.EmployeeID=@SenderEmployeeID AND E.CompanyID=@C
+      AND ISNULL(E.TerminationDate,'')=''
+      AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'';
+
     /* Keep the existing gate: do not clean or claim outbox rows when the requested
        company has no notification eligible for delivery. */
     UPDATE O
@@ -8585,11 +8602,15 @@ IF NOT EXISTS (SELECT 1 FROM #ClaimedOutbox)
 ELSE
     UPDATE #ClaimedOutbox SET IsConfigured=@EmailConfigured;
 
-SELECT EmailOutboxID,EntityType,EntityID,RecipientEmail,EmailSubject,HtmlBody,PlainBody,AttemptCount,IsConfigured
-FROM #ClaimedOutbox
-ORDER BY EmailOutboxID;",
+SELECT C.EmailOutboxID,C.EntityType,C.EntityID,C.RecipientEmail,C.EmailSubject,
+       C.HtmlBody,C.PlainBody,C.AttemptCount,C.IsConfigured,
+       S.EmailAddress,S.EmployeeName
+FROM #ClaimedOutbox C
+OUTER APPLY (SELECT TOP 1 EmailAddress,EmployeeName FROM #SenderDetails) S
+ORDER BY C.EmailOutboxID;",
                     new SqlParameter[] {
                         new SqlParameter("@C", companyId ?? ""),
+                        new SqlParameter("@SenderEmployeeID", senderEmployeeId ?? ""),
                         new SqlParameter("@BatchSize", Math.Max(1, Math.Min(batchSize, 50)))
                     }, false, true);
 
@@ -8599,25 +8620,10 @@ ORDER BY EmailOutboxID;",
                 if (!emailConfigured)
                     return new { attempted = 0, sent = 0, failed = 0, pending = 0, configured = false };
 
-                string fromAddress = "";
-                string fromName = "";
-                using (var senderBr = new WAL.BR.CF())
-                {
-                    DataTable sender = senderBr.EQueryP(@"
-SELECT TOP 1 ISNULL(LTRIM(RTRIM(emailaddress)),'') AS EmailAddress, ISNULL(LTRIM(RTRIM(Name)),'') AS EmployeeName
-FROM dbo.M_HRD_Employee
-WHERE EmployeeID=@E AND CompanyID=@C AND ISNULL(TerminationDate,'')=''
-  AND ISNULL(LTRIM(RTRIM(emailaddress)),'')<>''",
-                        new SqlParameter[] {
-                            new SqlParameter("@E", senderEmployeeId ?? ""),
-                            new SqlParameter("@C", companyId ?? "")
-                        });
-                    if (sender != null && sender.Rows.Count > 0)
-                    {
-                        fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
-                        fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
-                    }
-                }
+                string fromAddress = queue.Rows[0]["EmailAddress"] == DBNull.Value
+                    ? "" : Convert.ToString(queue.Rows[0]["EmailAddress"]).Trim();
+                string fromName = queue.Rows[0]["EmployeeName"] == DBNull.Value
+                    ? "" : Convert.ToString(queue.Rows[0]["EmployeeName"]).Trim();
 
                 int sent = 0, failed = 0, attempted = 0;
                 foreach (DataRow row in queue.Rows)
