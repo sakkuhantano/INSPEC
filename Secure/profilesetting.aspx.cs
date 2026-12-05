@@ -70,8 +70,10 @@ ORDER BY S.SectionID",
             string[] extensions = new string[] { ".jpg", ".jpeg", ".png", ".bmp" };
             string baseUrl = (ConfigurationManager.AppSettings["Url_WebFolder1"] ?? "/ToolsLib/").TrimEnd('/') + "/INSPEC/PersonalPhoto/";
             foreach (string extension in extensions)
-                if (File.Exists(Path.Combine(directory, employeeID + extension)))
-                    return baseUrl + HttpUtility.UrlEncode(employeeID) + extension;
+                string photoPath = Path.Combine(directory, employeeID + extension);
+                if (File.Exists(photoPath))
+                    return baseUrl + HttpUtility.UrlEncode(employeeID) + extension +
+                        "?v=" + File.GetLastWriteTimeUtc(photoPath).Ticks.ToString();
             return String.Empty;
         }
 
@@ -123,13 +125,21 @@ ORDER BY S.SectionID",
             try
             {
                 File.WriteAllBytes(tempPath, bytes);
+                if (File.Exists(finalPath))
+                    File.Replace(tempPath, finalPath, null);
+                else
+                    File.Move(tempPath, finalPath);
+
                 foreach (string oldExtension in oldExtensions)
                 {
                     string oldPath = Path.Combine(directory, employeeID + oldExtension);
-                    if (File.Exists(oldPath) && !String.Equals(oldPath, finalPath, StringComparison.OrdinalIgnoreCase)) File.Delete(oldPath);
+                    if (File.Exists(oldPath) && !String.Equals(oldPath, finalPath, StringComparison.OrdinalIgnoreCase))
+                        File.Delete(oldPath);
                 }
-                if (File.Exists(finalPath)) File.Delete(finalPath);
-                File.Move(tempPath, finalPath);
+            }
+            catch
+            {
+                return new { message = "Foto tidak dapat disimpan. Periksa izin folder PersonalPhoto.", url = "" };
             }
             finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
             return new { message = "ok", url = GetPersonalPhotoUrl(employeeID) };
