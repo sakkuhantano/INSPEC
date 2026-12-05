@@ -9953,8 +9953,15 @@ function setChiefBatchStatus(status) {
 
 async function loadChiefApprovalBatchQueue() {
     const host = document.getElementById("chiefBatchQueue");
+    const cardsHost = document.getElementById("chiefBatchQueueCards");
     if (!host) return;
-    host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Loading batches...</td></tr>';
+    const setQueueMessage = function (message, isError) {
+        host.innerHTML = '<tr><td colspan="8" class="' + (isError ? 'text-danger' : 'text-muted') +
+            ' text-center py-3">' + escInspection(message) + '</td></tr>';
+        if (cardsHost) cardsHost.innerHTML = '<div class="text-' + (isError ? 'danger' : 'muted') +
+            ' text-center py-3">' + escInspection(message) + '</div>';
+    };
+    setQueueMessage("Loading batches...", false);
     currentChiefApprovalBatchID = 0;
     currentChiefApprovalBatch = null;
     const detail = document.getElementById("chiefBatchDetailView");
@@ -9962,7 +9969,7 @@ async function loadChiefApprovalBatchQueue() {
     const list = document.getElementById("chiefBatchListView");
     if (list) list.classList.remove("d-none");
     if (!navigator.onLine) {
-        host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Internet connection is required.</td></tr>';
+        setQueueMessage("Internet connection is required.", false);
         return;
     }
     try {
@@ -9977,7 +9984,7 @@ async function loadChiefApprovalBatchQueue() {
         });
         const rows = Array.isArray(result.data) ? result.data : [];
         if (!rows.length) {
-            host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">No approval batch found.</td></tr>';
+            setQueueMessage("No approval batch found.", false);
             return;
         }
         host.innerHTML = rows.map((row, index) => {
@@ -9997,12 +10004,44 @@ async function loadChiefApprovalBatchQueue() {
                 '<td><span class="badge ' + (status === "APPROVED" ? "text-bg-success" : "text-bg-warning") + '">' + escInspection(status) + '</span>' +
                 (row.EmailStatus === "FAILED" ? '<div class="small text-danger">Report/email failed</div>' : '') + '</td></tr>';
         }).join("");
+        if (cardsHost) {
+            cardsHost.innerHTML = rows.map((row, index) => {
+                const id = Number(row.ApprovalBatchID || 0);
+                const status = String(row.BatchStatus || "PENDING").toUpperCase();
+                const emailStatus = String(row.EmailStatus || "").toUpperCase();
+                const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
+                    (emailStatus === "SENT" && row.SentDate ? formatInspectionDateDMY(row.SentDate) :
+                        (emailStatus === "FAILED" ? "Failed" : "Pending"));
+                return '<article class="chief-batch-queue-card">' +
+                    '<div class="chief-batch-queue-card-heading">' +
+                        '<div class="chief-batch-queue-card-title">' +
+                            '<div class="small text-muted">Batch · ' + (index + 1) + '</div>' +
+                            '<button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' +
+                                escInspection(row.BatchNo || id) + '</button>' +
+                        '</div>' +
+                        '<span class="badge ' + (status === "APPROVED" ? "text-bg-success" : "text-bg-warning") + '">' +
+                            escInspection(status) + '</span>' +
+                    '</div>' +
+                    '<div class="chief-batch-queue-card-fields">' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Section</span><span class="chief-batch-queue-card-value">' +
+                            escInspection(row.SectionID || "—") + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value">' +
+                            escInspection(formatInspectionDateDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
+                            escInspection(row.InspectionCount || 0) + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Total Records</span><span class="chief-batch-queue-card-value">' +
+                            escInspection(row.TotalRecordCount || 0) + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value">' +
+                            escInspection(sent) + '</span></div>' +
+                        (emailStatus === "FAILED" ? '<div class="small text-danger mt-1">Report/email failed</div>' : '') +
+                    '</div>' +
+                '</article>';
+            }).join("");
+        }
     } catch (error) {
-        host.innerHTML = '<tr><td colspan="8" class="text-danger text-center py-3">' +
-            escInspection(error.message || "Failed to load Chief batches.") + '</td></tr>';
+        setQueueMessage(error.message || "Failed to load Chief batches.", true);
     }
 }
-
 async function openChiefApprovalBatchDetail(batchId) {
     if (!batchId) return;
     const host = document.getElementById("chiefBatchInspectionRows");
