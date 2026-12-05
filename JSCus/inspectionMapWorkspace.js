@@ -577,14 +577,101 @@
         var masterPoints = Array.isArray(points) ? points : [];
         record.Points = Array.isArray(record.Points) ? record.Points : [];
 
-        function ensureMotorTransaction(masterPoint) {
+        var usedMotorInspectionPointIds = {};
+        var usedMotorTransactions = [];
+        var nextMotorInspectionPointId = -1;
+        var motorIdentityRepaired = false;
+
+        function findMotorTransaction(masterPoint) {
+            var pointCode = String(masterPoint.PointCode || "").trim().toUpperCase();
+            var clientPointId = String(masterPoint.ClientPointID || "").trim();
             var pointId = Number(masterPoint.InspectionPointID);
-            var point = record.Points.find(function (item) {
-                return Number(item.InspectionPointID) === pointId && String(item.ScheduleTime || "") === "";
+            var candidates = record.Points.filter(function (item) {
+                return String(item.ScheduleTime || "") === "";
             });
+            var matches = [];
+
+            // PointCode is the stable logical identity of a Motor row. It must
+            // take precedence over a stale ClientPointID copied from another row.
+            if (pointCode) {
+                matches = candidates.filter(function (item) {
+                    return usedMotorTransactions.indexOf(item) < 0 &&
+                        String(item.PointCode || "").trim().toUpperCase() === pointCode;
+                });
+                if (matches.length === 1) return matches[0];
+            }
+
+            if (clientPointId) {
+                matches = candidates.filter(function (item) {
+                    if (usedMotorTransactions.indexOf(item) >= 0 ||
+                        String(item.ClientPointID || "").trim() !== clientPointId) return false;
+                    var transactionCode = String(item.PointCode || "").trim().toUpperCase();
+                    return !pointCode || !transactionCode || transactionCode === pointCode;
+                });
+                if (matches.length === 1) return matches[0];
+            }
+
+            // Legacy rows without PointCode/ClientPointID can still be matched
+            // by InspectionPointID, but only when the match is unambiguous and
+            // has not already been assigned to another Motor card.
+            if (pointId) {
+                matches = candidates.filter(function (item) {
+                    if (usedMotorTransactions.indexOf(item) >= 0 ||
+                        Number(item.InspectionPointID) !== pointId) return false;
+                    var transactionCode = String(item.PointCode || "").trim().toUpperCase();
+                    return !pointCode || !transactionCode || transactionCode === pointCode;
+                });
+                if (matches.length === 1) return matches[0];
+            }
+            return null;
+        }
+
+        function ensureMotorTransaction(masterPoint) {
+            var point = findMotorTransaction(masterPoint);
+            var pointId = Number(masterPoint.InspectionPointID);
+
+            // Older drafts can contain duplicate InspectionPointID values. The
+            // UI uses this ID as the expand/collapse key, so repair duplicates
+            // before building cards and keep the transaction row in sync.
+            if (!pointId || usedMotorInspectionPointIds[String(pointId)]) {
+                var replacementId = nextMotorInspectionPointId;
+                while (usedMotorInspectionPointIds[String(replacementId)] ||
+                    record.Points.some(function (item) {
+                        return item !== point &&
+                            Number(item.InspectionPointID) === replacementId &&
+                            String(item.ScheduleTime || "") === "";
+                    })) {
+                    replacementId--;
+                }
+                pointId = replacementId;
+                nextMotorInspectionPointId = replacementId - 1;
+                masterPoint.InspectionPointID = pointId;
+                motorIdentityRepaired = true;
+            }
+            usedMotorInspectionPointIds[String(pointId)] = true;
+
             if (!point) {
+                var requestedClientPointId = String(masterPoint.ClientPointID || "").trim();
+                var clientPointIdAlreadyUsed = !!requestedClientPointId &&
+                    record.Points.some(function (item) {
+                        return String(item.ClientPointID || "").trim() === requestedClientPointId;
+                    });
+
+                // When an old draft copied M001's ClientPointID into M002, its
+                // checklist array was copied too. Do not seed a new Motor from
+                // that other vehicle's plate/checklist values.
+                if (clientPointIdAlreadyUsed) {
+                    masterPoint.ClientPointID = "";
+                    masterPoint.Items = [];
+                    motorIdentityRepaired = true;
+                }
+                if (!String(masterPoint.ClientPointID || "").trim())
+                    masterPoint.ClientPointID = newInspectionId();
+
+                var initialItems = Array.isArray(masterPoint.Items)
+                    ? JSON.parse(JSON.stringify(masterPoint.Items)) : [];
                 point = {
-                    ClientPointID: String(masterPoint.ClientPointID || newInspectionId()),
+                    ClientPointID: String(masterPoint.ClientPointID),
                     InspectionPointID: pointId,
                     PointCode: String(masterPoint.PointCode || ""),
                     PointName: String(masterPoint.PointName || masterPoint.Nopol || ""),
@@ -594,17 +681,37 @@
                     Status: String(masterPoint.Status || "PENDING"),
                     PointCondition: "",
                     AbnormalRemark: "",
-                    Items: Array.isArray(masterPoint.Items) ? masterPoint.Items.slice() : [],
+                    Items: initialItems,
                     NextPhotoSeqNo: 1
                 };
                 record.Points.push(point);
+                motorIdentityRepaired = true;
             }
-            if (!point.ClientPointID) point.ClientPointID = String(masterPoint.ClientPointID || newInspectionId());
+
+            if (Number(point.InspectionPointID) !== pointId) {
+                point.InspectionPointID = pointId;
+                motorIdentityRepaired = true;
+            }
+            if (!point.ClientPointID) {
+                var fallbackClientPointId = String(masterPoint.ClientPointID || "").trim();
+                if (!fallbackClientPointId || record.Points.some(function (item) {
+                    return item !== point &&
+                        String(item.ClientPointID || "").trim() === fallbackClientPointId;
+                })) fallbackClientPointId = newInspectionId();
+                point.ClientPointID = fallbackClientPointId;
+                motorIdentityRepaired = true;
+            }
+            if (String(masterPoint.ClientPointID || "") !== String(point.ClientPointID || "")) {
+                masterPoint.ClientPointID = point.ClientPointID;
+                motorIdentityRepaired = true;
+            }
             if (!point.PointCode) point.PointCode = String(masterPoint.PointCode || "");
             if (!point.PointName) point.PointName = String(masterPoint.PointName || masterPoint.Nopol || "");
             if (!point.Nopol) point.Nopol = String(point.PointName || masterPoint.Nopol || "");
             if (!Array.isArray(point.Items)) point.Items = [];
-            masterPoint.ClientPointID = point.ClientPointID;
+
+            usedMotorTransactions.push(point);
+            masterPoint.InspectionPointID = pointId;
             masterPoint.PointName = point.PointName || "";
             masterPoint.Nopol = point.Nopol || point.PointName || "";
             masterPoint.Items = point.Items;
@@ -613,6 +720,15 @@
         }
 
         var visiblePoints = masterPoints.map(ensureMotorTransaction);
+        if (motorIdentityRepaired && !readOnly) {
+            record.SyncStatus = "PENDING";
+            record.UpdatedAt = new Date().toISOString();
+            if (typeof persistInspectionRecord === "function") {
+                persistInspectionRecord(record).catch(function (error) {
+                    console.error("Unable to persist repaired Motor point identities:", error);
+                });
+            }
+        }
 
         // Validation-report navigation for Motor must stay inside the compact
         // Motor workspace; never route a dynamic Motor to the standard point sheet.
