@@ -2349,9 +2349,13 @@ function isInspectionFlagEnabled(value, defaultValue) {
 
 function inspectionTemplateRequiresSummary(template) {
     if (!template) return true;
-    const versionInfo = template.VersionInfo || template.versionInfo || template;
+    const versionInfo = template.VersionInfo || template.versionInfo || {};
     const value = versionInfo.isSummaryRequired !== undefined
-        ? versionInfo.isSummaryRequired : versionInfo.IsSummaryRequired;
+        ? versionInfo.isSummaryRequired
+        : (versionInfo.IsSummaryRequired !== undefined
+            ? versionInfo.IsSummaryRequired
+            : (template.isSummaryRequired !== undefined
+                ? template.isSummaryRequired : template.IsSummaryRequired));
     return isInspectionFlagEnabled(value, true);
 }
 
