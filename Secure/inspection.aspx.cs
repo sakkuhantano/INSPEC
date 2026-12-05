@@ -2903,6 +2903,22 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
             return filters;
         }
 
+        private static bool IsInspectionDeadlockException(Exception exception)
+        {
+            while (exception != null)
+            {
+                SqlException sqlException = exception as SqlException;
+                if (sqlException != null)
+                {
+                    foreach (SqlError error in sqlException.Errors)
+                        if (error.Number == 1205) return true;
+                    if (sqlException.Number == 1205) return true;
+                }
+                exception = exception.InnerException;
+            }
+            return false;
+        }
+
         [WebMethod]
         public static object GetInspectionApprovalQueueUnified(string employeeId, string companyId, string locationId,
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
@@ -3410,16 +3426,34 @@ DROP TABLE #U;";
                 new SqlParameter("@SortDirection", sortDirection)
             };
 
-            DataTable rows;
-            try
+            DataTable rows = null;
+            Exception lastQueueException = null;
+            for (int attempt = 0; attempt < 3; attempt++)
             {
-                using (var br = new WAL.BR.CF())
+                try
                 {
-                    rows = br.EQueryP(sql, queueParameters);
+                    using (var br = new WAL.BR.CF())
+                    {
+                        rows = br.EQueryP(sql, queueParameters);
+                    }
+                    lastQueueException = null;
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    lastQueueException = ex;
+                    if (!IsInspectionDeadlockException(ex) || attempt >= 2)
+                        break;
+
+                    // SQL Server error 1205 rolls back the selected statement/transaction.
+                    // Recreate the data-access wrapper and retry the read-only queue query
+                    // after a short increasing delay to avoid immediately colliding again.
+                    System.Threading.Thread.Sleep(attempt == 0 ? 150 : 350);
                 }
             }
-            catch (Exception ex)
+            if (lastQueueException != null)
             {
+                Exception ex = lastQueueException;
                 string sqlFingerprint;
                 using (SHA256 sha = SHA256.Create())
                 {
