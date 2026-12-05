@@ -8637,8 +8637,6 @@ WHERE EmployeeID=@E AND CompanyID=@C AND ISNULL(TerminationDate,'')=''
                 {
                     if (row["EmailOutboxID"] == DBNull.Value) continue;
                     attempted++;
-                    long outboxId
-                {
                     long outboxId = Convert.ToInt64(row["EmailOutboxID"]);
                     try
                     {
