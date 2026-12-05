@@ -6289,7 +6289,10 @@ SET @CanChiefSEC=0;
 SET @CanChiefHK=0;
 
 IF OBJECT_ID('tempdb..#ChiefApprovalConfig') IS NOT NULL DROP TABLE #ChiefApprovalConfig;
-CREATE TABLE #ChiefApprovalConfig (ID VARCHAR(255) NOT NULL PRIMARY KEY);
+SELECT TOP 0 C.ID
+INTO #ChiefApprovalConfig
+FROM dbo.SysWebCommonValue C;
+CREATE UNIQUE CLUSTERED INDEX IX_ChiefApprovalConfig ON #ChiefApprovalConfig(ID);
 
 IF @IsAdministrator=0
 BEGIN
