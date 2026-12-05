@@ -8133,6 +8133,30 @@ function wireInspectionApprovalEvents() {
         const button = event.target.closest("[data-chief-inspection-id]");
         if (button) openInspectionApprovalDetail(Number(button.dataset.chiefInspectionId));
     });
+    addInspectionApprovalListener("chiefBatchInspectionRows", "change", function (event) {
+        const checkbox = event.target.closest("[data-chief-batch-void-select]");
+        if (!checkbox) return;
+        const id = Number(checkbox.value);
+        if (id > 0) {
+            if (checkbox.checked) chiefBatchVoidSelectedIDs.add(id);
+            else chiefBatchVoidSelectedIDs.delete(id);
+        }
+        renderChiefBatchInspectionRows();
+    });
+    addInspectionApprovalListener("chiefBatchInspectionCards", "click", function (event) {
+        const button = event.target.closest("[data-chief-inspection-id]");
+        if (button) openInspectionApprovalDetail(Number(button.dataset.chiefInspectionId));
+    });
+    addInspectionApprovalListener("chiefBatchInspectionCards", "change", function (event) {
+        const checkbox = event.target.closest("[data-chief-batch-void-select]");
+        if (!checkbox) return;
+        const id = Number(checkbox.value);
+        if (id > 0) {
+            if (checkbox.checked) chiefBatchVoidSelectedIDs.add(id);
+            else chiefBatchVoidSelectedIDs.delete(id);
+        }
+        renderChiefBatchInspectionRows();
+    });
     addInspectionApprovalListener("btnBackToChiefBatchList", "click", function () {
         currentChiefApprovalBatchID = 0;
         currentChiefApprovalBatch = null;
@@ -10149,8 +10173,10 @@ function renderChiefBatchInspectionRows() {
     chiefBatchInspectionPage = Math.max(1, Math.min(chiefBatchInspectionPage, pageCount));
     const start = (chiefBatchInspectionPage - 1) * chiefBatchInspectionPageSize;
     const rows = getChiefBatchInspectionPageRows();
+    const mobileCards = document.getElementById("chiefBatchInspectionCards");
     if (!chiefApprovalBatchRows.length) {
         host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">This batch has no inspections.</td></tr>';
+        if (mobileCards) mobileCards.innerHTML = '<div class="text-muted py-2">This batch has no inspections.</div>';
     } else {
         host.innerHTML = rows.map((row, pageIndex) => {
             const id = Number(row.InspectionID);
@@ -10170,6 +10196,40 @@ function renderChiefBatchInspectionRows() {
                     (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
                     escInspection(formatInspectionDateDMY(row.ApprovedDate) || "") + '</div></td></tr>';
         }).join("");
+        if (mobileCards) {
+            mobileCards.innerHTML = rows.map((row, pageIndex) => {
+                const id = Number(row.InspectionID);
+                const selected = chiefBatchVoidSelectedIDs.has(id);
+                const inspectionNo = row.InspectionNo || ("#" + id);
+                const approver = '<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
+                    '<div class="small text-muted">' +
+                    (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
+                    escInspection(formatInspectionDateDMY(row.ApprovedDate) || "") + '</div>';
+                return '<article class="chief-batch-mobile-card">' +
+                    '<div class="chief-batch-mobile-card-heading">' +
+                        '<div class="chief-batch-mobile-card-title">' +
+                            '<div class="small text-muted">Inspection No. · ' + (start + pageIndex + 1) + '</div>' +
+                            '<button type="button" class="btn btn-link p-0 fw-semibold" data-chief-inspection-id="' + id + '">' +
+                                escInspection(inspectionNo) + '</button>' +
+                        '</div>' +
+                        (pending ? '<label class="chief-batch-mobile-card-select"><input type="checkbox" class="form-check-input" data-chief-batch-void-select value="' + id + '" ' +
+                            (selected ? "checked" : "") + ' aria-label="Select ' + escInspection(inspectionNo) + ' for Void" /><span>Void</span></label>' : '') +
+                    '</div>' +
+                    '<div class="chief-batch-mobile-card-fields">' +
+                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Inspection Type</span><span class="chief-batch-mobile-card-field-value">' +
+                            escInspection(row.InspectionTypeName || row.InspectionTypeCode || "—") + '</span></div>' +
+                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Detail</span><span class="chief-batch-mobile-card-field-value">' +
+                            escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "—") + '</span></div>' +
+                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Template</span><span class="chief-batch-mobile-card-field-value">' +
+                            escInspection(row.TemplateNo || "—") + '</span></div>' +
+                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Technician</span><span class="chief-batch-mobile-card-field-value">' +
+                            escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</span></div>' +
+                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">SPV Approved</span><span class="chief-batch-mobile-card-field-value">' +
+                            approver + '</span></div>' +
+                    '</div>' +
+                '</article>';
+            }).join("");
+        }
     }
     const selectedCount = chiefBatchVoidSelectedIDs.size;
     const pageSelectedCount = rows.filter(row => chiefBatchVoidSelectedIDs.has(Number(row.InspectionID))).length;
