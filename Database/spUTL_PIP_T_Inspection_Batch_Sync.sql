@@ -117,6 +117,7 @@ BEGIN
               AND M.InspectionTypeCode=@p_InspectionTypeCode
               AND M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
               AND M.IsCurrentVersion=1 AND M.IsActive=1
+              AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
         )
         BEGIN
             RAISERROR('Dynamic BATCH inspection requires a valid active Inspection Area (MapCode).',16,1);
