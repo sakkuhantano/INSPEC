@@ -6039,7 +6039,10 @@ async function openServerReturnedInspection(inspectionId) {
         const type = inspectionTypes.find(item => String(item.InspectionTypeCode || "") === String(serverRecord.InspectionTypeCode || ""));
         const detailKey = String(serverRecord.InspectionTypeDetailCode || "").toUpperCase();
         const mapSetupKey = detailKey;
-        const mapSetup = type && type.BatchMapSetups ? type.BatchMapSetups[mapSetupKey] || null : null;
+        const mapSetup = type && type.BatchMapSetups
+            ? (type.BatchMapSetups[mapSetupKey] ||
+                (isMotorInspectionType(serverRecord) ? type.BatchMapSetups.MOTOR_AREAS : null) || null)
+            : null;
         const record = Object.assign({}, local || {}, serverRecord, {
             LocalInspectionID: localId,
             ClientInspectionID: serverRecord.ClientInspectionID || (local && local.ClientInspectionID) || localId,
