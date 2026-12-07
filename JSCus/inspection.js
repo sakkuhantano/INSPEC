@@ -2089,6 +2089,7 @@ const scheduledTime = isLightning
         record.InspectionTypeDetailCode === detail.InspectionTypeDetailCode &&
         String(record.ScheduledTime || "") === String(scheduledTime || "") &&
         Number(record.IDTemplate) === Number(template.IDTemplate) &&
+        (!isDynamicPoints || Number(record.InspectionMapID || 0) === selectedInspectionMapID) &&
         inspectionTenantMatchesRecord(record, detail)
     );
     if (duplicate) {
@@ -2127,6 +2128,7 @@ const scheduledTime = isLightning
         record.InspectionTypeDetailCode === detail.InspectionTypeDetailCode &&
         String(record.ScheduledTime || "") === String(scheduledTime || "") &&
         Number(record.IDTemplate) === Number(template.IDTemplate) &&
+        (!isDynamicPoints || Number(record.InspectionMapID || 0) === selectedInspectionMapID) &&
         inspectionTenantMatchesRecord(record, detail)
     );
     if (serverDuplicate) {
@@ -2152,7 +2154,8 @@ const scheduledTime = isLightning
                     templateId: Number(template.IDTemplate),
                     inspectionDate: inspectionDate,
                     tenantId: tenantId,
-                    suiteNo: suiteNo
+                    suiteNo: suiteNo,
+                    inspectionMapID: selectedInspectionMapID
                 })
             });
             const payload = await response.json();
