@@ -2383,6 +2383,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.Status, I.IsApproved, I.ReasonVoid
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+LEFT JOIN dbo.PIP_M_InspectionMap IM ON IM.MapID=I.InspectionMapID
 LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=I.OwnerEmployeeID
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND ISNULL(I.IsActive,1)=1
@@ -2853,6 +2854,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.ScheduledTime, I.IDTemplate, I.IDVersion, I.TemplateNo, I.TemplateName,
        I.TemplateVersion, I.InspectionDate, I.StartDateTime, I.EndDateTime,
        I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName, I.Status,
+       I.InspectionMapID, ISNULL(IM.MapCode,'') AS InspectionMapCode, ISNULL(IM.MapName,'') AS InspectionMapName,
        I.IsSubmitted, I.IsApproved, I.IsApproved1, I.IsApproved2,
        I.ApprovedDate, I.SyncDate, I.ReasonVoid, I.ReasonVoid1, I.ReasonVoid2,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode
