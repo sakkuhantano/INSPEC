@@ -3209,6 +3209,15 @@
             <div id="inspectionScheduleHint" class="inspection-muted mt-1"></div>
         </div>
 
+        <div id="inspectionAreaMapPanel" class="mb-3 d-none">
+            <div class="fw-bold small mb-2" id="inspectionAreaMapStepTitle">4. Area Motor</div>
+            <label for="selInspectionAreaMap" id="inspectionAreaMapLabel" class="form-label small fw-semibold">Area Motor</label>
+            <select id="selInspectionAreaMap" class="form-select form-select-sm" disabled>
+                <option value="">Pilih Area Inspeksi...</option>
+            </select>
+            <div id="inspectionAreaMapHint" class="inspection-muted mt-1">Area dipilih dari Master Inspection Map. Denah tidak diperlukan.</div>
+        </div>
+
         <div class="mb-3">
             <label for="txtInspectionDate" class="form-label small fw-semibold">Tanggal inspeksi</label>
             <input id="txtInspectionDate" type="text" inputmode="text" placeholder="dd-MMM-yyyy" class="form-control form-control-sm" disabled readonly aria-readonly="true" />
