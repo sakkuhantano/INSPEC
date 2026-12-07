@@ -3317,7 +3317,6 @@ function markCurrentVersionDirty()
 }
 
 // Clone a version structure with fresh database/runtime IDs, including subsections.
-// Clone a version structure with fresh database/runtime IDs, including subsections.
 function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
 {
     const clone = JSON.parse(JSON.stringify(sourceStructure));
