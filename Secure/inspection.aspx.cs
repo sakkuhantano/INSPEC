@@ -23,12 +23,19 @@ namespace INSPEC.Secure
         {
             if (String.IsNullOrWhiteSpace(employeeId)) return false;
 
+            employeeId = employeeId.Trim();
+
+            // The reserved INSPEC "sa" login is the application-wide inspection administrator.
+            // It must not depend on SPV/Chief COMVAL membership or an additional user-group row.
+            if (String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase))
+                return true;
+
             // A WebForms request can call this check from Page_Load, multiple WebMethods,
             // queue loaders and approval actions. Cache only for the lifetime of the
             // current request: this removes repeated DB round-trips without allowing a
             // role change to remain cached across requests.
             HttpContext context = HttpContext.Current;
-            string cacheKey = "INSPEC.IsAdministrator." + employeeId.Trim();
+            string cacheKey = "INSPEC.IsAdministrator." + employeeId;
             if (context != null && context.Items.Contains(cacheKey))
                 return Convert.ToBoolean(context.Items[cacheKey]);
 
@@ -3188,7 +3195,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
     SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
     WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
+      AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
   )
   AND @ApprovalUserScopeValid=1
   AND
@@ -3299,7 +3306,7 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND @ApprovalUserScopeValid=1
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
+      AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
   AND
   (
     (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
@@ -3570,7 +3577,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
    WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
      AND ISNULL(T.TemplateType,'W')='I'
      AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-     AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
+     AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
  )
  AND @ApprovalUserScopeValid=1
  AND
@@ -3773,7 +3780,7 @@ SET @Tomorrow=DATEADD(DAY,1,@Today);
             AND ISNULL(T.TemplateType,'W')='I'
             AND (ISNULL(T.CompanyScope,'S')='A'
                  OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-            AND (ISNULL(T.EmployeeList,'')=''
+            AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
                  OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
       )
 ),
@@ -4024,7 +4031,7 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
       OR (R.IsCS=1 AND V.VoidCE=1)
       OR (R.IsCE=1 AND V.VoidCS=1))
   ))
- AND EXISTS(SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I' AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%')) AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
+ AND EXISTS(SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I' AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%')) AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
  AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
@@ -4309,7 +4316,7 @@ WHERE I.InspectionID=@InspectionID
         AND ISNULL(T.TemplateType,'W')='I'
         AND (ISNULL(T.CompanyScope,'S')='A'
              OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-        AND (ISNULL(T.EmployeeList,'')=''
+        AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
              OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
   )
   AND (
@@ -8708,9 +8715,9 @@ WHERE I.InspectionID IN (" + String.Join(",", idParameters.ToArray()) + @")
   AND ISNULL(T.TemplateType,'W')='I'
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-  AND (ISNULL(T.EmployeeList,'')=''
+  AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+  AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
   AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') M WHERE M.MenuID='20022'))
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
@@ -8793,7 +8800,7 @@ WHERE I.InspectionID=@InspectionID
   AND ISNULL(T.TemplateType,'W')='I' 
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-  AND (ISNULL(T.EmployeeList,'')=''
+  AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
   AND ISNULL(I.IsSubmitted,0)=1
   AND
