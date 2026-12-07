@@ -2703,6 +2703,7 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
   AND M.InspectionTypeDetailCode=@DetailCode
   AND M.IsCurrentVersion=1 AND M.IsActive=1
+  AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
 ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
