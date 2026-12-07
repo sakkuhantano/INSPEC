@@ -10528,7 +10528,7 @@ function buildCopyTemplateNo(sourceTemplateNo)
     throw new Error("Tidak tersedia nomor TemplateNo copy yang unik (maksimal 10 karakter).");
 }
 
-function cloneTemplate(targetSectionId)
+async function cloneTemplate(targetSectionId)
 {
     removeExistingContextMenu();
 
