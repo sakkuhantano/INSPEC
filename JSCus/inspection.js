@@ -126,10 +126,14 @@ function setInspectionMotorParameterLayout(isMotor) {
     const detailField = document.getElementById("inspectionDetailField");
     const detailStepTitle = document.getElementById("inspectionDetailStepTitle");
     const scheduleStepTitle = document.getElementById("inspectionScheduleStepTitle");
-    if (detailStep) detailStep.classList.remove("d-none");
-    if (detailField) detailField.classList.remove("d-none");
-    if (detailStepTitle) detailStepTitle.textContent = "3. Inspection Area / Detail";
-    if (scheduleStepTitle) scheduleStepTitle.textContent = isMotor ? "4. Shift" : "4. Schedule Time";
+    const areaStepTitle = document.getElementById("inspectionAreaMapStepTitle");
+    const areaLabel = document.getElementById("inspectionAreaMapLabel");
+    if (detailStep) detailStep.classList.toggle("d-none", !!isMotor);
+    if (detailField) detailField.classList.toggle("d-none", !!isMotor);
+    if (detailStepTitle) detailStepTitle.textContent = "3. Inspection Detail";
+    if (scheduleStepTitle) scheduleStepTitle.textContent = isMotor ? "3. Shift" : "4. Schedule Time";
+    if (areaStepTitle) areaStepTitle.textContent = "4. Area Motor";
+    if (areaLabel) areaLabel.textContent = isMotor ? "Area Motor" : "Area Inspeksi Motor (MapCode)";
 }
 
 function isInspectionMapMode(mode) {
@@ -662,10 +666,77 @@ function wireInspectionEvents() {
         updateStartButton();
         updateInspectionParameterTabGate();
     });
+    const inspectionAreaSelect = document.getElementById("selInspectionAreaMap");
+    if (inspectionAreaSelect) inspectionAreaSelect.addEventListener("change", function () {
+        const selectedTypeCode = document.getElementById("selInspectionType").value;
+        const selectedType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(selectedTypeCode || ""));
+        if (isMotorInspectionType(selectedType)) {
+            const setup = inspectionAreaMapSetup && inspectionAreaMapSetup.setup;
+            const selectedMap = setup && Array.isArray(setup.maps)
+                ? setup.maps.find(map => Number(map.MapID) === Number(this.value || 0)) : null;
+            const mappedDetailCode = String(selectedMap && (selectedMap.MapDetailCode || selectedMap.MapCode) || "").trim().toUpperCase();
+            const detailSelect = document.getElementById("selInspectionDetail");
+            if (mappedDetailCode && detailSelect &&
+                Array.from(detailSelect.options).some(option => String(option.value || "").toUpperCase() === mappedDetailCode)) {
+                detailSelect.value = mappedDetailCode;
+                refreshInspectionDetailAvailability();
+            }
+        }
+        refreshInspectionScheduleOptions();
+        updateStartButton();
+        updateInspectionParameterTabGate();
+    });
+
     document.getElementById("selInspectionTemplate").addEventListener("change", function () {
         const typeCode = document.getElementById("selInspectionType").value;
         const selectedTemplate = inspectionTemplates.find(x => Number(x.IDTemplate) === Number(this.value));
         const selectedType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
+        if (isMotorInspectionType(selectedType)) {
+            const detailSelect = document.getElementById("selInspectionDetail");
+            const currentAreaSelect = document.getElementById("selInspectionAreaMap");
+            const currentMapID = currentAreaSelect ? Number(currentAreaSelect.value || 0) : 0;
+            const currentSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.setup;
+            const currentMap = currentSetup && Array.isArray(currentSetup.maps)
+                ? currentSetup.maps.find(map => Number(map.MapID) === currentMapID) : null;
+            const motorDetails = inspectionDetails.filter(x =>
+                String(x.InspectionTypeCode || "") === String(typeCode || "") &&
+                String(x.CompanyID || "") === String(inspectionCompanyID || "") &&
+                String(x.LocationID || "") === String(inspectionLocationID || "") &&
+                /^MOTOR_(TENANT|EXXON|TAMU|STAFF)$/i.test(String(x.InspectionTypeDetailCode || "")));
+            detailSelect.innerHTML = '<option value="">Pilih area...</option>' +
+                motorDetails.map(detail =>
+                    '<option value="' + escInspection(detail.InspectionTypeDetailCode) + '">' +
+                    escInspection(detail.InspectionTypeDetailName) + '</option>'
+                ).join("");
+            const allowedCodes = getInspectionTemplateDetailCodes(selectedTemplate)
+                .filter(code => /^MOTOR_(TENANT|EXXON|TAMU|STAFF)$/.test(code));
+            let preferredCode = String(currentMap && (currentMap.MapDetailCode || currentMap.MapCode) ||
+                detailSelect.value || "MOTOR_TENANT").trim().toUpperCase();
+            if (allowedCodes.length && allowedCodes.indexOf(preferredCode) < 0)
+                preferredCode = allowedCodes.find(code =>
+                    motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === code)) || "";
+            if (!motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === preferredCode))
+                preferredCode = motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === "MOTOR_TENANT")
+                    ? "MOTOR_TENANT" : String(motorDetails[0] && motorDetails[0].InspectionTypeDetailCode || "");
+            detailSelect.value = preferredCode;
+            detailSelect.disabled = true;
+            setInspectionMotorParameterLayout(true);
+            const motorDetail = motorDetails.find(detail =>
+                String(detail.InspectionTypeDetailCode || "").toUpperCase() === preferredCode);
+            if (motorDetail) populateInspectionScheduleTimeOptions(motorDetail);
+            refreshInspectionAreaOptions(currentMapID).then(() => {
+                refreshInspectionScheduleOptions();
+                updateStartButton();
+                updateInspectionParameterTabGate();
+            }).catch(error => {
+                console.warn("Motor area list refresh failed:", error);
+                showToast(error.message || "Gagal memuat area Motor.", "warning");
+            });
+            refreshInspectionDetailAvailability();
+            updateStartButton();
+            updateInspectionParameterTabGate();
+            return;
+        }
         const pinnedDetailCodes = String(selectedTemplate && selectedTemplate.InspectionTypeDetailCode || "")
             .split(";").map(x => x.trim().toUpperCase()).filter(Boolean)
             .filter((code, index, all) => all.indexOf(code) === index);
@@ -1007,11 +1078,21 @@ async function cacheInspectionMapSetupsForOfflineUse() {
         type.BatchMapSetups = type.BatchMapSetups || {};
         const details = inspectionDetails.filter(detail =>
             String(detail.InspectionTypeCode || "") === String(type.InspectionTypeCode || ""));
+        let motorAreaSetupRequested = false;
         for (const detail of details) {
             const key = String(detail.InspectionTypeDetailCode || "").toUpperCase();
-            if (!key || !isDynamicInspectionType(type, key)) continue;
-            const setupKey = key;
-            const requestDetailCode = detail.InspectionTypeDetailCode;
+            if (!key) continue;
+            const isMotor = isMotorInspectionType(type) && isDynamicInspectionType(type, key);
+            if (isDynamicInspectionType(type, key) && !isMotor)
+                continue; // Other dynamic point layouts do not use a static map setup.
+
+            // Motor area selection still needs the four MapID/MapCode rows while offline.
+            // Fetch the shared setup once, through the active MOTOR_TENANT detail, and
+            // cache it independently of the currently selected area code.
+            if (isMotor && motorAreaSetupRequested) continue;
+            if (isMotor) motorAreaSetupRequested = true;
+            const setupKey = isMotor ? "MOTOR_AREAS" : key;
+            const requestDetailCode = isMotor ? "MOTOR_TENANT" : detail.InspectionTypeDetailCode;
             try {
                 const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
                     method: "POST",
@@ -1028,8 +1109,8 @@ async function cacheInspectionMapSetupsForOfflineUse() {
                 if (!response.ok) throw new Error((payload && (payload.Message || payload.ExceptionMessage)) || "Map setup request failed.");
                 const setup = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
                 if (!setup || setup.success !== true || !Array.isArray(setup.points)) continue;
-                // Dynamic area maps do not require a floor-plan PDF.
-                if (!isMotorInspectionType(type)) {
+                // Motor maps are area selectors only; they have no floor-plan PDF to cache.
+                if (!isMotor) {
                     for (const map of (setup.maps || [])) {
                         if (!map.MapUrl || map.MapBlob || map.PdfBlob) continue;
                         try {
@@ -1671,8 +1752,10 @@ function onInspectionTypeChanged() {
         const defaultMotorDetail = typeDetails.find(detail =>
             String(detail.InspectionTypeDetailCode || "").toUpperCase() === "MOTOR_TENANT") || typeDetails[0];
         detailSelect.value = defaultMotorDetail ? String(defaultMotorDetail.InspectionTypeDetailCode || "") : "";
+        detailSelect.disabled = true;
+    } else {
+        detailSelect.disabled = !typeCode || typeDetails.length === 0;
     }
-    detailSelect.disabled = !typeCode || typeDetails.length === 0;
 
     inspectionDetailSearchOptions = [];
     inspectionDetailLastSelectedValue = "";
@@ -1707,66 +1790,104 @@ function onInspectionTypeChanged() {
     refreshInspectionScheduleOptions();
 }
 
-async function refreshInspectionAreaOptions() {
+async function refreshInspectionAreaOptions(preferredMapID) {
+    const panel = document.getElementById("inspectionAreaMapPanel");
+    const select = document.getElementById("selInspectionAreaMap");
+    const hint = document.getElementById("inspectionAreaMapHint");
+    if (!panel || !select) return;
     const typeCode = document.getElementById("selInspectionType").value;
     const detailCode = document.getElementById("selInspectionDetail").value;
     const type = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
-    const isDynamic = !!type && isDynamicInspectionType(type, detailCode);
-    if (!isDynamic || !detailCode) {
+    const isMotor = !!type && isMotorInspectionType(type) && isDynamicInspectionType(type, detailCode);
+    panel.classList.toggle("d-none", !isMotor);
+    if (!isMotor) {
+        select.innerHTML = '<option value="">Area tidak diperlukan</option>';
+        select.value = "";
+        select.disabled = true;
         inspectionAreaMapSetup = null;
         inspectionAreaMapLoadKey = "";
         return;
     }
 
-    const setupKeyCode = String(detailCode).trim().toUpperCase();
+    const requestDetailCode = "MOTOR_TENANT";
+    const setupKeyCode = "MOTOR_AREAS";
     const key = [inspectionCompanyID, inspectionLocationID, typeCode, setupKeyCode].join("|").toUpperCase();
-    type.BatchMapSetups = type.BatchMapSetups || {};
-    let setup = type.BatchMapSetups[setupKeyCode] ||
-        (isMotorInspectionType(type) ? type.BatchMapSetups.MOTOR_AREAS : null) || null;
-
+    const savedSelection = String(preferredMapID || select.value ||
+        (currentInspectionRecord && currentInspectionRecord.InspectionMapID) || "");
+    select.disabled = true;
+    select.innerHTML = '<option value="">Memuat Area Motor...</option>';
+    if (hint) hint.textContent = "Memuat empat area Motor dari Master Inspection Map.";
+    let setup = null;
     if (navigator.onLine) {
+        const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                inspectionTypeCode: typeCode,
+                inspectionTypeDetailCode: requestDetailCode,
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error((payload && (payload.Message || payload.ExceptionMessage)) || "Gagal memuat master Area Motor.");
+        setup = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        if (!setup || setup.success !== true || !Array.isArray(setup.maps))
+            throw new Error("Master Area Motor tidak valid.");
+        inspectionAreaMapSetup = { key: key, setup: setup };
+        inspectionAreaMapLoadKey = key;
+        type.BatchMapSetups = type.BatchMapSetups || {};
+        type.BatchMapSetups[setupKeyCode] = setup;
         try {
-            const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
-                method: "POST",
-                headers: { "Content-Type": "application/json; charset=utf-8" },
-                body: JSON.stringify({
-                    inspectionTypeCode: typeCode,
-                    inspectionTypeDetailCode: detailCode,
-                    employeeId: inspectionLogin.employeeid,
-                    companyId: inspectionCompanyID,
-                    locationId: inspectionLocationID
-                })
-            });
-            const payload = await response.json();
-            if (!response.ok) throw new Error((payload && (payload.Message || payload.ExceptionMessage)) || "Gagal memuat master Area Inspeksi.");
-            const serverSetup = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-            if (!serverSetup || serverSetup.success !== true || !Array.isArray(serverSetup.maps))
-                throw new Error("Master Area Inspeksi tidak valid.");
-            setup = serverSetup;
-            type.BatchMapSetups[setupKeyCode] = setup;
-            const storeName = db.objectStoreNames.contains("inspection_types_scoped")
-                ? "inspection_types_scoped" : "inspection_types";
+            const storeName = db.objectStoreNames.contains("inspection_types_scoped") ? "inspection_types_scoped" : "inspection_types";
             await new Promise((resolve, reject) => {
                 const tx = db.transaction(storeName, "readwrite");
                 tx.objectStore(storeName).put(type);
                 tx.oncomplete = resolve;
-                tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan cache Area Inspeksi."));
-                tx.onabort = () => reject(tx.error || new Error("Penyimpanan cache Area Inspeksi dibatalkan."));
+                tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan cache Area Motor."));
+                tx.onabort = () => reject(tx.error || new Error("Penyimpanan cache Area Motor dibatalkan."));
             });
-        } catch (error) {
-            console.warn("Inspection area setup refresh failed:", typeCode, detailCode, error);
+        } catch (cacheError) {
+            console.warn("Unable to persist Motor Area master cache:", cacheError);
+        }
+    } else {
+        const cachedSetups = type.BatchMapSetups || {};
+        setup = cachedSetups[setupKeyCode] || cachedSetups[requestDetailCode] || null;
+        if (setup) {
+            inspectionAreaMapSetup = { key: key, setup: setup };
+            inspectionAreaMapLoadKey = key;
         }
     }
 
-    const matchingMap = setup && (setup.maps || []).find(map =>
-        String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === setupKeyCode);
-    if (matchingMap) {
-        inspectionAreaMapSetup = { key: key, setup: setup };
-        inspectionAreaMapLoadKey = key;
-    } else {
-        inspectionAreaMapSetup = null;
-        inspectionAreaMapLoadKey = "";
+    const allMaps = setup && Array.isArray(setup.maps) ? setup.maps : [];
+    const selectedTemplate = inspectionTemplates.find(x =>
+        Number(x.IDTemplate) === Number(document.getElementById("selInspectionTemplate").value));
+    const maps = allMaps.filter(map => isInspectionTemplateDetailAllowed(
+        selectedTemplate, String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase()));
+    select.innerHTML = '<option value="">Pilih Area Motor...</option>' +
+        maps.map(map => '<option value="' + escInspection(map.MapID) + '">' +
+            escInspection(map.MapName || map.MapCode || "Area Motor") + '</option>').join("");
+    const selected = maps.find(map => String(map.MapID) === savedSelection);
+    select.value = selected ? String(selected.MapID) : "";
+    select.disabled = maps.length === 0;
+
+    const detailSelect = document.getElementById("selInspectionDetail");
+    const selectedDetailCode = String(selected && (selected.MapDetailCode || selected.MapCode) || "").trim().toUpperCase();
+    if (selectedDetailCode && detailSelect &&
+        Array.from(detailSelect.options).some(option => String(option.value || "").toUpperCase() === selectedDetailCode)) {
+        detailSelect.value = selectedDetailCode;
+    } else if (detailSelect && !detailSelect.value) {
+        const fallback = Array.from(detailSelect.options).find(option =>
+            String(option.value || "").toUpperCase() === "MOTOR_TENANT");
+        if (fallback) detailSelect.value = fallback.value;
     }
+
+    if (hint) hint.textContent = maps.length
+        ? (navigator.onLine ? "Pilih salah satu area motor. Area menggunakan MapCode tanpa denah." : "Daftar area Motor dimuat dari cache perangkat.")
+        : allMaps.length
+            ? "Template ini belum dikaitkan dengan salah satu dari empat area Motor."
+            : "Belum ada empat MapCode Motor yang aktif. Jalankan seed master Area Motor terlebih dahulu.";
     updateStartButton();
     updateInspectionParameterTabGate();
 }
@@ -1854,6 +1975,8 @@ function refreshInspectionScheduleOptions() {
     const type = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
     const detailCode = document.getElementById("selInspectionDetail").value;
     const templateId = Number(document.getElementById("selInspectionTemplate").value);
+    const selectedAreaID = Number((document.getElementById("selInspectionAreaMap") || {}).value || 0);
+    const areaScopedSchedule = !!type && isDynamicInspectionType(type, detailCode);
     const selectedDate = parseInspectionDateFilter(document.getElementById("txtInspectionDate").value) || localDateString(new Date());
     const today = localDateString(new Date());
     let emptyCount = 0;
@@ -1885,6 +2008,7 @@ function refreshInspectionScheduleOptions() {
             String(record.InspectionTypeDetailCode || "") === String(detailCode || "") &&
             String(record.ScheduledTime || "") === String(time || "") &&
             Number(record.IDTemplate) === templateId &&
+            (!areaScopedSchedule || (selectedAreaID > 0 && (!Number(record.InspectionMapID || 0) || Number(record.InspectionMapID) === selectedAreaID))) &&
             inspectionTenantMatchesRecord(record, detail);
 
         if (!templateId || !type || selectedDate !== today) {
@@ -1989,17 +2113,9 @@ function updateStartButton() {
     const scheduledTime = document.getElementById("selInspectionScheduleTime").value;
     const tenantRequired = isInspectionTenantDetail(detail);
     const tenantComplete = !tenantRequired || (!!getSelectedInspectionTenantID() && !!getSelectedInspectionSuiteNo());
-    const isDynamic = !!selectedType && isDynamicInspectionType(selectedType, detailCode);
-    const areaSetupKey = String(detailCode || "").trim().toUpperCase();
-    const areaSetupKeyFull = [inspectionCompanyID, inspectionLocationID, typeCode, areaSetupKey].join("|").toUpperCase();
-    const areaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaSetupKeyFull
-        ? inspectionAreaMapSetup.setup
-        : (selectedType && selectedType.BatchMapSetups
-            ? (selectedType.BatchMapSetups[areaSetupKey] ||
-                (isMotorInspectionType(selectedType) ? selectedType.BatchMapSetups.MOTOR_AREAS : null))
-            : null);
-    const areaComplete = !isDynamic || !!(areaSetup && (areaSetup.maps || []).some(map =>
-        String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === areaSetupKey));
+    const areaSelect = document.getElementById("selInspectionAreaMap");
+    const areaRequired = !!selectedType && isDynamicInspectionType(selectedType, detailCode);
+    const areaComplete = !areaRequired || !!(areaSelect && areaSelect.value);
     const enabled = !!typeCode && !!detail && !!detailCode && detailMatchesTemplate && tenantComplete && areaComplete &&
         (isLightning ? hasScheduledTimes : (!hasScheduledTimes || !!scheduledTime)) && !!templateId;
     document.getElementById("btnStartInspection").disabled = !enabled;
@@ -2021,17 +2137,17 @@ async function startNewInspection() {
     const inspectionMode = requestedMode === "BATCH" ? "BATCH" : "STANDARD";
     const inspectionPointMode = getEffectiveInspectionPointMode(type, detail && detail.InspectionTypeDetailCode);
     const isDynamicPoints = isDynamicInspectionType(type, detail && detail.InspectionTypeDetailCode);
-    const setupKeyForSelection = String(detail && detail.InspectionTypeDetailCode || "").toUpperCase();
+    const areaSelect = document.getElementById("selInspectionAreaMap");
+    const selectedInspectionMapID = isDynamicPoints && areaSelect ? Number(areaSelect.value || 0) : 0;
+    const setupKeyForSelection = isMotorInspectionType(type)
+        ? "MOTOR_AREAS" : String(detail && detail.InspectionTypeDetailCode || "").toUpperCase();
     const areaKeyForSelection = [inspectionCompanyID, inspectionLocationID, type && type.InspectionTypeCode,
         setupKeyForSelection].join("|").toUpperCase();
     const areaSetupForSelection = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaKeyForSelection
         ? inspectionAreaMapSetup.setup
-        : (type && type.BatchMapSetups &&
-            (type.BatchMapSetups[setupKeyForSelection] ||
-                (isMotorInspectionType(type) ? type.BatchMapSetups.MOTOR_AREAS : null)));
+        : (type && type.BatchMapSetups && type.BatchMapSetups[setupKeyForSelection]);
     const selectedAreaMap = isDynamicPoints && areaSetupForSelection
-        ? (areaSetupForSelection.maps || []).find(map =>
-            String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === setupKeyForSelection)
+        ? (areaSetupForSelection.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
         : null;
     const inspectionLayoutCode = inspectionMode === "STANDARD" ? "STANDARD" :
         (inspectionPointMode === "DYNAMIC" ? "DYNAMIC_LIST" : "MAP");
@@ -2049,7 +2165,7 @@ const scheduledTime = isLightning
         (isLightning ? !configuredScheduleTimes.length :
             (configuredScheduleTimes.length > 0 && !scheduledTime)) ||
         (isInspectionTenantDetail(detail) && (!tenantId || !suiteNo)) ||
-        (isDynamicPoints && !selectedAreaMap)) {
+        (isDynamicPoints && (!selectedInspectionMapID || !selectedAreaMap))) {
         showToast("Pilih Inspection Type, detail, tenant, Suite No, jam jadwal (jika tersedia), dan template yang valid.", "warning");
         return;
     }
@@ -2125,6 +2241,7 @@ const scheduledTime = isLightning
         record.InspectionTypeDetailCode === detail.InspectionTypeDetailCode &&
         String(record.ScheduledTime || "") === String(scheduledTime || "") &&
         Number(record.IDTemplate) === Number(template.IDTemplate) &&
+        (!isDynamicPoints || (!Number(record.InspectionMapID || 0) || Number(record.InspectionMapID) === selectedInspectionMapID)) &&
         inspectionTenantMatchesRecord(record, detail)
     );
     if (duplicate) {
@@ -2163,6 +2280,7 @@ const scheduledTime = isLightning
         record.InspectionTypeDetailCode === detail.InspectionTypeDetailCode &&
         String(record.ScheduledTime || "") === String(scheduledTime || "") &&
         Number(record.IDTemplate) === Number(template.IDTemplate) &&
+        (!isDynamicPoints || Number(record.InspectionMapID || 0) === selectedInspectionMapID) &&
         inspectionTenantMatchesRecord(record, detail)
     );
     if (serverDuplicate) {
@@ -2189,6 +2307,7 @@ const scheduledTime = isLightning
                     inspectionDate: inspectionDate,
                     tenantId: tenantId,
                     suiteNo: suiteNo,
+                    inspectionMapID: selectedInspectionMapID
                 })
             });
             const payload = await response.json();
@@ -2221,13 +2340,14 @@ const scheduledTime = isLightning
 
     let batchMapSetup = null;
     if (isInspectionMapMode(inspectionMode) && isDynamicPoints) {
-        const setupKey = String(detail.InspectionTypeDetailCode || "").toUpperCase();
+        const setupKey = isMotorInspectionType(type)
+            ? "MOTOR_AREAS" : String(detail.InspectionTypeDetailCode || "").toUpperCase();
         const areaKey = [inspectionCompanyID, inspectionLocationID, type.InspectionTypeCode, setupKey].join("|").toUpperCase();
         const cachedAreaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaKey
             ? inspectionAreaMapSetup.setup
             : (type.BatchMapSetups && type.BatchMapSetups[setupKey]);
         if (!cachedAreaSetup || !Array.isArray(cachedAreaSetup.maps) ||
-            !cachedAreaSetup.maps.some(map => String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === setupKey)) {
+            !cachedAreaSetup.maps.some(map => Number(map.MapID) === selectedInspectionMapID)) {
             showToast("Master Area Inspeksi belum tersedia. Hubungkan perangkat ke server dan muat ulang pilihan area sebelum memulai inspeksi Motor.", "warning");
             return;
         }
@@ -2274,8 +2394,8 @@ const scheduledTime = isLightning
             }
         } else {
             const cachedSetups = type.BatchMapSetups || {};
-            batchMapSetup = cachedSetups[String(detail.InspectionTypeDetailCode || "").toUpperCase()] ||
-                (isMotorInspectionType(type) ? cachedSetups.MOTOR_AREAS : null) || null;
+            batchMapSetup = cachedSetups[isMotorInspectionType(type)
+                ? "MOTOR_AREAS" : String(detail.InspectionTypeDetailCode || "").toUpperCase()] || null;
         }
 
         if (!batchMapSetup || !Array.isArray(batchMapSetup.points) ||
@@ -2318,6 +2438,7 @@ const scheduledTime = isLightning
         InspectionTypeName: type.InspectionTypeName,
         InspectionTypeDetailCode: detail.InspectionTypeDetailCode,
         InspectionTypeDetailName: detail.InspectionTypeDetailName,
+        InspectionMapID: selectedInspectionMapID || null,
         InspectionMapCode: selectedAreaMap ? String(selectedAreaMap.MapCode || "") : "",
         InspectionMapName: selectedAreaMap ? String(selectedAreaMap.MapName || selectedAreaMap.MapCode || "") : "",
         TenantID: tenantId,
@@ -6034,11 +6155,8 @@ async function openServerReturnedInspection(inspectionId) {
         const localId = local ? local.LocalInspectionID : (serverRecord.ClientInspectionID || newInspectionId());
         const type = inspectionTypes.find(item => String(item.InspectionTypeCode || "") === String(serverRecord.InspectionTypeCode || ""));
         const detailKey = String(serverRecord.InspectionTypeDetailCode || "").toUpperCase();
-        const mapSetupKey = detailKey;
-        const mapSetup = type && type.BatchMapSetups
-            ? (type.BatchMapSetups[mapSetupKey] ||
-                (isMotorInspectionType(serverRecord) ? type.BatchMapSetups.MOTOR_AREAS : null) || null)
-            : null;
+        const mapSetupKey = isMotorInspectionType(serverRecord) ? "MOTOR_AREAS" : detailKey;
+        const mapSetup = type && type.BatchMapSetups ? type.BatchMapSetups[mapSetupKey] || null : null;
         const record = Object.assign({}, local || {}, serverRecord, {
             LocalInspectionID: localId,
             ClientInspectionID: serverRecord.ClientInspectionID || (local && local.ClientInspectionID) || localId,
@@ -7046,6 +7164,16 @@ async function populateInspectionParameters(record) {
             resetInspectionTenantSelection();
         }
 
+        const areaPanel = document.getElementById("inspectionAreaMapPanel");
+        const areaSelect = document.getElementById("selInspectionAreaMap");
+        if (areaPanel && areaSelect && record.InspectionMapID) {
+            areaPanel.classList.remove("d-none");
+            areaSelect.innerHTML = '<option value="' + escInspection(record.InspectionMapID) + '">' +
+                escInspection((record.InspectionMapName || record.InspectionMapCode || "Area Inspeksi") +
+                    (record.InspectionMapCode ? " (" + record.InspectionMapCode + ")" : "")) + '</option>';
+            areaSelect.value = String(record.InspectionMapID);
+            areaSelect.disabled = true;
+        }
         [typeSelect, detailSelect, scheduleTimeSelect, templateSelect].forEach(select => {
             select.disabled = true;
         });
@@ -7060,6 +7188,16 @@ async function populateInspectionParameters(record) {
     typeSelect.value = record.InspectionTypeCode || "";
     onInspectionTypeChanged();
 
+    const areaPanel = document.getElementById("inspectionAreaMapPanel");
+    const areaSelect = document.getElementById("selInspectionAreaMap");
+    if (areaPanel && areaSelect && record.InspectionMapID) {
+        areaPanel.classList.remove("d-none");
+        areaSelect.innerHTML = '<option value="' + escInspection(record.InspectionMapID) + '">' +
+            escInspection((record.InspectionMapName || record.InspectionMapCode || "Area Inspeksi") +
+                (record.InspectionMapCode ? " (" + record.InspectionMapCode + ")" : "")) + '</option>';
+        areaSelect.value = String(record.InspectionMapID);
+    }
+
     // Detail options depend on the selected template. Populate them through the
     // same change handler used by the normal parameter-selection flow.
     templateSelect.value = String(record.IDTemplate || "");
@@ -7067,6 +7205,11 @@ async function populateInspectionParameters(record) {
 
     detailSelect.value = record.InspectionTypeDetailCode || "";
     await onInspectionDetailChanged();
+    const savedAreaSelect = document.getElementById("selInspectionAreaMap");
+    if (savedAreaSelect && record.InspectionMapID) {
+        savedAreaSelect.value = String(record.InspectionMapID);
+        savedAreaSelect.disabled = currentInspectionReadOnly;
+    }
     const selectedDetail = inspectionDetails.find(x =>
         x.InspectionTypeCode === (record.InspectionTypeCode || "") &&
         x.InspectionTypeDetailCode === (record.InspectionTypeDetailCode || "")
@@ -7141,18 +7284,17 @@ async function applyInspectionParameters() {
     const typeCode = document.getElementById("selInspectionType").value;
     const detailCode = document.getElementById("selInspectionDetail").value;
     const scheduledTime = document.getElementById("selInspectionScheduleTime").value || "";
-    const applySetupKey = String(detailCode || "").toUpperCase();
+    const areaSelect = document.getElementById("selInspectionAreaMap");
+    const selectedInspectionMapID = areaSelect && areaSelect.value ? Number(areaSelect.value) : 0;
+    const applySetupKey = String(typeCode || "").toUpperCase() === "SEC.MTR"
+        ? "MOTOR_AREAS" : String(detailCode || "").toUpperCase();
     const applyAreaKey = [inspectionCompanyID, inspectionLocationID, typeCode, applySetupKey].join("|").toUpperCase();
     const applyType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === typeCode);
     const applyAreaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === applyAreaKey
         ? inspectionAreaMapSetup.setup
-        : (applyType && applyType.BatchMapSetups
-            ? (applyType.BatchMapSetups[applySetupKey] ||
-                (isMotorInspectionType(applyType) ? applyType.BatchMapSetups.MOTOR_AREAS : null))
-            : null);
+        : (applyType && applyType.BatchMapSetups ? applyType.BatchMapSetups[applySetupKey] : null);
     const selectedAreaMap = applyAreaSetup
-        ? (applyAreaSetup.maps || []).find(map =>
-            String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === applySetupKey)
+        ? (applyAreaSetup.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
         : null;
     const templateId = Number(document.getElementById("selInspectionTemplate").value);
     const type = inspectionTypes.find(x => x.InspectionTypeCode === typeCode);
@@ -7172,7 +7314,7 @@ async function applyInspectionParameters() {
         template.InspectionTypeCode !== typeCode ||
         !isInspectionTemplateDetailAllowed(template, detailCode) ||
         template.SectionID !== type.SectionID ||
-        (requiresAreaMap && !selectedAreaMap)) {
+        (requiresAreaMap && (!selectedInspectionMapID || !selectedAreaMap))) {
         showToast("Pilih Inspection Type, detail, dan template Inspection yang sesuai.", "warning");
         updateInspectionParameterTabGate();
         return false;
@@ -7188,6 +7330,7 @@ async function applyInspectionParameters() {
         r.InspectionTypeDetailCode === detailCode &&
         String(r.ScheduledTime || "") === scheduledTime &&
         Number(r.IDTemplate) === Number(template.IDTemplate) &&
+        (!requiresAreaMap || (!Number(r.InspectionMapID || 0) || Number(r.InspectionMapID) === selectedInspectionMapID)) &&
         r.SyncStatus !== "DELETE_PENDING"
     );
     if (duplicate) {
@@ -7220,6 +7363,7 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         String(record.ScheduleSelectionMode || "PARAM").trim().toUpperCase() !== scheduleSelectionMode ||
         String(record.InspectionTypeDetailCode || "") !== String(detail.InspectionTypeDetailCode || "") ||
         String(record.ScheduledTime || "") !== String(scheduledTime || "") ||
+        Number(record.InspectionMapID || 0) !== (requiresAreaMap ? selectedInspectionMapID : 0) ||
         Number(record.IDTemplate) !== Number(template.IDTemplate) ||
         Number(record.IDVersion) !== Number(template.IDVersion) ||
         getInspectionPhotoRequirement(record) !== getInspectionPhotoRequirement(template);
@@ -7260,6 +7404,7 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         TenantName: tenantName,
         SuiteNo: suiteNo,
         ScheduledTime: scheduledTime,
+        InspectionMapID: requiresAreaMap ? selectedInspectionMapID : null,
         InspectionMapCode: requiresAreaMap && selectedAreaMap ? String(selectedAreaMap.MapCode || "") : "",
         InspectionMapName: requiresAreaMap && selectedAreaMap ? String(selectedAreaMap.MapName || selectedAreaMap.MapCode || "") : "",
         IDTemplate: Number(template.IDTemplate),
