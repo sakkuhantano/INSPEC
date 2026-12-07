@@ -736,7 +736,9 @@ WHERE IT.InspectionTypeCode=@InspectionTypeCode
 SELECT MapID, MapCode, MapName
 FROM dbo.PIP_M_InspectionMap
 WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
-  AND InspectionTypeCode=@InspectionTypeCode AND InspectionTypeDetailCode=@InspectionTypeDetailCode
+  AND InspectionTypeCode=@InspectionTypeCode
+  AND (InspectionTypeDetailCode=@InspectionTypeDetailCode
+       OR (@InspectionTypeCode='SEC.MTR' AND InspectionTypeDetailCode='ALL'))
   AND IsCurrentVersion=1 AND IsActive=1
   AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
                                 new SqlParameter[] {
@@ -2661,6 +2663,9 @@ WHERE IT.InspectionTypeCode=@TypeCode AND IT.IsActive=1
             AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT'))
            OR (@TypeCode='CP' AND @DetailCode='MCDP-CP-MT'
                AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
+           OR (@TypeCode='SEC.MTR'
+               AND ISNULL(IT.InspectionPointMode,'')='DYNAMIC'
+               AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
       )
   )
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=IT.SectionID)",
@@ -2701,7 +2706,8 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND M.InspectionTypeDetailCode=@DetailCode
+  AND (M.InspectionTypeDetailCode=@DetailCode
+       OR (@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL'))
   AND M.IsCurrentVersion=1 AND M.IsActive=1
   AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
 ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
