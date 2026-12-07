@@ -737,8 +737,8 @@ SELECT MapID, MapCode, MapName
 FROM dbo.PIP_M_InspectionMap
 WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
   AND InspectionTypeCode=@InspectionTypeCode
-  AND (InspectionTypeDetailCode=@InspectionTypeDetailCode
-       OR (@InspectionTypeCode='SEC.MTR' AND InspectionTypeDetailCode='ALL'))
+  AND ((@InspectionTypeCode='SEC.MTR' AND InspectionTypeDetailCode='ALL')
+       OR (@InspectionTypeCode<>'SEC.MTR' AND InspectionTypeDetailCode=@InspectionTypeDetailCode))
   AND IsCurrentVersion=1 AND IsActive=1
   AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
                                 new SqlParameter[] {
