@@ -2004,7 +2004,18 @@ function updateStartButton() {
     const scheduledTime = document.getElementById("selInspectionScheduleTime").value;
     const tenantRequired = isInspectionTenantDetail(detail);
     const tenantComplete = !tenantRequired || (!!getSelectedInspectionTenantID() && !!getSelectedInspectionSuiteNo());
-    const enabled = !!typeCode && !!detail && !!detailCode && detailMatchesTemplate && tenantComplete &&
+    const isDynamic = !!selectedType && isDynamicInspectionType(selectedType, detailCode);
+    const areaSetupKey = String(detailCode || "").trim().toUpperCase();
+    const areaSetupKeyFull = [inspectionCompanyID, inspectionLocationID, typeCode, areaSetupKey].join("|").toUpperCase();
+    const areaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaSetupKeyFull
+        ? inspectionAreaMapSetup.setup
+        : (selectedType && selectedType.BatchMapSetups
+            ? (selectedType.BatchMapSetups[areaSetupKey] ||
+                (isMotorInspectionType(selectedType) ? selectedType.BatchMapSetups.MOTOR_AREAS : null))
+            : null);
+    const areaComplete = !isDynamic || !!(areaSetup && (areaSetup.maps || []).some(map =>
+        String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === areaSetupKey));
+    const enabled = !!typeCode && !!detail && !!detailCode && detailMatchesTemplate && tenantComplete && areaComplete &&
         (isLightning ? hasScheduledTimes : (!hasScheduledTimes || !!scheduledTime)) && !!templateId;
     document.getElementById("btnStartInspection").disabled = !enabled;
 }
