@@ -2206,6 +2206,20 @@ const scheduledTime = isLightning
             return;
         }
         batchMapSetup = JSON.parse(JSON.stringify(cachedAreaSetup));
+        batchMapSetup.points = Array.isArray(batchMapSetup.points) ? batchMapSetup.points : [];
+        if (batchMapSetup.points.length === 0) {
+            batchMapSetup.points.push({
+                InspectionPointID: -1,
+                ClientPointID: newInspectionId(),
+                PointCode: "M001",
+                PointName: "",
+                Nopol: "",
+                DisplayOrder: 1,
+                MapID: 0,
+                Status: "PENDING",
+                IsNormalAbnormalRequired: false
+            });
+        }
     } else if (isInspectionMapMode(inspectionMode)) {
         if (navigator.onLine) {
             try {
