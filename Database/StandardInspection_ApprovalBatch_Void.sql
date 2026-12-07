@@ -85,7 +85,7 @@ BEGIN
       (
         SELECT 1 FROM dbo.SysWebUser SU
         WHERE SU.EmployeeID=@p_EmployeeID AND SU.IsActive=1
-          AND (@p_EmployeeID='sa' OR
+          AND (UPPER(LTRIM(RTRIM(ISNULL(@p_EmployeeID,''))))='SA' OR
               (
                   EXISTS(SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M WHERE M.MenuID='20022')
                   AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(@Chief,';') X WHERE LTRIM(RTRIM(X.val))=@p_EmployeeID)
