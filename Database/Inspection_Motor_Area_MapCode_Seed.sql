@@ -1,7 +1,9 @@
 /*
   Seed Motor inspection areas as MapCode-only maps (no floor-plan image, no points).
-  Applies to every active company/location Motor detail CP / MCDP-CP-MT.
-  Idempotent: existing MapCode rows are retained and never overwritten.
+  Creates four area maps for every active SEC.MTR InspectionTypeDetail
+  in every active company/location.
+  Example: MTR.1, MTR.2, MTR.3 = 12 map records per company/location.
+  Idempotent: existing MapCode rows for the same detail are retained.
   SQL Server 2008 compatible.
 */
 SET NOCOUNT ON;
@@ -13,12 +15,17 @@ DECLARE @Seed TABLE
     SeedNo INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
     CompanyID VARCHAR(10) NOT NULL,
     LocationID VARCHAR(3) NOT NULL,
+    InspectionTypeDetailCode VARCHAR(50) NOT NULL,
     MapCode VARCHAR(50) NOT NULL,
     MapName VARCHAR(200) NOT NULL
 );
 
-INSERT INTO @Seed(CompanyID,LocationID,MapCode,MapName)
-SELECT D.CompanyID,D.LocationID,A.MapCode,A.MapName
+INSERT INTO @Seed
+(
+    CompanyID,LocationID,InspectionTypeDetailCode,MapCode,MapName
+)
+SELECT
+    D.CompanyID,D.LocationID,D.InspectionTypeDetailCode,A.MapCode,A.MapName
 FROM dbo.PIP_M_InspectionTypeDetail D
 CROSS JOIN
 (
@@ -27,16 +34,16 @@ CROSS JOIN
     UNION ALL SELECT 'MOTOR_STAFF','Staff Karyawan'
     UNION ALL SELECT 'MOTOR_TENANT','Tenant'
 ) A
-WHERE D.InspectionTypeCode='CP'
-  AND D.InspectionTypeDetailCode='MCDP-CP-MT'
+WHERE D.InspectionTypeCode='SEC.MTR'
   AND D.IsActive=1
+  AND ISNULL(D.InspectionTypeDetailCode,'')<>''
   AND NOT EXISTS
   (
       SELECT 1
       FROM dbo.PIP_M_InspectionMap M
       WHERE M.CompanyID=D.CompanyID
         AND M.LocationID=D.LocationID
-        AND M.InspectionTypeCode=D.InspectionTypeCode
+        AND M.InspectionTypeCode='SEC.MTR'
         AND M.InspectionTypeDetailCode=D.InspectionTypeDetailCode
         AND M.MapCode=A.MapCode
   );
@@ -56,7 +63,7 @@ BEGIN
         )
         SELECT CompanyID,LocationID,MapCode,MapName,'',
                0,0,100,100,1,
-               'CP','MCDP-CP-MT',0,
+               'SEC.MTR',InspectionTypeDetailCode,0,
                1,1,'Motor inspection area; MapCode only, no floor plan.',
                'INSPEC-MIGRATION','INSPEC-MIGRATION'
         FROM @Seed;
@@ -76,7 +83,7 @@ BEGIN
         )
         SELECT @NextMapID+SeedNo,CompanyID,LocationID,MapCode,MapName,'',
                0,0,100,100,1,
-               'CP','MCDP-CP-MT',0,
+               'SEC.MTR',InspectionTypeDetailCode,0,
                1,1,'Motor inspection area; MapCode only, no floor plan.',
                'INSPEC-MIGRATION','INSPEC-MIGRATION'
         FROM @Seed;
@@ -86,11 +93,11 @@ BEGIN
 END;
 GO
 
-SELECT M.CompanyID,M.LocationID,M.MapID,M.MapCode,M.MapName,M.ImagePath,
+SELECT M.CompanyID,M.LocationID,M.InspectionTypeDetailCode,
+       M.MapID,M.MapCode,M.MapName,M.ImagePath,
        M.IsCurrentVersion,M.IsActive
 FROM dbo.PIP_M_InspectionMap M
-WHERE M.InspectionTypeCode='CP'
-  AND M.InspectionTypeDetailCode='MCDP-CP-MT'
+WHERE M.InspectionTypeCode='SEC.MTR'
   AND M.MapCode IN ('MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF','MOTOR_TENANT')
-ORDER BY M.CompanyID,M.LocationID,M.MapCode;
+ORDER BY M.CompanyID,M.LocationID,M.InspectionTypeDetailCode,M.MapCode;
 GO
