@@ -1656,6 +1656,9 @@ function onInspectionTypeChanged() {
     inspectionDetailSelectDisabled = detailSelect.disabled;
     syncInspectionDetailSearchOptions();
     resetInspectionScheduleTimeOptions();
+    refreshInspectionAreaOptions().catch(error => {
+        console.warn("Inspection Area reset failed:", error);
+    });
     const scheduleControl = document.getElementById("selInspectionScheduleTime");
     if (scheduleControl && scheduleControl.closest(".mb-3"))
         scheduleControl.closest(".mb-3").classList.toggle("d-none",
