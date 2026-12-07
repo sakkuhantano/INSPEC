@@ -10163,8 +10163,7 @@ async function openChiefApprovalBatchDetail(batchId) {
             panel.className = "border rounded-3 my-3 p-4 p-md-5 text-center bg-body-tertiary";
             panel.setAttribute("role", "status");
             panel.setAttribute("aria-live", "polite");
-            const anchor = document.getElementById("chiefBatchReports");
-            if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(panel, anchor.nextSibling);
+            if (grid && grid.parentNode) grid.parentNode.insertBefore(panel, grid);
         }
         const visible = state !== "hidden";
         if (panel) {
@@ -10225,7 +10224,6 @@ async function openChiefApprovalBatchDetail(batchId) {
         const selectAllVoid = document.getElementById("chkSelectAllChiefBatchVoid");
         if (selectAllVoid) { selectAllVoid.checked = false; selectAllVoid.indeterminate = false; selectAllVoid.disabled = status !== "PENDING"; }
         document.querySelectorAll(".chief-batch-void-select-col").forEach(cell => cell.classList.toggle("d-none", status !== "PENDING"));
-        document.getElementById("chiefBatchReports").innerHTML = "";
         renderChiefBatchInspectionRows();
         setDetailLoading("hidden");
         updateInspectionScrollTools();
