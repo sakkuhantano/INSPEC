@@ -3330,27 +3330,53 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
         Remark: "",
         Dirty: true
     });
+
     clone.Sections = (clone.Sections || []).map(function(sec) {
-        const oldSubsectionMap = {};
-        const sectionsubsections = (sec.SubSections || []).map(function(sub) {
-            const oldDatabaseId = Number(sub.IDSubSection || 0);
-            const oldRuntime = Number(sub.RuntimeSubSectionID || oldDatabaseId || 0);
-            const newRuntime = generateRuntimeID();
-            if (oldRuntime) oldSubsectionMap[oldRuntime] = newRuntime;
-            if (oldDatabaseId) oldSubsectionMap[oldDatabaseId] = newRuntime;
+        const oldRuntimeToNew = new Map();
+        const oldDatabaseToNew = new Map();
+        const newRuntimeSectionID = generateRuntimeID();
+
+        const clonedSubSections = (sec.SubSections || []).map(function(sub) {
+            const oldRuntimeID = Number(sub.RuntimeSubSectionID || 0);
+            const oldDatabaseID = Number(sub.IDSubSection || 0);
+            const newRuntimeID = generateRuntimeID();
+
+            if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0)
+                oldRuntimeToNew.set(oldRuntimeID, newRuntimeID);
+            if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0)
+                oldDatabaseToNew.set(oldDatabaseID, newRuntimeID);
+
             return Object.assign({}, sub, {
                 IDSubSection: 0,
-                RuntimeSubSectionID: newRuntime
+                RuntimeSubSectionID: newRuntimeID,
+                IDSection: 0,
+                RuntimeSectionID: newRuntimeSectionID
             });
         });
+
         const clonedItems = (sec.Items || []).map(function(item) {
-            const oldSubID = Number(item.RuntimeSubSectionID || item.IDSubSection || 0);
-            const newSubID = oldSubsectionMap[oldSubID] || 0;
+            const oldRuntimeSubSectionID = Number(item.RuntimeSubSectionID || 0);
+            const oldDatabaseSubSectionID = Number(item.IDSubSection || 0);
+            let newSubSectionID = 0;
+
+            // Runtime and database IDs can differ after a save/identity-map patch.
+            // Prefer the runtime identity, then fall back to the persisted DB identity.
+            if (Number.isFinite(oldRuntimeSubSectionID) &&
+                oldRuntimeSubSectionID !== 0 &&
+                oldRuntimeToNew.has(oldRuntimeSubSectionID)) {
+                newSubSectionID = oldRuntimeToNew.get(oldRuntimeSubSectionID);
+            } else if (Number.isFinite(oldDatabaseSubSectionID) &&
+                oldDatabaseSubSectionID !== 0 &&
+                oldDatabaseToNew.has(oldDatabaseSubSectionID)) {
+                newSubSectionID = oldDatabaseToNew.get(oldDatabaseSubSectionID);
+            }
+
             const clonedItem = Object.assign({}, item, {
                 IDItem: 0,
                 RuntimeItemID: generateRuntimeID(),
-                IDSubSection: newSubID,
-                RuntimeSubSectionID: newSubID,
+                // This is a temporary runtime reference, not a database ID.
+                IDSubSection: 0,
+                RuntimeSubSectionID: newSubSectionID,
                 Groups: (item.Groups || []).map(function(group) {
                     return Object.assign({}, group, {
                         IDGroup: 0,
@@ -3361,15 +3387,17 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
             resetRepeatFieldIdentities(clonedItem);
             return clonedItem;
         });
+
         return Object.assign({}, sec, {
             IDSection: 0,
-            RuntimeSectionID: generateRuntimeID(),
-            SubSections: sectionsubsections,
+            RuntimeSectionID: newRuntimeSectionID,
+            SubSections: clonedSubSections,
             Items: clonedItems
         });
     });
     return clone;
 }
+
 async function cloneVersionToNewTemplate(sourceSectionId, sourceRuntimeTemplateId, sourceRuntimeVersionId)
 {
     const section = getSectionCache(sourceSectionId);
@@ -6513,14 +6541,18 @@ function duplicateSection(sectionId)
     copy.SubSections = copy.SubSections || [];
     copy.Items = copy.Items || [];
 
-    // Give every cloned Sub-section a fresh identity and map both persisted and runtime IDs.
-    const subsectionIdMap = new Map();
+    const oldRuntimeToNew = new Map();
+    const oldDatabaseToNew = new Map();
     copy.SubSections.forEach(sub => {
+        const oldRuntimeID = Number(sub.RuntimeSubSectionID || 0);
+        const oldDatabaseID = Number(sub.IDSubSection || 0);
         const newRuntimeSubID = generateRuntimeID();
-        [sub.RuntimeSubSectionID, sub.IDSubSection].forEach(oldID => {
-            const key = Number(oldID || 0);
-            if (key > 0) subsectionIdMap.set(key, newRuntimeSubID);
-        });
+
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0)
+            oldRuntimeToNew.set(oldRuntimeID, newRuntimeSubID);
+        if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0)
+            oldDatabaseToNew.set(oldDatabaseID, newRuntimeSubID);
+
         sub.IDSubSection = 0;
         sub.RuntimeSubSectionID = newRuntimeSubID;
         sub.IDSection = 0;
@@ -6529,9 +6561,14 @@ function duplicateSection(sectionId)
 
     copy.Items.forEach(item => {
         resetRepeatFieldIdentities(item);
-        const oldSubIDs = [item.RuntimeSubSectionID, item.IDSubSection]
-            .map(value => Number(value || 0)).filter(value => value > 0);
-        const newSubID = oldSubIDs.map(value => subsectionIdMap.get(value)).find(Boolean) || 0;
+        const oldRuntimeID = Number(item.RuntimeSubSectionID || 0);
+        const oldDatabaseID = Number(item.IDSubSection || 0);
+        let newSubID = 0;
+
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0 && oldRuntimeToNew.has(oldRuntimeID))
+            newSubID = oldRuntimeToNew.get(oldRuntimeID);
+        else if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0 && oldDatabaseToNew.has(oldDatabaseID))
+            newSubID = oldDatabaseToNew.get(oldDatabaseID);
 
         item.IDItem = 0;
         item.RuntimeItemID = generateRuntimeID();
@@ -6558,6 +6595,7 @@ function duplicateSection(sectionId)
     markCurrentVersionDirty();
     renderVersionStructure(currentVersionData);
 }
+
 function duplicateItem()
 {
     removeExistingContextMenu();
@@ -6662,23 +6700,36 @@ function buildSectionHtml(section)
     section.Items = section.Items || [];
     const sectionElements = [];
     const itemsBySubSection = new Map();
+    const subSectionByRuntimeId = new Map();
+    const subSectionByDatabaseId = new Map();
 
-    // Index each item once. The old renderer rescanned and sorted all Section
-    // items for every Sub-section, which became expensive on large templates.
+    // Runtime and database identities can differ after Save All. Keep the two
+    // namespaces separate so an alias collision cannot attach an Item elsewhere.
+    section.SubSections.forEach(sub => {
+        const runtimeID = Number(sub.RuntimeSubSectionID || 0);
+        const databaseID = Number(sub.IDSubSection || 0);
+        if (Number.isFinite(runtimeID) && runtimeID !== 0)
+            subSectionByRuntimeId.set(runtimeID, sub);
+        if (Number.isFinite(databaseID) && databaseID !== 0)
+            subSectionByDatabaseId.set(databaseID, sub);
+        itemsBySubSection.set(sub, []);
+    });
+
     section.Items.forEach(item => {
-        const rawSubSectionId = item.RuntimeSubSectionID;
-        if (!rawSubSectionId || Number(rawSubSectionId) === 0) {
+        const runtimeID = Number(item.RuntimeSubSectionID || 0);
+        const databaseID = Number(item.IDSubSection || 0);
+        const sub = (runtimeID !== 0 && subSectionByRuntimeId.get(runtimeID)) ||
+            (databaseID !== 0 && subSectionByDatabaseId.get(databaseID)) ||
+            (runtimeID !== 0 && subSectionByDatabaseId.get(runtimeID)) ||
+            (databaseID !== 0 && subSectionByRuntimeId.get(databaseID)) ||
+            null;
+
+        if (!sub) {
+            // Never hide an Item because its parent reference is stale.
             sectionElements.push({ type: 'item', order: Number(item.DisplayOrder || 0), item: item });
             return;
         }
-
-        const subSectionId = Number(rawSubSectionId);
-        let bucket = itemsBySubSection.get(subSectionId);
-        if (!bucket) {
-            bucket = [];
-            itemsBySubSection.set(subSectionId, bucket);
-        }
-        bucket.push(item);
+        itemsBySubSection.get(sub).push(item);
     });
 
     section.SubSections.forEach(sub => {
@@ -6692,7 +6743,7 @@ function buildSectionHtml(section)
             itemsHtml.push(buildItemHtml(entry.item, section));
         } else {
             const sub = entry.sub;
-            const subItems = itemsBySubSection.get(Number(sub.RuntimeSubSectionID)) || [];
+            const subItems = itemsBySubSection.get(sub) || [];
             subItems.sort((a, b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
             itemsHtml.push(buildSubSectionHtml(sub, section, subItems));
         }
@@ -6807,7 +6858,7 @@ function buildSubSectionHtml(sub, section, items)
     const subId = Number(sub.RuntimeSubSectionID || sub.IDSubSection || 0);
     const itemHtml = (items || []).map(item => buildItemHtml(item, section)).join('');
     return `
-        <div class="subsection-box border rounded mb-2" data-subsection-id="${subId}" data-section-id="${section.RuntimeSectionID}">
+        <div class="subsection-box border rounded mb-2" data-subsection-id="${subId}" data-subsection-runtime-id="${Number(sub.RuntimeSubSectionID || 0)}" data-subsection-db-id="${Number(sub.IDSubSection || 0)}" data-section-id="${section.RuntimeSectionID}">
             <div class="subsection-header d-flex align-items-center gap-2 px-2 py-2 bg-light cursor-pointer" role="button" tabindex="0" aria-label="Select Sub-section properties">
                 <i class="bi bi-grip-vertical text-muted cursor-move subsection-drag-handle ${isReadonlyMode ? 'd-none' : ''}" title="Drag Sub-section and its Items"></i>
                 <i class="bi bi-folder2-open text-secondary"></i>
@@ -6970,33 +7021,8 @@ function moveChecklistElement(sectionId, kind, elementId, direction)
             const temp = siblings[index]; siblings[index] = siblings[nextIndex]; siblings[nextIndex] = temp;
             siblings.forEach((entry, i) => { entry.ref.DisplayOrder = i + 1; });
         } else {
-            const destinationIndex = sectionIndex + (Number(direction) < 0 ? -1 : 1);
-            if (destinationIndex < 0 || destinationIndex >= sections.length) return;
-            const destination = sections[destinationIndex];
-            destination.Items = destination.Items || [];
-            destination.SubSections = destination.SubSections || [];
-            const subId = Number(sub.RuntimeSubSectionID || sub.IDSubSection);
-            const childItems = section.Items.filter(x => Number(x.RuntimeSubSectionID || x.IDSubSection || 0) === subId);
-            section.SubSections = section.SubSections.filter(x => x !== sub);
-            section.Items = section.Items.filter(x => !childItems.includes(x));
-            sub.RuntimeSectionID = Number(destination.RuntimeSectionID);
-            sub.IDSection = Number(destination.IDSection || 0);
-            const targetOrders = [...destination.Items.filter(x => !Number(x.RuntimeSubSectionID || x.IDSubSection || 0)).map(x => Number(x.DisplayOrder || 0)), ...destination.SubSections.map(x => Number(x.DisplayOrder || 0))];
-            sub.DisplayOrder = Number(direction) < 0 ? -1 : Math.max(0, ...targetOrders) + 1;
-            destination.SubSections.push(sub);
-            childItems.forEach((child, i) => {
-                child.RuntimeSubSectionID = Number(sub.RuntimeSubSectionID || sub.IDSubSection);
-                child.DisplayOrder = i + 1;
-                destination.Items.push(child);
-            });
-            [section, destination].forEach(sec => {
-                const mixed = [];
-                (sec.Items || []).filter(x => !Number(x.RuntimeSubSectionID || x.IDSubSection || 0))
-                    .forEach(x => mixed.push({ order:Number(x.DisplayOrder || 0), ref:x }));
-                (sec.SubSections || []).forEach(x => mixed.push({ order:Number(x.DisplayOrder || 0), ref:x }));
-                mixed.sort((a,b) => a.order-b.order);
-                mixed.forEach((entry, i) => { entry.ref.DisplayOrder = i + 1; });
-            });
+            // A Sub-section cannot cross Section boundaries, including via menu actions.
+            return;
         }
     } else {
         const subId = Number(item.RuntimeSubSectionID || item.IDSubSection || 0);
@@ -8465,121 +8491,261 @@ function addItem(sectionId)
 }
 function syncItemOrder()
 {
-    if (!currentVersionData || !Array.isArray(currentVersionData.Sections)) return;
-    const sections = currentVersionData.Sections;
-    const itemByAnyId = new Map();
-    const subByAnyId = new Map();
+    if (!currentVersionData || !Array.isArray(currentVersionData.Sections)) return false;
 
-    // After Save All, Runtime IDs and database IDs can differ. DOM data-id may
-    // use IDItem while the in-memory object still retains RuntimeItemID.
+    const sections = currentVersionData.Sections;
+    const itemByRuntimeId = new Map();
+    const itemByDatabaseId = new Map();
+    const subByRuntimeId = new Map();
+    const subByDatabaseId = new Map();
+    const itemOrigin = new Map();
+    const buckets = new Map();
+    const seenItems = new Set();
+    const seenSubSections = new Set();
+    const pendingItemUpdates = [];
+    const pendingSubSectionUpdates = [];
+    const unresolved = [];
+
+    function addIdentity(map, rawID, entity) {
+        const id = Number(rawID || 0);
+        if (Number.isFinite(id) && id !== 0 && !map.has(id))
+            map.set(id, entity);
+    }
+
     sections.forEach(sec => {
-        (sec.Items || []).forEach(item => {
-            [item.RuntimeItemID, item.IDItem].forEach(id => {
-                const key = Number(id || 0);
-                if (key > 0) itemByAnyId.set(key, item);
-            });
+        const originalItems = Array.isArray(sec.Items) ? sec.Items.slice() : [];
+        const originalSubSections = Array.isArray(sec.SubSections) ? sec.SubSections.slice() : [];
+        buckets.set(sec, {
+            originalItems: originalItems,
+            originalSubSections: originalSubSections,
+            nextItems: [],
+            nextSubSections: [],
+            hasContainer: false
         });
-        (sec.SubSections || []).forEach(sub => {
-            [sub.RuntimeSubSectionID, sub.IDSubSection].forEach(id => {
-                const key = Number(id || 0);
-                if (key > 0) subByAnyId.set(key, sub);
-            });
+
+        originalItems.forEach(item => {
+            addIdentity(itemByRuntimeId, item.RuntimeItemID, item);
+            addIdentity(itemByDatabaseId, item.IDItem, item);
+            itemOrigin.set(item, sec);
+        });
+        originalSubSections.forEach(sub => {
+            addIdentity(subByRuntimeId, sub.RuntimeSubSectionID, sub);
+            addIdentity(subByDatabaseId, sub.IDSubSection, sub);
         });
     });
 
+    function resolveItem(row) {
+        const runtimeID = Number(row.dataset.id || 0);
+        const databaseID = Number(row.dataset.itemId || 0);
+        return (runtimeID !== 0 && itemByRuntimeId.get(runtimeID)) ||
+            (databaseID !== 0 && itemByDatabaseId.get(databaseID)) ||
+            (runtimeID !== 0 && itemByDatabaseId.get(runtimeID)) ||
+            (databaseID !== 0 && itemByRuntimeId.get(databaseID)) ||
+            null;
+    }
+
+    function resolveSubSection(element) {
+        const runtimeID = Number(element.dataset.subsectionRuntimeId || 0);
+        const databaseID = Number(element.dataset.subsectionDbId || 0);
+        return (runtimeID !== 0 && subByRuntimeId.get(runtimeID)) ||
+            (databaseID !== 0 && subByDatabaseId.get(databaseID)) ||
+            (runtimeID !== 0 && subByDatabaseId.get(runtimeID)) ||
+            (databaseID !== 0 && subByRuntimeId.get(databaseID)) ||
+            null;
+    }
+
     sections.forEach(sec => {
-        const sectionBox = document.querySelector(`.section-box[data-id="${sec.RuntimeSectionID}"]`);
+        const sectionBox = document.querySelector('.section-box[data-id="' + sec.RuntimeSectionID + '"]');
         const topContainer = sectionBox && sectionBox.querySelector('.collapse > .items-container');
-        // Never erase a section's model data when its DOM is not currently present.
+        const bucket = buckets.get(sec);
         if (!topContainer) return;
 
-        const nextItems = [];
-        const nextSubSections = [];
+        bucket.hasContainer = true;
         let parentOrder = 0;
+
         Array.from(topContainer.children).forEach(child => {
             if (child.classList.contains('item-row')) {
-                const item = itemByAnyId.get(Number(child.dataset.id));
-                if (!item) return;
-                item.RuntimeSubSectionID = 0;
-                item.IDSubSection = 0;
-                item.DisplayOrder = ++parentOrder;
-                nextItems.push(item);
+                const item = resolveItem(child);
+                if (!item) {
+                    unresolved.push({ type: 'Item', id: child.dataset.id || child.dataset.itemId || '' });
+                    return;
+                }
+                seenItems.add(item);
+                pendingItemUpdates.push({
+                    item: item,
+                    runtimeSubSectionID: 0,
+                    databaseSubSectionID: 0,
+                    displayOrder: ++parentOrder
+                });
+                bucket.nextItems.push(item);
                 return;
             }
+
             if (child.classList.contains('subsection-box')) {
-                const sub = subByAnyId.get(Number(child.dataset.subsectionId));
-                if (!sub) return;
-                sub.RuntimeSectionID = Number(sec.RuntimeSectionID);
-                sub.IDSection = Number(sec.IDSection || 0);
-                sub.DisplayOrder = ++parentOrder;
-                nextSubSections.push(sub);
+                const sub = resolveSubSection(child);
+                if (!sub) {
+                    unresolved.push({ type: 'Sub-section', id: child.dataset.subsectionId || '' });
+                    return;
+                }
+
+                seenSubSections.add(sub);
+                pendingSubSectionUpdates.push({
+                    sub: sub,
+                    runtimeSectionID: Number(sec.RuntimeSectionID),
+                    databaseSectionID: Number(sec.IDSection || 0),
+                    displayOrder: ++parentOrder
+                });
+                bucket.nextSubSections.push(sub);
 
                 let innerOrder = 0;
                 child.querySelectorAll(':scope > .subsection-items > .item-row').forEach(row => {
-                    const item = itemByAnyId.get(Number(row.dataset.id));
-                    if (!item) return;
-                    item.RuntimeSubSectionID = Number(sub.RuntimeSubSectionID || sub.IDSubSection || 0);
-                    item.IDSubSection = Number(sub.IDSubSection || 0);
-                    item.DisplayOrder = ++innerOrder;
-                    nextItems.push(item);
+                    const item = resolveItem(row);
+                    if (!item) {
+                        unresolved.push({ type: 'Item', id: row.dataset.id || row.dataset.itemId || '' });
+                        return;
+                    }
+                    seenItems.add(item);
+                    pendingItemUpdates.push({
+                        item: item,
+                        runtimeSubSectionID: Number(sub.RuntimeSubSectionID || sub.IDSubSection || 0),
+                        databaseSubSectionID: Number(sub.IDSubSection || 0),
+                        displayOrder: ++innerOrder
+                    });
+                    bucket.nextItems.push(item);
                 });
             }
         });
-        sec.Items = nextItems;
-        sec.SubSections = nextSubSections;
     });
+
+    // Never turn an unresolvable DOM node into an implicit database delete.
+    if (unresolved.length) {
+        console.error("[Template Builder] Could not resolve dragged checklist nodes; sync was not applied.", unresolved);
+        return false;
+    }
+
+    // Keep model entities absent from a transient/stale DOM render.
+    sections.forEach(sec => {
+        const bucket = buckets.get(sec);
+        bucket.originalSubSections.forEach(sub => {
+            if (!seenSubSections.has(sub))
+                bucket.nextSubSections.push(sub);
+        });
+        bucket.originalItems.forEach(item => {
+            if (!seenItems.has(item)) {
+                const originalOwner = itemOrigin.get(item);
+                const ownerBucket = buckets.get(originalOwner);
+                if (ownerBucket && !ownerBucket.nextItems.includes(item))
+                    ownerBucket.nextItems.push(item);
+            }
+        });
+    });
+
+    pendingSubSectionUpdates.forEach(update => {
+        update.sub.RuntimeSectionID = update.runtimeSectionID;
+        update.sub.IDSection = update.databaseSectionID;
+        update.sub.DisplayOrder = update.displayOrder;
+    });
+    pendingItemUpdates.forEach(update => {
+        update.item.RuntimeSubSectionID = update.runtimeSubSectionID;
+        update.item.IDSubSection = update.databaseSubSectionID;
+        update.item.DisplayOrder = update.displayOrder;
+    });
+
+    sections.forEach(sec => {
+        const bucket = buckets.get(sec);
+        if (bucket.hasContainer) {
+            sec.Items = bucket.nextItems;
+            sec.SubSections = bucket.nextSubSections;
+        }
+    });
+
+    return true;
 }
+
 function syncSectionOrder()
 {
-    let newSections=[];
+    if (!currentVersionData || !Array.isArray(currentVersionData.Sections)) return false;
 
-    document.querySelectorAll(
-        "#sectionsContainer>.section-box"
-    ).forEach(el=>{
-
-        const runtimeID=
-            parseInt(
-                el.dataset.id
-            );
-
-        const sec=
-            currentVersionData.Sections.find(
-                x=>x.RuntimeSectionID==
-                runtimeID
-            );
-
-        if(sec)
-            newSections.push(sec);
+    const originalSections = currentVersionData.Sections.slice();
+    const sectionByRuntimeId = new Map();
+    originalSections.forEach(sec => {
+        const runtimeID = Number(sec.RuntimeSectionID || 0);
+        if (Number.isFinite(runtimeID) && runtimeID !== 0)
+            sectionByRuntimeId.set(runtimeID, sec);
     });
 
-    currentVersionData.Sections=
-        newSections;
+    const orderedSections = [];
+    const seenSections = new Set();
+    document.querySelectorAll("#sectionsContainer>.section-box").forEach(element => {
+        const runtimeID = Number(element.dataset.id || 0);
+        const section = sectionByRuntimeId.get(runtimeID);
+        if (section && !seenSections.has(section)) {
+            orderedSections.push(section);
+            seenSections.add(section);
+        }
+    });
+
+    // A temporarily missing Section card must not be interpreted as deletion.
+    originalSections.forEach(sec => {
+        if (!seenSections.has(sec))
+            orderedSections.push(sec);
+    });
+
+    currentVersionData.Sections = orderedSections;
+    return true;
 }
+
 function initItemSortable(container)
 {
     if (container._sortable) container._sortable.destroy();
     if (isReadonlyMode) return;
-    const isSubSectionItems = container.classList.contains('subsection-items');
+
     container._sortable = new Sortable(container, {
         group: { name:'shared-checklist', pull:true, put:true },
-        draggable: isSubSectionItems ? '.item-row' : '.item-row, .subsection-box',
+        draggable: '.item-row, .subsection-box',
         disabled: isReadonlyMode,
         animation: 150,
-        handle: isSubSectionItems ? '.item-drag-handle' : '.item-drag-handle, .subsection-drag-handle',
+        handle: '.item-drag-handle, .subsection-drag-handle',
         ghostClass: 'sortable-ghost',
         onMove: function (evt) {
-            // Sub-sections are valid only as direct children of a Section, never nested in another Sub-section.
-            if (evt.dragged.classList.contains('subsection-box') && evt.to.classList.contains('subsection-items')) return false;
-            return true;
+            const dragged = evt.dragged;
+            const target = evt.to;
+
+            if (!dragged || !target || !target.classList.contains('items-container'))
+                return false;
+
+            if (dragged.classList.contains('section-box'))
+                return false;
+
+            if (dragged.classList.contains('subsection-box')) {
+                // A Sub-section may only reorder within its own Section's root list.
+                if (target.classList.contains('subsection-items'))
+                    return false;
+                const sourceSection = evt.from && evt.from.closest('.section-box');
+                const targetSection = target.closest('.section-box');
+                return !!sourceSection && !!targetSection && sourceSection === targetSection;
+            }
+
+            if (dragged.classList.contains('item-row')) {
+                // Items may move across Sections, and between root/Sub-section lists.
+                return true;
+            }
+
+            return false;
         },
         onEnd: function () {
-            syncItemOrder();
+            if (!syncItemOrder()) {
+                showToast("Perubahan drag-and-drop tidak dapat dipetakan dengan aman. Tampilan dikembalikan ke struktur terakhir.", "warning");
+                renderVersionStructure(currentVersionData);
+                return;
+            }
             updateNumbers();
             updateItemCounts();
             markCurrentVersionDirty();
         }
     });
 }
+
 function initSortable() {
     const sectionsContainer = document.getElementById('sectionsContainer');
     if (!sectionsContainer)
@@ -11641,7 +11807,10 @@ async function saveAllTemplate()
         if (draftNode) {
             // The active editor is authoritative for the draft currently on screen,
             // even if an older cache path left Structure pointing at a different object.
-            syncItemOrder();
+            if (!syncItemOrder()) {
+                showToast("Save blocked: ada Item/Sub-section yang tidak cocok dengan struktur editor. Muat ulang Version sebelum menyimpan.", "warning");
+                return;
+            }
             draftNode.VersionInfo = currentVersionData.VersionInfo;
             draftNode.Structure = currentVersionData;
         }
