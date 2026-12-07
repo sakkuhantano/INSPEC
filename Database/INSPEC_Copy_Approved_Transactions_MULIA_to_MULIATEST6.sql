@@ -149,7 +149,6 @@ IF COL_LENGTH('MULIA.dbo.PIP_T_Inspection', 'InspectionID') IS NULL
  OR COL_LENGTH('MULIA.dbo.PIP_T_Inspection', 'IsApproved1') IS NULL
  OR COL_LENGTH('MULIA.dbo.PIP_T_Inspection', 'ReasonVoid1') IS NULL
  OR COL_LENGTH('MULIA.dbo.PIP_T_Inspection', 'ReasonVoid2') IS NULL
- OR COL_LENGTH('MULIA.dbo.PIP_T_Inspection', 'InspectionMapID') IS NULL
  OR COL_LENGTH('MULIATEST6.dbo.PIP_T_Inspection', 'InspectionID') IS NULL
  OR COL_LENGTH('MULIATEST6.dbo.PIP_T_Inspection', 'ClientInspectionID') IS NULL
  OR COL_LENGTH('MULIATEST6.dbo.PIP_T_Inspection', 'InspectionMode') IS NULL
