@@ -5251,7 +5251,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                     string baseName = Path.GetFileNameWithoutExtension(entryName);
                     int suffix = 2;
                     while (!usedNames.Add(entryName))
-                        entryName = baseName + "_" + suffix++.ToString(CultureInfo.InvariantCulture) + extension;
+                        entryName = baseName + "_" + (suffix++).ToString(CultureInfo.InvariantCulture) + extension;
 
                     File.Copy(sourcePath, Path.Combine(stagingFolder, entryName), false);
                     copiedCount++;
