@@ -3319,6 +3319,9 @@ function markCurrentVersionDirty()
 // Clone a version structure with fresh database/runtime IDs, including subsections.
 function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
 {
+    if (!sourceStructure || !Array.isArray(sourceStructure.Sections))
+        throw new Error("Source Version structure is invalid.");
+
     const clone = JSON.parse(JSON.stringify(sourceStructure));
     const oldVersion = clone.VersionInfo || sourceVersionInfo || {};
     clone.VersionInfo = Object.assign({}, oldVersion, {
@@ -3331,20 +3334,34 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
         Dirty: true
     });
 
-    clone.Sections = (clone.Sections || []).map(function(sec) {
+    clone.Sections = clone.Sections.map(function(sec) {
         const oldRuntimeToNew = new Map();
         const oldDatabaseToNew = new Map();
         const newRuntimeSectionID = generateRuntimeID();
+        const oldSectionDatabaseID = Number(sec.IDSection || 0);
 
-        const clonedSubSections = (sec.SubSections || []).map(function(sub) {
+        const clonedSubSections = (Array.isArray(sec.SubSections) ? sec.SubSections : []).map(function(sub) {
             const oldRuntimeID = Number(sub.RuntimeSubSectionID || 0);
             const oldDatabaseID = Number(sub.IDSubSection || 0);
             const newRuntimeID = generateRuntimeID();
+            const oldOwnerSectionID = Number(sub.IDSection || 0);
 
-            if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0)
+            if (oldOwnerSectionID > 0 && oldSectionDatabaseID > 0 &&
+                oldOwnerSectionID !== oldSectionDatabaseID) {
+                throw new Error("Sub-section '" + (sub.SubSectionName || "") +
+                    "' does not belong to its source Section '" + (sec.SectionName || "") + "'.");
+            }
+
+            if (oldRuntimeID > 0) {
+                if (oldRuntimeToNew.has(oldRuntimeID))
+                    throw new Error("Duplicate RuntimeSubSectionID in Section '" + (sec.SectionName || "") + "'.");
                 oldRuntimeToNew.set(oldRuntimeID, newRuntimeID);
-            if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0)
+            }
+            if (oldDatabaseID > 0) {
+                if (oldDatabaseToNew.has(oldDatabaseID))
+                    throw new Error("Duplicate IDSubSection in Section '" + (sec.SectionName || "") + "'.");
                 oldDatabaseToNew.set(oldDatabaseID, newRuntimeID);
+            }
 
             return Object.assign({}, sub, {
                 IDSubSection: 0,
@@ -3354,30 +3371,36 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
             });
         });
 
-        const clonedItems = (sec.Items || []).map(function(item) {
+        const clonedItems = (Array.isArray(sec.Items) ? sec.Items : []).map(function(item) {
             const oldRuntimeSubSectionID = Number(item.RuntimeSubSectionID || 0);
             const oldDatabaseSubSectionID = Number(item.IDSubSection || 0);
-            let newSubSectionID = 0;
+            const mappedRuntimeID = oldRuntimeSubSectionID > 0
+                ? (oldRuntimeToNew.get(oldRuntimeSubSectionID) || 0)
+                : 0;
+            const mappedDatabaseID = oldDatabaseSubSectionID > 0
+                ? (oldDatabaseToNew.get(oldDatabaseSubSectionID) || 0)
+                : 0;
 
-            // Runtime and database IDs can differ after a save/identity-map patch.
-            // Prefer the runtime identity, then fall back to the persisted DB identity.
-            if (Number.isFinite(oldRuntimeSubSectionID) &&
-                oldRuntimeSubSectionID !== 0 &&
-                oldRuntimeToNew.has(oldRuntimeSubSectionID)) {
-                newSubSectionID = oldRuntimeToNew.get(oldRuntimeSubSectionID);
-            } else if (Number.isFinite(oldDatabaseSubSectionID) &&
-                oldDatabaseSubSectionID !== 0 &&
-                oldDatabaseToNew.has(oldDatabaseSubSectionID)) {
-                newSubSectionID = oldDatabaseToNew.get(oldDatabaseSubSectionID);
+            // A persisted Active Version must point to the same parent through both
+            // identity fields. Do not silently turn a broken/mismatched child into
+            // a root Item or attach it to a different Sub-section.
+            if (mappedRuntimeID && mappedDatabaseID && mappedRuntimeID !== mappedDatabaseID)
+                throw new Error("Item '" + (item.ItemName || "") +
+                    "' has conflicting Sub-section references in Section '" + (sec.SectionName || "") + "'.");
+
+            if ((oldRuntimeSubSectionID > 0 || oldDatabaseSubSectionID > 0) &&
+                !mappedRuntimeID && !mappedDatabaseID) {
+                throw new Error("Item '" + (item.ItemName || "") +
+                    "' refers to a Sub-section that is missing from Section '" + (sec.SectionName || "") + "'.");
             }
 
+            const newSubSectionID = mappedDatabaseID || mappedRuntimeID || 0;
             const clonedItem = Object.assign({}, item, {
                 IDItem: 0,
                 RuntimeItemID: generateRuntimeID(),
-                // This is a temporary runtime reference, not a database ID.
                 IDSubSection: 0,
                 RuntimeSubSectionID: newSubSectionID,
-                Groups: (item.Groups || []).map(function(group) {
+                Groups: (Array.isArray(item.Groups) ? item.Groups : []).map(function(group) {
                     return Object.assign({}, group, {
                         IDGroup: 0,
                         RuntimeGroupID: generateRuntimeID()
@@ -3395,6 +3418,7 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
             Items: clonedItems
         });
     });
+
     return clone;
 }
 
@@ -3843,57 +3867,91 @@ async function cloneActiveVersion(idTemplate)
     });
     if (!confirmed) return;
 
-    // Use the shared clone routine so every persisted/runtime identity is reset,
-    // including Sub-sections. The older inline implementation missed Sub-section IDs.
-    const sourceVersionName = String(
-        (currentVersion && currentVersion.Version) ||
-        currentVersionData.VersionInfo.Version ||
-        "Version"
-    );
-    const clone = cloneVersionStructureForTemplate(
-        currentVersionData,
-        currentVersion || currentVersionData.VersionInfo
-    );
-    clone.VersionInfo.Version = sourceVersionName + " (Copy)";
-    clone.VersionInfo.Status = "Draft";
-    clone.VersionInfo.Remark = "";
-    clone.VersionInfo.EffectiveDate = "";
-    clone.VersionInfo.Dirty = true;
+    try {
+        const tpl = getTemplateCache(
+            currentTemplate.SectionID,
+            currentTemplate.RuntimeTemplateID
+        );
+        if (!tpl) {
+            showToast("Template cache could not be found.", "warning");
+            return;
+        }
 
-    const tpl = getTemplateCache(
-        currentTemplate.SectionID,
-        currentTemplate.RuntimeTemplateID
-    );
-    if (!tpl) {
-        showToast("Template cache could not be found.");
-        return;
+        // Clone from the canonical persisted Active Version, not a potentially
+        // stale in-memory/editor snapshot. This also guarantees that both
+        // RuntimeSubSectionID and IDSubSection are read from the same DB state.
+        const sourceVersionID = Number(
+            (currentVersion && currentVersion.IDVersion) ||
+            currentVersionData.VersionInfo.IDVersion ||
+            0
+        );
+        let sourceStructure = currentVersionData;
+
+        if (sourceVersionID > 0) {
+            const serverResult = await promisifyPageMethod(
+                PageMethods.GetVersionStructure,
+                String(sourceVersionID)
+            );
+            sourceStructure = typeof serverResult === "string"
+                ? JSON.parse(serverResult || "{}")
+                : serverResult;
+
+            if (!sourceStructure || !sourceStructure.VersionInfo ||
+                !Array.isArray(sourceStructure.Sections)) {
+                throw new Error("Server returned an invalid source Version structure.");
+            }
+            normalizeVersionStructure(sourceStructure);
+        } else {
+            normalizeVersionStructure(sourceStructure);
+        }
+
+        const sourceVersionName = String(
+            (sourceStructure.VersionInfo && sourceStructure.VersionInfo.Version) ||
+            (currentVersion && currentVersion.Version) ||
+            "Version"
+        );
+        const clone = cloneVersionStructureForTemplate(
+            sourceStructure,
+            sourceStructure.VersionInfo || currentVersion
+        );
+        clone.VersionInfo.Version = sourceVersionName + " (Copy)";
+        clone.VersionInfo.Status = "Draft";
+        clone.VersionInfo.Remark = "";
+        clone.VersionInfo.EffectiveDate = "";
+        clone.VersionInfo.Dirty = true;
+
+        tpl.Template.Dirty = true;
+        tpl.Versions[clone.VersionInfo.RuntimeVersionID] = {
+            Info: clone.VersionInfo,
+            VersionInfo: clone.VersionInfo,
+            Structure: clone
+        };
+
+        currentVersions = Object.values(tpl.Versions);
+        templateCache.sections[tpl.Template.SectionID].Dirty = true;
+        templateCache.Dirty = true;
+
+        const container = document.querySelector(
+            '.template-version-container[data-template-id="' + currentTemplate.RuntimeTemplateID + '"]'
+        );
+        if (container) {
+            renderTemplateVersions(currentVersions, container);
+        }
+
+        await showTemplateRootProperties(
+            currentTemplate,
+            clone.VersionInfo
+        );
+        renderVersionStructure(clone);
+        switchMobileTab('builder');
+        evaluateDirtyState();
+    } catch (ex) {
+        console.error("Clone Version As Draft failed:", ex);
+        const detail = (ex && (ex.message || (typeof ex.get_message === "function" && ex.get_message()))) ||
+            getPageMethodErrorMessage(ex) ||
+            "Unknown error";
+        showToast("Clone failed: " + detail, "warning");
     }
-
-    tpl.Template.Dirty = true;
-    tpl.Versions[clone.VersionInfo.RuntimeVersionID] = {
-        Info: clone.VersionInfo,
-        VersionInfo: clone.VersionInfo,
-        Structure: clone
-    };
-
-    currentVersions = Object.values(tpl.Versions);
-    templateCache.sections[tpl.Template.SectionID].Dirty = true;
-    templateCache.Dirty = true;
-
-    const container = document.querySelector(
-        `.template-version-container[data-template-id="${currentTemplate.RuntimeTemplateID}"]`
-    );
-    if (container) {
-        renderTemplateVersions(currentVersions, container);
-    }
-
-    await showTemplateRootProperties(
-        currentTemplate,
-        clone.VersionInfo
-    );
-    renderVersionStructure(clone);
-    switchMobileTab('builder');
-    evaluateDirtyState();
 }
 function showVersionPropertiesEvent(version) {
     version.RemarkRequiredOptions = Array.isArray(version.RemarkRequiredOptions) ? version.RemarkRequiredOptions : [];
