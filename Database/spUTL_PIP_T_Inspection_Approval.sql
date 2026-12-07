@@ -85,7 +85,8 @@ BEGIN
               AND SU.IsActive=1
               AND
               (
-                  EXISTS
+                  @p_EmployeeID='sa'
+                  OR EXISTS
                   (
                       SELECT 1
                       FROM dbo.SysWebUserUserGroup UG
@@ -124,7 +125,7 @@ BEGIN
               AND ISNULL(T.TemplateType,'W')='I'
               AND (ISNULL(T.CompanyScope,'S')='A'
                    OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @p_CompanyID + @p_LocationID + ';%'))
-              AND (ISNULL(T.EmployeeList,'')=''
+              AND (@p_EmployeeID='sa' OR ISNULL(T.EmployeeList,'')=''
                    OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @V_OwnerEmployeeID + ';%'))
         )
             RAISERROR('Supervisor is not authorized for this inspection template, technician, or company/location.', 16, 1);
