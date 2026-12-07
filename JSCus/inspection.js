@@ -9210,12 +9210,15 @@ async function previewSelectedInspections() {
             throw new Error(result && result.message ? result.message : "Server gagal membuat file Excel.");
 
         hideReportProgress();
-        if (reports.length === 1) {
+        if (result.isZip) {
+            showToast("Berhasil membuat satu ZIP berisi " + Number(result.reportCount || reports.length) +
+                " report dari seluruh Inspection Type Code.", "success");
+            window.location.href = reports[0].filePath;
+        } else if (reports.length === 1) {
             showToast("Report berhasil dibuat: " + reports[0].fileName, "success");
             window.location.href = reports[0].filePath;
         } else {
-            renderInspectionApprovalReportDownloads(reports);
-            showToast(reports.length + " file Excel berhasil dibuat berdasarkan Inspection Type Code. Pilih report pada dialog untuk men-download.", "success");
+            throw new Error("Format hasil report dari server tidak sesuai.");
         }
     } catch (err) {
         hideReportProgress();
@@ -10256,15 +10259,12 @@ async function previewChiefApprovalBatchReports() {
         });
         if (!result || result.success !== true)
             throw new Error(result && result.message ? result.message : "Gagal membuat report batch.");
-        const reports = Array.isArray(result.reports) ? result.reports : [];
-        if (!reports.length) throw new Error("No report was generated for this batch.");
+        if (!result.downloadUrl)
+            throw new Error("ZIP report untuk batch ini tidak berhasil dibuat.");
 
-        // Use the same standalone multi-file download dialog as the SPV Preview flow.
-        renderInspectionApprovalReportDownloads(reports.map(report => ({
-            inspectionTypeCode: report.InspectionTypeCode,
-            fileName: report.FileName,
-            filePath: report.DownloadUrl
-        })));
+        showToast("Berhasil membuat satu ZIP berisi " + Number(result.reportCount || 0) +
+            " report Excel untuk batch ini.", "success");
+        window.location.href = result.downloadUrl;
     } catch (error) {
         showToast(error.message || "Gagal membuat report batch.", "warning");
     } finally {
