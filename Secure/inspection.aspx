@@ -2952,7 +2952,6 @@
                 <button type="button" id="btnVoidAllChiefBatch" class="btn btn-sm btn-danger d-none"><i class="bi bi-trash3 me-1"></i>Void All</button>
                 <button type="button" id="btnApproveChiefBatch" class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1"></i>Approve Batch</button>
             </div>
-            <div id="chiefBatchReports" class="mb-3"></div>
             <div id="chiefBatchInspectionGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <thead><tr><th class="chief-batch-void-select-col"><input type="checkbox" id="chkSelectAllChiefBatchVoid" aria-label="Select all inspections on this page" /></th><th>No.</th><th>Inspection No.</th><th>Inspection Type</th><th>Detail</th><th>Template</th><th>Technician</th><th>SPV Approved</th></tr></thead>
