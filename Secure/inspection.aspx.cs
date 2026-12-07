@@ -7514,7 +7514,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     .Append("<p><b>Template tanpa inspeksi/approved SPV:</b> ")
                     .Append(inspectionTypeCount.ToString(CultureInfo.InvariantCulture))
                     .Append("</p>")
-                    .Append("<table border=""1"" cellpadding=""5"" cellspacing=""0"" style=""border-collapse:collapse;width:100%"">")
+                    .Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
                     .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th></tr>");
 
                 int rowNo = 0;
