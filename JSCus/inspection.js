@@ -9077,7 +9077,9 @@ function renderInspectionApprovalReportDownloads(reports) {
     list.innerHTML =
         validReports.map(function (report, index) {
             const typeCode = String(report.inspectionTypeCode || "Inspection").trim();
-            const count = Number(report.inspectionCount || 0).toLocaleString();
+            const hasCount = report.inspectionCount !== null && report.inspectionCount !== undefined &&
+                report.inspectionCount !== "" && Number.isFinite(Number(report.inspectionCount));
+            const count = hasCount ? Number(report.inspectionCount).toLocaleString() : "";
             return '<div class="border rounded-3 p-3 bg-body d-flex align-items-center justify-content-between gap-3 flex-wrap">' +
                 '<div class="d-flex align-items-start gap-3 min-w-0">' +
                     '<div class="d-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success flex-shrink-0" style="width:42px;height:42px;">' +
@@ -9087,7 +9089,7 @@ function renderInspectionApprovalReportDownloads(reports) {
                         '<div class="small fw-semibold text-primary mb-1">File ' + (index + 1) + ' dari ' + validReports.length + '</div>' +
                         '<div class="fw-semibold">' + escInspection(typeCode) + '</div>' +
                         '<div class="small text-muted text-break mt-1">' + escInspection(report.fileName) + '</div>' +
-                        '<div class="small text-muted mt-1"><i class="bi bi-list-check me-1"></i>' + count + ' transaksi</div>' +
+                        (hasCount ? '<div class="small text-muted mt-1"><i class="bi bi-list-check me-1"></i>' + count + ' transaksi</div>' : '') +
                     '</div>' +
                 '</div>' +
                 '<a class="btn btn-sm btn-outline-success flex-shrink-0" href="' + escInspection(report.filePath) + '">' +
@@ -10241,8 +10243,6 @@ async function previewChiefApprovalBatchReports() {
     button.disabled = true;
     const original = button.innerHTML;
     button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Generating...';
-    const host = document.getElementById("chiefBatchReports");
-    host.innerHTML = '<div class="small text-muted">Generating one XLSX per Inspection Type. Files will not open automatically.</div>';
     try {
         const result = await inspectionApprovalPost("GenerateChiefApprovalBatchReports", {
             approvalBatchId: currentChiefApprovalBatchID,
@@ -10254,16 +10254,15 @@ async function previewChiefApprovalBatchReports() {
             throw new Error(result && result.message ? result.message : "Gagal membuat report batch.");
         const reports = Array.isArray(result.reports) ? result.reports : [];
         if (!reports.length) throw new Error("No report was generated for this batch.");
-        host.innerHTML = '<div class="border rounded p-3"><div class="fw-semibold mb-2">Generated reports (' +
-            reports.length + ')</div><div class="d-flex flex-column gap-2">' +
-            reports.map(report => '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">' +
-                '<span><strong>' + escInspection(report.InspectionTypeCode) + '</strong> · ' +
-                escInspection(report.FileName) + '</span><a class="btn btn-sm btn-outline-primary" href="' +
-                escInspection(report.DownloadUrl) + '"><i class="bi bi-download me-1"></i>Download XLSX</a></div>'
-            ).join("") + '</div></div>';
+
+        // Use the same standalone multi-file download dialog as the SPV Preview flow.
+        renderInspectionApprovalReportDownloads(reports.map(report => ({
+            inspectionTypeCode: report.InspectionTypeCode,
+            fileName: report.FileName,
+            filePath: report.DownloadUrl
+        })));
     } catch (error) {
-        host.innerHTML = '<div class="alert alert-danger small mb-0">' +
-            escInspection(error.message || "Gagal membuat report batch.") + '</div>';
+        showToast(error.message || "Gagal membuat report batch.", "warning");
     } finally {
         delete button.dataset.processing;
         button.disabled = false;
