@@ -7327,6 +7327,232 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 throw new InvalidOperationException("GF.SendEmail returned false.");
         }
 
+        // Sends a monitoring-only Chief email when a ProfitCenter has active Inspection (TemplateType I)
+        // templates and active versions, but has no SPV-approved inspection for the target date.
+        // No approval batch, XLSX report, download token, or approval token is created for this case.
+        private static void SendScheduledZeroInspectionChiefEmail(
+            string companyId, string locationId, string profitCenterNo,
+            DateTime approvedDate, DataTable templateRows)
+        {
+            if (templateRows == null || templateRows.Rows.Count == 0)
+                throw new InvalidOperationException("Tidak ada template Inspection aktif untuk zero-inspection notification.");
+
+            string chiefRole = String.Equals(profitCenterNo, "PENG", StringComparison.OrdinalIgnoreCase)
+                ? "CHIEF_ENG"
+                : (String.Equals(profitCenterNo, "PSEC", StringComparison.OrdinalIgnoreCase)
+                    ? "CHIEF_SEC"
+                    : (String.Equals(profitCenterNo, "PHKP", StringComparison.OrdinalIgnoreCase)
+                        ? "CHIEF_HK" : ""));
+
+            if (chiefRole == "")
+                throw new InvalidOperationException("ProfitCenter tidak memiliki mapping CHIEF role: " + profitCenterNo);
+
+            string chiefConfigId = (companyId ?? "").Trim() + (locationId ?? "").Trim() + ";" + chiefRole;
+            string configuredNiks = "";
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable config = br.EQueryP(@"
+SELECT TOP 1 LTRIM(RTRIM(ISNULL(Description,''))) RecipientNIKs
+FROM dbo.SysWebCommonValue
+WHERE AppID='INSPEC' AND CommonGroup='EmailApproval'
+  AND ID=@ConfigID AND IsDelete=0",
+                    new SqlParameter[] { new SqlParameter("@ConfigID", chiefConfigId) });
+                if (config == null || config.Rows.Count != 1)
+                    throw new InvalidOperationException("Konfigurasi CHIEF tidak ditemukan untuk " + profitCenterNo + ".");
+                configuredNiks = Convert.ToString(config.Rows[0]["RecipientNIKs"]).Trim();
+            }
+
+            string[] recipientNiks = configuredNiks.Split(';')
+                .Select(nik => nik.Trim())
+                .Where(nik => nik.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (recipientNiks.Length == 0)
+                throw new InvalidOperationException("Daftar NIK CHIEF kosong untuk " + profitCenterNo + ".");
+
+            DataTable recipientRows;
+            using (var br = new WAL.BR.CF())
+            {
+                recipientRows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(E.EmployeeID)) EmployeeID,
+       LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress,
+       LTRIM(RTRIM(ISNULL(E.Name,''))) EmployeeName
+FROM dbo.SplitStringConvertToTable(@RecipientNIKs,';') X
+JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+WHERE E.CompanyID=@CompanyID
+  AND ISNULL(E.TerminationDate,'')=''
+  AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>''
+  AND EXISTS
+  (
+      SELECT 1 FROM dbo.SysWebUser SU
+      WHERE SU.EmployeeID=E.EmployeeID AND SU.IsActive=1
+        AND EXISTS
+        (
+            SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M
+            WHERE M.MenuID='20022'
+        )
+  )
+  AND
+  (
+      EXISTS
+      (
+          SELECT 1 FROM dbo.SysWebUserCompanyLocation CL
+          WHERE CL.UserID=E.EmployeeID AND CL.AppID='pip'
+            AND CL.CompanyID=@CompanyID AND CL.LocationID=@LocationID
+      )
+      OR EXISTS
+      (
+          SELECT 1 FROM dbo.F_SelectOneLogin('pip',E.EmployeeID,'') L
+          WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID
+      )
+  )",
+                    new SqlParameter[] {
+                        new SqlParameter("@RecipientNIKs", String.Join(";", recipientNiks)),
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+            }
+
+            string[] missingNiks = recipientNiks.Where(nik => recipientRows == null ||
+                !recipientRows.AsEnumerable().Any(row =>
+                    String.Equals(Convert.ToString(row["EmployeeID"]).Trim(), nik,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    !String.IsNullOrWhiteSpace(Convert.ToString(row["EmailAddress"]).Trim())))
+                .ToArray();
+            if (missingNiks.Length > 0)
+                throw new InvalidOperationException(
+                    "CHIEF tidak aktif, tidak memiliki email, atau tidak memiliki akses approval Company/Location: " +
+                    String.Join(", ", missingNiks) + ".");
+
+            string emailTo = String.Join(";", recipientRows.AsEnumerable()
+                .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                .Where(address => address.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+
+            var chiefBccAddresses = new List<string>();
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable bccRows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(E.emailaddress)) EmailAddress
+FROM dbo.SysWebCommonValue C
+CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(C.Description,''),';') X
+INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=LTRIM(RTRIM(X.val))
+WHERE C.AppID='INSPEC' AND C.CommonGroup='Scheduler'
+  AND C.ID=@BccConfigID AND C.IsDelete=0
+  AND LTRIM(RTRIM(ISNULL(X.val,'')))<>''
+  AND LTRIM(RTRIM(ISNULL(E.emailaddress,'')))<>''
+  AND ISNULL(E.TerminationDate,'')=''
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.SplitStringConvertToTable(@ChiefEmails,';') T
+      WHERE LTRIM(RTRIM(T.val))=LTRIM(RTRIM(E.emailaddress))
+  )",
+                    new SqlParameter[] {
+                        new SqlParameter("@BccConfigID", (companyId ?? "").Trim() + (locationId ?? "").Trim() + "_CHIEFBCC"),
+                        new SqlParameter("@ChiefEmails", emailTo)
+                    });
+                if (bccRows != null)
+                    chiefBccAddresses = bccRows.AsEnumerable()
+                        .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                        .Where(address => address.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            }
+
+            string fromAddress = "";
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable sender = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) EmailAddress,
+       LTRIM(RTRIM(ISNULL(GroupDescription,''))) EmployeeName
+FROM dbo.SysWebCommonValue
+WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
+  AND ISNULL(LTRIM(RTRIM(Description)),'')<>''
+  AND ISNULL(LTRIM(RTRIM(GroupDescription)),'')<>''",
+                    new SqlParameter[] { });
+                if (sender == null || sender.Rows.Count != 1)
+                    throw new InvalidOperationException("AutoEmail harus memiliki tepat satu konfigurasi aktif untuk pengirim email Chief.");
+                fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
+            }
+            if (String.IsNullOrWhiteSpace(fromAddress))
+                throw new InvalidOperationException("Sender AutoEmail belum dikonfigurasi.");
+
+            string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
+            string smtpUseSSL = ConfigurationManager.AppSettings["smtpUseSSL"];
+            string smtpHost = ConfigurationManager.AppSettings["smtpHost"];
+            string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+            string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
+            int parsedPort;
+            if (String.IsNullOrWhiteSpace(smtpHost) ||
+                !Int32.TryParse(smtpPort, out parsedPort) || parsedPort <= 0)
+                throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
+
+            int inspectionTypeCount = templateRows.AsEnumerable()
+                .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
+                .Where(code => code.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            string dateText = approvedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+
+            foreach (DataRow recipient in recipientRows.Rows)
+            {
+                string recipientEmployeeId = Convert.ToString(recipient["EmployeeID"]).Trim();
+                string recipientEmail = Convert.ToString(recipient["EmailAddress"]).Trim();
+                string recipientName = Convert.ToString(recipient["EmployeeName"]).Trim();
+                var body = new StringBuilder();
+                body.Append("<p>Dear Mr/Mrs ")
+                    .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(recipientName) ? "Chief" : recipientName))
+                    .Append(",</p>")
+                    .Append("<p>Monitoring INSPEC untuk Profit Center ")
+                    .Append(HttpUtility.HtmlEncode(profitCenterNo))
+                    .Append(" menunjukkan tidak ada inspeksi yang di-approve SPV pada tanggal ")
+                    .Append(HttpUtility.HtmlEncode(dateText)).Append(".</p>")
+                    .Append("<p><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
+                    .Append("<br/><b>Tanggal Approved SPV:</b> ").Append(HttpUtility.HtmlEncode(dateText))
+                    .Append("<br/><b>Total inspections:</b> 0")
+                    .Append("<br/><b>XLSX report files:</b> 0</p>")
+                    .Append("<h3>Monitoring Template Inspeksi</h3>")
+                    .Append("<p><b>Template tanpa inspeksi/approved SPV:</b> ")
+                    .Append(inspectionTypeCount.ToString(CultureInfo.InvariantCulture))
+                    .Append("</p>")
+                    .Append("<table border=""1"" cellpadding=""5"" cellspacing=""0"" style=""border-collapse:collapse;width:100%"">")
+                    .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th></tr>");
+
+                int rowNo = 0;
+                foreach (DataRow templateRow in templateRows.Rows)
+                {
+                    rowNo++;
+                    body.Append("<tr><td>").Append(rowNo.ToString(CultureInfo.InvariantCulture))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["SectionID"])))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeCode"])))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeName"])))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateNo"])))
+                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateName"])))
+                        .Append("</td></tr>");
+                }
+                body.Append("</table>")
+                    .Append("<p>Best Regards,<br/>IT Software</p>");
+
+                if (!GF.SendEmail(
+                        fromAddress,
+                        "IT Software",
+                        recipientEmail,
+                        "INSPEC - Zero Inspection Monitoring - " + profitCenterNo + " - " + dateText,
+                        body.ToString(),
+                        "",
+                        String.Join(";", chiefBccAddresses),
+                        "",
+                        "",
+                        MailPriority.Normal,
+                        smtpPort,
+                        smtpUseSSL,
+                        smtpHost,
+                        smtpUser,
+                        smtpPassword))
+                    throw new InvalidOperationException(
+                        "GF.SendEmail returned false untuk Chief NIK " + recipientEmployeeId + ".");
+            }
+        }
+
         // Called only after Login.aspx has validated the scheduler HMAC and one-time nonce.
         // Scheduled batches are grouped by Company + Location + ProfitCenter + ApprovedDate,
         // so each configured Chief receives one individualized email per ProfitCenter even when it contains multiple Sections.
@@ -7616,6 +7842,198 @@ FROM dbo.INSPEC_SchedulerSectionLog WITH (TABLOCKX,HOLDLOCK)",
                                     new SqlParameter("@EmailsSent", groupEmails),
                                     new SqlParameter("@EmailsFailed", groupEmailFailed),
                                     new SqlParameter("@ErrorMessage", groupError)
+                                }, false, true);
+                        }
+                    }
+                }
+
+                // Supplement the transaction-driven groups with ProfitCenters that have active
+                // Inspection templates (TemplateType='I') and active versions, but no SPV-approved
+                // inspection at all on H-1. CompanyScope='A' expands to every Company/Location.
+                DataTable zeroInspectionGroups;
+                using (var br = new WAL.BR.CF())
+                {
+                    zeroInspectionGroups = br.EQueryP(@"
+DECLARE @TargetApprovedDate DATETIME;
+SET @TargetApprovedDate=ISNULL(@ApprovedDate,DATEADD(DAY,DATEDIFF(DAY,0,GETDATE())-1,0));
+SELECT DISTINCT
+       C.CompanyID,
+       L.LocationID,
+       UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) ProfitCenterNo,
+       @TargetApprovedDate InspectionDate
+FROM dbo.SysWebCompany C
+JOIN dbo.SysWebLocation L ON L.CompanyID=C.CompanyID
+JOIN dbo.PIP_M_CheckListWOPM T ON T.TemplateType='I' AND T.IsActive=1
+JOIN dbo.PIP_M_CheckListWOPM_Version V
+  ON V.IDTemplate=T.IDTemplate AND V.[Status]='Active'
+JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
+WHERE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) IN ('PENG','PSEC','PHKP')
+  AND
+  (
+      ISNULL(T.CompanyScope,'S')='A'
+      OR
+      (
+          ISNULL(T.CompanyScope,'S')='S'
+          AND (';' + ISNULL(T.CompanyLocationList,'') + ';')
+              LIKE '%;' + CONVERT(VARCHAR(10),C.CompanyID) + CONVERT(VARCHAR(10),L.LocationID) + ';%'
+      )
+  )
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.PIP_T_Inspection I
+      JOIN dbo.PIP_M_CheckListWOPM TI
+        ON TI.IDTemplate=I.IDTemplate
+       AND TI.TemplateType='I'
+       AND TI.IsActive=1
+       AND TI.SectionID=I.SectionID
+       AND TI.InspectionTypeCode=I.InspectionTypeCode
+      JOIN dbo.PIP_M_CheckListWOPM_Version VI
+        ON VI.IDTemplate=TI.IDTemplate
+       AND VI.IDVersion=I.IDVersion
+       AND VI.[Status]='Active'
+      JOIN dbo.PIP_M_Section SI ON SI.SectionID=I.SectionID
+      WHERE I.CompanyID=C.CompanyID
+        AND I.LocationID=L.LocationID
+        AND UPPER(LTRIM(RTRIM(ISNULL(SI.ProfitCenterNo,''))))
+            = UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
+        AND
+        (
+            ISNULL(TI.CompanyScope,'S')='A'
+            OR
+            (
+                ISNULL(TI.CompanyScope,'S')='S'
+                AND (';' + ISNULL(TI.CompanyLocationList,'') + ';')
+                    LIKE '%;' + CONVERT(VARCHAR(10),C.CompanyID) + CONVERT(VARCHAR(10),L.LocationID) + ';%'
+            )
+        )
+        AND ISNULL(I.IsActive,1)=1
+        AND I.Status='DONE'
+        AND ISNULL(I.IsSubmitted,0)=1
+        AND ISNULL(I.IsApproved,0)=1
+        AND I.ApprovedDate>=@TargetApprovedDate
+        AND I.ApprovedDate<DATEADD(DAY,1,@TargetApprovedDate)
+        AND ISNULL(I.ReasonVoid,'')=''
+        AND ISNULL(I.ReasonVoid1,'')=''
+        AND ISNULL(I.ReasonVoid2,'')=''
+  )
+ORDER BY C.CompanyID,L.LocationID,ProfitCenterNo",
+                        new SqlParameter[] {
+                            new SqlParameter("@ApprovedDate", SqlDbType.DateTime) {
+                                Value = approvedDateOverride.HasValue ? (object)approvedDateOverride.Value : DBNull.Value
+                            }
+                        });
+                }
+
+                if (zeroInspectionGroups != null)
+                {
+                    foreach (DataRow zeroGroup in zeroInspectionGroups.Rows)
+                    {
+                        string zeroCompanyId = Convert.ToString(zeroGroup["CompanyID"]).Trim();
+                        string zeroLocationId = Convert.ToString(zeroGroup["LocationID"]).Trim();
+                        string zeroProfitCenterNo = Convert.ToString(zeroGroup["ProfitCenterNo"]).Trim();
+                        DateTime zeroApprovedDate = Convert.ToDateTime(zeroGroup["InspectionDate"]);
+                        string zeroGroupLogKey = "PC:" + zeroProfitCenterNo;
+                        string zeroSections = "";
+                        int zeroGroupEmailSent = 0, zeroGroupEmailFailed = 0;
+                        string zeroGroupStatus = "SUCCESS", zeroGroupError = "";
+                        groupsProcessed++;
+
+                        try
+                        {
+                            DataTable zeroTemplateRows;
+                            using (var br = new WAL.BR.CF())
+                            {
+                                zeroTemplateRows = br.EQueryP(@"
+SELECT DISTINCT
+       T.SectionID,
+       T.TemplateNo,
+       T.TemplateName,
+       T.InspectionTypeCode,
+       ISNULL(IT.InspectionTypeName,'') InspectionTypeName
+FROM dbo.PIP_M_CheckListWOPM T
+JOIN dbo.PIP_M_CheckListWOPM_Version V
+  ON V.IDTemplate=T.IDTemplate AND V.[Status]='Active'
+JOIN dbo.PIP_M_InspectionType IT
+  ON IT.InspectionTypeCode=T.InspectionTypeCode
+JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
+WHERE T.TemplateType='I'
+  AND T.IsActive=1
+  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo
+  AND
+  (
+      ISNULL(T.CompanyScope,'S')='A'
+      OR
+      (
+          ISNULL(T.CompanyScope,'S')='S'
+          AND (';' + ISNULL(T.CompanyLocationList,'') + ';')
+              LIKE '%;' + @CompanyID + @LocationID + ';%'
+      )
+  )
+ORDER BY T.InspectionTypeCode,T.TemplateNo,T.TemplateName,T.SectionID",
+                                    new SqlParameter[] {
+                                        new SqlParameter("@CompanyID", zeroCompanyId),
+                                        new SqlParameter("@LocationID", zeroLocationId),
+                                        new SqlParameter("@ProfitCenterNo", zeroProfitCenterNo)
+                                    });
+                            }
+
+                            if (zeroTemplateRows == null || zeroTemplateRows.Rows.Count == 0)
+                                throw new InvalidOperationException("Template Inspection aktif tidak ditemukan saat menyiapkan zero-inspection email.");
+
+                            zeroSections = String.Join(", ", zeroTemplateRows.AsEnumerable()
+                                .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                                .Where(section => section.Length > 0)
+                                .Distinct(StringComparer.OrdinalIgnoreCase)
+                                .OrderBy(section => section, StringComparer.OrdinalIgnoreCase).ToArray());
+
+                            SendScheduledZeroInspectionChiefEmail(
+                                zeroCompanyId, zeroLocationId, zeroProfitCenterNo,
+                                zeroApprovedDate, zeroTemplateRows);
+                            zeroGroupEmailSent = 1;
+                            emailsSent++;
+                        }
+                        catch (Exception zeroEmailException)
+                        {
+                            zeroGroupStatus = "EMAIL_FAILED";
+                            zeroGroupEmailFailed = 1;
+                            emailsFailed++;
+                            zeroGroupError = Limit(zeroEmailException.GetBaseException().Message, 3900);
+                            failureNotifications.Add(new ScheduledChiefFailure
+                            {
+                                CompanyID = zeroCompanyId,
+                                LocationID = zeroLocationId,
+                                ProfitCenterNo = zeroProfitCenterNo,
+                                SectionIDs = String.IsNullOrWhiteSpace(zeroSections) ? "(tidak teridentifikasi)" : zeroSections,
+                                InspectionDate = zeroApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                                ApprovalBatchID = 0,
+                                BatchNo = "",
+                                FailureStage = "Zero inspection monitoring email",
+                                ErrorMessage = zeroGroupError
+                            });
+                            System.Diagnostics.Trace.TraceError(
+                                "Scheduled zero-inspection Chief email {0}/{1}/{2}: {3}",
+                                zeroCompanyId, zeroLocationId, zeroProfitCenterNo, zeroEmailException);
+                        }
+
+                        using (var br = new WAL.BR.CF())
+                        {
+                            br.EQueryP(@"
+INSERT dbo.INSPEC_SchedulerSectionLog
+(ID,JobRunID,CompanyID,LocationID,SectionID,InspectionDate,WorkflowKey,RunStatus,BatchesCreated,InspectionsBatched,EmailsSent,EmailsFailed,ErrorMessage,LoggedDate)
+SELECT ISNULL(MAX(ID),0)+1,@RunID,@CompanyID,@LocationID,@SectionID,@InspectionDate,@WorkflowKey,@RunStatus,0,0,@EmailsSent,@EmailsFailed,@ErrorMessage,GETDATE()
+FROM dbo.INSPEC_SchedulerSectionLog WITH (TABLOCKX,HOLDLOCK)",
+                                new SqlParameter[] {
+                                    new SqlParameter("@RunID", runId),
+                                    new SqlParameter("@CompanyID", zeroCompanyId),
+                                    new SqlParameter("@LocationID", zeroLocationId),
+                                    new SqlParameter("@SectionID", zeroGroupLogKey),
+                                    new SqlParameter("@InspectionDate", zeroApprovedDate),
+                                    new SqlParameter("@WorkflowKey", "PROFITCENTER"),
+                                    new SqlParameter("@RunStatus", zeroGroupStatus),
+                                    new SqlParameter("@EmailsSent", zeroGroupEmailSent),
+                                    new SqlParameter("@EmailsFailed", zeroGroupEmailFailed),
+                                    new SqlParameter("@ErrorMessage", zeroGroupError)
                                 }, false, true);
                         }
                     }
