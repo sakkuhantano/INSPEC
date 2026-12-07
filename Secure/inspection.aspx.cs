@@ -5216,6 +5216,83 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return Path.Combine(GetInspectionApprovalBatchRoot(), "ZIP");
         }
 
+        // Build a ZIP containing only the selected report files. A private staging folder
+        // prevents unrelated reports in ViewTmp/approval snapshots from entering the archive.
+        private static string CreateInspectionReportZip(IEnumerable<string> reportPaths)
+        {
+            List<string> sourcePaths = (reportPaths ?? Enumerable.Empty<string>())
+                .Where(path => !String.IsNullOrWhiteSpace(path) && File.Exists(path))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (sourcePaths.Count == 0)
+                throw new InvalidOperationException("Tidak ada file XLSX yang tersedia untuk dimasukkan ke ZIP.");
+
+            string zipRoot = GetScheduledChiefZipFolder();
+            if (!Directory.Exists(zipRoot))
+                Directory.CreateDirectory(zipRoot);
+            CleanupScheduledChiefZipFiles();
+
+            string uniqueId = Guid.NewGuid().ToString("N");
+            string stagingFolder = Path.Combine(zipRoot, "_stage_" + uniqueId);
+            string zipPath = Path.Combine(zipRoot, "INSPEC_REPORT_" + uniqueId + ".zip");
+            Directory.CreateDirectory(stagingFolder);
+
+            try
+            {
+                var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                int copiedCount = 0;
+                foreach (string sourcePath in sourcePaths)
+                {
+                    if (!File.Exists(sourcePath))
+                        continue;
+
+                    string entryName = Path.GetFileName(sourcePath);
+                    string extension = Path.GetExtension(entryName);
+                    string baseName = Path.GetFileNameWithoutExtension(entryName);
+                    int suffix = 2;
+                    while (!usedNames.Add(entryName))
+                        entryName = baseName + "_" + suffix++.ToString(CultureInfo.InvariantCulture) + extension;
+
+                    File.Copy(sourcePath, Path.Combine(stagingFolder, entryName), false);
+                    copiedCount++;
+                }
+
+                if (copiedCount == 0)
+                    throw new InvalidOperationException("File XLSX report tidak ditemukan saat membuat ZIP.");
+
+                ZipFile.CreateFromDirectory(stagingFolder, zipPath, CompressionLevel.Fastest, false);
+                return zipPath;
+            }
+            catch
+            {
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                throw;
+            }
+            finally
+            {
+                try
+                {
+                    if (Directory.Exists(stagingFolder))
+                        Directory.Delete(stagingFolder, true);
+                }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Inspection report ZIP staging cleanup skipped: " + cleanupError.Message);
+                }
+            }
+        }
+
+        private static string RegisterInspectionReportDownload(string filePath, string fileName,
+            bool deleteAfterDownload)
+        {
+            string token = Guid.NewGuid().ToString("N");
+            HttpContext.Current.Session["InspectionReport_" + token] = filePath;
+            HttpContext.Current.Session["InspectionReportName_" + token] = Path.GetFileName(fileName);
+            HttpContext.Current.Session["InspectionReportDeleteAfterDownload_" + token] = deleteAfterDownload;
+            return VirtualPathUtility.ToAbsolute("~/Secure/inspection.aspx?download=" + token);
+        }
+
         private static void TryDeleteScheduledChiefZipLock(string lockPath)
         {
             try
@@ -6623,24 +6700,27 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 CleanupInspectionReportStorage(approvalBatchId);
                 List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
                     approvalBatchId, employeeId, companyId, locationId, true, "CHIEF_BATCH_REPORT_PREVIEW");
-                var links = new List<Dictionary<string, string>>();
-                foreach (Dictionary<string, string> report in reports)
-                {
-                    if (String.IsNullOrWhiteSpace(report["StoragePath"]) ||
-                        !String.IsNullOrWhiteSpace(report["Error"]) ||
-                        !File.Exists(report["StoragePath"]))
-                        continue;
+                List<Dictionary<string, string>> availableReports = reports
+                    .Where(report => !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
+                        String.IsNullOrWhiteSpace(report["Error"]) &&
+                        File.Exists(report["StoragePath"]))
+                    .ToList();
+                if (availableReports.Count == 0)
+                    throw new InvalidOperationException("Tidak ada file XLSX report yang berhasil dibuat untuk batch ini.");
 
-                    string token = Guid.NewGuid().ToString("N");
-                    HttpContext.Current.Session["InspectionReport_" + token] = report["StoragePath"];
-                    HttpContext.Current.Session["InspectionReportName_" + token] = report["FileName"];
-                    links.Add(new Dictionary<string, string> {
-                        { "InspectionTypeCode", report["InspectionTypeCode"] },
-                        { "FileName", report["FileName"] },
-                        { "DownloadUrl", VirtualPathUtility.ToAbsolute("~/Secure/inspection.aspx?download=" + token) }
-                    });
-                }
-                return new { success = true, reports = links };
+                // Chief always receives one ZIP, even when the batch contains only one Inspection Type Code.
+                string zipPath = CreateInspectionReportZip(
+                    availableReports.Select(report => report["StoragePath"]));
+                string zipName = "INSPEC_CHIEF_BATCH_" +
+                    approvalBatchId.ToString(CultureInfo.InvariantCulture) + "_Reports.zip";
+                string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
+                return new {
+                    success = true,
+                    isZip = true,
+                    reportCount = availableReports.Count,
+                    fileName = zipName,
+                    downloadUrl = downloadUrl
+                };
             }
             catch (Exception ex)
             {
@@ -8352,23 +8432,48 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     generatedCounts.Add(typeGroup.Count());
                 }
 
-                // Create one-time download tokens only after every type-specific workbook succeeds.
+                // SPV keeps a direct XLSX download for one Inspection Type Code.
+                // Multiple Inspection Type Codes are packaged into one ZIP download.
                 List<object> reports = new List<object>();
-                for (int index = 0; index < generatedPaths.Count; index++)
+                bool isZip = generatedPaths.Count > 1;
+                if (isZip)
                 {
-                    string token = Guid.NewGuid().ToString("N");
-                    HttpContext.Current.Session["InspectionReport_" + token] = generatedPaths[index];
-                    HttpContext.Current.Session["InspectionReportName_" + token] = generatedNames[index];
-                    // Keep Preview files available for repeated downloads until the next Preview replaces them.
-                    HttpContext.Current.Session["InspectionReportDeleteAfterDownload_" + token] = false;
-                    string downloadUrl = VirtualPathUtility.ToAbsolute(
-                        "~/Secure/inspection.aspx?download=" + token);
-
+                    string zipPath = CreateInspectionReportZip(generatedPaths);
+                    string zipName = "INSPEC_SPV_Reports_" +
+                        DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".zip";
+                    string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
                     reports.Add(new
                     {
-                        inspectionTypeCode = generatedTypes[index],
-                        inspectionCount = generatedCounts[index],
-                        fileName = generatedNames[index],
+                        inspectionTypeCode = "ALL",
+                        inspectionCount = authorized.Rows.Count,
+                        fileName = zipName,
+                        filePath = downloadUrl
+                    });
+
+                    // The ZIP now owns the report content; remove the separate XLSX source files.
+                    foreach (string generatedPath in generatedPaths)
+                    {
+                        try
+                        {
+                            if (File.Exists(generatedPath)) File.Delete(generatedPath);
+                            TryDeleteEmptyInspectionExportFolder(generatedPath);
+                        }
+                        catch (Exception cleanupError)
+                        {
+                            System.Diagnostics.Trace.TraceWarning(
+                                "SPV report source cleanup skipped after ZIP creation: " + cleanupError.Message);
+                        }
+                    }
+                }
+                else
+                {
+                    string downloadUrl = RegisterInspectionReportDownload(
+                        generatedPaths[0], generatedNames[0], false);
+                    reports.Add(new
+                    {
+                        inspectionTypeCode = generatedTypes[0],
+                        inspectionCount = generatedCounts[0],
+                        fileName = generatedNames[0],
                         filePath = downloadUrl
                     });
                 }
@@ -8377,9 +8482,12 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 {
                     success = true,
                     status = "SUCCESS",
-                    reportCount = reports.Count,
+                    isZip = isZip,
+                    reportCount = generatedPaths.Count,
                     reports = reports,
-                    message = "Report berhasil dibuat untuk setiap Inspection Type Code."
+                    message = isZip
+                        ? "Report dari seluruh Inspection Type Code berhasil digabung ke satu file ZIP."
+                        : "Report berhasil dibuat."
                 };
             }
             catch (Exception ex)
@@ -8433,50 +8541,71 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             fileName = String.IsNullOrWhiteSpace(fileName)
                 ? "Inspection_Report.xlsx"
                 : Path.GetFileName(fileName);
-            long fileLength = new FileInfo(filePath).Length;
+            bool isZip = String.Equals(Path.GetExtension(filePath), ".zip", StringComparison.OrdinalIgnoreCase);
+            string zipLockPath = null;
+            FileStream zipLease = null;
 
-            Response.Clear();
-            Response.BufferOutput = false;
-            Response.ContentType =
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            Response.AddHeader("Content-Disposition",
-                "attachment; filename=\"" + fileName.Replace("\"", "") + "\"");
-            Response.AddHeader("Content-Length",
-                fileLength.ToString(CultureInfo.InvariantCulture));
-
-            // Stream in bounded chunks so large XLSX files do not need to be loaded into RAM.
-            // The file handle is closed before optional deletion. If streaming fails, the file
-            // remains on disk and the 24-hour fallback cleanup can remove it later.
-            using (FileStream input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+            try
             {
-                byte[] buffer = new byte[64 * 1024];
-                int read;
-                while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
-                    Response.OutputStream.Write(buffer, 0, read);
-            }
-            Response.Flush();
+                // ZIP files share the scheduled-report retention folder. Hold an exclusive
+                // lease while streaming so cleanup cannot remove an active download.
+                if (isZip)
+                {
+                    zipLockPath = filePath + ".lock";
+                    zipLease = new FileStream(zipLockPath, FileMode.OpenOrCreate,
+                        FileAccess.ReadWrite, FileShare.None);
+                }
 
-            // One-time tokens (if any) are consumed only after the response has been written.
-            // SPV Preview tokens remain valid so the same report can be downloaded again.
-            if (deleteAfterDownload)
+                long fileLength = new FileInfo(filePath).Length;
+                Response.Clear();
+                Response.BufferOutput = false;
+                Response.ContentType = isZip
+                    ? "application/zip"
+                    : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+                Response.AddHeader("Content-Disposition",
+                    "attachment; filename=\"" + fileName.Replace("\"", "") + "\"");
+                Response.AddHeader("Content-Length",
+                    fileLength.ToString(CultureInfo.InvariantCulture));
+
+                // Stream in bounded chunks so large report files do not need to be loaded into RAM.
+                using (FileStream input = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    byte[] buffer = new byte[64 * 1024];
+                    int read;
+                    while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                        Response.OutputStream.Write(buffer, 0, read);
+                }
+                Response.Flush();
+
+                // ZIP downloads are one-time; the single-type SPV XLSX remains available
+                // until the next Preview replaces it, matching the existing SPV behavior.
+                if (deleteAfterDownload)
+                {
+                    Session.Remove(pathKey);
+                    Session.Remove(nameKey);
+                    Session.Remove(deleteKey);
+
+                    try
+                    {
+                        if (File.Exists(filePath)) File.Delete(filePath);
+                        if (!isZip) TryDeleteEmptyInspectionExportFolder(filePath);
+                    }
+                    catch (Exception cleanupError)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Downloaded Inspection report cleanup skipped: " + cleanupError.Message);
+                    }
+                }
+
+                HttpContext.Current.ApplicationInstance.CompleteRequest();
+            }
+            finally
             {
-                Session.Remove(pathKey);
-                Session.Remove(nameKey);
-                Session.Remove(deleteKey);
-
-                try
-                {
-                    if (File.Exists(filePath)) File.Delete(filePath);
-                    TryDeleteEmptyInspectionExportFolder(filePath);
-                }
-                catch (Exception cleanupError)
-                {
-                    System.Diagnostics.Trace.TraceWarning(
-                        "Downloaded Inspection report cleanup skipped: " + cleanupError.Message);
-                }
+                if (zipLease != null)
+                    zipLease.Dispose();
+                if (!String.IsNullOrWhiteSpace(zipLockPath))
+                    TryDeleteScheduledChiefZipLock(zipLockPath);
             }
-
-            HttpContext.Current.ApplicationInstance.CompleteRequest();
         }
 
         // Existing callers (batch approval and legacy report page) retain one-type validation.
