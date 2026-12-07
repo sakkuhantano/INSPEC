@@ -727,6 +727,35 @@ WHERE IT.InspectionTypeCode=@InspectionTypeCode
                         record["_ServerInspectionPointMode"] = serverInspectionPointMode;
                         record["_ServerScheduleSelectionMode"] = serverScheduleSelectionMode;
 
+                        long selectedInspectionMapID = TokenLong(record, "InspectionMapID");
+                        if (isDynamicPoints)
+                        {
+                            if (selectedInspectionMapID <= 0)
+                                throw new Exception("Motor: pilih Area Inspeksi (MapCode) pada tab PARAM sebelum sync.");
+                            DataTable selectedArea = br.EQueryP(@"
+SELECT MapID, MapCode, MapName
+FROM dbo.PIP_M_InspectionMap
+WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
+  AND InspectionTypeCode=@InspectionTypeCode AND InspectionTypeDetailCode=@InspectionTypeDetailCode
+  AND IsCurrentVersion=1 AND IsActive=1",
+                                new SqlParameter[] {
+                                    new SqlParameter("@MapID", selectedInspectionMapID),
+                                    new SqlParameter("@CompanyID", companyId),
+                                    new SqlParameter("@LocationID", locationId),
+                                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
+                                });
+                            if (selectedArea == null || selectedArea.Rows.Count != 1)
+                                throw new Exception("Area Inspeksi Motor sudah tidak aktif atau tidak sesuai dengan Inspection Detail. Pilih ulang area dari parameter.");
+                            record["InspectionMapID"] = selectedInspectionMapID;
+                            record["InspectionMapCode"] = Convert.ToString(selectedArea.Rows[0]["MapCode"]);
+                            record["InspectionMapName"] = Convert.ToString(selectedArea.Rows[0]["MapName"]);
+                        }
+                        else if (selectedInspectionMapID > 0)
+                        {
+                            throw new Exception("InspectionMapID hanya boleh digunakan oleh inspeksi Motor DYNAMIC.");
+                        }
+
                         syncStage = "validate inspection template detail";
                         DataTable templateDetailCheck = br.EQueryP(@"
 SELECT T.IDTemplate
@@ -1423,6 +1452,7 @@ WHERE InspectionID=@InspectionID",
                             syncStage = "execute Batch inspection sync procedure";
                             procedureName = "spUTL_PIP_T_Inspection_Batch_Sync";
                             syncParameters.Add(new SqlParameter("@p_ApprovalUrl", inspectionApprovalUrl));
+                            syncParameters.Add(new SqlParameter("@p_InspectionMapID", isDynamicPoints ? (object)selectedInspectionMapID : DBNull.Value));
                             syncParameters.Add(new SqlParameter("@p_Points", batchPoints));
                             syncParameters.Add(new SqlParameter("@p_Items", batchItems));
                             syncParameters.Add(new SqlParameter("@p_ItemValues", batchItemValues));
@@ -2623,12 +2653,17 @@ WHERE IT.InspectionTypeCode=@TypeCode AND IT.IsActive=1
   AND
   (
       ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
-      AND ISNULL(IT.InspectionPointMode,'')='MAP'
-      AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT')
+      AND (
+           (ISNULL(IT.InspectionPointMode,'')='MAP'
+            AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT'))
+           OR (@TypeCode='CP' AND @DetailCode='MCDP-CP-MT'
+               AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
+      )
   )
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=IT.SectionID)",
                     new SqlParameter[] {
                         new SqlParameter("@TypeCode", typeCode),
+                        new SqlParameter("@DetailCode", detailCode),
                         new SqlParameter("@SectionList", sectionList)
                     });
                 if (type == null || type.Rows.Count == 0)
