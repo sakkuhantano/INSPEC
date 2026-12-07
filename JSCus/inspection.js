@@ -1994,12 +1994,17 @@ async function startNewInspection() {
     const isLightning = requestedMode === "BATCH" && scheduleSelectionMode === "INSPECT";
     const inspectionMode = requestedMode === "BATCH" ? "BATCH" : "STANDARD";
     const inspectionPointMode = getEffectiveInspectionPointMode(type, detail && detail.InspectionTypeDetailCode);
+    const isDynamicPoints = isDynamicInspectionType(type, detail && detail.InspectionTypeDetailCode);
     const areaSelect = document.getElementById("selInspectionAreaMap");
     const selectedInspectionMapID = isDynamicPoints && areaSelect ? Number(areaSelect.value || 0) : 0;
-    const selectedAreaMap = isDynamicPoints && inspectionAreaMapSetup && inspectionAreaMapSetup.setup
-        ? (inspectionAreaMapSetup.setup.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
+    const areaKeyForSelection = [inspectionCompanyID, inspectionLocationID, type && type.InspectionTypeCode,
+        detail && detail.InspectionTypeDetailCode].join("|").toUpperCase();
+    const areaSetupForSelection = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaKeyForSelection
+        ? inspectionAreaMapSetup.setup
+        : (type && type.BatchMapSetups && type.BatchMapSetups[String(detail && detail.InspectionTypeDetailCode || "").toUpperCase()]);
+    const selectedAreaMap = isDynamicPoints && areaSetupForSelection
+        ? (areaSetupForSelection.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
         : null;
-    const isDynamicPoints = isDynamicInspectionType(type, detail && detail.InspectionTypeDetailCode);
     const inspectionLayoutCode = inspectionMode === "STANDARD" ? "STANDARD" :
         (inspectionPointMode === "DYNAMIC" ? "DYNAMIC_LIST" : "MAP");
 const scheduledTime = isLightning
