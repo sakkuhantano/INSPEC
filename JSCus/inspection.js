@@ -9086,19 +9086,19 @@ function renderInspectionApprovalReportDownloads(reports) {
             const hasCount = report.inspectionCount !== null && report.inspectionCount !== undefined &&
                 report.inspectionCount !== "" && Number.isFinite(Number(report.inspectionCount));
             const count = hasCount ? Number(report.inspectionCount).toLocaleString() : "";
-            return '<div class="border rounded-3 p-3 bg-body d-flex align-items-center justify-content-between gap-3 flex-wrap">' +
-                '<div class="d-flex align-items-start gap-3 min-w-0">' +
+            return '<div class="border rounded-3 p-3 bg-body d-flex align-items-center gap-3">' +
+                '<div class="d-flex align-items-start gap-3 flex-grow-1 min-w-0">' +
                     '<div class="d-flex align-items-center justify-content-center rounded-circle bg-success-subtle text-success flex-shrink-0" style="width:42px;height:42px;">' +
                         '<i class="bi bi-file-earmark-excel fs-5"></i>' +
                     '</div>' +
-                    '<div class="min-w-0">' +
+                    '<div class="flex-grow-1 min-w-0">' +
                         '<div class="small fw-semibold text-primary mb-1">File ' + (index + 1) + ' dari ' + validReports.length + '</div>' +
                         '<div class="fw-semibold">' + escInspection(typeCode) + '</div>' +
                         '<div class="small text-muted text-break mt-1">' + escInspection(report.fileName) + '</div>' +
                         (hasCount ? '<div class="small text-muted mt-1"><i class="bi bi-list-check me-1"></i>' + count + ' transaksi</div>' : '') +
                     '</div>' +
                 '</div>' +
-                '<a class="btn btn-sm btn-outline-success flex-shrink-0" href="' + escInspection(report.filePath) + '">' +
+                '<a class="btn btn-sm btn-outline-success flex-shrink-0 ms-auto" style="white-space:nowrap;" href="' + escInspection(report.filePath) + '">' +
                     '<i class="bi bi-download me-1"></i>Download Excel' +
                 '</a>' +
             '</div>';
