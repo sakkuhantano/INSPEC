@@ -126,14 +126,10 @@ function setInspectionMotorParameterLayout(isMotor) {
     const detailField = document.getElementById("inspectionDetailField");
     const detailStepTitle = document.getElementById("inspectionDetailStepTitle");
     const scheduleStepTitle = document.getElementById("inspectionScheduleStepTitle");
-    const areaStepTitle = document.getElementById("inspectionAreaMapStepTitle");
-    const areaLabel = document.getElementById("inspectionAreaMapLabel");
     if (detailStep) detailStep.classList.remove("d-none");
     if (detailField) detailField.classList.remove("d-none");
     if (detailStepTitle) detailStepTitle.textContent = "3. Inspection Area / Detail";
     if (scheduleStepTitle) scheduleStepTitle.textContent = isMotor ? "4. Shift" : "4. Schedule Time";
-    if (areaStepTitle) areaStepTitle.textContent = "";
-    if (areaLabel) areaLabel.textContent = "";
 }
 
 function isInspectionMapMode(mode) {
@@ -1712,16 +1708,6 @@ function onInspectionTypeChanged() {
 }
 
 async function refreshInspectionAreaOptions() {
-    const panel = document.getElementById("inspectionAreaMapPanel");
-    const select = document.getElementById("selInspectionAreaMap");
-    const hint = document.getElementById("inspectionAreaMapHint");
-    if (panel) panel.classList.add("d-none");
-    if (select) {
-        select.innerHTML = '<option value="">Area ditentukan oleh Inspection Detail</option>';
-        select.value = "";
-        select.disabled = true;
-    }
-
     const typeCode = document.getElementById("selInspectionType").value;
     const detailCode = document.getElementById("selInspectionDetail").value;
     const type = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
@@ -1780,7 +1766,6 @@ async function refreshInspectionAreaOptions() {
     } else {
         inspectionAreaMapSetup = null;
         inspectionAreaMapLoadKey = "";
-        if (hint) hint.textContent = "Master peta untuk Inspection Detail " + detailCode + " belum aktif.";
     }
     updateStartButton();
     updateInspectionParameterTabGate();
