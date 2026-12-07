@@ -9068,6 +9068,12 @@ function renderInspectionApprovalReportDownloads(reports) {
     const subtitle = document.getElementById("inspectionReportDownloadSubtitle");
     if (!modal || !list) return;
 
+    // Keep the dialog outside nested inspection panels/stacking contexts.
+    // Otherwise a sticky header or transformed parent can paint above the modal
+    // even when the modal and backdrop have higher z-index values.
+    if (modal.parentNode !== document.body)
+        document.body.appendChild(modal);
+
     const validReports = (reports || []).filter(report => report && report.filePath && report.fileName);
     if (!validReports.length) return;
 
