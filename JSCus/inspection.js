@@ -2918,6 +2918,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     document.getElementById("inspectionStartPanel").classList.remove("d-none");
     document.getElementById("inspectionFormPanel").classList.remove("d-none");
     await populateInspectionParameters(record);
+    updateInspectionChecklistAreaBanner(record, null);
     showInspectionEditorTab(initialTab || "checklist");
     const canDeleteVoidedInspection = isVoidedServerRecord;
     const canDeleteConflictInspection = record.SyncStatus === "CONFLICT";
