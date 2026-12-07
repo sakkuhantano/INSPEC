@@ -6904,7 +6904,7 @@ function buildSectionHtml(section)
                             "
                             data-section-id="section-${section.IDSection}">
                         <i class="bi bi-plus"></i>
-                        Add Item
+                        Add Item to Section
                     </button>
                 </div>
             </div>
@@ -6926,7 +6926,7 @@ function buildSubSectionHtml(sub, section, items)
             </div>
             <div class="items-container subsection-items" data-subsection-id="${subId}">${itemHtml}</div>
             <div class="p-1 text-center bg-light border-top ${isReadonlyMode ? 'd-none' : ''}">
-                <button class="btn btn-link btn-sm text-decoration-none py-0 text-xs" onclick="event.stopPropagation();addItemToSubSection(${section.RuntimeSectionID},${subId});"><i class="bi bi-plus"></i> Add Item</button>
+                <button class="btn btn-link btn-sm text-decoration-none py-0 text-xs" title="Add an Item inside this Sub-section" aria-label="Add Item to Sub-section" onclick="event.stopPropagation();addItemToSubSection(${section.RuntimeSectionID},${subId});"><i class="bi bi-plus"></i> Add Item to Sub-section</button>
             </div>
         </div>`;
 }
@@ -6937,7 +6937,7 @@ function showSubSectionMenu(event, sectionId, subSectionId)
     const menu = document.createElement('div');
     menu.className = 'custom-context-menu';
     menu.innerHTML = `
-        <div class="context-item" onclick="addItemToSubSection(${sectionId},${subSectionId})"><i class="bi bi-plus-circle"></i> Add Item</div>
+        <div class="context-item" onclick="addItemToSubSection(${sectionId},${subSectionId})"><i class="bi bi-plus-circle"></i> Add Item to Sub-section</div>
         <div class="context-item" onclick="moveChecklistElement(${sectionId},'subsection',${subSectionId},-1)"><i class="bi bi-arrow-up"></i> Move Up</div>
         <div class="context-item" onclick="moveChecklistElement(${sectionId},'subsection',${subSectionId},1)"><i class="bi bi-arrow-down"></i> Move Down</div>
         <div class="context-item" onclick="duplicateSubSection(${sectionId},${subSectionId})"><i class="bi bi-files"></i> Duplicate Sub-section</div>
