@@ -727,27 +727,36 @@ WHERE IT.InspectionTypeCode=@InspectionTypeCode
                         record["_ServerInspectionPointMode"] = serverInspectionPointMode;
                         record["_ServerScheduleSelectionMode"] = serverScheduleSelectionMode;
 
+                        long selectedInspectionMapID = TokenLong(record, "InspectionMapID");
                         if (isDynamicPoints)
                         {
+                            if (selectedInspectionMapID <= 0)
+                                throw new Exception("Motor: pilih Area Inspeksi (MapCode) pada tab PARAM sebelum sync.");
                             DataTable selectedArea = br.EQueryP(@"
-SELECT TOP 1 MapCode, MapName
+SELECT MapID, MapCode, MapName
 FROM dbo.PIP_M_InspectionMap
-WHERE CompanyID=@CompanyID AND LocationID=@LocationID
+WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
   AND InspectionTypeCode=@InspectionTypeCode
   AND InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND (@InspectionTypeCode<>'SEC.MTR' OR MapCode=@InspectionTypeDetailCode)
   AND IsCurrentVersion=1 AND IsActive=1
   AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
                                 new SqlParameter[] {
+                                    new SqlParameter("@MapID", selectedInspectionMapID),
                                     new SqlParameter("@CompanyID", companyId),
                                     new SqlParameter("@LocationID", locationId),
                                     new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
                                     new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
                                 });
                             if (selectedArea == null || selectedArea.Rows.Count != 1)
-                                throw new Exception("Area inspeksi pada Inspection Type Detail sudah tidak aktif atau belum memiliki MapCode. Periksa master area.");
+                                throw new Exception("Area Inspeksi Motor sudah tidak aktif atau tidak sesuai dengan Inspection Detail. Pilih ulang area dari parameter.");
+                            record["InspectionMapID"] = selectedInspectionMapID;
                             record["InspectionMapCode"] = Convert.ToString(selectedArea.Rows[0]["MapCode"]);
                             record["InspectionMapName"] = Convert.ToString(selectedArea.Rows[0]["MapName"]);
+                        }
+                        else if (selectedInspectionMapID > 0)
+                        {
+                            throw new Exception("InspectionMapID hanya boleh digunakan oleh inspeksi Motor DYNAMIC.");
                         }
 
                         syncStage = "validate inspection template detail";
@@ -1474,6 +1483,7 @@ WHERE InspectionID=@InspectionID",
                             syncStage = "execute Batch inspection sync procedure";
                             procedureName = "spUTL_PIP_T_Inspection_Batch_Sync";
                             syncParameters.Add(new SqlParameter("@p_ApprovalUrl", inspectionApprovalUrl));
+                            syncParameters.Add(new SqlParameter("@p_InspectionMapID", isDynamicPoints ? (object)selectedInspectionMapID : DBNull.Value));
                             syncParameters.Add(new SqlParameter("@p_Points", batchPoints));
                             syncParameters.Add(new SqlParameter("@p_Items", batchItems));
                             syncParameters.Add(new SqlParameter("@p_ItemValues", batchItemValues));
@@ -2061,7 +2071,7 @@ WHERE InspectionID=@InspectionID",
         [WebMethod]
         public static object CheckInspectionDuplicate(string employeeId, string companyId, string locationId,
             string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode,
-            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo)
+            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo, long inspectionMapID = 0)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
@@ -2171,6 +2181,7 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND SectionID=@SectionID
   AND InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND ISNULL(ScheduledTime,'')=ISNULL(@ScheduledTime,'')
   AND IDTemplate=@IDTemplate
+  AND (@InspectionMapID<=0 OR ISNULL(InspectionMapID,0)=0 OR InspectionMapID=@InspectionMapID)
   AND ISNULL(TenantID,'')=CASE WHEN @IsTenantInspection=1 THEN @TenantID ELSE '' END
   AND ISNULL(SuiteNo,'')=CASE WHEN @IsTenantInspection=1 THEN @SuiteNo ELSE '' END
   AND InspectionDate >= CONVERT(DATETIME, CONVERT(VARCHAR(10), @InspectionDate, 120), 120)
@@ -2184,6 +2195,7 @@ new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                         new SqlParameter("@ScheduledTime", scheduledTime ?? ""),
                         new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@InspectionMapID", inspectionMapID),
                         new SqlParameter("@IsTenantInspection", isTenantInspection ? 1 : 0),
                         new SqlParameter("@TenantID", tenantId),
                         new SqlParameter("@SuiteNo", suiteNo),
@@ -2722,14 +2734,15 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND M.InspectionTypeDetailCode=@DetailCode
-  AND (@TypeCode<>'SEC.MTR' OR M.MapCode=@DetailCode)
-  AND EXISTS
+  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode IN
+            ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF'))
+       OR (@TypeCode<>'SEC.MTR' AND M.InspectionTypeDetailCode=@DetailCode))
+  AND (@TypeCode<>'SEC.MTR' OR EXISTS
       (SELECT 1 FROM dbo.PIP_M_InspectionTypeDetail D
        WHERE D.InspectionTypeCode=M.InspectionTypeCode
          AND D.InspectionTypeDetailCode=M.InspectionTypeDetailCode
          AND D.CompanyID=M.CompanyID AND D.LocationID=M.LocationID
-         AND D.IsActive=1)
+         AND D.IsActive=1))
   AND M.IsCurrentVersion=1 AND M.IsActive=1
   AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
 ORDER BY CASE M.MapCode
@@ -2887,13 +2900,13 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.ScheduledTime, I.IDTemplate, I.IDVersion, I.TemplateNo, I.TemplateName,
        I.TemplateVersion, I.InspectionDate, I.StartDateTime, I.EndDateTime,
        I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName, I.Status,
-       I.InspectionTypeDetailCode AS InspectionMapCode,
-       I.InspectionTypeDetailName AS InspectionMapName,
+       I.InspectionMapID, ISNULL(IM.MapCode,'') AS InspectionMapCode, ISNULL(IM.MapName,'') AS InspectionMapName,
        I.IsSubmitted, I.IsApproved, I.IsApproved1, I.IsApproved2,
        I.ApprovedDate, I.SyncDate, I.ReasonVoid, I.ReasonVoid1, I.ReasonVoid2,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+LEFT JOIN dbo.PIP_M_InspectionMap IM ON IM.MapID=I.InspectionMapID
 LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=I.OwnerEmployeeID
 LEFT JOIN dbo.M_HRD_Employee ES ON ES.EmployeeID=I.SubmittedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=I.ApprovedBy
