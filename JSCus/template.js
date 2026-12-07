@@ -6542,14 +6542,18 @@ function duplicateSection(sectionId)
     copy.SubSections = copy.SubSections || [];
     copy.Items = copy.Items || [];
 
-    // Give every cloned Sub-section a fresh identity and map both persisted and runtime IDs.
-    const subsectionIdMap = new Map();
+    const oldRuntimeToNew = new Map();
+    const oldDatabaseToNew = new Map();
     copy.SubSections.forEach(sub => {
+        const oldRuntimeID = Number(sub.RuntimeSubSectionID || 0);
+        const oldDatabaseID = Number(sub.IDSubSection || 0);
         const newRuntimeSubID = generateRuntimeID();
-        [sub.RuntimeSubSectionID, sub.IDSubSection].forEach(oldID => {
-            const key = Number(oldID || 0);
-            if (key > 0) subsectionIdMap.set(key, newRuntimeSubID);
-        });
+
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0)
+            oldRuntimeToNew.set(oldRuntimeID, newRuntimeSubID);
+        if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0)
+            oldDatabaseToNew.set(oldDatabaseID, newRuntimeSubID);
+
         sub.IDSubSection = 0;
         sub.RuntimeSubSectionID = newRuntimeSubID;
         sub.IDSection = 0;
@@ -6558,9 +6562,14 @@ function duplicateSection(sectionId)
 
     copy.Items.forEach(item => {
         resetRepeatFieldIdentities(item);
-        const oldSubIDs = [item.RuntimeSubSectionID, item.IDSubSection]
-            .map(value => Number(value || 0)).filter(value => value > 0);
-        const newSubID = oldSubIDs.map(value => subsectionIdMap.get(value)).find(Boolean) || 0;
+        const oldRuntimeID = Number(item.RuntimeSubSectionID || 0);
+        const oldDatabaseID = Number(item.IDSubSection || 0);
+        let newSubID = 0;
+
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0 && oldRuntimeToNew.has(oldRuntimeID))
+            newSubID = oldRuntimeToNew.get(oldRuntimeID);
+        else if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0 && oldDatabaseToNew.has(oldDatabaseID))
+            newSubID = oldDatabaseToNew.get(oldDatabaseID);
 
         item.IDItem = 0;
         item.RuntimeItemID = generateRuntimeID();
@@ -6587,6 +6596,7 @@ function duplicateSection(sectionId)
     markCurrentVersionDirty();
     renderVersionStructure(currentVersionData);
 }
+
 function duplicateItem()
 {
     removeExistingContextMenu();
@@ -7012,33 +7022,8 @@ function moveChecklistElement(sectionId, kind, elementId, direction)
             const temp = siblings[index]; siblings[index] = siblings[nextIndex]; siblings[nextIndex] = temp;
             siblings.forEach((entry, i) => { entry.ref.DisplayOrder = i + 1; });
         } else {
-            const destinationIndex = sectionIndex + (Number(direction) < 0 ? -1 : 1);
-            if (destinationIndex < 0 || destinationIndex >= sections.length) return;
-            const destination = sections[destinationIndex];
-            destination.Items = destination.Items || [];
-            destination.SubSections = destination.SubSections || [];
-            const subId = Number(sub.RuntimeSubSectionID || sub.IDSubSection);
-            const childItems = section.Items.filter(x => Number(x.RuntimeSubSectionID || x.IDSubSection || 0) === subId);
-            section.SubSections = section.SubSections.filter(x => x !== sub);
-            section.Items = section.Items.filter(x => !childItems.includes(x));
-            sub.RuntimeSectionID = Number(destination.RuntimeSectionID);
-            sub.IDSection = Number(destination.IDSection || 0);
-            const targetOrders = [...destination.Items.filter(x => !Number(x.RuntimeSubSectionID || x.IDSubSection || 0)).map(x => Number(x.DisplayOrder || 0)), ...destination.SubSections.map(x => Number(x.DisplayOrder || 0))];
-            sub.DisplayOrder = Number(direction) < 0 ? -1 : Math.max(0, ...targetOrders) + 1;
-            destination.SubSections.push(sub);
-            childItems.forEach((child, i) => {
-                child.RuntimeSubSectionID = Number(sub.RuntimeSubSectionID || sub.IDSubSection);
-                child.DisplayOrder = i + 1;
-                destination.Items.push(child);
-            });
-            [section, destination].forEach(sec => {
-                const mixed = [];
-                (sec.Items || []).filter(x => !Number(x.RuntimeSubSectionID || x.IDSubSection || 0))
-                    .forEach(x => mixed.push({ order:Number(x.DisplayOrder || 0), ref:x }));
-                (sec.SubSections || []).forEach(x => mixed.push({ order:Number(x.DisplayOrder || 0), ref:x }));
-                mixed.sort((a,b) => a.order-b.order);
-                mixed.forEach((entry, i) => { entry.ref.DisplayOrder = i + 1; });
-            });
+            // A Sub-section cannot cross Section boundaries, including via menu actions.
+            return;
         }
     } else {
         const subId = Number(item.RuntimeSubSectionID || item.IDSubSection || 0);
