@@ -737,8 +737,8 @@ SELECT MapID, MapCode, MapName
 FROM dbo.PIP_M_InspectionMap
 WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
   AND InspectionTypeCode=@InspectionTypeCode
-  AND ((@InspectionTypeCode='SEC.MTR' AND InspectionTypeDetailCode='ALL')
-       OR (@InspectionTypeCode<>'SEC.MTR' AND InspectionTypeDetailCode=@InspectionTypeDetailCode))
+  AND InspectionTypeDetailCode=@InspectionTypeDetailCode
+  AND (@InspectionTypeCode<>'SEC.MTR' OR MapCode=@InspectionTypeDetailCode)
   AND IsCurrentVersion=1 AND IsActive=1
   AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
                                 new SqlParameter[] {
@@ -786,11 +786,39 @@ WHERE T.IDTemplate=@IDTemplate
          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')=@InspectionMode
   )
   AND (
-       ISNULL(T.InspectionTypeDetailCode,'')=''
-       OR EXISTS (
-           SELECT 1
-           FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') AllowedDetail
-           WHERE LTRIM(RTRIM(AllowedDetail.val))=@InspectionTypeDetailCode
+       (
+           @InspectionTypeCode='SEC.MTR'
+           AND
+           (
+               ISNULL(T.InspectionTypeDetailCode,'')=''
+               OR NOT EXISTS
+               (
+                   SELECT 1
+                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') MotorAllowed
+                   WHERE UPPER(LTRIM(RTRIM(MotorAllowed.val))) IN
+                       ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF')
+               )
+               OR EXISTS
+               (
+                   SELECT 1
+                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') MotorAllowed
+                   WHERE UPPER(LTRIM(RTRIM(MotorAllowed.val)))=@InspectionTypeDetailCode
+               )
+           )
+       )
+       OR
+       (
+           @InspectionTypeCode<>'SEC.MTR'
+           AND
+           (
+               ISNULL(T.InspectionTypeDetailCode,'')=''
+               OR EXISTS
+               (
+                   SELECT 1
+                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') AllowedDetail
+                   WHERE LTRIM(RTRIM(AllowedDetail.val))=@InspectionTypeDetailCode
+               )
+           )
        )
   )",
                             new SqlParameter[] {
@@ -2694,7 +2722,7 @@ WHERE InspectionTypeCode=@TypeCode AND InspectionTypeDetailCode=@DetailCode
                 DataTable points = br.EQueryP(@"
 SELECT P.InspectionPointID, P.PointCode, P.PointName, P.PointObjectType,
        P.PointDescription, P.ObjectReferenceType, P.ObjectReferenceID,
-       P.ObjectReferenceCode, M.MapID AS MapID, P.MapX, P.MapY,
+       P.ObjectReferenceCode, M.MapID AS MapID, M.InspectionTypeDetailCode AS MapDetailCode, P.MapX, P.MapY,
        ISNULL(P.ShapeType,'CIRCLE') AS ShapeType,P.SvgPathData,P.ShapeAttributes,P.StrokeWidth,P.DisplayOrder,
        M.MapCode, M.MapName, M.Description, M.ImagePath AS MapUrl, M.MapVersion,
        M.MapGroupID, ISNULL(G.GroupCode,'') AS GroupCode, ISNULL(G.GroupName,'') AS GroupName,
@@ -2706,11 +2734,21 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL')
+  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode IN
+            ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF'))
        OR (@TypeCode<>'SEC.MTR' AND M.InspectionTypeDetailCode=@DetailCode))
+  AND (@TypeCode<>'SEC.MTR' OR EXISTS
+      (SELECT 1 FROM dbo.PIP_M_InspectionTypeDetail D
+       WHERE D.InspectionTypeCode=M.InspectionTypeCode
+         AND D.InspectionTypeDetailCode=M.InspectionTypeDetailCode
+         AND D.CompanyID=M.CompanyID AND D.LocationID=M.LocationID
+         AND D.IsActive=1))
   AND M.IsCurrentVersion=1 AND M.IsActive=1
   AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
-ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
+ORDER BY CASE M.MapCode
+             WHEN 'MOTOR_TENANT' THEN 1 WHEN 'MOTOR_EXXON' THEN 2
+             WHEN 'MOTOR_TAMU' THEN 3 WHEN 'MOTOR_STAFF' THEN 4 ELSE 99 END,
+         P.DisplayOrder, P.PointCode",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
@@ -2729,6 +2767,7 @@ ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
                         mapRows.Add(new Dictionary<string, object> {
                             { "MapID", mapId },
                             { "MapCode", GF.GetString(row["MapCode"]) },
+                            { "MapDetailCode", GF.GetString(row["MapDetailCode"]) },
                             { "MapName", GF.GetString(row["MapName"]) },
                             { "Description", GF.GetString(row["Description"]) },
                             { "MapGroupID", row["MapGroupID"] == DBNull.Value ? 0 : Convert.ToInt64(row["MapGroupID"]) },
