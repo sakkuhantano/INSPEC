@@ -147,7 +147,7 @@ BEGIN
           AND I.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
           AND ISNULL(I.ScheduledTime,'')=ISNULL(@p_ScheduledTime,'')
           AND I.IDTemplate=@p_IDTemplate
-          AND ISNULL(I.InspectionMapID,0)=ISNULL(@p_InspectionMapID,0)
+          AND (ISNULL(I.InspectionMapID,0)=0 OR I.InspectionMapID=@p_InspectionMapID)
           AND I.InspectionDate>=CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120)
           AND I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120))
     )
