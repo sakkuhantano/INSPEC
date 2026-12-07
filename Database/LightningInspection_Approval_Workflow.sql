@@ -419,7 +419,7 @@ BEGIN
           AND SU.IsActive=1
           AND
           (
-              @p_ActorEmployeeID='sa'
+              UPPER(LTRIM(RTRIM(ISNULL(@p_ActorEmployeeID,''))))='SA'
               OR EXISTS (SELECT 1 FROM dbo.SysWebUserUserGroup UG WHERE UG.UserID=SU.employeeid AND UG.UserGroupID='administrator')
               OR EXISTS
               (
@@ -448,7 +448,7 @@ BEGIN
        OR (@V_Stage='CHIEF_SEC' AND NOT EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@V_ChiefSecID,';') X WHERE LTRIM(RTRIM(X.val))=@p_ActorEmployeeID))
        OR (@V_Stage='CHIEF_ENG' AND NOT EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@V_ChiefEngID,';') X WHERE LTRIM(RTRIM(X.val))=@p_ActorEmployeeID))
     BEGIN
-        IF @p_ActorEmployeeID<>'sa' AND NOT EXISTS
+        IF UPPER(LTRIM(RTRIM(ISNULL(@p_ActorEmployeeID,''))))<>'SA' AND NOT EXISTS
         (
             SELECT 1 FROM dbo.SysWebUser SU
             JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.employeeid
