@@ -2040,7 +2040,7 @@ WHERE InspectionID=@InspectionID",
         [WebMethod]
         public static object CheckInspectionDuplicate(string employeeId, string companyId, string locationId,
             string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode,
-            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo)
+            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo, long inspectionMapID = 0)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
@@ -2150,6 +2150,7 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND SectionID=@SectionID
   AND InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND ISNULL(ScheduledTime,'')=ISNULL(@ScheduledTime,'')
   AND IDTemplate=@IDTemplate
+  AND (@InspectionMapID<=0 OR ISNULL(InspectionMapID,0)=@InspectionMapID)
   AND ISNULL(TenantID,'')=CASE WHEN @IsTenantInspection=1 THEN @TenantID ELSE '' END
   AND ISNULL(SuiteNo,'')=CASE WHEN @IsTenantInspection=1 THEN @SuiteNo ELSE '' END
   AND InspectionDate >= CONVERT(DATETIME, CONVERT(VARCHAR(10), @InspectionDate, 120), 120)
@@ -2163,6 +2164,7 @@ new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                         new SqlParameter("@ScheduledTime", scheduledTime ?? ""),
                         new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@InspectionMapID", inspectionMapID),
                         new SqlParameter("@IsTenantInspection", isTenantInspection ? 1 : 0),
                         new SqlParameter("@TenantID", tenantId),
                         new SqlParameter("@SuiteNo", suiteNo),
