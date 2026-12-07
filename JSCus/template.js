@@ -3852,67 +3852,138 @@ async function cloneVersionToExistingTemplate(sourceSectionId, sourceRuntimeTemp
     showToast("Version copied as Draft. Review mandatory fields, then use Save All.");
 }
 
-async function cloneActiveVersion(idTemplate)
+async function cloneActiveVersion(sourceSectionId, sourceRuntimeTemplateId, sourceRuntimeVersionId)
 {
     removeExistingContextMenu();
 
-    if (!currentVersionData || !currentVersionData.VersionInfo) {
-        showToast("Open the version first.");
+    if (cloneActiveVersion._busy) return;
+
+    const sectionId = sourceSectionId != null && sourceSectionId !== ""
+        ? String(sourceSectionId)
+        : String(currentTemplate && currentTemplate.SectionID || "");
+    const templateRuntimeId = sourceRuntimeTemplateId != null && sourceRuntimeTemplateId !== ""
+        ? String(sourceRuntimeTemplateId)
+        : String(currentTemplate && currentTemplate.RuntimeTemplateID || "");
+    const versionRuntimeId = sourceRuntimeVersionId != null && sourceRuntimeVersionId !== ""
+        ? String(sourceRuntimeVersionId)
+        : "";
+
+    if (!sectionId || !templateRuntimeId || !versionRuntimeId) {
+        showToast("Source Template/Active Version identity is incomplete.", "warning");
         return;
     }
 
+    const getSourceNodes = function() {
+        const templateNode = getTemplateCache(sectionId, templateRuntimeId);
+        const sourceNode = templateNode && getTemplateVersionNodes(templateNode).find(function(node) {
+            return String(node.VersionInfo.RuntimeVersionID) === versionRuntimeId;
+        });
+        return { templateNode: templateNode, sourceNode: sourceNode };
+    };
+
+    let source = getSourceNodes();
+    if (!source.templateNode || !source.templateNode.Template || !source.sourceNode) {
+        showToast("The clicked source Template/Version could not be found in cache.", "warning");
+        return;
+    }
+    if (String(source.sourceNode.VersionInfo.Status || "").toLowerCase() !== "active") {
+        showToast("Clone As Draft hanya dapat dilakukan dari Version berstatus Active. Refresh Explorer lalu coba lagi.", "warning");
+        return;
+    }
+
+    const existingDraft = getTemplateVersionNodes(source.templateNode).find(function(node) {
+        return String(node.VersionInfo.Status || "").toLowerCase() === "draft";
+    });
+    if (existingDraft) {
+        showToast(
+            "Template ini sudah memiliki Draft (" + (existingDraft.VersionInfo.Version || "Draft") +
+            "). Selesaikan atau hapus Draft tersebut sebelum Clone As Draft. Save All hanya menyimpan satu Draft per Template.",
+            "warning"
+        );
+        return;
+    }
+
+    // Keep a navigation token so a slow PageMethod response cannot steal the
+    // Builder after the user has intentionally opened another Template/Version.
+    const selectionAtStart = {
+        sectionId: String(currentTemplate && currentTemplate.SectionID || ""),
+        templateRuntimeId: String(currentTemplate && currentTemplate.RuntimeTemplateID || ""),
+        versionRuntimeId: String(currentVersion && currentVersion.RuntimeVersionID || ""),
+        loadRequestId: versionStructureLoadRequestId
+    };
+
     const confirmed = await showConfirmation({
         title: "Clone Version",
-        message: "Clone active version to new draft version?"
+        message: "Clone Active Version " + (source.sourceNode.VersionInfo.Version || "") +
+            " into a new Draft? The source Active Version will remain unchanged."
     });
     if (!confirmed) return;
 
+    cloneActiveVersion._busy = true;
+    let loadingShown = false;
+
     try {
-        const tpl = getTemplateCache(
-            currentTemplate.SectionID,
-            currentTemplate.RuntimeTemplateID
-        );
-        if (!tpl) {
-            showToast("Template cache could not be found.", "warning");
-            return;
+        // Resolve the clicked Version again after confirmation. Do not fall
+        // back to currentVersion/currentVersionData: they may now refer to a
+        // different Version or Template.
+        source = getSourceNodes();
+        if (!source.templateNode || !source.sourceNode ||
+            String(source.sourceNode.VersionInfo.Status || "").toLowerCase() !== "active") {
+            throw new Error("The source Active Version changed or is no longer available. Refresh Explorer and retry.");
         }
 
-        // Clone from the canonical persisted Active Version, not a potentially
-        // stale in-memory/editor snapshot. This also guarantees that both
-        // RuntimeSubSectionID and IDSubSection are read from the same DB state.
-        const sourceVersionID = Number(
-            (currentVersion && currentVersion.IDVersion) ||
-            currentVersionData.VersionInfo.IDVersion ||
-            0
-        );
-        let sourceStructure = currentVersionData;
-
-        if (sourceVersionID > 0) {
-            const serverResult = await promisifyPageMethod(
-                PageMethods.GetVersionStructure,
-                String(sourceVersionID)
-            );
-            sourceStructure = typeof serverResult === "string"
-                ? JSON.parse(serverResult || "{}")
-                : serverResult;
-
-            if (!sourceStructure || !sourceStructure.VersionInfo ||
-                !Array.isArray(sourceStructure.Sections)) {
-                throw new Error("Server returned an invalid source Version structure.");
-            }
-            normalizeVersionStructure(sourceStructure);
-        } else {
-            normalizeVersionStructure(sourceStructure);
+        const template = source.templateNode.Template;
+        const sourceVersionInfo = source.sourceNode.VersionInfo;
+        const sourceVersionID = Number(sourceVersionInfo.IDVersion || 0);
+        if (sourceVersionID <= 0) {
+            throw new Error("The selected Active Version does not have a persisted IDVersion. Clone was stopped to protect the source data.");
         }
 
-        const sourceVersionName = String(
-            (sourceStructure.VersionInfo && sourceStructure.VersionInfo.Version) ||
-            (currentVersion && currentVersion.Version) ||
-            "Version"
+        const existingDraftAfterConfirm = getTemplateVersionNodes(source.templateNode).find(function(node) {
+            return String(node.VersionInfo.Status || "").toLowerCase() === "draft";
+        });
+        if (existingDraftAfterConfirm) {
+            throw new Error("A Draft already exists for this Template. Save or delete that Draft before cloning another one.");
+        }
+
+        showLoading("Loading source Active Version...");
+        loadingShown = true;
+
+        // Always clone the exact persisted Active Version identified by the
+        // clicked Explorer row, never the globally selected Builder snapshot.
+        const serverResult = await promisifyPageMethod(
+            PageMethods.GetVersionStructure,
+            String(sourceVersionID)
         );
+        const sourceStructure = typeof serverResult === "string"
+            ? JSON.parse(serverResult || "{}")
+            : serverResult;
+
+        if (!sourceStructure || !sourceStructure.VersionInfo ||
+            !Array.isArray(sourceStructure.Sections)) {
+            throw new Error("Server returned an invalid source Version structure.");
+        }
+
+        const returnedVersionID = Number(sourceStructure.VersionInfo.IDVersion || 0);
+        const returnedTemplateID = Number(sourceStructure.VersionInfo.IDTemplate || 0);
+        if (returnedVersionID !== sourceVersionID) {
+            throw new Error("Server returned a different Version than the one selected in Explorer. Clone was stopped.");
+        }
+        if (Number(template.IDTemplate || 0) > 0 &&
+            returnedTemplateID > 0 &&
+            returnedTemplateID !== Number(template.IDTemplate)) {
+            throw new Error("The selected Version does not belong to the selected Template. Clone was stopped.");
+        }
+        if (String(sourceStructure.VersionInfo.Status || "").toLowerCase() !== "active") {
+            throw new Error("The source Version is no longer Active. Reload Explorer before cloning.");
+        }
+
+        normalizeVersionStructure(sourceStructure);
+
+        const sourceVersionName = String(sourceStructure.VersionInfo.Version || sourceVersionInfo.Version || "Version");
         const clone = cloneVersionStructureForTemplate(
             sourceStructure,
-            sourceStructure.VersionInfo || currentVersion
+            sourceStructure.VersionInfo
         );
         clone.VersionInfo.Version = sourceVersionName + " (Copy)";
         clone.VersionInfo.Status = "Draft";
@@ -3920,37 +3991,88 @@ async function cloneActiveVersion(idTemplate)
         clone.VersionInfo.EffectiveDate = "";
         clone.VersionInfo.Dirty = true;
 
-        tpl.Template.Dirty = true;
-        tpl.Versions[clone.VersionInfo.RuntimeVersionID] = {
+        const cloneRuntimeId = String(clone.VersionInfo.RuntimeVersionID);
+        if (source.templateNode.Versions[cloneRuntimeId]) {
+            throw new Error("Generated Draft identity already exists. No source data was changed; retry Clone As Draft.");
+        }
+
+        source.templateNode.Template.Dirty = true;
+        source.templateNode.Versions[cloneRuntimeId] = {
             Info: clone.VersionInfo,
             VersionInfo: clone.VersionInfo,
             Structure: clone
         };
 
-        currentVersions = Object.values(tpl.Versions);
-        templateCache.sections[tpl.Template.SectionID].Dirty = true;
+        const sectionCache = getSectionCache(sectionId);
+        if (!sectionCache) {
+            delete source.templateNode.Versions[cloneRuntimeId];
+            throw new Error("Template Section cache could not be found. Clone was rolled back.");
+        }
+        sectionCache.Dirty = true;
         templateCache.Dirty = true;
 
-        const container = document.querySelector(
-            '.template-version-container[data-template-id="' + currentTemplate.RuntimeTemplateID + '"]'
-        );
-        if (container) {
-            renderTemplateVersions(currentVersions, container);
+        const versionNodes = getTemplateVersionNodes(source.templateNode);
+        const selectionUnchanged =
+            versionStructureLoadRequestId === selectionAtStart.loadRequestId &&
+            String(currentTemplate && currentTemplate.SectionID || "") === selectionAtStart.sectionId &&
+            String(currentTemplate && currentTemplate.RuntimeTemplateID || "") === selectionAtStart.templateRuntimeId &&
+            String(currentVersion && currentVersion.RuntimeVersionID || "") === selectionAtStart.versionRuntimeId;
+
+        const targetIsCurrentlySelected =
+            String(currentTemplate && currentTemplate.SectionID || "") === sectionId &&
+            String(currentTemplate && currentTemplate.RuntimeTemplateID || "") === templateRuntimeId;
+
+        if (selectionUnchanged) {
+            currentTemplate = template;
+            currentVersions = versionNodes;
+
+            if (!renderVersionStructure(clone)) {
+                throw new Error("Draft was created, but the Builder could not activate its structure. Reload the Template before editing.");
+            }
+        } else if (targetIsCurrentlySelected) {
+            currentVersions = versionNodes;
         }
 
-        await showTemplateRootProperties(
-            currentTemplate,
-            clone.VersionInfo
+        const container = document.querySelector(
+            '.template-version-container[data-template-id="' + templateRuntimeId + '"]'
         );
-        renderVersionStructure(clone);
-        switchMobileTab('builder');
+        if (container) {
+            // renderVersionStructure must run first so the Explorer highlight
+            // is derived from the newly selected Draft, not the old Active row.
+            renderTemplateVersions(versionNodes, container);
+        }
+
+        if (selectionUnchanged &&
+            versionStructureLoadRequestId === selectionAtStart.loadRequestId &&
+            String(currentTemplate && currentTemplate.SectionID || "") === sectionId &&
+            String(currentTemplate && currentTemplate.RuntimeTemplateID || "") === templateRuntimeId &&
+            String(currentVersion && currentVersion.RuntimeVersionID || "") === cloneRuntimeId) {
+            await showTemplateRootProperties(template, clone.VersionInfo);
+            if (versionStructureLoadRequestId === selectionAtStart.loadRequestId &&
+                String(currentTemplate && currentTemplate.SectionID || "") === sectionId &&
+                String(currentTemplate && currentTemplate.RuntimeTemplateID || "") === templateRuntimeId &&
+                String(currentVersion && currentVersion.RuntimeVersionID || "") === cloneRuntimeId) {
+                switchMobileTab("builder");
+            }
+        }
+
+        if (typeof scheduleTemplateSessionDraftSave === "function")
+            scheduleTemplateSessionDraftSave();
         evaluateDirtyState();
+
+        showToast(
+            "Active Version berhasil di-clone menjadi Draft. Source Active tetap utuh.",
+            "success"
+        );
     } catch (ex) {
         console.error("Clone Version As Draft failed:", ex);
         const detail = (ex && (ex.message || (typeof ex.get_message === "function" && ex.get_message()))) ||
             getPageMethodErrorMessage(ex) ||
             "Unknown error";
         showToast("Clone failed: " + detail, "warning");
+    } finally {
+        if (loadingShown) hideLoading();
+        cloneActiveVersion._busy = false;
     }
 }
 function showVersionPropertiesEvent(version) {
@@ -4454,7 +4576,7 @@ function renderTemplateVersions(data,container)
             container.__versionDataById[String(node.dataset.versionId)];
 
         if (version)
-            showVersionContextMenu(event, version);
+            showVersionContextMenu(event, version, sectionId, templateRuntimeID);
     }, true);
 
     container.addEventListener("dragstart", function(event) {
@@ -10036,40 +10158,43 @@ async function revertVersionToDraft(version)
         hideLoading();
     }
 }
-function showVersionContextMenu(e, version)
+function showVersionContextMenu(e, version, sourceSectionId, sourceTemplateRuntimeId)
 {
     e.preventDefault();
 
     const items = [];
+    const menuSectionId = sourceSectionId != null && sourceSectionId !== ""
+        ? String(sourceSectionId)
+        : String(currentTemplate && currentTemplate.SectionID || "");
+    const menuTemplateRuntimeId = sourceTemplateRuntimeId != null && sourceTemplateRuntimeId !== ""
+        ? String(sourceTemplateRuntimeId)
+        : String(currentTemplate && currentTemplate.RuntimeTemplateID || "");
 
     //---------------------------------
     // CACHE
     //---------------------------------
 
-    const templateCacheNode =
-        getTemplateCache(
-            currentTemplate.SectionID,
-            currentTemplate.RuntimeTemplateID
-        );
+    const templateCacheNode = menuSectionId && menuTemplateRuntimeId
+        ? getTemplateCache(menuSectionId, menuTemplateRuntimeId)
+        : null;
+
+    if (!templateCacheNode || !templateCacheNode.Template) {
+        showToast("Template source for this Version could not be found.", "warning");
+        return;
+    }
 
     const versionCacheNode =
         getVersionCache(
-            currentTemplate.SectionID,
-            currentTemplate.RuntimeTemplateID,
+            menuSectionId,
+            menuTemplateRuntimeId,
             version.RuntimeVersionID
         );
 
-    const versions =
-        Object.values(
-            templateCacheNode.Versions
-        );
+    const versions = Object.values(templateCacheNode.Versions || {});
 
-    const draftCount =
-        versions.filter(
-            x =>
-                x.VersionInfo.Status ==
-                "Draft"
-        ).length;
+    const draftCount = versions.filter(function(node) {
+        return String(node && node.VersionInfo && node.VersionInfo.Status || "").toLowerCase() === "draft";
+    }).length;
 
     //---------------------------------
     // DRAFT
@@ -10143,14 +10268,18 @@ function showVersionContextMenu(e, version)
         items.push({
             text: "Clone As Draft",
             icon: "bi-files",
-            action: () => cloneActiveVersion()
+            action: () => cloneActiveVersion(
+                menuSectionId,
+                menuTemplateRuntimeId,
+                version.RuntimeVersionID
+            )
         });
         items.push({
             text: "Clone to Existing Template...",
             icon: "bi-box-arrow-right",
             action: () => chooseCloneTargetTemplate(
-                currentTemplate.SectionID,
-                currentTemplate.RuntimeTemplateID,
+                menuSectionId,
+                menuTemplateRuntimeId,
                 version.RuntimeVersionID
             )
         });
@@ -10158,8 +10287,8 @@ function showVersionContextMenu(e, version)
             text: "Clone to New Template",
             icon: "bi-file-earmark-plus",
             action: () => cloneVersionToNewTemplate(
-                currentTemplate.SectionID,
-                currentTemplate.RuntimeTemplateID,
+                menuSectionId,
+                menuTemplateRuntimeId,
                 version.RuntimeVersionID
             )
         });
