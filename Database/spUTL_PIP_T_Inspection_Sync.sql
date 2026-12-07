@@ -83,7 +83,8 @@ BEGIN
               AND M.CompanyID=@p_CompanyID
               AND M.LocationID=@p_LocationID
               AND M.InspectionTypeCode=@p_InspectionTypeCode
-              AND M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
+              (M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
+                   OR (@p_InspectionTypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL'))
               AND M.IsCurrentVersion=1 AND M.IsActive=1
         )
         BEGIN
@@ -93,8 +94,10 @@ BEGIN
     END;
 
     IF @p_InspectionMode='BATCH'
-       AND @p_InspectionTypeCode='CP'
-       AND @p_InspectionTypeDetailCode='MCDP-CP-MT'
+       AND (
+            (@p_InspectionTypeCode='CP' AND @p_InspectionTypeDetailCode='MCDP-CP-MT')
+            OR @p_InspectionTypeCode='SEC.MTR'
+       )
        AND ISNULL(@p_InspectionMapID,0)<=0
     BEGIN
         RAISERROR('Motor BATCH inspection requires an Inspection Area (MapCode).',16,1);
