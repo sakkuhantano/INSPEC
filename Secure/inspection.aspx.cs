@@ -2722,15 +2722,14 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode IN
-            ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF'))
-       OR (@TypeCode<>'SEC.MTR' AND M.InspectionTypeDetailCode=@DetailCode))
-  AND (@TypeCode<>'SEC.MTR' OR EXISTS
+  AND M.InspectionTypeDetailCode=@DetailCode
+  AND (@TypeCode<>'SEC.MTR' OR M.MapCode=@DetailCode)
+  AND EXISTS
       (SELECT 1 FROM dbo.PIP_M_InspectionTypeDetail D
        WHERE D.InspectionTypeCode=M.InspectionTypeCode
          AND D.InspectionTypeDetailCode=M.InspectionTypeDetailCode
          AND D.CompanyID=M.CompanyID AND D.LocationID=M.LocationID
-         AND D.IsActive=1))
+         AND D.IsActive=1)
   AND M.IsCurrentVersion=1 AND M.IsActive=1
   AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
 ORDER BY CASE M.MapCode
