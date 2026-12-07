@@ -5467,90 +5467,55 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return userFolder;
         }
 
-        // Before every manual Preview, replace only this employee's generated report files.
-        // Scheduled batch snapshots under InspectionApprovalBatch are never touched here.
+        // Before every manual Preview, completely clear this employee's ViewTmp folder.
+        // This intentionally removes all files and subfolders, regardless of which feature created them.
+        // The NIK folder itself is retained; scheduler snapshots live outside this folder.
         private static void ClearInspectionPreviewFilesForEmployee(string employeeId)
         {
             string userFolder = GetInspectionPreviewFolderPath(employeeId);
-            if (!Directory.Exists(userFolder))
-                return;
 
-            foreach (string file in Directory.GetFiles(userFolder))
+            try
             {
-                string fileName = Path.GetFileName(file);
-                bool isGeneratedXlsx = System.Text.RegularExpressions.Regex.IsMatch(
-                    fileName,
-                    @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\.xlsx$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
-                    System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-                bool isGeneratedZip = System.Text.RegularExpressions.Regex.IsMatch(
-                    fileName,
-                    @"^INSPEC_(SPV_Reports_|CHIEF_BATCH_[0-9]+_Reports_)[A-Za-z0-9_.-]*\.zip$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
-                    System.Text.RegularExpressions.RegexOptions.CultureInvariant);
-
-                if (isGeneratedXlsx)
+                if (!Directory.Exists(userFolder))
                 {
-                    try { File.Delete(file); }
-                    catch (Exception cleanupError)
-                    {
-                        System.Diagnostics.Trace.TraceWarning(
-                            "Inspection Preview XLSX cleanup skipped for " + file + ": " +
-                            cleanupError.Message);
-                    }
+                    Directory.CreateDirectory(userFolder);
+                    return;
                 }
-                else if (isGeneratedZip)
-                {
-                    string lockPath = file + ".lock";
-                    FileStream zipLease = null;
-                    bool deleted = false;
-                    try
-                    {
-                        // Do not remove a ZIP currently being streamed to a browser.
-                        zipLease = new FileStream(lockPath, FileMode.OpenOrCreate,
-                            FileAccess.ReadWrite, FileShare.None);
-                        if (File.Exists(file))
-                            File.Delete(file);
-                        deleted = !File.Exists(file);
-                    }
-                    catch (IOException)
-                    {
-                        System.Diagnostics.Trace.TraceWarning(
-                            "Inspection Preview ZIP cleanup skipped because it is in use: " + file);
-                    }
-                    catch (Exception cleanupError)
-                    {
-                        System.Diagnostics.Trace.TraceWarning(
-                            "Inspection Preview ZIP cleanup skipped for " + file + ": " +
-                            cleanupError.Message);
-                    }
-                    finally
-                    {
-                        if (zipLease != null)
-                            zipLease.Dispose();
-                    }
 
-                    if (deleted)
-                        TryDeleteScheduledChiefZipLock(lockPath);
-                }
+                ClearInspectionPreviewDirectoryContents(userFolder);
             }
-
-            // Remove only uniquely named temporary staging directories created by the ZIP builder.
-            foreach (string folder in Directory.GetDirectories(userFolder, "_stage_*"))
+            catch (Exception cleanupError)
             {
-                if (!System.Text.RegularExpressions.Regex.IsMatch(
-                    Path.GetFileName(folder), @"^_stage_[0-9a-f]{32}$",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
-                    System.Text.RegularExpressions.RegexOptions.CultureInvariant))
-                    continue;
+                System.Diagnostics.Trace.TraceError(
+                    "Inspection Preview folder cleanup failed. EmployeeID={0}; Folder={1}; Error={2}",
+                    employeeId, userFolder, cleanupError);
 
-                try { Directory.Delete(folder, true); }
-                catch (Exception cleanupError)
+                throw new InvalidOperationException(
+                    "Gagal membersihkan seluruh isi folder Preview untuk NIK " +
+                    SafeInspectionPreviewFolderSegment(employeeId) +
+                    ". Pastikan tidak ada file yang sedang digunakan dan akun IIS memiliki izin menghapus file.",
+                    cleanupError);
+            }
+        }
+
+        // Delete all contents recursively without following directory junctions/symlinks
+        // outside the employee folder. Reparse-point entries are removed as links only.
+        private static void ClearInspectionPreviewDirectoryContents(string folderPath)
+        {
+            foreach (string file in Directory.GetFiles(folderPath))
+                File.Delete(file);
+
+            foreach (string childFolder in Directory.GetDirectories(folderPath))
+            {
+                FileAttributes attributes = File.GetAttributes(childFolder);
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
                 {
-                    System.Diagnostics.Trace.TraceWarning(
-                        "Inspection Preview ZIP staging cleanup skipped for " + folder + ": " +
-                        cleanupError.Message);
+                    Directory.Delete(childFolder, false);
+                    continue;
                 }
+
+                ClearInspectionPreviewDirectoryContents(childFolder);
+                Directory.Delete(childFolder, false);
             }
         }
 
