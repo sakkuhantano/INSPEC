@@ -22,6 +22,7 @@
     var motorListPage = 1;
     var motorListPageSize = 5;
     var motorExpandedPointId = "";
+    var motorExpandedRecordId = "";
     var navigatorFocusDismissedPointId = "";
     var navigatorFocusPendingPointId = "";
     var navigatorFocusRequestSequence = 0;
@@ -588,7 +589,6 @@
         var usedMotorClientPointIds = {};
         var usedMotorTransactions = [];
         var nextMotorInspectionPointId = -1;
-        var motorIdentityRepaired = false;
 
         function findMotorTransaction(masterPoint) {
             var pointCode = String(masterPoint.PointCode || "").trim().toUpperCase();
@@ -654,7 +654,7 @@
                 pointId = replacementId;
                 nextMotorInspectionPointId = replacementId - 1;
                 masterPoint.InspectionPointID = pointId;
-                motorIdentityRepaired = true;
+
             }
             usedMotorInspectionPointIds[String(pointId)] = true;
 
@@ -673,7 +673,7 @@
                     masterPoint.PointName = "";
                     masterPoint.Nopol = "";
                     masterPoint.Items = [];
-                    motorIdentityRepaired = true;
+
                 }
                 if (!String(masterPoint.ClientPointID || "").trim())
                     masterPoint.ClientPointID = newInspectionId();
@@ -695,12 +695,12 @@
                     NextPhotoSeqNo: 1
                 };
                 record.Points.push(point);
-                motorIdentityRepaired = true;
+
             }
 
             if (Number(point.InspectionPointID) !== pointId) {
                 point.InspectionPointID = pointId;
-                motorIdentityRepaired = true;
+
             }
             if (!point.ClientPointID) {
                 var fallbackClientPointId = String(masterPoint.ClientPointID || "").trim();
@@ -709,7 +709,7 @@
                         String(item.ClientPointID || "").trim() === fallbackClientPointId;
                 })) fallbackClientPointId = newInspectionId();
                 point.ClientPointID = fallbackClientPointId;
-                motorIdentityRepaired = true;
+
             }
 
             // A duplicate ClientPointID would also make separate Motor rows
@@ -719,13 +719,13 @@
             if (!transactionClientPointId || usedMotorClientPointIds[transactionClientPointId]) {
                 transactionClientPointId = newInspectionId();
                 point.ClientPointID = transactionClientPointId;
-                motorIdentityRepaired = true;
+
             }
             usedMotorClientPointIds[transactionClientPointId] = true;
 
             if (String(masterPoint.ClientPointID || "") !== transactionClientPointId) {
                 masterPoint.ClientPointID = transactionClientPointId;
-                motorIdentityRepaired = true;
+
             }
             if (!point.PointCode) point.PointCode = String(masterPoint.PointCode || "");
             if (!point.PointName) point.PointName = String(masterPoint.PointName || masterPoint.Nopol || "");
@@ -742,14 +742,17 @@
         }
 
         var visiblePoints = masterPoints.map(ensureMotorTransaction);
-        if (motorIdentityRepaired && !readOnly) {
-            record.SyncStatus = "PENDING";
-            record.UpdatedAt = new Date().toISOString();
-            if (typeof persistInspectionRecord === "function") {
-                persistInspectionRecord(record).catch(function (error) {
-                    console.error("Unable to persist repaired Motor point identities:", error);
-                });
-            }
+        // Initialize the first Motor card as expanded once per transaction.
+        // Merely preparing the in-memory card list must never create a Draft in IndexedDB.
+        var motorRecordKey = String(record.LocalInspectionID || "");
+        var initialMotorChecklistFocusPending = false;
+        if (motorExpandedRecordId !== motorRecordKey) {
+            motorExpandedRecordId = motorRecordKey;
+            motorListPage = 1;
+            motorListKeyword = "";
+            motorExpandedPointId = visiblePoints.length
+                ? String(visiblePoints[0].InspectionPointID) : "";
+            initialMotorChecklistFocusPending = !!motorExpandedPointId;
         }
 
         // Validation-report navigation for Motor must stay inside the compact
@@ -1265,8 +1268,14 @@
                         '<input type="text" class="form-control form-control-sm text-uppercase" maxlength="30" autocomplete="off" ' +
                         'placeholder="Contoh: B 1234 XYZ" data-motor-nopol value="' +
                         esc(point.PointName || point.Nopol || "") + '"' + (readOnly ? " disabled" : "") + '></div>';
+                    var inspectionAreaHtml = '<div class="alert alert-primary py-2 px-3 mb-2" role="status">' +
+                        '<div class="small text-uppercase fw-semibold text-muted">Area Inspeksi</div>' +
+                        '<div class="fw-bold">' + esc(record.InspectionTypeDetailName || record.InspectionTypeDetailCode || "—") + '</div>' +
+                        '<div class="small text-muted">Detail: ' + esc(record.InspectionTypeDetailCode || "—") +
+                        (record.ScheduledTime ? ' · Shift: ' + esc(record.ScheduledTime) : '') + '</div></div>';
                     detailHtml =
                         '<div class="inspection-motor-detail" data-motor-detail>' +
+                            inspectionAreaHtml +
                             fallbackNopol +
                             '<div class="inspection-motor-checklist" data-motor-checklist-host id="' + esc(cardId(point) + "_checklist") + '">' +
                                 checklistHtml +
@@ -1308,6 +1317,24 @@
                   renderMotorPageButtons()
                 : '') +
             '<div id="inspectionMotorSearchEmpty" class="text-muted small text-center py-3 d-none"></div>';
+
+        if (initialMotorChecklistFocusPending) {
+            initialMotorChecklistFocusPending = false;
+            window.setTimeout(function () {
+                var firstCard = host.querySelector('[data-motor-point-id="' +
+                    String(motorExpandedPointId).replace(/"/g, '\\\"') + '"]');
+                if (!firstCard) return;
+                var plateInput = hasTemplatePlate
+                    ? firstCard.querySelector('.inspection-item[data-item-id="' +
+                        String(plateTemplate.idItem || plateTemplate.IDItem) + '"] [data-role="value"]')
+                    : firstCard.querySelector("[data-motor-nopol]");
+                if (!plateInput) plateInput = firstCard.querySelector('.inspection-item[data-item-type="TEXT"] [data-role="value"]');
+                if (plateInput && !plateInput.disabled) {
+                    plateInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                    try { plateInput.focus({ preventScroll: true }); } catch (_) { plateInput.focus(); }
+                }
+            }, 0);
+        }
 
         if (motorSummaryParkingHost && motorSummaryPanel) {
             var expandedMotorCard = motorExpandedPointId
