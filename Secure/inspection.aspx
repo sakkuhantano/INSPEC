@@ -3209,6 +3209,14 @@
             <div id="inspectionScheduleHint" class="inspection-muted mt-1"></div>
         </div>
 
+        <div id="inspectionAreaMapPanel" class="mb-3 d-none">
+            <label for="selInspectionAreaMap" class="form-label small fw-semibold">Area Inspeksi Motor (MapCode)</label>
+            <select id="selInspectionAreaMap" class="form-select form-select-sm" disabled>
+                <option value="">Pilih Area Inspeksi...</option>
+            </select>
+            <div id="inspectionAreaMapHint" class="inspection-muted mt-1">Area dipilih dari Master Inspection Map. Denah tidak diperlukan.</div>
+        </div>
+
         <div class="mb-3">
             <label for="txtInspectionDate" class="form-label small fw-semibold">Tanggal inspeksi</label>
             <input id="txtInspectionDate" type="text" inputmode="text" placeholder="dd-MMM-yyyy" class="form-control form-control-sm" disabled readonly aria-readonly="true" />
@@ -3344,6 +3352,11 @@
     </div>
     <div id="inspectionChecklistPane" class="d-none">
     <div id="inspectionFormPanel" class="inspection-card p-3 mb-3 d-none">
+        <div id="inspectionChecklistAreaBanner" class="alert alert-primary py-2 px-3 mb-3 d-none" role="status">
+            <div class="small text-uppercase fw-semibold text-muted">Area Inspeksi</div>
+            <div id="inspectionChecklistAreaName" class="fw-bold"></div>
+            <div id="inspectionChecklistAreaCode" class="small text-muted"></div>
+        </div>
         <div class="inspection-photo-panel mb-3"><div class="fw-bold mb-2"><i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION BEFORE</div><div id="inspectionPhotoBeforeList" class="d-flex flex-wrap gap-2 mb-2"></div><div class="d-flex align-items-center justify-content-between gap-2"><label class="inspection-muted mb-0">Ambil foto sebelum inspeksi</label><button type="button" id="btnAddInspectionBeforePhoto" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('inspectionPhotoBeforeInput').click()"><i class="bi bi-camera"></i> Take Picture</button><input id="inspectionPhotoBeforeInput" type="file" accept="image/*" capture="environment" multiple hidden /></div><div id="inspectionBeforePhotoCount" class="inspection-muted mt-1">0 foto</div><div class="inspection-muted small">Tanggal dan jam pengambilan (HH:mm:ss) otomatis ditempel pada foto.</div></div>
         <div id="inspectionChecklistGateMessage" class="alert alert-warning py-2 small"></div><div id="inspectionChecklistHost"></div>
         <div id="inspectionPointConditionPanel" class="d-none mt-3"></div>
