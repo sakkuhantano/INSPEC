@@ -3140,11 +3140,11 @@
             </select>
         </div>
 
-        <div class="inspection-step mb-3">
-            <div class="fw-bold">3. Inspection Detail</div>
+        <div class="inspection-step mb-3" id="inspectionDetailStep">
+            <div class="fw-bold" id="inspectionDetailStepTitle">3. Inspection Detail</div>
             <div class="inspection-muted">Pilih lokasi atau objek yang akan diperiksa.</div>
         </div>
-        <div class="mb-3">
+        <div class="mb-3" id="inspectionDetailField">
             <label for="selInspectionDetailDropdownButton" class="form-label small fw-semibold">Inspection Detail</label>
             <div id="inspectionDetailDropdown" class="dropdown">
                 <button type="button" id="selInspectionDetailDropdownButton"
@@ -3198,11 +3198,11 @@
             <div class="inspection-muted mt-1">Tenant dan Suite No wajib dipilih untuk detail inspeksi per tenant.</div>
         </div>
         <div class="inspection-step mb-3">
-            <div class="fw-bold">4. Schedule Time</div>
+            <div class="fw-bold" id="inspectionScheduleStepTitle">4. Schedule Time</div>
             <div class="inspection-muted">Pilih jam sesuai jadwal detail. Jika detail tidak memiliki jadwal, inspeksi akan dicatat sebagai Tanpa Jadwal.</div>
         </div>
         <div class="mb-3">
-            <label for="selInspectionScheduleTime" class="form-label small fw-semibold">Schedule Time</label>
+            <label for="selInspectionScheduleTime" class="form-label small fw-semibold">Shift / Schedule Time</label>
             <select id="selInspectionScheduleTime" class="form-select form-select-sm" disabled>
                 <option value="">Pilih jam...</option>
             </select>
@@ -3210,7 +3210,8 @@
         </div>
 
         <div id="inspectionAreaMapPanel" class="mb-3 d-none">
-            <label for="selInspectionAreaMap" class="form-label small fw-semibold">Area Inspeksi Motor (MapCode)</label>
+            <div class="fw-bold small mb-2" id="inspectionAreaMapStepTitle">4. Area Motor</div>
+            <label for="selInspectionAreaMap" id="inspectionAreaMapLabel" class="form-label small fw-semibold">Area Motor</label>
             <select id="selInspectionAreaMap" class="form-select form-select-sm" disabled>
                 <option value="">Pilih Area Inspeksi...</option>
             </select>
