@@ -1078,18 +1078,28 @@ async function cacheInspectionMapSetupsForOfflineUse() {
         type.BatchMapSetups = type.BatchMapSetups || {};
         const details = inspectionDetails.filter(detail =>
             String(detail.InspectionTypeCode || "") === String(type.InspectionTypeCode || ""));
+        let motorAreaSetupRequested = false;
         for (const detail of details) {
             const key = String(detail.InspectionTypeDetailCode || "").toUpperCase();
             if (!key) continue;
-            if (isDynamicInspectionType(type, key))
-                continue; // Dynamic point layouts (including Motor) never call/cache a static map.
+            const isMotor = isMotorInspectionType(type) && isDynamicInspectionType(type, key);
+            if (isDynamicInspectionType(type, key) && !isMotor)
+                continue; // Other dynamic point layouts do not use a static map setup.
+
+            // Motor area selection still needs the four MapID/MapCode rows while offline.
+            // Fetch the shared setup once, through the active MOTOR_TENANT detail, and
+            // cache it independently of the currently selected area code.
+            if (isMotor && motorAreaSetupRequested) continue;
+            if (isMotor) motorAreaSetupRequested = true;
+            const setupKey = isMotor ? "MOTOR_AREAS" : key;
+            const requestDetailCode = isMotor ? "MOTOR_TENANT" : detail.InspectionTypeDetailCode;
             try {
                 const response = await fetch("inspection.aspx/GetBatchInspectionMap", {
                     method: "POST",
                     headers: { "Content-Type": "application/json; charset=utf-8" },
                     body: JSON.stringify({
                         inspectionTypeCode: type.InspectionTypeCode,
-                        inspectionTypeDetailCode: detail.InspectionTypeDetailCode,
+                        inspectionTypeDetailCode: requestDetailCode,
                         employeeId: inspectionLogin.employeeid,
                         companyId: inspectionCompanyID,
                         locationId: inspectionLocationID
@@ -1099,20 +1109,23 @@ async function cacheInspectionMapSetupsForOfflineUse() {
                 if (!response.ok) throw new Error((payload && (payload.Message || payload.ExceptionMessage)) || "Map setup request failed.");
                 const setup = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
                 if (!setup || setup.success !== true || !Array.isArray(setup.points)) continue;
-                for (const map of (setup.maps || [])) {
-                    if (!map.MapUrl || map.MapBlob || map.PdfBlob) continue;
-                    try {
-                        const mapResponse = await fetch(map.MapUrl, { cache: "no-store" });
-                        if (!mapResponse.ok) continue;
-                        map.MapBlob = await mapResponse.blob();
-                    } catch (mapError) {
-                        console.warn("Inspection map could not be cached for offline use:", map.MapName, mapError);
+                // Motor maps are area selectors only; they have no floor-plan PDF to cache.
+                if (!isMotor) {
+                    for (const map of (setup.maps || [])) {
+                        if (!map.MapUrl || map.MapBlob || map.PdfBlob) continue;
+                        try {
+                            const mapResponse = await fetch(map.MapUrl, { cache: "no-store" });
+                            if (!mapResponse.ok) continue;
+                            map.MapBlob = await mapResponse.blob();
+                        } catch (mapError) {
+                            console.warn("Inspection map could not be cached for offline use:", map.MapName, mapError);
+                        }
                     }
                 }
-                type.BatchMapSetups[key] = setup;
+                type.BatchMapSetups[setupKey] = setup;
                 changed = true;
             } catch (error) {
-                console.warn("Inspection map setup cache refresh failed:", type.InspectionTypeCode, key, error);
+                console.warn("Inspection map setup cache refresh failed:", type.InspectionTypeCode, setupKey, error);
             }
         }
     }
