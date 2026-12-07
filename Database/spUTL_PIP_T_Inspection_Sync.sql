@@ -26,6 +26,7 @@ ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
     @p_GPSCapturedAt DATETIME = NULL,
     @p_TenantID VARCHAR(10) = '',
     @p_SuiteNo VARCHAR(10) = '',
+    @p_InspectionMapID BIGINT = NULL,
     @p_InspectionMode VARCHAR(10) = 'STANDARD',
     @p_ApprovalUrl NVARCHAR(1000) = NULL,
     @p_InspectionNo VARCHAR(10),
@@ -69,6 +70,34 @@ BEGIN
             + '; TemplateVersion=' + ISNULL(@p_TemplateVersion, '<NULL>')
             + '; UpdateUser=' + ISNULL(@p_UpdateUser, '<NULL>') + ']';
         RAISERROR('%s', 16, 1, @V_DiagnosticMessage);
+        RETURN;
+    END;
+
+    IF @p_InspectionMapID IS NOT NULL
+    BEGIN
+        IF NOT EXISTS
+        (
+            SELECT 1
+            FROM dbo.PIP_M_InspectionMap M
+            WHERE M.MapID=@p_InspectionMapID
+              AND M.CompanyID=@p_CompanyID
+              AND M.LocationID=@p_LocationID
+              AND M.InspectionTypeCode=@p_InspectionTypeCode
+              AND M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
+              AND M.IsCurrentVersion=1 AND M.IsActive=1
+        )
+        BEGIN
+            RAISERROR('Selected Inspection Area is inactive or does not belong to this inspection type/detail and company/location.',16,1);
+            RETURN;
+        END;
+    END;
+
+    IF @p_InspectionMode='BATCH'
+       AND @p_InspectionTypeCode='CP'
+       AND @p_InspectionTypeDetailCode='MCDP-CP-MT'
+       AND ISNULL(@p_InspectionMapID,0)<=0
+    BEGIN
+        RAISERROR('Motor BATCH inspection requires an Inspection Area (MapCode).',16,1);
         RETURN;
     END;
 
@@ -697,6 +726,7 @@ BEGIN
                 EndDateTime=@p_EndDateTime, Status=@p_Status, Summary=@p_Summary,
                 FollowUp=@p_FollowUp, FollowUpSection=ISNULL(@p_FollowUpSection,''), FollowUpRemark=ISNULL(@p_FollowUpRemark,''),
                 TenantID=@p_TenantID, SuiteNo=@p_SuiteNo,
+                InspectionMapID=@p_InspectionMapID,
                 IsApproved=0, ApprovedBy='', ApprovedDate=CONVERT(DATETIME,'19000101',112),
                 IsApproved1=0, Approved1By='', Approved1Date=CONVERT(DATETIME,'19000101',112),
                 IsApproved2=0, Approved2By='', Approved2Date=CONVERT(DATETIME,'19000101',112),
@@ -734,7 +764,7 @@ BEGIN
                 InspectionTypeCode, InspectionMode, InspectionTypeName, InspectionTypeDetailCode,
                 InspectionTypeDetailName, ScheduledTime, IDTemplate, IDVersion,
                 TemplateNo, TemplateName, TemplateVersion, InspectionDate,
-                StartDateTime, EndDateTime, Status, Summary, FollowUp, FollowUpSection, FollowUpRemark, TenantID, SuiteNo, OwnerEmployeeID,
+                StartDateTime, EndDateTime, Status, Summary, FollowUp, FollowUpSection, FollowUpRemark, TenantID, SuiteNo, InspectionMapID, OwnerEmployeeID,
                 GPSLatitude, GPSLongitude, GPSAccuracy, GPSCapturedAt,
                 EntryUser, EntryDate, UpdateUser, UpdateDate, SyncDate, IsActive
             )
@@ -745,7 +775,7 @@ BEGIN
                 @V_InspectionTypeDetailName, @p_ScheduledTime, @p_IDTemplate, @p_IDVersion,
                 @p_TemplateNo, @V_TemplateName, @p_TemplateVersion, @p_InspectionDate,
                 @p_StartDateTime, @p_EndDateTime, @p_Status, @p_Summary, @p_FollowUp,
-                ISNULL(@p_FollowUpSection,''), ISNULL(@p_FollowUpRemark,''), @p_TenantID, @p_SuiteNo, @p_UpdateUser,
+                ISNULL(@p_FollowUpSection,''), ISNULL(@p_FollowUpRemark,''), @p_TenantID, @p_SuiteNo, @p_InspectionMapID, @p_UpdateUser,
                 @p_GPSLatitude, @p_GPSLongitude, @p_GPSAccuracy, @p_GPSCapturedAt,
                 @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE(), GETDATE(), 1
             );
