@@ -7145,8 +7145,15 @@ async function applyInspectionParameters() {
     const scheduledTime = document.getElementById("selInspectionScheduleTime").value || "";
     const areaSelect = document.getElementById("selInspectionAreaMap");
     const selectedInspectionMapID = areaSelect && areaSelect.value ? Number(areaSelect.value) : 0;
-    const selectedAreaMap = inspectionAreaMapSetup && inspectionAreaMapSetup.setup
-        ? (inspectionAreaMapSetup.setup.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
+    const applyAreaKey = [inspectionCompanyID, inspectionLocationID,
+        document.getElementById("selInspectionType").value,
+        document.getElementById("selInspectionDetail").value].join("|").toUpperCase();
+    const applyAreaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === applyAreaKey
+        ? inspectionAreaMapSetup.setup
+        : (inspectionTypes.find(x => String(x.InspectionTypeCode || "") === typeCode) || {}).BatchMapSetups &&
+            (inspectionTypes.find(x => String(x.InspectionTypeCode || "") === typeCode) || {}).BatchMapSetups[String(detailCode).toUpperCase()];
+    const selectedAreaMap = applyAreaSetup
+        ? (applyAreaSetup.maps || []).find(map => Number(map.MapID) === selectedInspectionMapID)
         : null;
     const templateId = Number(document.getElementById("selInspectionTemplate").value);
     const type = inspectionTypes.find(x => x.InspectionTypeCode === typeCode);
@@ -7182,6 +7189,7 @@ async function applyInspectionParameters() {
         r.InspectionTypeDetailCode === detailCode &&
         String(r.ScheduledTime || "") === scheduledTime &&
         Number(r.IDTemplate) === Number(template.IDTemplate) &&
+        (!requiresAreaMap || (!Number(r.InspectionMapID || 0) || Number(r.InspectionMapID) === selectedInspectionMapID)) &&
         r.SyncStatus !== "DELETE_PENDING"
     );
     if (duplicate) {
