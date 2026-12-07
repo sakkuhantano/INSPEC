@@ -5736,6 +5736,72 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             return reports;
         }
 
+        // Optional application-wide BCC for INSPEC email notifications.
+        // The COMVAL Description contains email addresses separated by semicolons or commas.
+        // Missing/deleted/empty configuration must not block the primary email delivery.
+        private static List<string> GetInspectionGlobalBccAddresses(string recipientAddresses)
+        {
+            var recipientSet = new HashSet<string>(
+                (recipientAddresses ?? "").Split(new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries)
+                    .Select(address => address.Trim())
+                    .Where(address => address.Length > 0),
+                StringComparer.OrdinalIgnoreCase);
+            var bccAddresses = new List<string>();
+
+            try
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable rows = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) BccAddresses
+FROM dbo.SysWebCommonValue
+WHERE AppID='pip'
+  AND CommonGroup='bcc'
+  AND IsDelete=0
+  AND ISNULL(LTRIM(RTRIM(Description)),'')<>''",
+                        new SqlParameter[] { });
+
+                    if (rows != null)
+                    {
+                        foreach (DataRow row in rows.Rows)
+                        {
+                            string configuredAddresses = Convert.ToString(row["BccAddresses"]);
+                            foreach (string address in configuredAddresses.Split(
+                                new[] { ';', ',' }, StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                string normalizedAddress = address.Trim();
+                                if (normalizedAddress.Length == 0 || recipientSet.Contains(normalizedAddress))
+                                    continue;
+
+                                if (!bccAddresses.Contains(normalizedAddress, StringComparer.OrdinalIgnoreCase))
+                                    bccAddresses.Add(normalizedAddress);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // Global BCC is optional. Preserve Chief/failure email delivery if its COMVAL
+                // cannot be read; the issue remains visible in the application trace.
+                System.Diagnostics.Trace.TraceWarning(
+                    "Unable to read optional INSPEC global BCC COMVAL (pip/bcc): {0}", ex);
+            }
+
+            return bccAddresses;
+        }
+
+        private static List<string> MergeInspectionBccAddresses(
+            IEnumerable<string> existingAddresses, IEnumerable<string> additionalAddresses)
+        {
+            return (existingAddresses ?? Enumerable.Empty<string>())
+                .Concat(additionalAddresses ?? Enumerable.Empty<string>())
+                .Select(address => (address ?? "").Trim())
+                .Where(address => address.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         private static string SendStandardBatchEmail(
             long approvalBatchId, string employeeId, string companyId, string locationId,
             DataRow batch, int reportTypeCount, bool isScheduled,
@@ -5802,6 +5868,9 @@ WHERE C.AppID='INSPEC'
                         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                 }
             }
+
+            chiefBccAddresses = MergeInspectionBccAddresses(
+                chiefBccAddresses, GetInspectionGlobalBccAddresses(emailTo));
 
             using (var br = new WAL.BR.CF())
             {
@@ -7230,6 +7299,8 @@ WHERE ISNULL(E.TerminationDate,'')=''
                 .Where(address => address.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
+            List<string> failureBccAddresses =
+                GetInspectionGlobalBccAddresses(String.Join(";", emailAddresses));
 
             string fromAddress = "", fromName = "";
             using (var br = new WAL.BR.CF())
@@ -7315,7 +7386,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
                     body.ToString(),
                     "",
-                    "",
+                    String.Join(";", failureBccAddresses),
                     "",
                     "",
                     MailPriority.Normal,
@@ -7458,6 +7529,13 @@ WHERE C.AppID='INSPEC' AND C.CommonGroup='Scheduler'
                         .Where(address => address.Length > 0)
                         .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             }
+
+            chiefBccAddresses = MergeInspectionBccAddresses(
+                chiefBccAddresses, GetInspectionGlobalBccAddresses(
+                    String.Join(";", recipientRows.AsEnumerable()
+                        .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                        .Where(address => address.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase).ToArray())));
 
             string fromAddress = "";
             using (var br = new WAL.BR.CF())
