@@ -2706,8 +2706,8 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND (M.InspectionTypeDetailCode=@DetailCode
-       OR (@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL'))
+  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL')
+       OR (@TypeCode<>'SEC.MTR' AND M.InspectionTypeDetailCode=@DetailCode))
   AND M.IsCurrentVersion=1 AND M.IsActive=1
   AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
 ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
