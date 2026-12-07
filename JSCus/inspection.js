@@ -1870,7 +1870,7 @@ function refreshInspectionScheduleOptions() {
             String(record.InspectionTypeDetailCode || "") === String(detailCode || "") &&
             String(record.ScheduledTime || "") === String(time || "") &&
             Number(record.IDTemplate) === templateId &&
-            (!areaScopedSchedule || (selectedAreaID > 0 && Number(record.InspectionMapID || 0) === selectedAreaID)) &&
+            (!areaScopedSchedule || (selectedAreaID > 0 && (!Number(record.InspectionMapID || 0) || Number(record.InspectionMapID) === selectedAreaID))) &&
             inspectionTenantMatchesRecord(record, detail);
 
         if (!templateId || !type || selectedDate !== today) {
@@ -2101,7 +2101,7 @@ const scheduledTime = isLightning
         record.InspectionTypeDetailCode === detail.InspectionTypeDetailCode &&
         String(record.ScheduledTime || "") === String(scheduledTime || "") &&
         Number(record.IDTemplate) === Number(template.IDTemplate) &&
-        (!isDynamicPoints || Number(record.InspectionMapID || 0) === selectedInspectionMapID) &&
+        (!isDynamicPoints || (!Number(record.InspectionMapID || 0) || Number(record.InspectionMapID) === selectedInspectionMapID)) &&
         inspectionTenantMatchesRecord(record, detail)
     );
     if (duplicate) {
