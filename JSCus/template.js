@@ -6858,7 +6858,7 @@ function buildSubSectionHtml(sub, section, items)
     const subId = Number(sub.RuntimeSubSectionID || sub.IDSubSection || 0);
     const itemHtml = (items || []).map(item => buildItemHtml(item, section)).join('');
     return `
-        <div class="subsection-box border rounded mb-2" data-subsection-id="${subId}" data-subsection-db-id="${Number(sub.IDSubSection || 0)}" data-section-id="${section.RuntimeSectionID}">
+        <div class="subsection-box border rounded mb-2" data-subsection-id="${subId}" data-subsection-runtime-id="${Number(sub.RuntimeSubSectionID || 0)}" data-subsection-db-id="${Number(sub.IDSubSection || 0)}" data-section-id="${section.RuntimeSectionID}">
             <div class="subsection-header d-flex align-items-center gap-2 px-2 py-2 bg-light cursor-pointer" role="button" tabindex="0" aria-label="Select Sub-section properties">
                 <i class="bi bi-grip-vertical text-muted cursor-move subsection-drag-handle ${isReadonlyMode ? 'd-none' : ''}" title="Drag Sub-section and its Items"></i>
                 <i class="bi bi-folder2-open text-secondary"></i>
@@ -8545,7 +8545,7 @@ function syncItemOrder()
     }
 
     function resolveSubSection(element) {
-        const runtimeID = Number(element.dataset.subsectionId || 0);
+        const runtimeID = Number(element.dataset.subsectionRuntimeId || 0);
         const databaseID = Number(element.dataset.subsectionDbId || 0);
         return (runtimeID !== 0 && subByRuntimeId.get(runtimeID)) ||
             (databaseID !== 0 && subByDatabaseId.get(databaseID)) ||
