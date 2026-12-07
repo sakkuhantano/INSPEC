@@ -5216,9 +5216,9 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return Path.Combine(GetInspectionApprovalBatchRoot(), "ZIP");
         }
 
-        // Build a ZIP containing only the selected report files. A private staging folder
-        // prevents unrelated reports in ViewTmp/approval snapshots from entering the archive.
-        private static string CreateInspectionReportZip(IEnumerable<string> reportPaths)
+        // Build a ZIP containing only this Preview's report files in ViewTmp\\<NIK>.
+        private static string CreateInspectionReportZip(IEnumerable<string> reportPaths,
+            string previewFolder, string zipFileName)
         {
             List<string> sourcePaths = (reportPaths ?? Enumerable.Empty<string>())
                 .Where(path => !String.IsNullOrWhiteSpace(path) && File.Exists(path))
@@ -5227,14 +5227,22 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             if (sourcePaths.Count == 0)
                 throw new InvalidOperationException("Tidak ada file XLSX yang tersedia untuk dimasukkan ke ZIP.");
 
-            string zipRoot = GetScheduledChiefZipFolder();
+            string zipRoot = Path.GetFullPath(previewFolder);
+            if (!String.Equals(Path.GetDirectoryName(zipRoot),
+                Path.GetFullPath(GF.Path_FolerView()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Folder ZIP Preview NIK tidak valid.");
             if (!Directory.Exists(zipRoot))
                 Directory.CreateDirectory(zipRoot);
-            CleanupScheduledChiefZipFiles();
 
             string uniqueId = Guid.NewGuid().ToString("N");
             string stagingFolder = Path.Combine(zipRoot, "_stage_" + uniqueId);
-            string zipPath = Path.Combine(zipRoot, "INSPEC_REPORT_" + uniqueId + ".zip");
+            string safeZipName = Path.GetFileName(zipFileName ?? String.Empty);
+            if (String.IsNullOrWhiteSpace(safeZipName) ||
+                !String.Equals(Path.GetExtension(safeZipName), ".zip", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Nama file ZIP Preview tidak valid.");
+            string zipPath = Path.Combine(zipRoot,
+                Path.GetFileNameWithoutExtension(safeZipName) + "_" + uniqueId.Substring(0, 8) + ".zip");
             Directory.CreateDirectory(stagingFolder);
 
             try
@@ -5278,7 +5286,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 catch (Exception cleanupError)
                 {
                     System.Diagnostics.Trace.TraceWarning(
-                        "Inspection report ZIP staging cleanup skipped: " + cleanupError.Message);
+                        "Inspection Preview ZIP staging cleanup skipped: " + cleanupError.Message);
                 }
             }
         }
@@ -5438,9 +5446,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             return clean.Substring(0, Math.Min(40, clean.Length));
         }
 
-        // Replace only this employee's generated Preview workbooks.
-        // Batch snapshots live under InspectionApprovalBatch and are never touched here.
-        private static void ClearInspectionPreviewFilesForEmployee(string employeeId)
+        private static string GetInspectionPreviewFolderPath(string employeeId)
         {
             string exportRoot = GF.Path_FolerView();
             if (String.IsNullOrWhiteSpace(exportRoot))
@@ -5458,21 +5464,93 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                 StringComparison.Ordinal))
                 throw new InvalidOperationException("Folder Preview NIK tidak valid.");
 
+            return userFolder;
+        }
+
+        // Before every manual Preview, replace only this employee's generated report files.
+        // Scheduled batch snapshots under InspectionApprovalBatch are never touched here.
+        private static void ClearInspectionPreviewFilesForEmployee(string employeeId)
+        {
+            string userFolder = GetInspectionPreviewFolderPath(employeeId);
             if (!Directory.Exists(userFolder))
                 return;
 
-            // Remove only files produced by GenerateInspectionXlsxCore; leave unrelated files untouched.
             foreach (string file in Directory.GetFiles(userFolder))
             {
                 string fileName = Path.GetFileName(file);
-                if (!System.Text.RegularExpressions.Regex.IsMatch(
+                bool isGeneratedXlsx = System.Text.RegularExpressions.Regex.IsMatch(
                     fileName,
                     @"__INSPEC_[0-9]{17}_[0-9A-Fa-f]{8}\.xlsx$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                    System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+                bool isGeneratedZip = System.Text.RegularExpressions.Regex.IsMatch(
+                    fileName,
+                    @"^INSPEC_(SPV_Reports_|CHIEF_BATCH_[0-9]+_Reports_)[A-Za-z0-9_.-]*\.zip$",
+                    System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+                    System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+                if (isGeneratedXlsx)
+                {
+                    try { File.Delete(file); }
+                    catch (Exception cleanupError)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Inspection Preview XLSX cleanup skipped for " + file + ": " +
+                            cleanupError.Message);
+                    }
+                }
+                else if (isGeneratedZip)
+                {
+                    string lockPath = file + ".lock";
+                    FileStream zipLease = null;
+                    bool deleted = false;
+                    try
+                    {
+                        // Do not remove a ZIP currently being streamed to a browser.
+                        zipLease = new FileStream(lockPath, FileMode.OpenOrCreate,
+                            FileAccess.ReadWrite, FileShare.None);
+                        if (File.Exists(file))
+                            File.Delete(file);
+                        deleted = !File.Exists(file);
+                    }
+                    catch (IOException)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Inspection Preview ZIP cleanup skipped because it is in use: " + file);
+                    }
+                    catch (Exception cleanupError)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Inspection Preview ZIP cleanup skipped for " + file + ": " +
+                            cleanupError.Message);
+                    }
+                    finally
+                    {
+                        if (zipLease != null)
+                            zipLease.Dispose();
+                    }
+
+                    if (deleted)
+                        TryDeleteScheduledChiefZipLock(lockPath);
+                }
+            }
+
+            // Remove only uniquely named temporary staging directories created by the ZIP builder.
+            foreach (string folder in Directory.GetDirectories(userFolder, "_stage_*"))
+            {
+                if (!System.Text.RegularExpressions.Regex.IsMatch(
+                    Path.GetFileName(folder), @"^_stage_[0-9a-f]{32}$",
                     System.Text.RegularExpressions.RegexOptions.IgnoreCase |
                     System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                     continue;
 
-                File.Delete(file);
+                try { Directory.Delete(folder, true); }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Inspection Preview ZIP staging cleanup skipped for " + folder + ": " +
+                        cleanupError.Message);
+                }
             }
         }
 
@@ -5675,8 +5753,10 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 throw new InvalidOperationException("Batch tidak memiliki inspeksi yang dapat dibuatkan report.");
 
             string storedSnapshotFolder = Convert.ToString(members.Rows[0]["ReportSnapshotFolder"]);
-            string snapshotFolder = String.IsNullOrWhiteSpace(storedSnapshotFolder)
-                ? GetStandardBatchSnapshotFolder(approvalBatchId) : storedSnapshotFolder;
+            string snapshotFolder = createSnapshot
+                ? (String.IsNullOrWhiteSpace(storedSnapshotFolder)
+                    ? GetStandardBatchSnapshotFolder(approvalBatchId) : storedSnapshotFolder)
+                : GetInspectionPreviewFolderPath(employeeId);
             if (!Directory.Exists(snapshotFolder))
                 Directory.CreateDirectory(snapshotFolder);
 
@@ -5707,7 +5787,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     string prefix = "TYPE_" + SafeBatchReportSegment(typeCode) + "_" + memberSignature + "_";
 
                     string existingSnapshot = null;
-                    if (Directory.Exists(snapshotFolder))
+                    if (createSnapshot && Directory.Exists(snapshotFolder))
                         existingSnapshot = Directory.GetFiles(snapshotFolder, prefix + "*.xlsx")
                             .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
 
@@ -6696,10 +6776,13 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             GetChiefApprovalBatchDetail(approvalBatchId, employeeId, companyId, locationId);
             try
             {
-                // Keep the batch currently being opened even if its retention age has elapsed.
+                // Clean this Chief's previous manual Preview files only. Do not alter the
+                // scheduler's ReportSnapshotFolder or its 30-day XLSX snapshots.
                 CleanupInspectionReportStorage(approvalBatchId);
+                ClearInspectionPreviewFilesForEmployee(employeeId);
+                string previewFolder = GetInspectionPreviewFolderPath(employeeId);
                 List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
-                    approvalBatchId, employeeId, companyId, locationId, true, "CHIEF_BATCH_REPORT_PREVIEW");
+                    approvalBatchId, employeeId, companyId, locationId, false, "CHIEF_BATCH_REPORT_PREVIEW");
                 List<Dictionary<string, string>> availableReports = reports
                     .Where(report => !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
                         String.IsNullOrWhiteSpace(report["Error"]) &&
@@ -6709,10 +6792,11 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     throw new InvalidOperationException("Tidak ada file XLSX report yang berhasil dibuat untuk batch ini.");
 
                 // Chief always receives one ZIP, even when the batch contains only one Inspection Type Code.
-                string zipPath = CreateInspectionReportZip(
-                    availableReports.Select(report => report["StoragePath"]));
                 string zipName = "INSPEC_CHIEF_BATCH_" +
                     approvalBatchId.ToString(CultureInfo.InvariantCulture) + "_Reports.zip";
+                string zipPath = CreateInspectionReportZip(
+                    availableReports.Select(report => report["StoragePath"]),
+                    previewFolder, zipName);
                 string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
                 return new {
                     success = true,
@@ -8438,9 +8522,10 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                 bool isZip = generatedPaths.Count > 1;
                 if (isZip)
                 {
-                    string zipPath = CreateInspectionReportZip(generatedPaths);
                     string zipName = "INSPEC_SPV_Reports_" +
                         DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".zip";
+                    string zipPath = CreateInspectionReportZip(
+                        generatedPaths, GetInspectionPreviewFolderPath(employeeId), zipName);
                     string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
                     reports.Add(new
                     {
