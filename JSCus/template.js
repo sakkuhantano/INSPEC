@@ -10520,7 +10520,7 @@ function buildCopyTemplateNo(sourceTemplateNo)
     });
 
     for (let n = 1; n <= 99; n++) {
-        const candidate = base + "_C" + String(n).padStart(2, "0");
+        const candidate = base + "_C" + ("0" + n).slice(-2);
         if (candidate.length <= dbLength.TemplateNo && !used.has(candidate.toUpperCase()))
             return candidate;
     }
