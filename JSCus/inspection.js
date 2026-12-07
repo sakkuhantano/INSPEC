@@ -666,77 +666,10 @@ function wireInspectionEvents() {
         updateStartButton();
         updateInspectionParameterTabGate();
     });
-    const inspectionAreaSelect = document.getElementById("selInspectionAreaMap");
-    if (inspectionAreaSelect) inspectionAreaSelect.addEventListener("change", function () {
-        const selectedTypeCode = document.getElementById("selInspectionType").value;
-        const selectedType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(selectedTypeCode || ""));
-        if (isMotorInspectionType(selectedType)) {
-            const setup = inspectionAreaMapSetup && inspectionAreaMapSetup.setup;
-            const selectedMap = setup && Array.isArray(setup.maps)
-                ? setup.maps.find(map => Number(map.MapID) === Number(this.value || 0)) : null;
-            const mappedDetailCode = String(selectedMap && (selectedMap.MapDetailCode || selectedMap.MapCode) || "").trim().toUpperCase();
-            const detailSelect = document.getElementById("selInspectionDetail");
-            if (mappedDetailCode && detailSelect &&
-                Array.from(detailSelect.options).some(option => String(option.value || "").toUpperCase() === mappedDetailCode)) {
-                detailSelect.value = mappedDetailCode;
-                refreshInspectionDetailAvailability();
-            }
-        }
-        refreshInspectionScheduleOptions();
-        updateStartButton();
-        updateInspectionParameterTabGate();
-    });
-
     document.getElementById("selInspectionTemplate").addEventListener("change", function () {
         const typeCode = document.getElementById("selInspectionType").value;
         const selectedTemplate = inspectionTemplates.find(x => Number(x.IDTemplate) === Number(this.value));
         const selectedType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
-        if (isMotorInspectionType(selectedType)) {
-            const detailSelect = document.getElementById("selInspectionDetail");
-            const currentAreaSelect = document.getElementById("selInspectionAreaMap");
-            const currentMapID = currentAreaSelect ? Number(currentAreaSelect.value || 0) : 0;
-            const currentSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.setup;
-            const currentMap = currentSetup && Array.isArray(currentSetup.maps)
-                ? currentSetup.maps.find(map => Number(map.MapID) === currentMapID) : null;
-            const motorDetails = inspectionDetails.filter(x =>
-                String(x.InspectionTypeCode || "") === String(typeCode || "") &&
-                String(x.CompanyID || "") === String(inspectionCompanyID || "") &&
-                String(x.LocationID || "") === String(inspectionLocationID || "") &&
-                /^MOTOR_(TENANT|EXXON|TAMU|STAFF)$/i.test(String(x.InspectionTypeDetailCode || "")));
-            detailSelect.innerHTML = '<option value="">Pilih area...</option>' +
-                motorDetails.map(detail =>
-                    '<option value="' + escInspection(detail.InspectionTypeDetailCode) + '">' +
-                    escInspection(detail.InspectionTypeDetailName) + '</option>'
-                ).join("");
-            const allowedCodes = getInspectionTemplateDetailCodes(selectedTemplate)
-                .filter(code => /^MOTOR_(TENANT|EXXON|TAMU|STAFF)$/.test(code));
-            let preferredCode = String(currentMap && (currentMap.MapDetailCode || currentMap.MapCode) ||
-                detailSelect.value || "MOTOR_TENANT").trim().toUpperCase();
-            if (allowedCodes.length && allowedCodes.indexOf(preferredCode) < 0)
-                preferredCode = allowedCodes.find(code =>
-                    motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === code)) || "";
-            if (!motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === preferredCode))
-                preferredCode = motorDetails.some(detail => String(detail.InspectionTypeDetailCode || "").toUpperCase() === "MOTOR_TENANT")
-                    ? "MOTOR_TENANT" : String(motorDetails[0] && motorDetails[0].InspectionTypeDetailCode || "");
-            detailSelect.value = preferredCode;
-            detailSelect.disabled = true;
-            setInspectionMotorParameterLayout(true);
-            const motorDetail = motorDetails.find(detail =>
-                String(detail.InspectionTypeDetailCode || "").toUpperCase() === preferredCode);
-            if (motorDetail) populateInspectionScheduleTimeOptions(motorDetail);
-            refreshInspectionAreaOptions(currentMapID).then(() => {
-                refreshInspectionScheduleOptions();
-                updateStartButton();
-                updateInspectionParameterTabGate();
-            }).catch(error => {
-                console.warn("Motor area list refresh failed:", error);
-                showToast(error.message || "Gagal memuat area Motor.", "warning");
-            });
-            refreshInspectionDetailAvailability();
-            updateStartButton();
-            updateInspectionParameterTabGate();
-            return;
-        }
         const pinnedDetailCodes = String(selectedTemplate && selectedTemplate.InspectionTypeDetailCode || "")
             .split(";").map(x => x.trim().toUpperCase()).filter(Boolean)
             .filter((code, index, all) => all.indexOf(code) === index);
@@ -1802,7 +1735,8 @@ async function refreshInspectionAreaOptions() {
     const setupKeyCode = String(detailCode).trim().toUpperCase();
     const key = [inspectionCompanyID, inspectionLocationID, typeCode, setupKeyCode].join("|").toUpperCase();
     type.BatchMapSetups = type.BatchMapSetups || {};
-    let setup = type.BatchMapSetups[setupKeyCode] || null;
+    let setup = type.BatchMapSetups[setupKeyCode] ||
+        (isMotorInspectionType(type) ? type.BatchMapSetups.MOTOR_AREAS : null) || null;
 
     if (navigator.onLine) {
         try {
@@ -1935,7 +1869,6 @@ function refreshInspectionScheduleOptions() {
     const type = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
     const detailCode = document.getElementById("selInspectionDetail").value;
     const templateId = Number(document.getElementById("selInspectionTemplate").value);
-    const areaScopedSchedule = !!type && isDynamicInspectionType(type, detailCode);
     const selectedDate = parseInspectionDateFilter(document.getElementById("txtInspectionDate").value) || localDateString(new Date());
     const today = localDateString(new Date());
     let emptyCount = 0;
@@ -2097,7 +2030,9 @@ async function startNewInspection() {
         setupKeyForSelection].join("|").toUpperCase();
     const areaSetupForSelection = inspectionAreaMapSetup && inspectionAreaMapSetup.key === areaKeyForSelection
         ? inspectionAreaMapSetup.setup
-        : (type && type.BatchMapSetups && type.BatchMapSetups[setupKeyForSelection]);
+        : (type && type.BatchMapSetups &&
+            (type.BatchMapSetups[setupKeyForSelection] ||
+                (isMotorInspectionType(type) ? type.BatchMapSetups.MOTOR_AREAS : null)));
     const selectedAreaMap = isDynamicPoints && areaSetupForSelection
         ? (areaSetupForSelection.maps || []).find(map =>
             String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === setupKeyForSelection)
@@ -2343,7 +2278,8 @@ const scheduledTime = isLightning
             }
         } else {
             const cachedSetups = type.BatchMapSetups || {};
-            batchMapSetup = cachedSetups[String(detail.InspectionTypeDetailCode || "").toUpperCase()] || null;
+            batchMapSetup = cachedSetups[String(detail.InspectionTypeDetailCode || "").toUpperCase()] ||
+                (isMotorInspectionType(type) ? cachedSetups.MOTOR_AREAS : null) || null;
         }
 
         if (!batchMapSetup || !Array.isArray(batchMapSetup.points) ||
@@ -6102,7 +6038,7 @@ async function openServerReturnedInspection(inspectionId) {
         const localId = local ? local.LocalInspectionID : (serverRecord.ClientInspectionID || newInspectionId());
         const type = inspectionTypes.find(item => String(item.InspectionTypeCode || "") === String(serverRecord.InspectionTypeCode || ""));
         const detailKey = String(serverRecord.InspectionTypeDetailCode || "").toUpperCase();
-        const mapSetupKey = isMotorInspectionType(serverRecord) ? "MOTOR_AREAS" : detailKey;
+        const mapSetupKey = detailKey;
         const mapSetup = type && type.BatchMapSetups ? type.BatchMapSetups[mapSetupKey] || null : null;
         const record = Object.assign({}, local || {}, serverRecord, {
             LocalInspectionID: localId,
@@ -7211,7 +7147,10 @@ async function applyInspectionParameters() {
     const applyType = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === typeCode);
     const applyAreaSetup = inspectionAreaMapSetup && inspectionAreaMapSetup.key === applyAreaKey
         ? inspectionAreaMapSetup.setup
-        : (applyType && applyType.BatchMapSetups ? applyType.BatchMapSetups[applySetupKey] : null);
+        : (applyType && applyType.BatchMapSetups
+            ? (applyType.BatchMapSetups[applySetupKey] ||
+                (isMotorInspectionType(applyType) ? applyType.BatchMapSetups.MOTOR_AREAS : null))
+            : null);
     const selectedAreaMap = applyAreaSetup
         ? (applyAreaSetup.maps || []).find(map =>
             String(map.MapDetailCode || map.MapCode || "").trim().toUpperCase() === applySetupKey)
