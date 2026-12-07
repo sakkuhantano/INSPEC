@@ -83,7 +83,7 @@ BEGIN
               AND M.CompanyID=@p_CompanyID
               AND M.LocationID=@p_LocationID
               AND M.InspectionTypeCode=@p_InspectionTypeCode
-              (M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
+              AND (M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
                    OR (@p_InspectionTypeCode='SEC.MTR' AND M.InspectionTypeDetailCode='ALL'))
               AND M.IsCurrentVersion=1 AND M.IsActive=1
         )
