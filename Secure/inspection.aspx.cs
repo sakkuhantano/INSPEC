@@ -7860,12 +7860,18 @@ SELECT DISTINCT
        C.CompanyID,
        L.LocationID,
        UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) ProfitCenterNo,
-       @TargetApprovedDate InspectionDate
+       @TargetApprovedDate InspectionDate,
+       T.SectionID,
+       T.TemplateNo,
+       T.TemplateName,
+       T.InspectionTypeCode,
+       ISNULL(IT.InspectionTypeName,'') InspectionTypeName
 FROM dbo.SysWebCompany C
 JOIN dbo.SysWebLocation L ON L.CompanyID=C.CompanyID
 JOIN dbo.PIP_M_CheckListWOPM T ON T.TemplateType='I' AND T.IsActive=1
 JOIN dbo.PIP_M_CheckListWOPM_Version V
   ON V.IDTemplate=T.IDTemplate AND V.[Status]='Active'
+JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=T.InspectionTypeCode
 JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
 WHERE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) IN ('PENG','PSEC','PHKP')
   AND
@@ -7917,7 +7923,7 @@ WHERE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) IN ('PENG','PSEC','PHKP')
         AND ISNULL(I.ReasonVoid1,'')=''
         AND ISNULL(I.ReasonVoid2,'')=''
   )
-ORDER BY C.CompanyID,L.LocationID,ProfitCenterNo",
+ORDER BY C.CompanyID,L.LocationID,ProfitCenterNo,T.InspectionTypeCode,T.TemplateNo,T.TemplateName,T.SectionID",
                         new SqlParameter[] {
                             new SqlParameter("@ApprovedDate", SqlDbType.DateTime) {
                                 Value = approvedDateOverride.HasValue ? (object)approvedDateOverride.Value : DBNull.Value
@@ -7925,14 +7931,25 @@ ORDER BY C.CompanyID,L.LocationID,ProfitCenterNo",
                         });
                 }
 
-                if (zeroInspectionGroups != null)
+                if (zeroInspectionGroups != null && zeroInspectionGroups.Rows.Count > 0)
                 {
-                    foreach (DataRow zeroGroup in zeroInspectionGroups.Rows)
+                    var zeroTemplateGroups = zeroInspectionGroups.AsEnumerable().GroupBy(row => new
                     {
-                        string zeroCompanyId = Convert.ToString(zeroGroup["CompanyID"]).Trim();
-                        string zeroLocationId = Convert.ToString(zeroGroup["LocationID"]).Trim();
-                        string zeroProfitCenterNo = Convert.ToString(zeroGroup["ProfitCenterNo"]).Trim();
-                        DateTime zeroApprovedDate = Convert.ToDateTime(zeroGroup["InspectionDate"]);
+                        CompanyID = Convert.ToString(row["CompanyID"]).Trim(),
+                        LocationID = Convert.ToString(row["LocationID"]).Trim(),
+                        ProfitCenterNo = Convert.ToString(row["ProfitCenterNo"]).Trim(),
+                        InspectionDate = Convert.ToDateTime(row["InspectionDate"])
+                    });
+
+                    foreach (var zeroTemplateGroup in zeroTemplateGroups)
+                    {
+                        string zeroCompanyId = zeroTemplateGroup.Key.CompanyID;
+                        string zeroLocationId = zeroTemplateGroup.Key.LocationID;
+                        string zeroProfitCenterNo = zeroTemplateGroup.Key.ProfitCenterNo;
+                        DateTime zeroApprovedDate = zeroTemplateGroup.Key.InspectionDate;
+                        DataTable zeroTemplateRows = zeroInspectionGroups.Clone();
+                        foreach (DataRow templateRow in zeroTemplateGroup)
+                            zeroTemplateRows.ImportRow(templateRow);
                         string zeroGroupLogKey = "PC:" + zeroProfitCenterNo;
                         string zeroSections = "";
                         int zeroGroupEmailSent = 0, zeroGroupEmailFailed = 0;
@@ -7941,44 +7958,7 @@ ORDER BY C.CompanyID,L.LocationID,ProfitCenterNo",
 
                         try
                         {
-                            DataTable zeroTemplateRows;
-                            using (var br = new WAL.BR.CF())
-                            {
-                                zeroTemplateRows = br.EQueryP(@"
-SELECT DISTINCT
-       T.SectionID,
-       T.TemplateNo,
-       T.TemplateName,
-       T.InspectionTypeCode,
-       ISNULL(IT.InspectionTypeName,'') InspectionTypeName
-FROM dbo.PIP_M_CheckListWOPM T
-JOIN dbo.PIP_M_CheckListWOPM_Version V
-  ON V.IDTemplate=T.IDTemplate AND V.[Status]='Active'
-JOIN dbo.PIP_M_InspectionType IT
-  ON IT.InspectionTypeCode=T.InspectionTypeCode
-JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
-WHERE T.TemplateType='I'
-  AND T.IsActive=1
-  AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo
-  AND
-  (
-      ISNULL(T.CompanyScope,'S')='A'
-      OR
-      (
-          ISNULL(T.CompanyScope,'S')='S'
-          AND (';' + ISNULL(T.CompanyLocationList,'') + ';')
-              LIKE '%;' + @CompanyID + @LocationID + ';%'
-      )
-  )
-ORDER BY T.InspectionTypeCode,T.TemplateNo,T.TemplateName,T.SectionID",
-                                    new SqlParameter[] {
-                                        new SqlParameter("@CompanyID", zeroCompanyId),
-                                        new SqlParameter("@LocationID", zeroLocationId),
-                                        new SqlParameter("@ProfitCenterNo", zeroProfitCenterNo)
-                                    });
-                            }
-
-                            if (zeroTemplateRows == null || zeroTemplateRows.Rows.Count == 0)
+                            if (zeroTemplateRows.Rows.Count == 0)
                                 throw new InvalidOperationException("Template Inspection aktif tidak ditemukan saat menyiapkan zero-inspection email.");
 
                             zeroSections = String.Join(", ", zeroTemplateRows.AsEnumerable()
