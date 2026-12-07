@@ -737,7 +737,8 @@ SELECT MapID, MapCode, MapName
 FROM dbo.PIP_M_InspectionMap
 WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
   AND InspectionTypeCode=@InspectionTypeCode AND InspectionTypeDetailCode=@InspectionTypeDetailCode
-  AND IsCurrentVersion=1 AND IsActive=1",
+  AND IsCurrentVersion=1 AND IsActive=1
+  AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
                                 new SqlParameter[] {
                                     new SqlParameter("@MapID", selectedInspectionMapID),
                                     new SqlParameter("@CompanyID", companyId),
@@ -2150,7 +2151,7 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND SectionID=@SectionID
   AND InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND ISNULL(ScheduledTime,'')=ISNULL(@ScheduledTime,'')
   AND IDTemplate=@IDTemplate
-  AND (@InspectionMapID<=0 OR ISNULL(InspectionMapID,0)=@InspectionMapID)
+  AND (@InspectionMapID<=0 OR ISNULL(InspectionMapID,0)=0 OR InspectionMapID=@InspectionMapID)
   AND ISNULL(TenantID,'')=CASE WHEN @IsTenantInspection=1 THEN @TenantID ELSE '' END
   AND ISNULL(SuiteNo,'')=CASE WHEN @IsTenantInspection=1 THEN @SuiteNo ELSE '' END
   AND InspectionDate >= CONVERT(DATETIME, CONVERT(VARCHAR(10), @InspectionDate, 120), 120)
