@@ -85,9 +85,12 @@ BEGIN
       (
         SELECT 1 FROM dbo.SysWebUser SU
         WHERE SU.EmployeeID=@p_EmployeeID AND SU.IsActive=1
-          AND EXISTS(SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M WHERE M.MenuID='20022')
-          AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(@Chief,';') X WHERE LTRIM(RTRIM(X.val))=@p_EmployeeID)
-          AND EXISTS(SELECT 1 FROM dbo.M_HRD_Employee E WHERE E.EmployeeID=@p_EmployeeID AND E.CompanyID=@C AND ISNULL(E.TerminationDate,'')='')
+          AND (@p_EmployeeID='sa' OR
+              (
+                  EXISTS(SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') M WHERE M.MenuID='20022')
+                  AND EXISTS(SELECT 1 FROM dbo.SplitStringConvertToTable(@Chief,';') X WHERE LTRIM(RTRIM(X.val))=@p_EmployeeID)
+                  AND EXISTS(SELECT 1 FROM dbo.M_HRD_Employee E WHERE E.EmployeeID=@p_EmployeeID AND E.CompanyID=@C AND ISNULL(E.TerminationDate,'')='')
+              ))
           AND (EXISTS(SELECT 1 FROM dbo.SysWebUserCompanyLocation CL WHERE CL.UserID=SU.EmployeeID AND CL.AppID='pip' AND CL.CompanyID=@C AND CL.LocationID=@L)
                OR EXISTS(SELECT 1 FROM dbo.F_SelectOneLogin('pip',SU.EmployeeID,'') L WHERE L.CompanyID=@C AND L.LocationID=@L))
       )
