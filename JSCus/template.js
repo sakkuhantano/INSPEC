@@ -10503,7 +10503,32 @@ async function cloneTemplateToSection(sourceSectionId, sourceRuntimeTemplateId, 
     await cloneTemplate(targetSectionId);
 }
 
-async function cloneTemplate(targetSectionId)
+async // TemplateNo is limited to 10 characters by the checklist master schema.
+// Generate a short, deterministic-looking copy suffix and avoid collisions in the
+// currently loaded Template cache before Save All sends the TVP to SQL Server.
+function buildCopyTemplateNo(sourceTemplateNo)
+{
+    const source = String(sourceTemplateNo || "").trim();
+    const base = source.substring(0, 6);
+    const used = new Set();
+
+    Object.values(templateCache.sections || {}).forEach(function(section) {
+        Object.values(section.Templates || {}).forEach(function(node) {
+            const value = node && node.Template && node.Template.TemplateNo;
+            if (value) used.add(String(value).trim().toUpperCase());
+        });
+    });
+
+    for (let n = 1; n <= 99; n++) {
+        const candidate = base + "_C" + String(n).padStart(2, "0");
+        if (candidate.length <= dbLength.TemplateNo && !used.has(candidate.toUpperCase()))
+            return candidate;
+    }
+
+    throw new Error("Tidak tersedia nomor TemplateNo copy yang unik (maksimal 10 karakter).");
+}
+
+function cloneTemplate(targetSectionId)
 {
     removeExistingContextMenu();
 
@@ -10546,7 +10571,7 @@ async function cloneTemplate(targetSectionId)
     newTemplate.IsActive = false;
     newTemplate.HasActiveVersion = false;
     newTemplate.MetadataDirty = true;
-    newTemplate.TemplateNo += "_COPY";    
+    newTemplate.TemplateNo = buildCopyTemplateNo(newTemplate.TemplateNo);
 
     // ==========================
     // Version
@@ -10704,13 +10729,13 @@ async function validateCurrentTemplate() {
     checkMaxLength(
         result,
         currentTemplate.TemplateNo,
-        dbLength.TemplateName,
+        dbLength.TemplateNo,
         'TEMPLATE',
         null,
         null,
         null,
-        'TemplateName',
-        `Template Name maksimal ${dbLength.TemplateName} karakter.`
+        'TemplateNo',
+        `Template No maksimal ${dbLength.TemplateNo} karakter.`
     );
     if (!currentTemplate.TemplateName ||
         !currentTemplate.TemplateName.trim()) {
