@@ -1158,11 +1158,18 @@ WHERE T.IDTemplate=@IDTemplate",
                         if (templateNode.ContainsKey("Template") && templateNode["Template"] != null)
                         {
                             var templateData = (Dictionary<string, object>)templateNode["Template"];
+                            string submittedTemplateNo = Convert.ToString(templateData["TemplateNo"] ?? "").Trim();
+                            // Type_N_Tbl_C5 stores TemplateNo in a 10-character column.
+                            // Reject oversized values here instead of letting SQL Server
+                            // truncate the TVP and subsequently fail Version/Section identity mapping.
+                            if (submittedTemplateNo.Length > 10)
+                                throw new Exception("Template No '" + submittedTemplateNo + "' exceeds the 10-character database limit. Correct the Template No before Save All.");
+
                             DataRow row = dtTemplate.NewRow();
                             idTemplateFromVersion = Convert.ToInt32(templateData["RuntimeTemplateID"]);
                             row["C1"] = Convert.ToInt32(templateData["IDTemplate"]);
                             row["C2"] = idTemplateFromVersion;
-                            row["C3"] = templateData["TemplateNo"];
+                            row["C3"] = submittedTemplateNo;
                             row["C4"] = templateData["TemplateName"];
                             row["C5"] = templateData["SectionID"];
                             dtTemplate.Rows.Add(row);
@@ -1451,6 +1458,30 @@ WHERE T.IDTemplate=@IDTemplate",
                     }
                     #endregion
 
+                }
+
+                // Validate the in-memory parent map before calling SQL. Every submitted
+                // Sub-section must point to a Section included in this same Save All payload.
+                // This turns an opaque stored-procedure mapping error into a precise validation
+                // error and prevents SQL from attempting a partially resolvable structure.
+                var submittedRuntimeSections = new HashSet<string>(
+                    dtSection.Rows.Cast<DataRow>().Select(r => Convert.ToString(r["C2"]).Trim()),
+                    StringComparer.OrdinalIgnoreCase);
+                var seenRuntimeSections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (DataRow sectionRow in dtSection.Rows)
+                {
+                    string runtimeSectionId = Convert.ToString(sectionRow["C2"]).Trim();
+                    if (runtimeSectionId == "" || !seenRuntimeSections.Add(runtimeSectionId))
+                        throw new Exception("Save All blocked: duplicate or empty RuntimeSectionID '" + runtimeSectionId + "'.");
+                }
+                foreach (DataRow subSectionRow in dtSubSection.Rows)
+                {
+                    string runtimeSectionId = Convert.ToString(subSectionRow["C3"]).Trim();
+                    if (!submittedRuntimeSections.Contains(runtimeSectionId))
+                        throw new Exception("Save All blocked: Sub-section '" +
+                            Convert.ToString(subSectionRow["C4"]) +
+                            "' refers to RuntimeSectionID '" + runtimeSectionId +
+                            "' that is not present in the submitted Section list.");
                 }
 
                 saveStage = "Execute spUTL_PIP_M_CheckListWOPM";
