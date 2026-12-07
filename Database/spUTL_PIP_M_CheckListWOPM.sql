@@ -206,6 +206,44 @@ IF EXISTS (SELECT 1 FROM @tbl_DelTemplate D JOIN dbo.PIP_M_CheckListWOPM_Version
            WHERE V.[Status] IN ('Active','Archieved'))
 BEGIN RAISERROR('Templates with published versions cannot be deleted.',16,1); RETURN; END;
 
+
+/* Existing Sub-sections are owned by their original Section and cannot be transferred.
+   Items may move across Sections, but any non-root Item parent must belong to that same target Section.
+   Run these checks before the procedure performs deletes or inserts. */
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_SubSection Incoming
+    JOIN dbo.PIP_M_CheckListWOPM_SubSection ExistingSub
+      ON ExistingSub.IDSubSection = Incoming.IDSubSection
+    LEFT JOIN @tbl_Section TargetSection
+      ON TargetSection.RuntimeSectionID = Incoming.RuntimeSectionID
+    WHERE Incoming.IDSubSection > 0
+      AND (TargetSection.RuntimeSectionID IS NULL OR ExistingSub.IDSection <> TargetSection.IDSection)
+)
+BEGIN
+    RAISERROR('A Sub-section cannot be moved to a different Section. Move its Items instead.',16,1);
+    RETURN;
+END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_Item IncomingItem
+    WHERE ISNULL(IncomingItem.RuntimeSubSectionID,0) <> 0
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM @tbl_SubSection TargetSub
+          WHERE TargetSub.RuntimeSubSectionID = IncomingItem.RuntimeSubSectionID
+            AND TargetSub.RuntimeSectionID = IncomingItem.RuntimeSectionID
+      )
+)
+BEGIN
+    RAISERROR('An Item can only be assigned to a Sub-section in the same Section.',16,1);
+    RETURN;
+END;
+
 --- begin processsing
 --- DELETED
 DELETE S2 FROM PIP_M_CheckListWOPM_itemgroup S2 JOIN PIP_M_CheckListWOPM_Item S1 ON S1.IDItem = S2.IDItem
