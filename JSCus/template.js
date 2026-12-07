@@ -8846,6 +8846,20 @@ function syncSectionOrder()
 {
     if (!currentVersionData || !Array.isArray(currentVersionData.Sections)) return false;
 
+    const sectionsContainer = document.getElementById('sectionsContainer');
+    if (!sectionsContainer) return false;
+
+    // A Section is always a top-level entity. Never infer a new hierarchy
+    // from malformed DOM produced by an invalid drag/drop target.
+    const renderedSections = Array.from(sectionsContainer.querySelectorAll('.section-box'));
+    const topLevelSections = renderedSections.filter(function(element) {
+        return element.parentElement === sectionsContainer;
+    });
+    if (renderedSections.length !== topLevelSections.length) {
+        console.error("[Template Builder] Nested Section DOM detected; Section order sync was rejected.");
+        return false;
+    }
+
     const originalSections = currentVersionData.Sections.slice();
     const sectionByRuntimeId = new Map();
     originalSections.forEach(sec => {
@@ -8953,6 +8967,9 @@ function initSortable() {
     // fallback engine so the parent drag is not swallowed by nested/native
     // drag handling (notably on touch devices and browsers with HTML5 DnD quirks).
     sectionSortable = new Sortable(sectionsContainer, {
+        // Sections may reorder inside this one root list, but cannot be
+        // transferred into/out of nested Item/Sub-section Sortable lists.
+        group: { name: 'sections-only', pull: false, put: false },
         animation: 150,
         draggable: '.section-box',
         handle: '.section-drag-handle',
@@ -8965,6 +8982,26 @@ function initSortable() {
         delay: 100,
         delayOnTouchOnly: true,
         disabled: isReadonlyMode,
+        onMove: function (evt) {
+            const dragged = evt && evt.dragged;
+            const target = evt && evt.to;
+            const related = evt && evt.related;
+
+            // The only valid destination for a Section is the root
+            // sectionsContainer. A nested Section or any child Sortable target
+            // is rejected before Sortable can commit the DOM move.
+            if (!dragged || !dragged.classList.contains('section-box'))
+                return false;
+            if (target !== sectionsContainer)
+                return false;
+            if (dragged.parentElement !== sectionsContainer)
+                return false;
+            if (related && related !== sectionsContainer &&
+                related.parentElement !== sectionsContainer)
+                return false;
+
+            return true;
+        },
         onStart: function (evt) {
             if (evt && evt.item) {
                 evt.item.classList.add('section-dragging');
@@ -8974,7 +9011,22 @@ function initSortable() {
             if (evt && evt.item)
                 evt.item.classList.remove('section-dragging');
 
-            syncSectionOrder();
+            const allSections = Array.from(sectionsContainer.querySelectorAll('.section-box'));
+            const hasNestedSection = allSections.some(function(section) {
+                return section.parentElement !== sectionsContainer;
+            });
+            const endedAtRoot = !!evt &&
+                evt.to === sectionsContainer &&
+                evt.item &&
+                evt.item.parentElement === sectionsContainer;
+
+            if (!endedAtRoot || hasNestedSection || !syncSectionOrder()) {
+                console.warn("[Template Builder] Invalid nested Section drop was rejected; restoring the last valid structure.");
+                showToast("Section hanya boleh diurutkan pada level Section teratas. Drop ke dalam Section lain dibatalkan.", "warning");
+                renderVersionStructure(currentVersionData);
+                return;
+            }
+
             updateNumbers();
             markCurrentVersionDirty();
         }
