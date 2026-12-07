@@ -7252,9 +7252,20 @@ FROM dbo.SysWebCommonValue
 WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
   AND ID='CHIEF_BATCH_FAILURE_NOTIFY' AND IsDelete=0",
                     new SqlParameter[] { });
-                if (config == null || config.Rows.Count != 1)
+
+                // No active COMVAL (missing or IsDelete=1) means this notification
+                // is disabled entirely. An active row with empty Description is
+                // intentionally different: send the failure email to global BCC only.
+                if (config == null || config.Rows.Count == 0)
+                {
+                    System.Diagnostics.Trace.TraceInformation(
+                        "Scheduled Chief batch-failure notification skipped: CHIEF_BATCH_FAILURE_NOTIFY is missing or inactive.");
+                    return;
+                }
+                if (config.Rows.Count != 1)
                     throw new InvalidOperationException(
-                        "COMVAL notifikasi gagal harus memiliki tepat satu record INSPEC/Scheduler/CHIEF_BATCH_FAILURE_NOTIFY.");
+                        "COMVAL INSPEC/Scheduler/CHIEF_BATCH_FAILURE_NOTIFY harus memiliki tepat satu record aktif.");
+
                 configuredNiks = Convert.ToString(config.Rows[0]["RecipientNIKs"]).Trim();
             }
 
@@ -7263,14 +7274,14 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
                 .Where(nik => nik.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
-            if (recipientNiks.Length == 0)
-                throw new InvalidOperationException(
-                    "NIK penerima notifikasi belum diisi pada COMVAL CHIEF_BATCH_FAILURE_NOTIFY.");
 
-            DataTable recipientRows;
-            using (var br = new WAL.BR.CF())
+            string[] emailAddresses = new string[0];
+            if (recipientNiks.Length > 0)
             {
-                recipientRows = br.EQueryP(@"
+                DataTable recipientRows;
+                using (var br = new WAL.BR.CF())
+                {
+                    recipientRows = br.EQueryP(@"
 SELECT DISTINCT LTRIM(RTRIM(E.EmployeeID)) EmployeeID,
        LTRIM(RTRIM(ISNULL(E.emailaddress,''))) EmailAddress
 FROM dbo.M_HRD_Employee E
@@ -7280,27 +7291,37 @@ WHERE ISNULL(E.TerminationDate,'')=''
       SELECT 1 FROM dbo.SplitStringConvertToTable(@RecipientNIKs,';') X
       WHERE LTRIM(RTRIM(X.val))=E.EmployeeID
   )",
-                    new SqlParameter[] { new SqlParameter("@RecipientNIKs", String.Join(";", recipientNiks)) });
+                        new SqlParameter[] { new SqlParameter("@RecipientNIKs", String.Join(";", recipientNiks)) });
+                }
+
+                var missingNiks = recipientNiks.Where(nik => recipientRows == null ||
+                    !recipientRows.AsEnumerable().Any(row =>
+                        String.Equals(Convert.ToString(row["EmployeeID"]).Trim(), nik,
+                            StringComparison.OrdinalIgnoreCase) &&
+                        !String.IsNullOrWhiteSpace(Convert.ToString(row["EmailAddress"]).Trim())))
+                    .ToArray();
+                if (missingNiks.Length > 0)
+                    throw new InvalidOperationException(
+                        "Email penerima notifikasi tidak ditemukan atau NIK tidak aktif: " +
+                        String.Join(", ", missingNiks) + ".");
+
+                emailAddresses = recipientRows.AsEnumerable()
+                    .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
+                    .Where(address => address.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
             }
 
-            var missingNiks = recipientNiks.Where(nik => recipientRows == null ||
-                !recipientRows.AsEnumerable().Any(row =>
-                    String.Equals(Convert.ToString(row["EmployeeID"]).Trim(), nik,
-                        StringComparison.OrdinalIgnoreCase) &&
-                    !String.IsNullOrWhiteSpace(Convert.ToString(row["EmailAddress"]).Trim())))
-                .ToArray();
-            if (missingNiks.Length > 0)
-                throw new InvalidOperationException(
-                    "Email penerima notifikasi tidak ditemukan atau NIK tidak aktif: " +
-                    String.Join(", ", missingNiks) + ".");
-
-            string[] emailAddresses = recipientRows.AsEnumerable()
-                .Select(row => Convert.ToString(row["EmailAddress"]).Trim())
-                .Where(address => address.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
+            // Always resolve the application-wide BCC independently of the NIK list.
+            // When Description is empty, this is the sole recipient channel.
             List<string> failureBccAddresses =
                 GetInspectionGlobalBccAddresses(String.Join(";", emailAddresses));
+            if (emailAddresses.Length == 0 && failureBccAddresses.Count == 0)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Scheduled Chief batch-failure notification not sent: no NIK recipients and no active pip/bcc address.");
+                return;
+            }
 
             string fromAddress = "", fromName = "";
             using (var br = new WAL.BR.CF())
