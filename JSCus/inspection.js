@@ -641,6 +641,7 @@ function wireInspectionEvents() {
     });
     const inspectionAreaSelect = document.getElementById("selInspectionAreaMap");
     if (inspectionAreaSelect) inspectionAreaSelect.addEventListener("change", function () {
+        refreshInspectionScheduleOptions();
         updateStartButton();
         updateInspectionParameterTabGate();
     });
@@ -1836,6 +1837,8 @@ function refreshInspectionScheduleOptions() {
     const type = inspectionTypes.find(x => String(x.InspectionTypeCode || "") === String(typeCode || ""));
     const detailCode = document.getElementById("selInspectionDetail").value;
     const templateId = Number(document.getElementById("selInspectionTemplate").value);
+    const selectedAreaID = Number((document.getElementById("selInspectionAreaMap") || {}).value || 0);
+    const areaScopedSchedule = !!type && isDynamicInspectionType(type, detailCode);
     const selectedDate = parseInspectionDateFilter(document.getElementById("txtInspectionDate").value) || localDateString(new Date());
     const today = localDateString(new Date());
     let emptyCount = 0;
@@ -1867,6 +1870,7 @@ function refreshInspectionScheduleOptions() {
             String(record.InspectionTypeDetailCode || "") === String(detailCode || "") &&
             String(record.ScheduledTime || "") === String(time || "") &&
             Number(record.IDTemplate) === templateId &&
+            (!areaScopedSchedule || (selectedAreaID > 0 && Number(record.InspectionMapID || 0) === selectedAreaID)) &&
             inspectionTenantMatchesRecord(record, detail);
 
         if (!templateId || !type || selectedDate !== today) {
