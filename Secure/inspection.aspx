@@ -2804,7 +2804,7 @@
             </div>
             <div class="inspection-filter-control">
                 <label for="selApprovalBatchStatus" class="form-label small mb-1">Batch Status</label>
-                <select id="selApprovalBatchStatus" class="form-select form-select-sm"><option value="NOT_SENT" selected>Not yet sent</option><option value="SENT">In CHIEF batch</option><option value="">All</option></select>
+                <select id="selApprovalBatchStatus" class="form-select form-select-sm"><option value="" selected>All</option><option value="NOT_SENT">Not yet sent</option><option value="SENT">In CHIEF batch</option></select>
             </div>
             <div class="inspection-filter-control">
                 <label for="selApprovalType" class="form-label small mb-1">Inspection Type Code</label>
