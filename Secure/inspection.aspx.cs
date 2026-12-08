@@ -6663,7 +6663,7 @@ WHERE B.ApprovalBatchID=@BatchID
                 DataTable members = br.EQueryP(@"
 SELECT I.InspectionID,I.InspectionNo,I.SectionID,I.InspectionTypeCode,I.InspectionTypeName,
        I.InspectionTypeDetailCode,I.InspectionTypeDetailName,I.InspectionDate,
-       I.TemplateNo,I.TemplateName,I.TemplateVersion,I.OwnerEmployeeID,
+       I.TemplateNo,I.TemplateName,I.TemplateVersion,I.OwnerEmployeeID,I.SubmittedDate,
        ISNULL(E.Name,I.OwnerEmployeeID) TechnicianName,
        I.ApprovedBy,ISNULL(SPV.Name,I.ApprovedBy) ApprovedByName,I.ApprovedDate
 FROM dbo.PIP_T_Inspection I
