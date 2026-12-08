@@ -494,7 +494,7 @@
         outline: 2px solid var(--bs-primary); outline-offset: 2px;
     }
     /* SPV approval grid: fit all columns, including Status, inside the desktop content area. */
-    #inspectionApprovalTable { width: calc(100% - 4px); max-width: calc(100% - 4px); font-size: .78rem; box-sizing: border-box; }
+    #inspectionApprovalTable { width: 100%; max-width: 100%; min-width: 1000px; font-size: .78rem; box-sizing: border-box; }
     #inspectionApprovalTable > :not(caption) > * > * { padding: .35rem .45rem; }
     #inspectionApprovalTable thead th { font-size: .75rem; }
     #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
@@ -509,28 +509,16 @@
     }
     @media (min-width: 576px) {
         #inspectionApprovalListView > .table-responsive { width: 100%; max-width: 100%; overflow-x: auto; }
-        #inspectionApprovalTable { table-layout: fixed; white-space: normal; }
-        #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 4%; }
-        #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 4%; }
-        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 12%; }
-        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 12%; }
-        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 17%; }
-        #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 10%; }
-        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 8%; }
-        #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 10%; }
-        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 13%; }
-        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 10%; }
-        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4),
-        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5),
-        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) {
-            overflow-wrap: anywhere;
-            word-break: normal;
-        }
-        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) {
-            min-width: 92px;
-            white-space: normal;
-            text-align: center;
-        }
+        /* Keep the additional approval/sent timestamp readable without squeezing
+           Type, Detail and Technician into unusably narrow columns. */
+        #inspectionApprovalTable { table-layout: auto; min-width: 1000px; white-space: normal; }
+        #inspectionApprovalTable th, #inspectionApprovalTable td { vertical-align: middle; }
+        #inspectionApprovalTable td[data-label="Transaction No."] { min-width: 130px; }
+        #inspectionApprovalTable td[data-label="Type"] { min-width: 105px; }
+        #inspectionApprovalTable td[data-label="Detail Type"] { min-width: 140px; overflow-wrap: anywhere; }
+        #inspectionApprovalTable td[data-label="Technician"] { min-width: 125px; overflow-wrap: anywhere; }
+        #inspectionApprovalTable td[data-label="Approved / Sent"] { min-width: 112px; white-space: nowrap; }
+        #inspectionApprovalTable td[data-label="Status"] { min-width: 82px; white-space: normal; text-align: center; }
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
     #inspectionApprovalSectionNavHost .inspection-section-nav { margin-bottom: 0 !important; }
@@ -628,7 +616,7 @@
     #chiefBatchPanel .table { font-size:.78rem; }
     #chiefBatchPanel .table > :not(caption) > * > * { padding:.35rem .45rem; }
     #chiefBatchPanel .btn { white-space:nowrap; }
-    #chiefBatchPanel .chief-batch-filters > * { min-width:0; }
+    #chiefBatchPanel .chief-batch-filters > *, #chiefBatchPanel .chief-batch-detail-filters > * { min-width:0; }
     .chief-batch-queue-card { width:100%; min-width:0; padding:.6rem .75rem; border:1px solid var(--bs-border-color); border-radius:.65rem; background:var(--bs-body-bg); box-shadow:0 .1rem .25rem rgba(0,0,0,.04); }
     .chief-batch-queue-card-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:.5rem; padding-bottom:.45rem; margin-bottom:.2rem; border-bottom:1px solid var(--bs-border-color); }
     .chief-batch-queue-card-title { min-width:0; font-weight:600; overflow-wrap:anywhere; }
@@ -675,8 +663,9 @@
         #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { width:max-content; min-width:100%; }
         #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { padding:.48rem .55rem; font-size:.76rem; }
         #inspectionApprovalQueueTabs .nav-item, #chiefBatchStatusTabs .nav-item { flex:0 0 auto; }
-        .chief-batch-filters { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem !important; }
+        .chief-batch-filters, .chief-batch-detail-filters { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem !important; }
         .chief-batch-filters .inspection-filter-control { grid-column:1 / -1; width:100%; }
+        .chief-batch-detail-filters .inspection-filter-control { width:100%; min-width:0; }
         .chief-batch-filters .inspection-date-control { width:100%; min-width:0; }
         #chiefBatchPanel .table { font-size:.78rem; }
         #chiefBatchPanel .table > :not(caption) > * > * { padding:.3rem .35rem; }
@@ -725,6 +714,7 @@
         #inspectionApprovalTable {
             display: block;
             width: 100%;
+            min-width: 0;
             margin-bottom: 0;
             white-space: normal;
             border: 0;
@@ -2814,7 +2804,7 @@
                     <th class="text-center text-nowrap">No.</th>
                     <th id="thInspectionApprovalSelectAll"><input type="checkbox" id="chkAllInspectionApproval" class="form-check-input" aria-label="Select all filtered inspections"></th>
                     <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">Transaction No. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Detail Type <span class="approval-sort-indicator"></span></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th>Status</th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th id="thInspectionApprovalActionDate" class="text-nowrap">Approved / Sent</th><th>Status</th>
                 </tr></thead>
                 <tbody id="inspectionApprovalQueue"><tr><td colspan="9" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
             </table>
@@ -2951,6 +2941,16 @@
                 <button type="button" id="btnVoidSelectedChiefBatch" class="btn btn-sm btn-outline-danger d-none"><i class="bi bi-x-circle me-1"></i>Void Selected</button>
                 <button type="button" id="btnVoidAllChiefBatch" class="btn btn-sm btn-danger d-none"><i class="bi bi-trash3 me-1"></i>Void All</button>
                 <button type="button" id="btnApproveChiefBatch" class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1"></i>Approve Batch</button>
+            </div>
+            <div class="chief-batch-detail-filters d-flex flex-wrap align-items-end gap-2 mb-2">
+                <div class="inspection-filter-control">
+                    <label for="selChiefBatchInspectionType" class="form-label small mb-1">Inspection Type</label>
+                    <select id="selChiefBatchInspectionType" class="form-select form-select-sm"><option value="">All types</option></select>
+                </div>
+                <div class="inspection-filter-control">
+                    <label for="selChiefBatchInspectionDetail" class="form-label small mb-1">Inspection Detail</label>
+                    <select id="selChiefBatchInspectionDetail" class="form-select form-select-sm"><option value="">All details</option></select>
+                </div>
             </div>
             <div id="chiefBatchInspectionGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
