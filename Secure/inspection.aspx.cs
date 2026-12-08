@@ -6020,7 +6020,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     if (sender == null || sender.Rows.Count != 1)
                         throw new InvalidOperationException("AutoEmail harus memiliki tepat satu konfigurasi aktif untuk AppID=pip.");
                     fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
-                    fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+                    fromName = "IT Software";
                 }
                 else
                 {
@@ -6055,7 +6055,8 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         if (fallbackSender == null || fallbackSender.Rows.Count != 1)
                             throw new InvalidOperationException("Email SPV kosong dan konfigurasi fallback AutoEmail belum tersedia atau tidak tunggal.");
                         fromAddress = Convert.ToString(fallbackSender.Rows[0]["EmailAddress"]).Trim();
-                        fromName = Convert.ToString(fallbackSender.Rows[0]["EmployeeName"]).Trim();
+                        // Match the scheduler's configured sender identity.
+                        fromName = "IT Software";
                     }
                 }
             }
@@ -6168,7 +6169,6 @@ ORDER BY
                 }
             }
 
-            string approvalUrl = "";
             string downloadUrl = "";
             int scheduledReportTypeCount = reportTypeCount;
             List<Dictionary<string, string>> scheduledReportFailures =
@@ -6349,7 +6349,7 @@ WHERE I.ApprovalBatchID=@BatchID
                         .Append("\"><b>Approve All Inspection</b></a></p>")
                         .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
                         .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
-                        .Append("<p>Best Regards,<br/>").Append(HttpUtility.HtmlEncode(spvEmployeeName)).Append("</p>");
+                        .Append("<p>Best Regards,<br/>IT Software</p>");
                 }
                 else
                 {
