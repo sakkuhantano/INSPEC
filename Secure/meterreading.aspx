@@ -28,7 +28,8 @@
 <span class="input-group-text bg-white border-end-0">
 <i class="bi bi-search text-muted"></i>
 </span>
-<input class="form-control border-start-0 ps-0" placeholder="Search by Tenant or Meter No..." type="text" id="txtSearch"/>
+<input class="form-control border-start-0 ps-0" placeholder="Search Tenant or type Meter No..." type="search" id="txtSearch" list="meterSearchOptions" autocomplete="off"/>
+ <datalist id="meterSearchOptions"></datalist>
 </div>
 <div style="width:180px">
 <select id="ddlStatusFilter" class="form-select form-select-sm">
@@ -371,7 +372,7 @@
 	</div>
 	<div class="col-md-6 d-flex">
 		<div class="bg-light p-2 rounded border w-100">
-		  <label class="form-label small text-primary text-uppercase fw-bold mb-1">Photo Evidence</label>
+		  <label class="form-label small text-primary text-uppercase fw-bold mb-1">Photo Evidence <span class="text-muted fw-normal">(Optional)</span></label>
 		  
 		  <div id="photoContainer" class="position-relative w-100 text-center">
 			<!-- Area Placeholder / Container Gambar -->
