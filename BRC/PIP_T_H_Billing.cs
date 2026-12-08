@@ -1892,113 +1892,155 @@ namespace INSPEC.BRC
         {
             _mainConnection.Open();
             Begintrans();
-
+            List<string> writtenFilePaths = new List<string>();
             try
             {
-                DataTable V_tblTmp_1 = new DataTable();
-                for (int i = 1; i <= 20; i++)
+                if (dtMeter == null) throw new ArgumentNullException("dtMeter");
+                string[] requiredColumns = new string[] {
+                    "CompanyID", "LocationID", "Type", "Period", "MeterNo", "Beginning1", "Beginning2",
+                    "Ending1", "Ending2", "Remark", "TenantID", "SuiteNo", "Wattage", "PipeSize",
+                    "MeterFactor", "RateGroup"
+                };
+                foreach (string column in requiredColumns)
+                    if (!dtMeter.Columns.Contains(column))
+                        throw new InvalidOperationException("Meter upload field is missing: " + column);
+
+                if (!dtMeter.Columns.Contains("Base64Before")) dtMeter.Columns.Add("Base64Before", typeof(string));
+                if (!dtMeter.Columns.Contains("Base64After")) dtMeter.Columns.Add("Base64After", typeof(string));
+                if (!dtMeter.Columns.Contains("PhotoBeforeFileName")) dtMeter.Columns.Add("PhotoBeforeFileName", typeof(string));
+                if (!dtMeter.Columns.Contains("PhotoAfterFileName")) dtMeter.Columns.Add("PhotoAfterFileName", typeof(string));
+
+                DataTable tvp = new DataTable();
+                for (int i = 1; i <= 20; i++) tvp.Columns.Add("C" + i, typeof(string));
+
+                foreach (DataRow meter in dtMeter.Rows)
                 {
-                    V_tblTmp_1.Columns.Add("C" + i + "", typeof(System.String));
-                }
-                foreach (DataRow r in dtMeter.Rows)
-                {
-                    DataRow row = V_tblTmp_1.NewRow();
-                    row["C1"] = r["CompanyID"].ToString();
-                    row["C2"] = r["LocationID"].ToString();
-                    row["C3"] = r["Type"].ToString();
-                    row["C4"] = r["Period"].ToString().Split(new char[] { ' ' })[0].Replace("-", "");
-                    row["C5"] = r["MeterNo"].ToString();
-                    row["C6"] = r["Beginning1"].ToString();
-                    row["C7"] = r["Beginning2"].ToString();
-                    row["C8"] = r["Ending1"].ToString();
-                    row["C9"] = r["Ending2"].ToString();
-                    row["C10"] = r["Remark"].ToString();
-                    row["C11"] = r["FileName"].ToString();
+                    string beforeBase64 = Convert.ToString(meter["Base64Before"]);
+                    string afterBase64 = Convert.ToString(meter["Base64After"]);
+                    // Compatibility with clients that still upload the former single Base64 field.
+                    if (String.IsNullOrWhiteSpace(beforeBase64) && dtMeter.Columns.Contains("Base64"))
+                        beforeBase64 = Convert.ToString(meter["Base64"]);
+
+                    string beforeName = String.IsNullOrWhiteSpace(beforeBase64)
+                        ? "" : "BEFORE_" + Guid.NewGuid().ToString("N") + ".jpg";
+                    string afterName = String.IsNullOrWhiteSpace(afterBase64)
+                        ? "" : "AFTER_" + Guid.NewGuid().ToString("N") + ".jpg";
+                    meter["Base64Before"] = beforeBase64 ?? "";
+                    meter["Base64After"] = afterBase64 ?? "";
+                    meter["PhotoBeforeFileName"] = beforeName;
+                    meter["PhotoAfterFileName"] = afterName;
+
+                    DataRow row = tvp.NewRow();
+                    row["C1"] = Convert.ToString(meter["CompanyID"]);
+                    row["C2"] = Convert.ToString(meter["LocationID"]);
+                    row["C3"] = Convert.ToString(meter["Type"]);
+                    row["C4"] = Convert.ToString(meter["Period"]).Split(new char[] { ' ' })[0].Replace("-", "");
+                    row["C5"] = Convert.ToString(meter["MeterNo"]);
+                    row["C6"] = Convert.ToString(meter["Beginning1"]);
+                    row["C7"] = Convert.ToString(meter["Beginning2"]);
+                    row["C8"] = Convert.ToString(meter["Ending1"]);
+                    row["C9"] = Convert.ToString(meter["Ending2"]);
+                    row["C10"] = Convert.ToString(meter["Remark"]);
+                    row["C11"] = beforeName;
                     row["C12"] = "";
-                    row["C13"] = r["TenantID"].ToString();
-                    row["C14"] = r["SuiteNo"].ToString();
-                    row["C15"] = r["Wattage"].ToString();
-                    row["C16"] = r["PipeSize"].ToString();
-                    row["C17"] = r["MeterFactor"].ToString();
-                    row["C18"] = r["RateGroup"].ToString();
-                    row["C19"] = "";
+                    row["C13"] = Convert.ToString(meter["TenantID"]);
+                    row["C14"] = Convert.ToString(meter["SuiteNo"]);
+                    row["C15"] = Convert.ToString(meter["Wattage"]);
+                    row["C16"] = Convert.ToString(meter["PipeSize"]);
+                    row["C17"] = Convert.ToString(meter["MeterFactor"]);
+                    row["C18"] = Convert.ToString(meter["RateGroup"]);
+                    row["C19"] = afterName;
                     row["C20"] = "";
-                    V_tblTmp_1.Rows.Add(row);
+                    tvp.Rows.Add(row);
                 }
-                DataTable v_rs = null;
-                DataSet v_ds = null;
+
+                DataSet result;
                 using (WAL.BR.CF ocf = new WAL.BR.CF())
                 {
-                    v_ds = ocf.EQueryP_DS("spUTL_Sync_Consumption",
-                    new SqlParameter[] 
-                        { 
-                            new SqlParameter("@p_dt", V_tblTmp_1), 
-                            //new SqlParameter("@p_CompanyID", CompanyID),
-                            //new SqlParameter("@p_LocationID", LocationID),
+                    result = ocf.EQueryP_DS("spUTL_Sync_Consumption",
+                        new SqlParameter[] {
+                            new SqlParameter("@p_dt", tvp),
                             new SqlParameter("@p_UpdateUser", UpdateUser)
                         }, true, ref _mainConnection, ref _transaction);
-
-                    DataTable v_dt = v_ds.Tables[0];
-                    v_rs = v_ds.Tables[1];
-                    var listMeter = v_dt.AsEnumerable().Join(dtMeter.AsEnumerable(),
-                        x => new
-                        {
-                            C = x.Field<string>("companyid"),
-                            L = x.Field<string>("locationid"),
-                            P = x.Field<DateTime>("period"),
-                            T = x.Field<string>("type"),
-                            M = x.Field<string>("meterno")
-                        },
-                        y => new
-                        {
-                            C = y.Field<string>("companyid"),
-                            L = y.Field<string>("locationid"),
-                            P = Convert.ToDateTime(y.Field<string>("period")),
-                            T = y.Field<string>("type"),
-                            M = y.Field<string>("meterno")
-                        },
-                        (x, y) => new
-                        {
-                            CompanyId = x.Field<string>("companyid"),
-                            LocationId = x.Field<string>("locationid"),
-                            Period = x.Field<DateTime>("period"),
-                            Type = x.Field<string>("type"),
-                            MeterNo = x.Field<string>("meterno"),
-                            FileName = x.Field<string>("filename"),
-                            FileType = x.Field<string>("filetype"),
-                            Base64 = y.Field<string>("base64")
-                        })
-                        .Where(res => !string.IsNullOrEmpty(res.Base64)) // Filter Base64 tidak kosong
-                        .ToList();
-                    string v_root = HttpContext.Current.Request.ApplicationPath.Replace("/", "");
-                    foreach (var m in listMeter)
-	                {
-                        string v_tblname = (m.Type == "ELC" ? "UTL_T_ELC_Consumption" : (m.Type == "AIR" ? "UTL_T_WTR_Consumption" : "UTL_T_GAS_Consumption"));
-                        string pathupload = PB.Path_WebFolder1 + v_root + "\\" + v_tblname + "\\" + m.CompanyId + "_" + m.LocationId + "\\" + m.Period.ToString(GF.FormatYearMonth3) + "\\";
-                        if (!System.IO.Directory.Exists(pathupload))
-                            System.IO.Directory.CreateDirectory(pathupload);
-                        // remove header
-                        int idx = m.Base64.IndexOf(",");
-                        string base64 = m.Base64;
-                        if (idx >= 0)
-                        {
-                            base64 = base64.Substring(idx + 1);
-                        }
-                        System.IO.File.WriteAllBytes(
-                            System.IO.Path.Combine(pathupload, (m.FileName + "." + m.FileType)),
-                            Convert.FromBase64String(base64)
-                        );
-	                }
-
                 }
+
+                DataTable processed = result.Tables[0];
+                DataTable errors = result.Tables[1];
+                var failedKeys = new HashSet<string>(errors.AsEnumerable().Select(row =>
+                    Convert.ToString(row["CompanyID"]) + "|" +
+                    Convert.ToString(row["LocationID"]) + "|" +
+                    Convert.ToString(row["Type"]) + "|" +
+                    Convert.ToString(row["MeterNo"])));
+
+                var uploads = processed.AsEnumerable().Join(dtMeter.AsEnumerable(),
+                    x => new {
+                        C = x.Field<string>("companyid"),
+                        L = x.Field<string>("locationid"),
+                        P = x.Field<DateTime>("period"),
+                        T = x.Field<string>("type"),
+                        M = x.Field<string>("meterno")
+                    },
+                    y => new {
+                        C = Convert.ToString(y["CompanyID"]),
+                        L = Convert.ToString(y["LocationID"]),
+                        P = Convert.ToDateTime(y["Period"]),
+                        T = Convert.ToString(y["Type"]),
+                        M = Convert.ToString(y["MeterNo"])
+                    },
+                    (x, y) => new {
+                        CompanyId = Convert.ToString(y["CompanyID"]),
+                        LocationId = Convert.ToString(y["LocationID"]),
+                        Period = x.Field<DateTime>("period"),
+                        Type = x.Field<string>("type"),
+                        MeterNo = x.Field<string>("meterno"),
+                        BeforeFileName = Convert.ToString(y["PhotoBeforeFileName"]),
+                        AfterFileName = Convert.ToString(y["PhotoAfterFileName"]),
+                        BeforeBase64 = Convert.ToString(y["Base64Before"]),
+                        AfterBase64 = Convert.ToString(y["Base64After"])
+                    })
+                    .Where(m => !failedKeys.Contains(m.CompanyId + "|" + m.LocationId + "|" + m.Type + "|" + m.MeterNo))
+                    .ToList();
+
+                string root = HttpContext.Current.Request.ApplicationPath.Replace("/", "");
+                foreach (var meter in uploads)
+                {
+                    string tableName = meter.Type == "ELC" ? "UTL_T_ELC_Consumption" :
+                        (meter.Type == "AIR" || meter.Type == "WTR") ? "UTL_T_WTR_Consumption" : "UTL_T_GAS_Consumption";
+                    string uploadPath = PB.Path_WebFolder1 + root + "\\" + tableName + "\\" +
+                        meter.CompanyId + "_" + meter.LocationId + "\\" +
+                        meter.Period.ToString(GF.FormatYearMonth3) + "\\";
+                    if (!Directory.Exists(uploadPath)) Directory.CreateDirectory(uploadPath);
+
+                    if (!String.IsNullOrWhiteSpace(meter.BeforeBase64) && !String.IsNullOrWhiteSpace(meter.BeforeFileName))
+                    {
+                        string path = Path.Combine(uploadPath, meter.BeforeFileName);
+                        string base64 = meter.BeforeBase64;
+                        int comma = base64.IndexOf(",");
+                        if (comma >= 0) base64 = base64.Substring(comma + 1);
+                        File.WriteAllBytes(path, Convert.FromBase64String(base64));
+                        writtenFilePaths.Add(path);
+                    }
+                    if (!String.IsNullOrWhiteSpace(meter.AfterBase64) && !String.IsNullOrWhiteSpace(meter.AfterFileName))
+                    {
+                        string path = Path.Combine(uploadPath, meter.AfterFileName);
+                        string base64 = meter.AfterBase64;
+                        int comma = base64.IndexOf(",");
+                        if (comma >= 0) base64 = base64.Substring(comma + 1);
+                        File.WriteAllBytes(path, Convert.FromBase64String(base64));
+                        writtenFilePaths.Add(path);
+                    }
+                }
+
                 CommitTrans();
-                return v_ds;
+                return result;
             }
             catch (Exception ex)
             {
-                // // Rollback all changes                
                 RollBackTrans();
-                // // some error occured. Bubble it to caller and encapsulate Exception object                
+                foreach (string path in writtenFilePaths)
+                {
+                    try { if (File.Exists(path)) File.Delete(path); } catch { }
+                }
                 throw new Exception(ex.Message);
             }
             finally
@@ -2006,7 +2048,6 @@ namespace INSPEC.BRC
                 Dispose();
             }
         }
-
         #endregion
 
         #region " Class Property Declarations "
