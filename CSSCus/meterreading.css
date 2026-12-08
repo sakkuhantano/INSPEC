@@ -30,6 +30,15 @@ body {
         background: var(--bs-body-bg);
         overflow-y: auto;
         display: none;
+        transition: left 0.3s ease-in-out;
+    }
+
+    /* The detail panel is viewport-fixed, so explicitly follow the desktop
+       content shell when the Site1 sidebar is expanded/collapsed. */
+    @media (min-width: 992px) {
+        #content:not(.expanded) #pnlMeterDetail {
+            left: var(--sidebar-width, 280px);
+        }
     }
 
     #pnlMeterDetail .meter-detail-header {
