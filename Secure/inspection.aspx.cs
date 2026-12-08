@@ -4219,7 +4219,7 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             {
                 object result = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, tab, from, thru,
-                    "", "", "", "", "", "", "", "", 1, 1, "InspectionDate", "DESC");
+                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
                 System.Reflection.PropertyInfo countProperty = result == null
                     ? null : result.GetType().GetProperty("totalCount");
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
