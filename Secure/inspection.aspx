@@ -493,57 +493,93 @@
     #inspectionApprovalTable [data-approval-sort]:focus-visible, .inspection-record-table [data-inspection-sort]:focus-visible {
         outline: 2px solid var(--bs-primary); outline-offset: 2px;
     }
-    /* SPV approval grid: use a fixed column plan so Approved / Sent stays
-       visible in the current viewport instead of being pushed past the right edge. */
-    #inspectionApprovalTable { width: 100%; max-width: 100%; min-width: 1120px; font-size: .78rem; box-sizing: border-box; }
-    #inspectionApprovalTable > :not(caption) > * > * { padding: .35rem .38rem; box-sizing: border-box; }
-    #inspectionApprovalTable thead th { font-size: .75rem; }
+    /* SPV approval grid: fit every column inside the available viewport.
+       The longer text fields wrap; date/time fields remain on one line. */
+    #inspectionApprovalTable {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0 !important;
+        table-layout: fixed;
+        font-size: .75rem;
+        box-sizing: border-box;
+    }
+    #inspectionApprovalTable > :not(caption) > * > * {
+        padding: .3rem .28rem;
+        box-sizing: border-box;
+        min-width: 0 !important;
+    }
+    #inspectionApprovalTable thead th { font-size: .72rem; }
     #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
     #inspectionApprovalTable td[data-label="Status"] .badge {
         display: inline-block;
         max-width: 100%;
-        padding: .35em .55em;
-        line-height: 1.2;
+        padding: .3em .4em;
+        line-height: 1.15;
         white-space: normal;
         text-align: center;
         vertical-align: middle;
+        overflow-wrap: anywhere;
     }
     @media (min-width: 576px) {
-        #inspectionApprovalListView > .table-responsive { width: 100%; max-width: 100%; overflow-x: auto; }
+        #inspectionApprovalListView > .table-responsive {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden !important;
+        }
         #inspectionApprovalTable {
+            width: 100% !important;
+            min-width: 0 !important;
             table-layout: fixed;
-            min-width: 1120px;
             white-space: normal;
         }
-        #inspectionApprovalTable th, #inspectionApprovalTable td {
+        #inspectionApprovalTable th,
+        #inspectionApprovalTable td {
             vertical-align: middle;
             min-width: 0 !important;
             overflow-wrap: anywhere;
         }
-        #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.5%; }
+        /* Column widths total 100%; Approved / Sent has a little extra room. */
+        #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.2%; }
         #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 3%; }
-        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 12.5%; }
-        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 9.5%; }
-        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 12.5%; }
+        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 12%; }
+        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 8.5%; }
+        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 12%; }
         #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 9%; }
-        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 6%; }
-        #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 11.5%; }
-        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 11.5%; }
-        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 13%; }
-        #inspectionApprovalTable th:nth-child(11), #inspectionApprovalTable td:nth-child(11) { width: 8%; }
-        #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable th:nth-child(2),
-        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable th:nth-child(6),
-        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable th:nth-child(8),
-        #inspectionApprovalTable th:nth-child(10) { white-space: nowrap; }
-        #inspectionApprovalTable td[data-label="Transaction No."],
+        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 5.5%; }
+        #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 11%; }
+        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 11%; }
+        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 15%; }
+        #inspectionApprovalTable th:nth-child(11), #inspectionApprovalTable td:nth-child(11) { width: 9.8%; }
+
+        #inspectionApprovalTable th:nth-child(1),
+        #inspectionApprovalTable th:nth-child(2),
+        #inspectionApprovalTable th:nth-child(3),
+        #inspectionApprovalTable th:nth-child(6),
+        #inspectionApprovalTable th:nth-child(7),
+        #inspectionApprovalTable th:nth-child(8),
+        #inspectionApprovalTable th:nth-child(10) {
+            white-space: nowrap;
+        }
+        #inspectionApprovalTable td[data-label="Transaction No."] {
+            white-space: nowrap !important;
+            overflow-wrap: normal;
+            font-size: .73rem;
+        }
         #inspectionApprovalTable td[data-label="Date"],
         #inspectionApprovalTable td[data-label="Time"],
         #inspectionApprovalTable td[data-label="Start – End"],
         #inspectionApprovalTable td[data-label="Approved / Sent"],
         #inspectionApprovalTable td[data-label="Approved"],
         #inspectionApprovalTable td[data-label="Sent to Chief"],
-        #inspectionApprovalTable td[data-label="Void Date"] { white-space: nowrap !important; }
-        #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
+        #inspectionApprovalTable td[data-label="Void Date"] {
+            white-space: nowrap !important;
+            overflow-wrap: normal;
+            font-size: .71rem;
+        }
+        #inspectionApprovalTable td[data-label="Status"] {
+            white-space: normal;
+            text-align: center;
+        }
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
     #inspectionApprovalSectionNavHost .inspection-section-nav { margin-bottom: 0 !important; }
