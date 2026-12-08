@@ -16,9 +16,9 @@ let currentPage = 1;
 const pageSize = 20;
 let currentKeyword = "";
 let currentStatus = "";
-let currentPhotoBlob = null;
-let currentPhotoFileName = "";
-let currentPhotoUrl = null;
+let currentPhotoBeforeBlob = null;
+let currentPhotoBeforeFileName = "";
+let currentPhotoBeforeUrl = null;
 let isDetailMode = false;
 let highlightedMeter=-1;
 let sortAsc=true;
@@ -778,60 +778,32 @@ function validatePageAccess(type) {
 }
 
 function resetForm() {
-    clearDirty();    
-    currentMeter = null;
-    currentPhotoBlob = null;
-    currentPhotoFileName = "";
+    clearDirty(); currentMeter = null;
+    currentPhotoBeforeBlob = null; currentPhotoBeforeFileName = "";
+    currentPhotoAfterBlob = null; currentPhotoAfterFileName = "";
     currentMeterIndex = -1;
+    ["Before", "After"].forEach(function(slot) {
+        $("#imgMeterPhoto" + slot).hide().attr("src", "");
+        $("#photoPlaceholder" + slot).find("i,span").show();
+        $("#btnRetakePhoto" + slot).hide();
+    });
     refreshPhotoUI();
-    $("#imgMeterPhoto").hide();
-    $("#photoPlaceholder i").show();
-    $("#photoPlaceholder span").show();
-    $("#btnPreviewPhoto").prop("disabled",true);    
-    $("#btnRetakePhoto").hide();
-
-    hdnMeterNo.value = "";
-    hdnFlag.value = "";
-    hdnType.value = "";
-
-    lblMeterNo.textContent = "-";
-    lblTenantId.textContent = "-";
-    lblTenantName.textContent = "-";
-    lblSuite.textContent = "-";
-    lblFactor.textContent = "-";
-    lblRateGroup.textContent = "-";
-    $('.recordLastUpdated').text("-");
-
-    refreshMeterStatusBadge();
-
-    txtPrevReadingLWBP.value = "";
-    txtCurrentReadingLWBP.value = "";
-
-    txtPrevReadingWBP.value = "";
-    txtCurrentReadingWBP.value = "";
-
-    txtPrevReading.value = "";
-    txtCurrentReading.value = "";
-
-    lblUsageLWBP.textContent = "-";
-    lblActualUsageLWBP.textContent = "-";
-
-    lblUsageWBP.textContent = "-";
-    lblActualUsageWBP.textContent = "-";
-
-    lblUsage.textContent = "-";
-    lblActualUsage.textContent = "-";
-
+    $("#btnPreviewPhoto").prop("disabled", true);
+    hdnMeterNo.value = ""; hdnFlag.value = ""; hdnType.value = "";
+    lblMeterNo.textContent = "-"; lblTenantId.textContent = "-"; lblTenantName.textContent = "-";
+    lblSuite.textContent = "-"; lblFactor.textContent = "-"; lblRateGroup.textContent = "-";
+    $(".recordLastUpdated").text("-"); refreshMeterStatusBadge();
+    txtPrevReadingLWBP.value = ""; txtCurrentReadingLWBP.value = "";
+    txtPrevReadingWBP.value = ""; txtCurrentReadingWBP.value = "";
+    txtPrevReading.value = ""; txtCurrentReading.value = "";
+    lblUsageLWBP.textContent = "-"; lblActualUsageLWBP.textContent = "-";
+    lblUsageWBP.textContent = "-"; lblActualUsageWBP.textContent = "-";
+    lblUsage.textContent = "-"; lblActualUsage.textContent = "-";
     txtRemarks.value = "";
-
-    readingState.LWBP.isRolloverConfirmed = false;
-    readingState.WBP.isRolloverConfirmed = false;
-
+    readingState.LWBP.isRolloverConfirmed = false; readingState.WBP.isRolloverConfirmed = false;
     btnSaveBottom.disabled = true;
-    if (currentPhotoUrl) {
-        URL.revokeObjectURL(currentPhotoUrl);
-        currentPhotoUrl = null;
-    }    
+    if (currentPhotoBeforeUrl) { URL.revokeObjectURL(currentPhotoBeforeUrl); currentPhotoBeforeUrl = null; }
+    if (currentPhotoAfterUrl) { URL.revokeObjectURL(currentPhotoAfterUrl); currentPhotoAfterUrl = null; }
     setDetailReadOnly(false);
 }
 async function loadMeterList(resetPage = true) {
@@ -940,40 +912,12 @@ async function getMeterList() {
     });
 }
 function refreshPhotoUI() {
-
-    const hasPhoto =
-        !!currentPhotoBlob;
-
-    const readOnly =
-        currentMeter &&
-        (
-            currentMeter.Status != "NEW" ||
-            currentMeter.Terminated === "Y" ||
-            currentMeter.Terminated === true
-        );
-
-    //-----------------------------------
-    // Retake hanya jika:
-    // - ada foto
-    // - belum SYNCED
-    // - belum Terminated
-    //-----------------------------------
-
-    $("#btnRetakePhoto").toggle(
-        hasPhoto && !readOnly
-    );
-
-    //-----------------------------------
-    // Cursor
-    //-----------------------------------
-
-    $("#photoPlaceholder")
-        .toggleClass("clickable", !readOnly)
-        .css(
-            "cursor",
-            readOnly ? "default" : "pointer"
-        );
-
+    ["Before", "After"].forEach(function(slot) {
+        const blob = slot === "Before" ? currentPhotoBeforeBlob : currentPhotoAfterBlob;
+        const readOnly = isMeterReadOnly(currentMeter);
+        $("#photoPlaceholder" + slot).toggleClass("clickable", !readOnly).css("cursor", readOnly ? "default" : "pointer");
+        $("#btnRetakePhoto" + slot).toggle(!!blob && !readOnly);
+    });
 }
 function openMeter(meterNo) {
 
@@ -1093,36 +1037,14 @@ function bindMeterToForm(meter) {
     // PHOTO
     //------------------------------------
 
-    currentPhotoBlob = meter.Blob || null;
-    currentPhotoFileName = meter.FileName || "";
-
-    if (currentPhotoBlob) {
-
-        // const url = URL.createObjectURL(currentPhotoBlob);
-        setPhotoPreview(currentPhotoBlob);
-
-        // $("#imgMeterPhoto")
-        //     .attr("src", url)
-        //     .show();
-
-        $("#photoPlaceholder").show();
-
-        $("#btnPreviewPhoto")
-            .prop("disabled", false);
-
-    }
-    else {
-
-        $("#imgMeterPhoto").hide();
-        // $("#photoPlaceholder i").show();
-        // $("#photoPlaceholder span").show();
-
-        // $("#photoPlaceholder").hide();
-
-        $("#btnPreviewPhoto")
-            .prop("disabled", true);
-
-    }
+    // Backward compatibility: legacy single photo is mapped to BEFORE.
+    currentPhotoBeforeBlob = meter.BlobBefore || meter.Blob || null;
+    currentPhotoBeforeFileName = meter.FileNameBefore || meter.FileName || "";
+    currentPhotoAfterBlob = meter.BlobAfter || null;
+    currentPhotoAfterFileName = meter.FileNameAfter || "";
+    if (currentPhotoBeforeBlob) setPhotoPreview(currentPhotoBeforeBlob, "Before");
+    if (currentPhotoAfterBlob) setPhotoPreview(currentPhotoAfterBlob, "After");
+    refreshPhotoUI();
 
     if (meter.Type === "ELC") {
 
@@ -1269,8 +1191,8 @@ function isMeterReadOnly(meter) {
 }
 function updateCurrentMeter() {
     currentMeter.Remark = txtRemarks.value.trim();
-    currentMeter.Blob = currentPhotoBlob;
-    currentMeter.FileName = currentPhotoFileName;
+    currentMeter.Blob = currentPhotoBeforeBlob;
+    currentMeter.FileName = currentPhotoBeforeFileName;
 
     if (currentMeter.Type == "ELC") {
         currentMeter.Ending1 =
@@ -1316,7 +1238,7 @@ function validateMeter() {
     // PHOTO
     //------------------------------------------------
 
-    // if (!currentPhotoBlob) {
+    // if (!currentPhotoBeforeBlob) {
     //     showToast("Please capture meter photo.", "warning");
     //     document.getElementById("photoPlaceholder")
     //         .scrollIntoView({
@@ -1509,37 +1431,18 @@ function clearDirty() {
     refreshDirtyIndicator();
 }
 
-function setPhotoPreview(blob) {
-
-    //------------------------------------
-    // revoke url lama
-    //------------------------------------
-
-    if (currentPhotoUrl) {
-
-        URL.revokeObjectURL(currentPhotoUrl);
-
-        currentPhotoUrl = null;
-
+function setPhotoPreview(blob, slot) {
+    if (slot === "After") {
+        if (currentPhotoAfterUrl) URL.revokeObjectURL(currentPhotoAfterUrl);
+        currentPhotoAfterUrl = URL.createObjectURL(blob);
+        $("#imgMeterPhotoAfter").attr("src", currentPhotoAfterUrl).show();
+        $("#photoPlaceholderAfter").find("i,span").hide();
+    } else {
+        if (currentPhotoBeforeUrl) URL.revokeObjectURL(currentPhotoBeforeUrl);
+        currentPhotoBeforeUrl = URL.createObjectURL(blob);
+        $("#imgMeterPhotoBefore").attr("src", currentPhotoBeforeUrl).show();
+        $("#photoPlaceholderBefore").find("i,span").hide();
     }
-
-    //------------------------------------
-    // buat url baru
-    //------------------------------------
-
-    currentPhotoUrl =
-        URL.createObjectURL(blob);
-
-    $("#imgMeterPhoto")
-        .attr("src", currentPhotoUrl)
-        .show();
-    $("#photoPlaceholder i").hide();
-    $("#photoPlaceholder span").hide();
-    $("#btnRetakePhoto").show();
-
-    // $("#btnPreviewPhoto")
-    //     .prop("disabled", false);
-
 }
 function refreshDirtyIndicator(){
 
@@ -1872,41 +1775,16 @@ function normalizeBarcode(code){
     }
     return code;
 }
-async function processPhoto(file){
-    try{
-        //-----------------------------------
-        // Compress
-        //-----------------------------------
-        const blob =
-            await compressImage(file);
-        //-----------------------------------
-        // Save
-        //-----------------------------------
-        currentPhotoBlob = blob;
-        currentPhotoFileName =
-            file.name.replace(/\.\w+$/, ".jpg");
-        //-----------------------------------
-        // Preview
-        //-----------------------------------
-        setPhotoPreview(blob);
-        refreshPhotoUI();
-        //-----------------------------------
-        // Dirty
-        //-----------------------------------
-        markDirty();
-        refreshSaveButton();
-    }
-    catch(ex){
+async function processPhoto(file, slot) {
+    try {
+        const blob = await compressImage(file);
+        const fileName = String(file.name || "meter-photo.jpg").replace(/\.\w+$/, ".jpg");
+        if (slot === "After") { currentPhotoAfterBlob = blob; currentPhotoAfterFileName = fileName; }
+        else { currentPhotoBeforeBlob = blob; currentPhotoBeforeFileName = fileName; }
+        setPhotoPreview(blob, slot); refreshPhotoUI(); markDirty(); refreshSaveButton();
+    } catch (ex) {
         console.error(ex);
-        // compressImage() mungkin sudah menampilkan
-        // warning sendiri (mis. ukuran terlalu besar),
-        // jadi jangan tampilkan toast ganda.
-        if(ex !== "Photo too large"){
-            showToast(
-                "Failed to process image.",
-                "danger"
-            );
-        }
+        if (ex !== "Photo too large") showToast("Failed to process image.", "danger");
     }
 }
 // ------------------------------------
@@ -2019,81 +1897,24 @@ $("#meterPager,#meterPagerTop").off("click",".meter-page").on("click",".meter-pa
 // $("#btnTakePhoto").on("click", function () {
 //     $("#fileCamera").click();
 // });
-$("#photoPlaceholder").on("click", function () {
-
-    if (
-        currentMeter &&
-        (
-            currentMeter.Status === "SYNCED" ||
-            currentMeter.Terminated === "Y" ||
-            currentMeter.Terminated === true
-        )
-    ) {
-        if (currentPhotoBlob) {
-            $("#imgMeterPhoto").trigger("click");
+["Before", "After"].forEach(function(slot) {
+    $("#photoPlaceholder" + slot).on("click", function() {
+        if (!isMeterReadOnly(currentMeter)) {
+            const blob = slot === "Before" ? currentPhotoBeforeBlob : currentPhotoAfterBlob;
+            if (!blob) $("#fileCamera" + slot)[0].click();
         }
-        return;
-    }
-
-    if (currentPhotoBlob) {
-        $("#imgMeterPhoto").trigger("click");
-        return;
-    }
-
-    $("#fileCamera")[0].click();
-});
-$("#btnRetakePhoto").on("click", function (e) {
-
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (
-        currentMeter &&
-        (
-            currentMeter.Status != "NEW" ||
-            currentMeter.Terminated === "Y" ||
-            currentMeter.Terminated === true
-        )
-    ) {
-        return;
-    }
-
-    $("#fileCamera")[0].click();
-});
-$("#fileCamera").on("change", async function () {
-    if (!this.files || !this.files.length)
-        return; 
-    await processPhoto(this.files[0]);
-    // supaya file yang sama bisa dipilih lagi
-    this.value = "";
-});
-$("#photoPlaceholder").on("dragover",function(e){
-    e.preventDefault();
-    $(this).addClass("drag-over");
-}).on("dragleave",function(){
-    $(this).removeClass("drag-over");
-}).on("drop",async function(e){
-    e.preventDefault();
-    $(this).removeClass("drag-over");
-    const files =
-        e.originalEvent.dataTransfer.files;
-    if(!files.length)
-        return;
-    await processPhoto(files[0]);
-});
-$(document).on("paste",async function(e){
-    const items =
-        e.originalEvent.clipboardData.items;
-    for(let item of items){
-        if(item.type.startsWith("image/")){
-            const file=item.getAsFile();
-            await processPhoto(file);
-            break;
-        }
-    }
+    });
+    $("#btnRetakePhoto" + slot).on("click", function(e) {
+        e.preventDefault(); e.stopPropagation();
+        if (!isMeterReadOnly(currentMeter)) $("#fileCamera" + slot)[0].click();
+    });
+    $("#fileCamera" + slot).on("change", async function() {
+        if (this.files && this.files.length) await processPhoto(this.files[0], slot);
+        this.value = "";
+    });
 });
 // $("#btnPreviewPhoto").on("click", function () {
-//     if (!currentPhotoBlob)
+//     if (!currentPhotoBeforeBlob)
 //         return;
 
 //     $("#imgPreviewPhoto")
@@ -2107,15 +1928,15 @@ $(document).on("paste",async function(e){
 //     ).show();
 // });
 // $("#photoPlaceholder").on("click", function () {
-//     if (!currentPhotoBlob)
+//     if (!currentPhotoBeforeBlob)
 //         return;
 
 //     $("#btnPreviewPhoto").trigger("click");
 // });
-$("#imgMeterPhoto").on("click", function (e) {
+$("#imgMeterPhotoBefore, #imgMeterPhotoAfter").on("click", function (e) {
     // console.log("IMAGE");
     e.stopPropagation();
-    if(!currentPhotoBlob)
+    if (!this.src)
         return;
     $("#imgPreviewPhoto").attr(
         "src",
