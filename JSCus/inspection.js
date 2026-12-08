@@ -2571,7 +2571,15 @@ async function ensureInspectionProfitCenterNo(record) {
 
         record.ProfitCenterNo = profitCenterNo;
         if (typeMaster) typeMaster.ProfitCenterNo = profitCenterNo;
-        if (record.LocalInspectionID && !record.ServerOnly)
+
+        // Resolving a section's Profit Center is metadata enrichment, not a Save Draft
+        // action. A brand-new BATCH/PARAM record (including dynamic Motor) must remain
+        // in memory only until the technician enters data or explicitly saves it.
+        // Existing drafts may still be refreshed with the latest ProfitCenterNo.
+        const recordAlreadyPersisted = record.LocalInspectionID
+            ? await isInspectionRecordPersisted(record.LocalInspectionID)
+            : false;
+        if (recordAlreadyPersisted && !record.ServerOnly)
             await persistInspectionRecord(record);
     } catch (error) {
         // Keep the form usable offline; the workflow renderer has a guarded
