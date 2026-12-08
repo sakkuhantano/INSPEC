@@ -3407,6 +3407,13 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
 -- sorting, ROW_NUMBER, or a paged result set.
 IF @PageSize=0
 BEGIN
+    DELETE FROM #U
+    WHERE
+        (@BatchStatus='NOT_SENT' AND ApprovalBatchID IS NOT NULL)
+     OR (@BatchStatus='SENT' AND ApprovalBatchID IS NULL)
+     OR (@BatchStatus NOT IN ('','NOT_SENT','SENT')
+         AND ISNULL(BatchStatus,'')<>@BatchStatus);
+
     SELECT COUNT(1) AS TotalCount FROM #U;
     DROP TABLE #U;
     RETURN;
