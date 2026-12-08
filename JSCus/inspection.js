@@ -2232,6 +2232,14 @@ function formatInspectionDateDMY(value) {
     return String(date.getDate()).padStart(2, "0") + "-" + months[date.getMonth()] + "-" + date.getFullYear();
 }
 
+function formatInspectionDateTimeDMY(value) {
+    if (!value) return "-";
+    const dateText = formatInspectionDateDMY(value);
+    if (!dateText || dateText === "-") return "-";
+    const timeText = formatInspectionClockTime(value);
+    return dateText + (timeText ? " " + timeText : "");
+}
+
 function parseInspectionDateFilter(value) {
     const raw = String(value || "").trim();
     if (!raw) return "";
@@ -8131,6 +8139,15 @@ function wireInspectionApprovalEvents() {
     };
     addInspectionApprovalListener("chiefBatchQueue", "click", handleChiefBatchQueueClick);
     addInspectionApprovalListener("chiefBatchQueueCards", "click", handleChiefBatchQueueClick);
+    addInspectionApprovalListener("selChiefBatchInspectionType", "change", function () {
+        populateChiefBatchInspectionDetailFilter();
+        chiefBatchInspectionPage = 1;
+        renderChiefBatchInspectionRows();
+    });
+    addInspectionApprovalListener("selChiefBatchInspectionDetail", "change", function () {
+        chiefBatchInspectionPage = 1;
+        renderChiefBatchInspectionRows();
+    });
     addInspectionApprovalListener("chiefBatchInspectionRows", "click", function (event) {
         const button = event.target.closest("[data-chief-inspection-id]");
         if (button) openInspectionApprovalDetail(Number(button.dataset.chiefInspectionId));
@@ -8426,6 +8443,9 @@ function setInspectionApprovalTab(tab, reload) {
     if (selectAllHeader) selectAllHeader.classList.toggle("d-none", !outstanding && !approved);
     const dateFilters = document.getElementById("inspectionApprovalDateFilters");
     if (dateFilters) dateFilters.classList.toggle("d-none", !approved);
+    const actionDateHeader = document.getElementById("thInspectionApprovalActionDate");
+    if (actionDateHeader) actionDateHeader.textContent = approved ? "Approved" :
+        (submitted ? "Sent to Chief" : "Approved / Sent");
     const filterVisibility = {
         selApprovalSection: ["OUTSTANDING", "APPROVED", "BATCH_SUBMITTED", "VOID"],
         selApprovalBatchStatus: ["APPROVED"],
@@ -8963,7 +8983,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
     if (inspectionApprovalPage > pageCount) inspectionApprovalPage = pageCount;
     updateInspectionApprovalPager(totalCount, pageCount);
     if (!rows.length) {
-        host.innerHTML = '<tr><td colspan="' + (hasSelectionColumn ? "10" : "9") + '" class="text-muted py-3 text-center">Tidak ada inspeksi untuk filter ini.</td></tr>';
+        host.innerHTML = '<tr><td colspan="' + (hasSelectionColumn ? "11" : "10") + '" class="text-muted py-3 text-center">Tidak ada inspeksi untuk filter ini.</td></tr>';
         const selectAll = document.getElementById("chkAllInspectionApproval");
         if (selectAll) selectAll.checked = false;
         updateInspectionApprovalSelectAll();
@@ -8992,6 +9012,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             : '';
         const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
+        const actionDate = currentInspectionApprovalTab === "APPROVED"
+            ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
+            : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null);
+        const actionDateHtml = actionDate
+            ? escInspection(formatInspectionDateTimeDMY(actionDate))
+            : "—";
         return '<tr>' +
             '<td data-label="No." class="text-center text-muted fw-semibold">' + rowNumber + '</td>' +
             selectCell +
@@ -9004,6 +9030,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             '<td data-label="Time">' + escInspection(row.ScheduledTime || "-") + '</td>' +
             '<td data-label="Start – End">' + escInspection(range) + '</td>' +
             '<td data-label="Technician">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName || row.OwnerEmployeeName, row.OwnerEmployeeID)) + '</td>' +
+            '<td data-label="Approved / Sent">' + actionDateHtml + '</td>' +
             '<td data-label="Status">' + statusHtml + '</td>' +
             '</tr>';
     }).join("");
@@ -10107,12 +10134,12 @@ async function loadChiefApprovalBatchQueue() {
             const status = String(row.BatchStatus || "PENDING").toUpperCase();
             const emailStatus = String(row.EmailStatus || "").toUpperCase();
             const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
-                (emailStatus === "SENT" && row.SentDate ? formatInspectionDateDMY(row.SentDate) :
+                (emailStatus === "SENT" && row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) :
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
             return '<tr><td class="text-center text-muted small">' + (index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
-                '<td>' + escInspection(formatInspectionDateDMY(row.SPVApprovedDate) || "") + '</td>' +
+                '<td>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "") + '</td>' +
                 '<td class="text-end fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
                 '<td class="text-end">' + escInspection(row.TotalRecordCount || 0) + '</td>' +
                 '<td>' + escInspection(sent) + '</td>' +
@@ -10125,7 +10152,7 @@ async function loadChiefApprovalBatchQueue() {
                 const status = String(row.BatchStatus || "PENDING").toUpperCase();
                 const emailStatus = String(row.EmailStatus || "").toUpperCase();
                 const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
-                    (emailStatus === "SENT" && row.SentDate ? formatInspectionDateDMY(row.SentDate) :
+                    (emailStatus === "SENT" && row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) :
                         (emailStatus === "FAILED" ? "Failed" : "Pending"));
                 return '<article class="chief-batch-queue-card">' +
                     '<div class="chief-batch-queue-card-heading">' +
@@ -10141,7 +10168,7 @@ async function loadChiefApprovalBatchQueue() {
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Section</span><span class="chief-batch-queue-card-value">' +
                             escInspection(row.SectionID || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value">' +
-                            escInspection(formatInspectionDateDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                            escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
                             escInspection(row.InspectionCount || 0) + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Total Records</span><span class="chief-batch-queue-card-value">' +
@@ -10218,8 +10245,9 @@ async function openChiefApprovalBatchDetail(batchId) {
         const status = String(currentChiefApprovalBatch.BatchStatus || "PENDING").toUpperCase();
         const approvedInfo = status === "APPROVED"
             ? " • Approved by " + (currentChiefApprovalBatch.ApprovedByName || currentChiefApprovalBatch.ApprovedBy || "") +
-              " at " + (formatInspectionDateDMY(currentChiefApprovalBatch.ApprovedDate) || "")
+              " at " + (formatInspectionDateTimeDMY(currentChiefApprovalBatch.ApprovedDate) || "")
             : "";
+        populateChiefBatchInspectionFilters();
         const reportTypeCount = new Set(chiefApprovalBatchRows.map(row => String(row.InspectionTypeCode || ""))).size;
         document.getElementById("chiefBatchDetailSubtitle").textContent =
             "Section " + (currentChiefApprovalBatch.SectionID || "") + " • Batch date " +
@@ -10326,13 +10354,66 @@ function openChiefBatchVoidModal(inspectionIds) {
     bootstrap.Modal.getOrCreateInstance(document.getElementById("chiefBatchVoidModal")).show();
 }
 
+function getChiefBatchFilteredInspectionRows() {
+    const type = document.getElementById("selChiefBatchInspectionType");
+    const detail = document.getElementById("selChiefBatchInspectionDetail");
+    const typeValue = type ? type.value : "";
+    const detailValue = detail ? detail.value : "";
+    return chiefApprovalBatchRows.filter(row =>
+        (!typeValue || String(row.InspectionTypeCode || "") === typeValue) &&
+        (!detailValue || String(row.InspectionTypeDetailCode || "") === detailValue));
+}
+
+function populateChiefBatchInspectionDetailFilter() {
+    const detail = document.getElementById("selChiefBatchInspectionDetail");
+    const type = document.getElementById("selChiefBatchInspectionType");
+    if (!detail || !type) return;
+    const selectedType = type.value;
+    const previous = detail.value;
+    const values = new Map();
+    chiefApprovalBatchRows.forEach(row => {
+        if (selectedType && String(row.InspectionTypeCode || "") !== selectedType) return;
+        const code = String(row.InspectionTypeDetailCode || "");
+        if (!code) return;
+        if (!values.has(code))
+            values.set(code, code + " - " + String(row.InspectionTypeDetailName || code));
+    });
+    detail.innerHTML = '<option value="">All details</option>' +
+        Array.from(values.entries()).sort((a,b) => a[1].localeCompare(b[1])).map(pair =>
+            '<option value="' + escInspection(pair[0]) + '">' + escInspection(pair[1]) + '</option>'
+        ).join("");
+    detail.disabled = !selectedType;
+    detail.value = values.has(previous) ? previous : "";
+}
+
+function populateChiefBatchInspectionFilters() {
+    const type = document.getElementById("selChiefBatchInspectionType");
+    const detail = document.getElementById("selChiefBatchInspectionDetail");
+    if (!type || !detail) return;
+    const values = new Map();
+    chiefApprovalBatchRows.forEach(row => {
+        const code = String(row.InspectionTypeCode || "");
+        if (code && !values.has(code))
+            values.set(code, String(row.InspectionTypeName || code));
+    });
+    type.innerHTML = '<option value="">All types</option>' +
+        Array.from(values.entries()).sort((a,b) => a[1].localeCompare(b[1])).map(pair =>
+            '<option value="' + escInspection(pair[0]) + '">' + escInspection(pair[1]) + '</option>'
+        ).join("");
+    type.value = "";
+    detail.value = "";
+    detail.innerHTML = '<option value="">All details</option>';
+    detail.disabled = true;
+}
+
 function getChiefBatchInspectionPageCount() {
-    return Math.max(1, Math.ceil(chiefApprovalBatchRows.length / chiefBatchInspectionPageSize));
+    return Math.max(1, Math.ceil(getChiefBatchFilteredInspectionRows().length / chiefBatchInspectionPageSize));
 }
 
 function getChiefBatchInspectionPageRows() {
+    const filteredRows = getChiefBatchFilteredInspectionRows();
     const start = (chiefBatchInspectionPage - 1) * chiefBatchInspectionPageSize;
-    return chiefApprovalBatchRows.slice(start, start + chiefBatchInspectionPageSize);
+    return filteredRows.slice(start, start + chiefBatchInspectionPageSize);
 }
 
 function goToChiefBatchInspectionPage() {
@@ -10359,10 +10440,14 @@ function renderChiefBatchInspectionRows() {
     chiefBatchInspectionPage = Math.max(1, Math.min(chiefBatchInspectionPage, pageCount));
     const start = (chiefBatchInspectionPage - 1) * chiefBatchInspectionPageSize;
     const rows = getChiefBatchInspectionPageRows();
+    const filteredRows = getChiefBatchFilteredInspectionRows();
     const mobileCards = document.getElementById("chiefBatchInspectionCards");
     if (!chiefApprovalBatchRows.length) {
         host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">This batch has no inspections.</td></tr>';
         if (mobileCards) mobileCards.innerHTML = '<div class="text-muted py-2">This batch has no inspections.</div>';
+    } else if (!filteredRows.length) {
+        host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Tidak ada inspeksi yang sesuai dengan filter.</td></tr>';
+        if (mobileCards) mobileCards.innerHTML = '<div class="text-muted py-2">Tidak ada inspeksi yang sesuai dengan filter.</div>';
     } else {
         host.innerHTML = rows.map((row, pageIndex) => {
             const id = Number(row.InspectionID);
@@ -10380,7 +10465,7 @@ function renderChiefBatchInspectionRows() {
                 '<td><div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
                     (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
-                    escInspection(formatInspectionDateDMY(row.ApprovedDate) || "") + '</div></td></tr>';
+                    escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</div></td></tr>';
         }).join("");
         if (mobileCards) {
             mobileCards.innerHTML = rows.map((row, pageIndex) => {
@@ -10390,7 +10475,7 @@ function renderChiefBatchInspectionRows() {
                 const approver = '<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
                     (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
-                    escInspection(formatInspectionDateDMY(row.ApprovedDate) || "") + '</div>';
+                    escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</div>';
                 return '<article class="chief-batch-mobile-card">' +
                     '<div class="chief-batch-mobile-card-heading">' +
                         '<div class="chief-batch-mobile-card-title">' +
@@ -10428,8 +10513,8 @@ function renderChiefBatchInspectionRows() {
     const selectedCounter = document.getElementById("chiefBatchVoidSelectionCount");
     if (selectedCounter) selectedCounter.textContent = String(selectedCount);
     const info = document.getElementById("chiefBatchInspectionPageInfo");
-    if (info) info.textContent = (chiefApprovalBatchRows.length ? (start + 1) + "-" + Math.min(start + rows.length, chiefApprovalBatchRows.length) : 0) +
-        " of " + chiefApprovalBatchRows.length + " inspections • Page " + chiefBatchInspectionPage + " of " + pageCount +
+    if (info) info.textContent = (filteredRows.length ? (start + 1) + "-" + Math.min(start + rows.length, filteredRows.length) : 0) +
+        " of " + filteredRows.length + " inspections • Page " + chiefBatchInspectionPage + " of " + pageCount +
         " • " + selectedCount + " selected";
     const top = document.getElementById("btnChiefBatchTopPage");
     const prev = document.getElementById("btnChiefBatchPrevPage");
@@ -10449,7 +10534,7 @@ function renderChiefBatchInspectionRows() {
     const pageSizeSelect = document.getElementById("selChiefBatchPageSize");
     if (pageSizeSelect) pageSizeSelect.value = String(chiefBatchInspectionPageSize);
     const pager = document.getElementById("chiefBatchInspectionPager");
-    if (pager) pager.classList.toggle("d-none", chiefApprovalBatchRows.length === 0);
+    if (pager) pager.classList.toggle("d-none", filteredRows.length === 0);
     const voidSelectedButton = document.getElementById("btnVoidSelectedChiefBatch");
     if (voidSelectedButton) voidSelectedButton.disabled = !pending || selectedCount === 0;
     const voidAllButton = document.getElementById("btnVoidAllChiefBatch");
