@@ -6167,6 +6167,9 @@ ORDER BY
                     String.IsNullOrWhiteSpace(report["Error"]) &&
                     File.Exists(report["StoragePath"]));
 
+                if (!isScheduled && scheduledReportTypeCount == 0)
+                    throw new InvalidOperationException("Tidak ada XLSX report yang berhasil dibuat. Email Send to Chief tidak dikirim agar tidak menyertakan link ZIP kosong.");
+
                 using (var countBr = new WAL.BR.CF())
                 {
                     DataTable inspectionTypeCount = countBr.EQueryP(@"
