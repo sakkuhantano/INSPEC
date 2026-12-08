@@ -1297,186 +1297,100 @@ async function refreshDashboardCounts(summary = null) {
     }
 
     async function uploadPendingMeter() {
-        //------------------------------------------
-        // LOGIN
-        //------------------------------------------
         const login = getLoginData();
-        const [companyId, locationId] =
-            login.curcompany.split(";");
-        const userId =
-            login.employeeid;
-        //------------------------------------------
-        // LOAD DRAFT
-        //------------------------------------------
-        let pendingList =
-            await new Promise(function(resolve,reject){
-                const tx =
-                    db.transaction(
-                        "meter",
-                        "readonly"
-                    );
-                const req =
-                    tx.objectStore("meter")
-                      .index("by_company_location_status")
-                      .getAll(
-                        IDBKeyRange.only([
-                            companyId,
-                            locationId,
-                            "DRAFT"
-                        ])
-                      );
-                req.onsuccess=function(){
-                    resolve(req.result||[]);
-                };
-                req.onerror=function(){
-                    reject(req.error);
-                };
-            });
-        if(!pendingList.length)
-            return;
-        //------------------------------------------
-        // UPLOAD
-        //------------------------------------------
-        const batchSize = 50;
+        const [companyId, locationId] = login.curcompany.split(";");
+        const userId = login.employeeid;
+        const pendingList = await new Promise(function(resolve,reject) {
+            const tx = db.transaction("meter","readonly");
+            const req = tx.objectStore("meter").index("by_company_location_status")
+                .getAll(IDBKeyRange.only([companyId,locationId,"DRAFT"]));
+            req.onsuccess = function(){ resolve(req.result || []); };
+            req.onerror = function(){ reject(req.error); };
+        });
+        if (!pendingList.length) return;
+
         const successMeterNos = [];
         let uploadedCount = 0;
-        for(
-            let i=0;
-            i<pendingList.length;
-            i+=batchSize
-        ){
-            const batch =
-                pendingList.slice(
-                    i,
-                    i+batchSize
-                );
-            //--------------------------------------
-            // PHOTO
-            //--------------------------------------
-            const photoList =
-                batch
-                .filter(m =>
-                    m.Blob &&
-                    m.FileName
-                )
-                .map(m => ({
-                    FileName:
-                        m.FileName,
-                    OrderNo:
-                        m.MeterNo,
-                    Blob:
-                        m.Blob
-                }));
-            const photos =
-                await convertPhotosToBase64(
-                    photoList
-                );
+        const maxRequestChars = 1800000;
+
+        async function uploadBatch(batch) {
+            const photoList = [];
+            batch.forEach(function(m) {
+                const beforeBlob = m.BlobBefore || m.Blob || null;
+                const beforeName = m.FileNameBefore || m.FileName || "";
+                const afterBlob = m.BlobAfter || null;
+                const afterName = m.FileNameAfter || "";
+                if (beforeBlob && beforeName) photoList.push({
+                    FileName: beforeName, OrderNo: String(m.MeterNo) + "|BEFORE", Blob: beforeBlob
+                });
+                if (afterBlob && afterName) photoList.push({
+                    FileName: afterName, OrderNo: String(m.MeterNo) + "|AFTER", Blob: afterBlob
+                });
+            });
+            const photos = await convertPhotosToBase64(photoList);
             const photoMap = {};
-            photos.forEach(function(p){
-                photoMap[p.OrderNo]=
-                    p.Base64;
+            photos.forEach(function(p){ photoMap[p.OrderNo] = p.Base64; });
+
+            const uploadBatch = batch.map(function(m) {
+                const item = Object.assign({}, m);
+                delete item.Blob; delete item.BlobBefore; delete item.BlobAfter;
+                item.Base64Before = photoMap[String(m.MeterNo) + "|BEFORE"] || "";
+                item.Base64After = photoMap[String(m.MeterNo) + "|AFTER"] || "";
+                // Legacy property is not sent; server accepts Base64 as BEFORE from older clients.
+                delete item.Base64;
+                return item;
             });
-            //--------------------------------------
-            // BUILD REQUEST
-            //--------------------------------------
-            const uploadBatch =
-                batch.map(function(m){
-                    const item={...m};
-                    delete item.Blob;
-                    item.Base64 =
-                        photoMap[m.MeterNo] || "";
-                    return item;
-                });
-            //--------------------------------------
-            // API
-            //--------------------------------------
-            let response =
-                await fetch(
-                    "meterreading.aspx/uploadMeter",
-                    {
-                        method:"POST",
-                        headers:{
-                            "Content-Type":
-                                "application/json"
-                        },
-                        body:JSON.stringify({
-                            meterList:
-                                uploadBatch,
-                            companyId:
-                                companyId,
-                            locationId:
-                                locationId,
-                            userId:
-                                userId
-                        })
-                    });
-            let json =
-                await response.json();
-            let result =
-                json.d;
-            //--------------------------------------
-            // FAILED
-            //--------------------------------------
-            const failed =
-                new Set(
-                    (result.FailedItems||[])
-                    .map(x=>x.MeterNo)
-                );
-            //--------------------------------------
-            // UPDATE INDEXEDDB
-            //--------------------------------------
-            await new Promise(function(resolve,reject){
-                const tx =
-                    db.transaction(
-                        "meter",
-                        "readwrite"
-                    );
-                const store =
-                    tx.objectStore("meter");
-                batch.forEach(function(m){
-                    if(failed.has(m.MeterNo))
-                        return;
-                    m.Status="SYNCED";
-                    m.SyncErrorCode="";
-                    m.SyncErrorMessage="";
-                    store.put(m);
-                    successMeterNos.push(
-                        m.MeterNo
-                    );
-                });
-                tx.oncomplete=function(){
-                    resolve();
-                };
-                tx.onerror=function(){
-                    reject(tx.error);
-                };
+            const bodyText = JSON.stringify({
+                meterList: uploadBatch, companyId: companyId, locationId: locationId, userId: userId
             });
-            //--------------------------------------
-            // PROGRESS
-            //--------------------------------------
-            uploadedCount += batch.length;
-            updateSyncProgress(
-                uploadedCount,
-                pendingList.length,
-                "Upload Meter"
-            );
-        }
-        //------------------------------------------
-        // REFRESH UI
-        //------------------------------------------
-        document.dispatchEvent(
-            new CustomEvent(
-                "meterSyncCompleted",
-                {
-                    detail:{
-                        companyId,
-                        locationId,
-                        syncedMeterNos:
-                            successMeterNos
-                    }
+            if (bodyText.length > maxRequestChars) {
+                if (batch.length > 1) {
+                    const middle = Math.ceil(batch.length / 2);
+                    await uploadBatch(batch.slice(0, middle));
+                    await uploadBatch(batch.slice(middle));
+                    return;
                 }
-            )
-        );
+                showToast("Meter " + batch[0].MeterNo + " dilewati karena payload foto melebihi batas request. Data lokal tetap pending.", "warning");
+                return;
+            }
+
+            const response = await fetch("meterreading.aspx/uploadMeter", {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: bodyText
+            });
+            const responseText = await response.text();
+            let envelope;
+            try { envelope = JSON.parse(responseText); }
+            catch (_) { throw new Error("Respons upload meter bukan JSON (HTTP " + response.status + ")."); }
+            const result = envelope && envelope.d ? envelope.d : envelope;
+            if (!response.ok || !result || result.Success !== true)
+                throw new Error((result && result.Message) || ("Upload meter gagal (HTTP " + response.status + ")."));
+
+            const failed = new Set((result.FailedItems || []).map(function(x){ return String(x.MeterNo); }));
+            await new Promise(function(resolve,reject) {
+                const tx = db.transaction("meter","readwrite");
+                const store = tx.objectStore("meter");
+                batch.forEach(function(m) {
+                    if (failed.has(String(m.MeterNo))) return;
+                    m.Status = "SYNCED";
+                    m.SyncErrorCode = "";
+                    m.SyncErrorMessage = "";
+                    store.put(m);
+                    successMeterNos.push(m.MeterNo);
+                });
+                tx.oncomplete = resolve;
+                tx.onerror = function(){ reject(tx.error); };
+                tx.onabort = function(){ reject(tx.error || new Error("Meter status update aborted.")); };
+            });
+            uploadedCount += batch.length;
+            updateSyncProgress(uploadedCount, pendingList.length, "Upload Meter");
+        }
+
+        for (let i = 0; i < pendingList.length; i += 50)
+            await uploadBatch(pendingList.slice(i, i + 50));
+
+        document.dispatchEvent(new CustomEvent("meterSyncCompleted", {
+            detail: { companyId: companyId, locationId: locationId, syncedMeterNos: successMeterNos }
+        }));
     }
     async function downloadMeter(type) {
         const login = getLoginData();
