@@ -2782,6 +2782,18 @@ namespace INSPEC.Secure
                 throw new ArgumentException("ProfitCenterNo filter tidak valid.");
 
             DataTable rows = ReadScheduledDepartmentActivity(companyId, locationId, periodDate);
+            if (!String.Equals(requestedProfitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
+            {
+                DataTable filteredRows = rows.Clone();
+                foreach (DataRow sourceRow in rows.Rows)
+                {
+                    if (String.Equals(Convert.ToString(sourceRow["ProfitCenterNo"]).Trim(),
+                        requestedProfitCenterNo, StringComparison.OrdinalIgnoreCase))
+                        filteredRows.ImportRow(sourceRow);
+                }
+                rows = filteredRows;
+            }
+
             // Fail closed BEFORE creating any files if routing cannot be established.
             // Never silently drop ambiguous/missing HRD assignments or send across locations.
             foreach (DataRow row in rows.Rows)
@@ -2794,18 +2806,6 @@ namespace INSPEC.Secure
                     throw new InvalidOperationException("Mapping HRD aktif tidak valid untuk ActivityId " +
                         Convert.ToString(row["ActivityId"], CultureInfo.InvariantCulture) +
                         ". Periksa Company, Location, dan Profit Center sebelum mengirim laporan.");
-            }
-
-            if (!String.Equals(requestedProfitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
-            {
-                DataTable filteredRows = rows.Clone();
-                foreach (DataRow sourceRow in rows.Rows)
-                {
-                    if (String.Equals(Convert.ToString(sourceRow["ProfitCenterNo"]).Trim(),
-                        requestedProfitCenterNo, StringComparison.OrdinalIgnoreCase))
-                        filteredRows.ImportRow(sourceRow);
-                }
-                rows = filteredRows;
             }
 
             var results = new List<ReportFileResult>();
