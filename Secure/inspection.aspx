@@ -713,6 +713,12 @@
         overflow: auto;
     }
     #chiefBatchPanel #chiefBatchInspectionGrid > .table { margin-bottom: 0; }
+    @media (max-width: 575.98px) {
+        #chiefBatchPanel .chief-batch-detail-filters .inspection-filter-control {
+            width: 100%;
+            min-width: 0;
+        }
+    }
 
     /* Supervisor approval: compact, equal-width status tabs. */
     #inspectionApprovalQueueTabs { min-width: 0; }
