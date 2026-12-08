@@ -9009,7 +9009,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const isAlreadyBatched = Number(row.ApprovalBatchID || 0) > 0;
         const selectCell = hasSelectionColumn
             ? '<td class="approval-select-cell"><input type="checkbox" class="form-check-input" data-approval-select value="' + id + '" ' + (isAlreadyBatched ? 'disabled title="Already assigned to CHIEF batch"' : (selectedInspectionApprovalIds.has(id) ? 'checked' : '')) + ' aria-label="Select inspection ' + escInspection(row.InspectionNo || id) + '"></td>'
-            : '';
+            : '<td class="approval-select-cell d-none"></td>';
         const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
