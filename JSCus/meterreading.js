@@ -838,6 +838,7 @@ async function loadMeterList(resetPage = true) {
     $("#divNoMeter").hide();
     try {
         meterList = await getMeterList();
+        refreshMeterSearchOptions();
         filteredMeter = meterList.slice();
         if(resetPage)
             currentPage = 1;
@@ -2167,6 +2168,8 @@ $("#txtSearch").keydown(function(e){
     else if(e.key=="Enter"){
 
         e.preventDefault();
+
+        if(openExactMeterFromSearch()) return;
 
         if(highlightedMeter>=0){
 
