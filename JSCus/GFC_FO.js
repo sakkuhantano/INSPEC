@@ -1,6 +1,6 @@
 var db = null;
-let html5QrCode = null;
-let scanning = false;
+window.__inspecHtml5QrCode = window.__inspecHtml5QrCode || null;
+window.__inspecBarcodeScanning = window.__inspecBarcodeScanning || false;
 
 // Mematikan menu klik kanan
 document.addEventListener('contextmenu', function(e) {
@@ -2778,13 +2778,13 @@ function showPageSticky(show) {
 }
 
 async function scanBarcode(containerId, callback, onError) {
-    if (scanning)
+    if (window.__inspecBarcodeScanning)
         return;
-    scanning = true;
+    window.__inspecBarcodeScanning = true;
     try {
-        html5QrCode =
+        window.__inspecHtml5QrCode =
             new Html5Qrcode(containerId);
-        await html5QrCode.start(
+        await window.__inspecHtml5QrCode.start(
             {
                 facingMode: "environment"
             },
@@ -2796,9 +2796,9 @@ async function scanBarcode(containerId, callback, onError) {
                 // =====================================
                 // SUCCESS HANYA SEKALI
                 // =====================================
-                if (!scanning)
+                if (!window.__inspecBarcodeScanning)
                     return;
-                scanning = false;
+                window.__inspecBarcodeScanning = false;
                 // Simpan hasil scan
                 const code = decodedText;
                 // alert(code);
@@ -2822,16 +2822,16 @@ async function scanBarcode(containerId, callback, onError) {
         );
     }
     catch (ex) {
-        scanning = false;
+        window.__inspecBarcodeScanning = false;
         // Bersihkan instance jika start gagal
         try {
-            if (html5QrCode) {
-                await html5QrCode.clear();
+            if (window.__inspecHtml5QrCode) {
+                await window.__inspecHtml5QrCode.clear();
             }
         }
         catch (clearEx) {
         }
-        html5QrCode = null;
+        window.__inspecHtml5QrCode = null;
         console.error(
             "Barcode scanner start error:",
             ex
@@ -2843,11 +2843,11 @@ async function scanBarcode(containerId, callback, onError) {
     }
 }
 async function stopBarcode() {
-    const scanner = html5QrCode;
+    const scanner = window.__inspecHtml5QrCode;
     if (!scanner)
         return;
     // Invalidate callback scanner
-    scanning = false;
+    window.__inspecBarcodeScanning = false;
     try {
         await scanner.stop();
     }
@@ -2866,8 +2866,8 @@ async function stopBarcode() {
             ex
         );
     }
-    if (html5QrCode === scanner)
-        html5QrCode = null;
+    if (window.__inspecHtml5QrCode === scanner)
+        window.__inspecHtml5QrCode = null;
 }
 function compressImage(file, options) {
     return new Promise((resolve, reject) => {
