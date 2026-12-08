@@ -1321,10 +1321,10 @@ async function refreshDashboardCounts(summary = null) {
                 const afterBlob = m.BlobAfter || null;
                 const afterName = m.FileNameAfter || "";
                 if (beforeBlob && beforeName) photoList.push({
-                    FileName: beforeName, OrderNo: String(m.MeterNo) + "|BEFORE", Blob: beforeBlob
+                    FileName: beforeName, OrderNo: String(m.Type) + "|" + String(m.Type) + "|" + String(m.MeterNo) + "|BEFORE", Blob: beforeBlob
                 });
                 if (afterBlob && afterName) photoList.push({
-                    FileName: afterName, OrderNo: String(m.MeterNo) + "|AFTER", Blob: afterBlob
+                    FileName: afterName, OrderNo: String(m.Type) + "|" + String(m.Type) + "|" + String(m.MeterNo) + "|AFTER", Blob: afterBlob
                 });
             });
             const photos = await convertPhotosToBase64(photoList);
@@ -1334,8 +1334,8 @@ async function refreshDashboardCounts(summary = null) {
             const uploadItems = batch.map(function(m) {
                 const item = Object.assign({}, m);
                 delete item.Blob; delete item.BlobBefore; delete item.BlobAfter;
-                item.Base64Before = photoMap[String(m.MeterNo) + "|BEFORE"] || "";
-                item.Base64After = photoMap[String(m.MeterNo) + "|AFTER"] || "";
+                item.Base64Before = photoMap[String(m.Type) + "|" + String(m.Type) + "|" + String(m.MeterNo) + "|BEFORE"] || "";
+                item.Base64After = photoMap[String(m.Type) + "|" + String(m.Type) + "|" + String(m.MeterNo) + "|AFTER"] || "";
                 // Legacy property is not sent; server accepts Base64 as BEFORE from older clients.
                 delete item.Base64;
                 return item;
@@ -1365,7 +1365,7 @@ async function refreshDashboardCounts(summary = null) {
             if (!response.ok || !result || result.Success !== true)
                 throw new Error((result && result.Message) || ("Upload meter gagal (HTTP " + response.status + ")."));
 
-            const failed = new Set((result.FailedItems || []).map(function(x){ return String(x.MeterNo); }));
+            const failed = new Set((result.FailedItems || []).map(function(x){ return String(x.Type) + "|" + String(x.MeterNo); }));
             await new Promise(function(resolve,reject) {
                 const tx = db.transaction("meter","readwrite");
                 const store = tx.objectStore("meter");
