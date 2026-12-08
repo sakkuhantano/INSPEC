@@ -6178,7 +6178,8 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             catch (Exception folderError)
             {
                 AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                    profitCenterNo, "Gagal menyiapkan folder snapshot Daily Log: " + folderError);
+                    companyId, locationId, profitCenterNo,
+                    "Gagal menyiapkan folder snapshot Daily Log: " + folderError);
                 System.Diagnostics.Trace.TraceError(
                     "Scheduled Daily Log snapshot folder failed. ApprovalBatchID={0}; Error={1}",
                     approvalBatchId, folderError);
@@ -6198,7 +6199,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                 if (!result.Success)
                 {
                     AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                        profitCenterNo, String.IsNullOrWhiteSpace(result.TechnicalMessage)
+                        companyId, locationId, profitCenterNo, String.IsNullOrWhiteSpace(result.TechnicalMessage)
                             ? (String.IsNullOrWhiteSpace(result.Message) ? "Daily Log gagal dibuat." : result.Message)
                             : result.TechnicalMessage);
                     continue;
@@ -6229,7 +6230,8 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                 catch (Exception copyError)
                 {
                     AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                        profitCenterNo, "Gagal menyalin file Daily Log ke snapshot: " + copyError);
+                        companyId, locationId, profitCenterNo,
+                        "Gagal menyalin file Daily Log ke snapshot: " + copyError);
                     System.Diagnostics.Trace.TraceError(
                         "Scheduled Daily Log snapshot copy failed. ApprovalBatchID={0}; ProfitCenterNo={1}; Error={2}",
                         approvalBatchId, profitCenterNo, copyError);
@@ -6241,14 +6243,15 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
 
         private static void AddScheduledDailyLogFailure(
             IList<ScheduledChiefFailure> failureCollector, long approvalBatchId,
-            DataRow batch, string profitCenterNo, string errorMessage)
+            DataRow batch, string companyId, string locationId,
+            string profitCenterNo, string errorMessage)
         {
             string detail = errorMessage ?? "Daily Log gagal dibuat.";
             if (detail.Length > 7000) detail = detail.Substring(0, 7000);
             var failure = new ScheduledChiefFailure
             {
-                CompanyID = Convert.ToString(batch["CompanyID"]),
-                LocationID = Convert.ToString(batch["LocationID"]),
+                CompanyID = companyId,
+                LocationID = locationId,
                 ProfitCenterNo = profitCenterNo,
                 SectionIDs = Convert.ToString(batch["SectionID"]),
                 InspectionDate = Convert.ToDateTime(batch["InspectionDate"])
