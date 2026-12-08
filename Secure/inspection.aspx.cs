@@ -2987,24 +2987,104 @@ BEGIN
 END
 ELSE IF @ApprovalTab='APPROVED'
 BEGIN
-    INSERT INTO #ApprovalHistorySummary
+    -- Chief history is only required for batch inspections approved at a Chief
+    -- stage. Build that small key set first; ordinary SPV-visible Approved rows
+    -- do not require an approval-history lookup.
+    SELECT DISTINCT R.EntityType,R.EntityID,R.StageCode
+    INTO #RequiredApprovalHistory
+    FROM
     (
-        EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
-        HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
-    )
-    SELECT H.EntityType,H.EntityID,H.StageCode,
-           NULL,NULL,0,0,1,
-           MAX(CASE WHEN H.ActionDate>=@ApprovalToday
-                         AND H.ActionDate<DATEADD(DAY,1,@ApprovalToday)
-                    THEN 1 ELSE 0 END)
-    FROM dbo.PIP_T_InspectionApprovalHistory H
-    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.EntityID
-    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
-      AND H.EntityType IN ('INSPECTION','LIGHTNING')
-      AND H.ActionCode='APPROVED'
-      AND H.ActionDate>=@DateFrom
-      AND H.ActionDate<DATEADD(DAY,1,@DateThru)
-    GROUP BY H.EntityType,H.EntityID,H.StageCode;
+        SELECT 'INSPECTION' AS EntityType,
+               I.InspectionID AS EntityID,
+               SR.ChiefRole AS StageCode
+        FROM dbo.PIP_T_Inspection I
+        INNER JOIN dbo.PIP_M_InspectionType IT
+            ON IT.InspectionTypeCode=I.InspectionTypeCode
+        INNER JOIN #ApprovalSectionRole SR
+            ON SR.SectionID=I.SectionID
+        INNER JOIN #EmployeeApprovalConfig C
+            ON C.ID=CONVERT(VARCHAR(30),I.CompanyID)
+                +CONVERT(VARCHAR(30),I.LocationID)+';'+SR.ChiefRole
+        WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
+          AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+          AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
+          AND I.Approved1Date>=@DateFrom
+          AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+
+        UNION ALL
+
+        SELECT 'LIGHTNING' AS EntityType,
+               I.InspectionID AS EntityID,
+               'CHIEF_SEC' AS StageCode
+        FROM dbo.PIP_T_Inspection I
+        INNER JOIN dbo.PIP_M_InspectionType IT
+            ON IT.InspectionTypeCode=I.InspectionTypeCode
+        WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
+          AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
+          AND I.InspectionMode='BATCH'
+          AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(I.IsApproved1,0)=1
+          AND I.Approved1Date>=@DateFrom
+          AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+          AND EXISTS
+          (
+              SELECT 1
+              FROM #EmployeeApprovalConfig C
+              WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)
+                  +CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_SEC'
+          )
+
+        UNION ALL
+
+        SELECT 'LIGHTNING' AS EntityType,
+               I.InspectionID AS EntityID,
+               'CHIEF_ENG' AS StageCode
+        FROM dbo.PIP_T_Inspection I
+        INNER JOIN dbo.PIP_M_InspectionType IT
+            ON IT.InspectionTypeCode=I.InspectionTypeCode
+        WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
+          AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
+          AND I.InspectionMode='BATCH'
+          AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(I.IsApproved2,0)=1
+          AND I.Approved2Date>=@DateFrom
+          AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
+          AND EXISTS
+          (
+              SELECT 1
+              FROM #EmployeeApprovalConfig C
+              WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)
+                  +CONVERT(VARCHAR(30),I.LocationID)+';CHIEF_ENG'
+          )
+    ) R;
+
+    CREATE UNIQUE CLUSTERED INDEX IX_RequiredApprovalHistory
+        ON #RequiredApprovalHistory(EntityType,EntityID,StageCode);
+
+    IF EXISTS (SELECT 1 FROM #RequiredApprovalHistory)
+    BEGIN
+        INSERT INTO #ApprovalHistorySummary
+        (
+            EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
+            HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
+        )
+        SELECT DISTINCT H.EntityType,H.EntityID,H.StageCode,
+               NULL,NULL,0,0,1,0
+        FROM dbo.PIP_T_InspectionApprovalHistory H
+        INNER JOIN #RequiredApprovalHistory R
+            ON R.EntityType=H.EntityType
+           AND R.EntityID=H.EntityID
+           AND R.StageCode=H.StageCode
+        WHERE H.ActionCode='APPROVED'
+          AND H.ActionDate>=@DateFrom
+          AND H.ActionDate<DATEADD(DAY,1,@DateThru);
+    END;
+
+    DROP TABLE #RequiredApprovalHistory;
 END
 ELSE IF @ApprovalTab='DASHBOARD'
 BEGIN
