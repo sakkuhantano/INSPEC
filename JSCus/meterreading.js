@@ -280,6 +280,7 @@ function renderMeterList() {
     const tbody = $("#tblMeterBody");
 
     tbody.empty();
+    highlightedMeter = -1;
 
     $("#lblRecordCount").text(filteredMeter.length + " Records");
     $("#lblTotalMeter").text(filteredMeter.length);
@@ -881,25 +882,25 @@ function applyFilter() {
 
         return (
 
-            (m.MeterNo || "")
+            String(m.MeterNo == null ? "" : m.MeterNo)
                 .toLowerCase()
                 .indexOf(keyword) >= 0
 
             ||
 
-            (m.TenantID || "")
+            String(m.TenantID == null ? "" : m.TenantID)
                 .toLowerCase()
                 .indexOf(keyword) >= 0
 
             ||
 
-            (m.TenantName || "")
+            String(m.TenantName == null ? "" : m.TenantName)
                 .toLowerCase()
                 .indexOf(keyword) >= 0
 
             ||
 
-            (m.SuiteNo || "")
+            String(m.SuiteNo == null ? "" : m.SuiteNo)
                 .toLowerCase()
                 .indexOf(keyword) >= 0
 
@@ -2165,14 +2166,25 @@ $("#txtSearch").keydown(function(e){
 
         e.preventDefault();
 
-        if(highlightedMeter>=0){
+        // Apply the latest typed value before opening a result.
+        // This avoids using the previous filter when Enter is pressed
+        // before the 180ms input debounce has completed.
+        const searchValue = $("#txtSearch").val() || "";
+        if(searchValue !== currentKeyword){
+            clearTimeout(searchTimer);
+            currentKeyword = searchValue;
+            applyFilter();
+        }
 
+        if(
+            highlightedMeter >= 0 &&
+            filteredMeter[highlightedMeter]
+        ){
             openMeter(
                 filteredMeter[
                     highlightedMeter
                 ].MeterNo
             );
-
         }
 
     }
