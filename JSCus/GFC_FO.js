@@ -1098,6 +1098,21 @@ async function getInspectionData() {
         await replaceStore("inspection_type_details", details);
         await replaceStore("inspection_templates", templatesToCache);
 
+        // Reconcile only records whose old STANDARD/DYNAMIC metadata can be proven
+        // compatible with the new BATCH/DYNAMIC master. Checklist answers and photo
+        // Blobs are never rewritten or removed by this migration.
+        const draftModeReconciliation = await reconcileCompatibleInspectionDraftModes(
+            masters.types || [], details, templatesToCache,
+            companyLocation[0] || "", companyLocation[1] || "", login.employeeid || ""
+        );
+        if (draftModeReconciliation.updated) {
+            console.info("Inspection draft mode reconciliation completed:", draftModeReconciliation);
+            showToast(
+                draftModeReconciliation.updated + " draft Inspection disesuaikan ke konfigurasi master terbaru. Checklist dan foto tetap dipertahankan.",
+                "info"
+            );
+        }
+
         // Cache the tenant and suite snapshots with the inspection masters so a
         // technician can choose any tenant/suite even before opening that detail online.
         try {
@@ -1560,6 +1575,249 @@ async function downloadReturnedInspections() {
     }
 }
 
+
+async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, templates, companyId, locationId, employeeId) {
+    if (!db || !db.objectStoreNames.contains("inspection_records"))
+        return { updated: 0, emptyDrafts: 0, dynamicRecords: 0 };
+
+    const normalize = value => String(value == null ? "" : value).trim().toUpperCase();
+    const masterByKey = new Map();
+    (masterTypes || []).forEach(type => {
+        const key = normalize(type.InspectionTypeCode) + "|" + normalize(type.SectionID);
+        masterByKey.set(key, type);
+    });
+    const activeDetails = new Set((detailRows || []).filter(detail =>
+        String(detail.CompanyID == null ? companyId : detail.CompanyID) === String(companyId) &&
+        String(detail.LocationID == null ? locationId : detail.LocationID) === String(locationId)
+    ).map(detail =>
+        normalize(detail.InspectionTypeCode) + "|" + normalize(detail.InspectionTypeDetailCode)
+    ));
+
+    const records = await new Promise((resolve, reject) => {
+        const tx = db.transaction("inspection_records", "readonly");
+        const request = tx.objectStore("inspection_records").getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error || tx.error);
+    });
+
+    const readPhotos = async localId => {
+        if (!db.objectStoreNames.contains("inspection_photos")) return [];
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_photos", "readonly");
+            const request = tx.objectStore("inspection_photos").index("LocalInspectionID")
+                .getAll(IDBKeyRange.only(localId));
+            request.onsuccess = () => resolve(request.result || []);
+            request.onerror = () => reject(request.error || tx.error);
+        });
+    };
+
+    const hasItemAnswers = items => (items || []).some(item => {
+        if (!item || typeof item !== "object") return false;
+        if (item.IsAnomali === true) return true;
+        if (["Value", "Remark", "Remark1", "Remark2"].some(key =>
+            String(item[key] == null ? "" : item[key]).trim() !== "")) return true;
+        const values = item.Values && typeof item.Values === "object" ? Object.values(item.Values) : [];
+        if (values.some(value => String(value == null ? "" : value).trim() !== "")) return true;
+        const repeatRows = Array.isArray(item.RepeatValues) ? item.RepeatValues : [];
+        return repeatRows.some(row => {
+            const fields = row && row.Values && typeof row.Values === "object" ? Object.values(row.Values) : [];
+            return fields.some(value => String(value == null ? "" : value).trim() !== "");
+        });
+    });
+
+    const updates = [];
+    let emptyDrafts = 0;
+    let dynamicRecords = 0;
+
+    for (const record of records) {
+        if (!record || record.ServerOnly ||
+            String(record.CompanyID || "") !== String(companyId) ||
+            String(record.LocationID || "") !== String(locationId) ||
+            String(record.OwnerEmployeeID || "") !== String(employeeId) ||
+            !["DRAFT", "DONE"].includes(normalize(record.Status)) ||
+            !["", "PENDING"].includes(normalize(record.SyncStatus)) ||
+            Number(record.ServerInspectionID || 0) > 0) continue;
+
+        const typeCode = normalize(record.InspectionTypeCode);
+        const detailCode = normalize(record.InspectionTypeDetailCode);
+        const sectionId = normalize(record.SectionID);
+        if (!typeCode || !detailCode ||
+            !activeDetails.has(typeCode + "|" + detailCode)) continue;
+
+        const master = masterByKey.get(typeCode + "|" + sectionId);
+        if (!master) continue;
+
+        const targetMode = normalize(master.InspectionMode || "STANDARD");
+        const targetPointMode = detailCode === "MCDP-CP-MT"
+            ? "DYNAMIC" : normalize(master.InspectionPointMode);
+        const targetScheduleMode = normalize(master.ScheduleSelectionMode || "PARAM");
+        if (targetMode !== "BATCH" || targetPointMode !== "DYNAMIC" || targetScheduleMode !== "PARAM")
+            continue;
+
+        // This migration is deliberately limited to the inconsistent legacy
+        // combination seen in offline records: STANDARD + DYNAMIC + PARAM.
+        if (normalize(record.InspectionMode || "STANDARD") !== "STANDARD" ||
+            normalize(record.InspectionPointMode) !== "DYNAMIC" ||
+            normalize(record.ScheduleSelectionMode || "PARAM") !== "PARAM") continue;
+
+        const template = (templates || []).find(item =>
+            Number(item.IDTemplate) === Number(record.IDTemplate) &&
+            Number(item.IDVersion) === Number(record.IDVersion) &&
+            normalize(item.TemplateType) === "I" &&
+            normalize(item.InspectionTypeCode) === typeCode &&
+            normalize(item.SectionID) === sectionId
+        );
+        if (!template) continue;
+
+        const photos = await readPhotos(record.LocalInspectionID);
+        const points = Array.isArray(record.Points) ? record.Points : [];
+        const hasNoMapPayload = !record.BatchMapSetup ||
+            !Array.isArray(record.BatchMapSetup.maps) ||
+            record.BatchMapSetup.maps.length === 0;
+
+        // A blank DRAFT has no checklist/point/photo content, so changing only
+        // its mode metadata cannot reinterpret or discard technician input.
+        const isEmptyDraft = normalize(record.Status) === "DRAFT" &&
+            points.length === 0 &&
+            !hasItemAnswers(record.Items) &&
+            !String(record.Summary || "").trim() &&
+            !String(record.FollowUpSection || "").trim() &&
+            !String(record.FollowUpRemark || "").trim() &&
+            photos.length === 0 &&
+            hasNoMapPayload;
+
+        // Completed or populated Motor records are migratable only when the saved
+        // transaction already has the dynamic Motor row shape: unique client IDs,
+        // negative client-side point IDs, M### point codes, no schedule dimension,
+        // and a per-point Items array. All existing photo buckets must refer to
+        // one of those exact client point IDs.
+        const clientPointIds = new Set();
+        const isDynamicPointRecord = points.length > 0 &&
+            !hasItemAnswers(record.Items) &&
+            hasNoMapPayload &&
+            points.every(point => {
+                const clientPointId = String(point && point.ClientPointID || "").trim();
+                const pointId = Number(point && point.InspectionPointID);
+                const pointCode = String(point && point.PointCode || "").trim();
+                const valid = !!clientPointId &&
+                    !clientPointIds.has(clientPointId) &&
+                    Number.isFinite(pointId) && pointId < 0 &&
+                    /^M\d{3,}$/i.test(pointCode) &&
+                    !String(point && point.ScheduleTime || "").trim() &&
+                    Array.isArray(point && point.Items);
+                if (valid) clientPointIds.add(clientPointId);
+                return valid;
+            });
+        const arePhotosPointScoped = photos.every(photo =>
+            clientPointIds.has(String(photo.PointID || "").trim())
+        );
+
+        if (!isEmptyDraft && !(isDynamicPointRecord && arePhotosPointScoped))
+            continue;
+
+        Object.assign(record, {
+            InspectionMode: "BATCH",
+            InspectionPointMode: "DYNAMIC",
+            InspectionLayoutCode: "DYNAMIC_LIST",
+            ScheduleSelectionMode: "PARAM",
+            UpdatedAt: new Date().toISOString()
+        });
+        updates.push(record);
+        if (isEmptyDraft) emptyDrafts++;
+        else dynamicRecords++;
+    }
+
+    if (updates.length) {
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readwrite");
+            const store = tx.objectStore("inspection_records");
+            updates.forEach(record => store.put(record));
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error || new Error("Inspection draft mode reconciliation failed"));
+            tx.onabort = () => reject(tx.error || new Error("Inspection draft mode reconciliation aborted"));
+        });
+    }
+
+    return { updated: updates.length, emptyDrafts: emptyDrafts, dynamicRecords: dynamicRecords };
+}
+
+async function validatePendingInspectionConfigurations(records, companyId, locationId) {
+    const normalize = value => String(value == null ? "" : value).trim().toUpperCase();
+    const storeName = db.objectStoreNames.contains("inspection_types_scoped")
+        ? "inspection_types_scoped" : "inspection_types";
+    const types = await new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const request = tx.objectStore(storeName).getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error || tx.error);
+    });
+
+    const validRecords = [];
+    const blockedRecords = [];
+    for (const record of records || []) {
+        const typeCode = normalize(record.InspectionTypeCode);
+        const sectionId = normalize(record.SectionID);
+        const master = types.find(type =>
+            normalize(type.InspectionTypeCode) === typeCode &&
+            normalize(type.SectionID) === sectionId &&
+            String(type.CompanyID == null ? companyId : type.CompanyID) === String(companyId) &&
+            String(type.LocationID == null ? locationId : type.LocationID) === String(locationId)
+        );
+
+        const actualMode = normalize(record.InspectionMode || "STANDARD");
+        const actualPointMode = normalize(record.InspectionPointMode);
+        const actualScheduleMode = normalize(record.ScheduleSelectionMode || "PARAM");
+        const issues = [];
+
+        if (!master) {
+            issues.push("master type/section terbaru tidak ditemukan");
+        } else {
+            const expectedMode = normalize(master.InspectionMode || "STANDARD");
+            const expectedPointMode = normalize(record.InspectionTypeDetailCode) === "MCDP-CP-MT"
+                ? "DYNAMIC" : normalize(master.InspectionPointMode);
+            const expectedScheduleMode = normalize(master.ScheduleSelectionMode || "PARAM");
+
+            if (actualMode !== expectedMode ||
+                actualPointMode !== expectedPointMode ||
+                actualScheduleMode !== expectedScheduleMode) {
+                issues.push("snapshot mode tidak sama dengan master terbaru");
+            }
+        }
+
+        if (actualMode !== "STANDARD" && actualMode !== "BATCH")
+            issues.push("InspectionMode tidak valid");
+        if (actualMode === "STANDARD" && actualPointMode !== "")
+            issues.push("STANDARD tidak boleh membawa InspectionPointMode");
+        if (actualMode === "BATCH" && actualPointMode !== "MAP" && actualPointMode !== "DYNAMIC")
+            issues.push("BATCH wajib memakai InspectionPointMode MAP atau DYNAMIC");
+        if (actualPointMode === "DYNAMIC" &&
+            (actualMode !== "BATCH" || actualScheduleMode !== "PARAM"))
+            issues.push("DYNAMIC hanya valid untuk BATCH/PARAM");
+
+        if (issues.length) {
+            blockedRecords.push({
+                record: record,
+                message: String(record.InspectionTypeCode || "") + "/" +
+                    String(record.InspectionTypeDetailCode || "") + ": " + issues.join(", ")
+            });
+        } else {
+            validRecords.push(record);
+        }
+    }
+
+    if (blockedRecords.length) {
+        const examples = blockedRecords.slice(0, 4).map(item => item.message).join("; ");
+        console.warn("Inspection upload blocked for stale/incompatible configuration:", blockedRecords);
+        showToast(
+            blockedRecords.length + " inspeksi DONE ditahan karena konfigurasi record tidak cocok dengan master terbaru. " +
+            examples + ". Data checklist dan foto tetap tersimpan di perangkat; record yang tidak kompatibel tidak dikirim.",
+            "warning"
+        );
+    }
+
+    return { validRecords: validRecords, blockedRecords: blockedRecords };
+}
+
 async function uploadPendingInspections() {
     if (!navigator.onLine || !db || !db.objectStoreNames.contains("inspection_records")) return;
 
@@ -1714,7 +1972,10 @@ async function uploadPendingInspections() {
     };
     const ownedPendingRecords = pendingInScope.filter(isOwnedPendingRecord);
     const foreignPendingRecords = pendingInScope.filter(record => !isOwnedPendingRecord(record));
-    let ownedRecords = ownedPendingRecords;
+    const configurationValidation = await validatePendingInspectionConfigurations(
+        ownedPendingRecords, companyId, locationId
+    );
+    let ownedRecords = configurationValidation.validRecords;
     if (ownedRecords.length && db.objectStoreNames.contains("inspection_photos")) {
         const ready = []; let waiting = 0;
         for (const record of ownedRecords) {
