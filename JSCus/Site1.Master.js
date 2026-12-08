@@ -1313,7 +1313,7 @@ async function refreshDashboardCounts(summary = null) {
         let uploadedCount = 0;
         const maxRequestChars = 1800000;
 
-        async function uploadBatch(batch) {
+        async function sendMeterBatch(batch) {
             const photoList = [];
             batch.forEach(function(m) {
                 const beforeBlob = m.BlobBefore || m.Blob || null;
@@ -1331,7 +1331,7 @@ async function refreshDashboardCounts(summary = null) {
             const photoMap = {};
             photos.forEach(function(p){ photoMap[p.OrderNo] = p.Base64; });
 
-            const uploadBatch = batch.map(function(m) {
+            const uploadItems = batch.map(function(m) {
                 const item = Object.assign({}, m);
                 delete item.Blob; delete item.BlobBefore; delete item.BlobAfter;
                 item.Base64Before = photoMap[String(m.MeterNo) + "|BEFORE"] || "";
@@ -1341,13 +1341,13 @@ async function refreshDashboardCounts(summary = null) {
                 return item;
             });
             const bodyText = JSON.stringify({
-                meterList: uploadBatch, companyId: companyId, locationId: locationId, userId: userId
+                meterList: uploadItems, companyId: companyId, locationId: locationId, userId: userId
             });
             if (bodyText.length > maxRequestChars) {
                 if (batch.length > 1) {
                     const middle = Math.ceil(batch.length / 2);
-                    await uploadBatch(batch.slice(0, middle));
-                    await uploadBatch(batch.slice(middle));
+                    await sendMeterBatch(batch.slice(0, middle));
+                    await sendMeterBatch(batch.slice(middle));
                     return;
                 }
                 showToast("Meter " + batch[0].MeterNo + " dilewati karena payload foto melebihi batas request. Data lokal tetap pending.", "warning");
@@ -1386,7 +1386,7 @@ async function refreshDashboardCounts(summary = null) {
         }
 
         for (let i = 0; i < pendingList.length; i += 50)
-            await uploadBatch(pendingList.slice(i, i + 50));
+            await sendMeterBatch(pendingList.slice(i, i + 50));
 
         document.dispatchEvent(new CustomEvent("meterSyncCompleted", {
             detail: { companyId: companyId, locationId: locationId, syncedMeterNos: successMeterNos }
