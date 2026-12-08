@@ -8444,7 +8444,7 @@ function setInspectionApprovalTab(tab, reload) {
     const dateFilters = document.getElementById("inspectionApprovalDateFilters");
     if (dateFilters) dateFilters.classList.toggle("d-none", !approved);
     const actionDateHeader = document.getElementById("thInspectionApprovalActionDate");
-    if (actionDateHeader) actionDateHeader.textContent = voided ? "Voided" :
+    if (actionDateHeader) actionDateHeader.textContent = voided ? "Void Date" :
         (approved ? "Approved" : (submitted ? "Sent to Chief" : "Approved / Sent"));
     const filterVisibility = {
         selApprovalSection: ["OUTSTANDING", "APPROVED", "BATCH_SUBMITTED", "VOID"],
@@ -9012,7 +9012,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             : '';
         const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
-        const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Voided" :
+        const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
             (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
                 (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
         const actionDate = currentInspectionApprovalTab === "VOID"
