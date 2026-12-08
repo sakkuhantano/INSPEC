@@ -6005,22 +6005,26 @@ WHERE C.AppID='INSPEC'
 
             string fromAddress = "";
             string fromName = employeeId;
+            string spvEmployeeName = employeeId;
             using (var br = new WAL.BR.CF())
             {
-                DataTable sender;
                 if (isScheduled)
                 {
-                    sender = br.EQueryP(@"
+                    DataTable sender = br.EQueryP(@"
 SELECT LTRIM(RTRIM(ISNULL(Description,''))) EmailAddress,
        LTRIM(RTRIM(ISNULL(GroupDescription,''))) EmployeeName
 FROM dbo.SysWebCommonValue
 WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
   AND ISNULL(LTRIM(RTRIM(Description)),'')<>''
   AND ISNULL(LTRIM(RTRIM(GroupDescription)),'')<>''", new SqlParameter[] { });
+                    if (sender == null || sender.Rows.Count != 1)
+                        throw new InvalidOperationException("AutoEmail harus memiliki tepat satu konfigurasi aktif untuk AppID=pip.");
+                    fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
+                    fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
                 }
                 else
                 {
-                    sender = br.EQueryP(@"
+                    DataTable sender = br.EQueryP(@"
 SELECT TOP 1 ISNULL(LTRIM(RTRIM(emailaddress)),'') EmailAddress,
        ISNULL(NULLIF(LTRIM(RTRIM(Name)),''),@EmployeeID) EmployeeName
 FROM dbo.M_HRD_Employee
@@ -6030,21 +6034,35 @@ WHERE EmployeeID=@EmployeeID AND CompanyID=@CompanyID
                             new SqlParameter("@EmployeeID", employeeId),
                             new SqlParameter("@CompanyID", companyId)
                         });
-                }
-                if (isScheduled && (sender == null || sender.Rows.Count != 1))
-                    throw new InvalidOperationException("AutoEmail harus memiliki tepat satu konfigurasi aktif untuk AppID=pip.");
-                if (sender != null && sender.Rows.Count > 0)
-                {
+                    if (sender == null || sender.Rows.Count != 1)
+                        throw new InvalidOperationException("Data karyawan SPV tidak ditemukan di M_HRD_Employee.");
                     fromAddress = Convert.ToString(sender.Rows[0]["EmailAddress"]).Trim();
-                    fromName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+                    spvEmployeeName = Convert.ToString(sender.Rows[0]["EmployeeName"]).Trim();
+                    fromName = spvEmployeeName;
+
+                    // Keep the SPV as the sender whenever their email is registered.
+                    // If it is blank, fall back to the same AutoEmail COMVAL as scheduler.
+                    if (String.IsNullOrWhiteSpace(fromAddress))
+                    {
+                        DataTable fallbackSender = br.EQueryP(@"
+SELECT LTRIM(RTRIM(ISNULL(Description,''))) EmailAddress,
+       LTRIM(RTRIM(ISNULL(GroupDescription,''))) EmployeeName
+FROM dbo.SysWebCommonValue
+WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
+  AND ISNULL(LTRIM(RTRIM(Description)),'')<>''
+  AND ISNULL(LTRIM(RTRIM(GroupDescription)),'')<>''",
+                            new SqlParameter[] { });
+                        if (fallbackSender == null || fallbackSender.Rows.Count != 1)
+                            throw new InvalidOperationException("Email SPV kosong dan konfigurasi fallback AutoEmail belum tersedia atau tidak tunggal.");
+                        fromAddress = Convert.ToString(fallbackSender.Rows[0]["EmailAddress"]).Trim();
+                        fromName = Convert.ToString(fallbackSender.Rows[0]["EmployeeName"]).Trim();
+                    }
                 }
             }
-            if (isScheduled)
-                fromName = "IT Software";
             if (String.IsNullOrWhiteSpace(fromAddress) || String.IsNullOrWhiteSpace(fromName))
-                throw new InvalidOperationException(isScheduled
-                    ? "Sender AutoEmail belum dikonfigurasi pada SysWebCommonValue (AppID=pip, CommonGroup=AutoEmail)."
-                    : "Email pengirim SPV tidak ditemukan di M_HRD_Employee.");
+                throw new InvalidOperationException("Konfigurasi From Name / From Email pengirim belum lengkap.");
+            if (String.IsNullOrWhiteSpace(spvEmployeeName))
+                spvEmployeeName = employeeId;
 
             string host = ConfigurationManager.AppSettings["smtpHost"];
             int port;
@@ -6167,9 +6185,6 @@ ORDER BY
                     String.IsNullOrWhiteSpace(report["Error"]) &&
                     File.Exists(report["StoragePath"]));
 
-                if (!isScheduled && scheduledReportTypeCount == 0)
-                    throw new InvalidOperationException("Tidak ada XLSX report yang berhasil dibuat. Email Send to Chief tidak dikirim agar tidak menyertakan link ZIP kosong.");
-
                 using (var countBr = new WAL.BR.CF())
                 {
                     DataTable inspectionTypeCount = countBr.EQueryP(@"
@@ -6221,47 +6236,36 @@ WHERE I.ApprovalBatchID=@BatchID
                             approvalBatchId, reportFailureNotices.Count);
                 }
 
-                string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
-                downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
-                    HttpUtility.UrlEncode(downloadToken);
-            }
-
-            if (!isScheduled)
-            {
-                approvalUrl = origin + appRoot + "/Secure/inspection.aspx?type=approval&view=chiefbatch&batchId=" +
-                    approvalBatchId.ToString(CultureInfo.InvariantCulture);
-            }
-
-            // Generate and persist ALL individual tokens before sending the first email.
-            // A Chief may click immediately; every other Chief's token must already exist.
-            var approvalUrlsByEmployee = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (isScheduled)
-            {
-                foreach (DataRow recipient in recipientRows.Rows)
+                if (scheduledReportTypeCount > 0)
                 {
-                    string recipientEmployeeId = Convert.ToString(recipient["EmployeeID"]).Trim();
-                    string approvalToken = CreateScheduledChiefApprovalToken(
-                        approvalBatchId, recipientEmployeeId, approvalTokenExpiresUtc);
-                    approvalUrlsByEmployee[recipientEmployeeId] =
-                        origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
-                        HttpUtility.UrlEncode(approvalToken);
+                    string downloadToken = CreateScheduledChiefActionToken(approvalBatchId, "DOWNLOAD", approvalTokenExpiresUtc);
+                    downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
+                        HttpUtility.UrlEncode(downloadToken);
                 }
             }
 
-            // Scheduled mail is sent individually. Manual SPV send keeps its existing
-            // single message to the configured recipients.
-            List<DataRow> deliveries = isScheduled
-                ? recipientRows.AsEnumerable().ToList()
-                : new List<DataRow> { null };
+            // Manual and scheduled messages both use a Chief-specific, one-time approval token.
+            // All tokens are persisted before the first message is sent.
+            var approvalUrlsByEmployee = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (DataRow recipient in recipientRows.Rows)
+            {
+                string recipientEmployeeId = Convert.ToString(recipient["EmployeeID"]).Trim();
+                string approvalToken = CreateScheduledChiefApprovalToken(
+                    approvalBatchId, recipientEmployeeId, approvalTokenExpiresUtc);
+                approvalUrlsByEmployee[recipientEmployeeId] =
+                    origin + appRoot + "/Secure/inspection.aspx?chiefAction=approve&token=" +
+                    HttpUtility.UrlEncode(approvalToken);
+            }
+
+            // Deliver one personalized email per Chief, as in scheduler.
+            List<DataRow> deliveries = recipientRows.AsEnumerable().ToList();
 
             foreach (DataRow delivery in deliveries)
             {
-                string recipientEmployeeId = delivery == null ? "" : Convert.ToString(delivery["EmployeeID"]).Trim();
-                string recipientEmail = delivery == null ? "" : Convert.ToString(delivery["EmailAddress"]).Trim();
-                string recipientName = delivery == null ? "" : Convert.ToString(delivery["EmployeeName"]).Trim();
-                string individualApprovalUrl = isScheduled
-                    ? approvalUrlsByEmployee[recipientEmployeeId]
-                    : approvalUrl;
+                string recipientEmployeeId = Convert.ToString(delivery["EmployeeID"]).Trim();
+                string recipientEmail = Convert.ToString(delivery["EmailAddress"]).Trim();
+                string recipientName = Convert.ToString(delivery["EmployeeName"]).Trim();
+                string individualApprovalUrl = approvalUrlsByEmployee[recipientEmployeeId];
 
                 string messageSubject = isScheduled
                     ? "INSPEC - Chief Approval Required - " + profitCenterNo + " - " + dateText + " - " + batchNo
@@ -6338,23 +6342,26 @@ WHERE I.ApprovalBatchID=@BatchID
                         body.Append("<p>Tidak ditemukan template aktif tanpa inspeksi approved SPV pada tanggal tersebut.</p>");
                     }
 
-                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
-                        .Append("\"><b>Download Reports</b></a></p>")
+                    if (!String.IsNullOrWhiteSpace(downloadUrl))
+                        body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                            .Append("\"><b>Download Reports</b></a></p>");
+                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
+                        .Append("\"><b>Approve All Inspection</b></a></p>")
+                        .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
+                        .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
+                        .Append("<p>Best Regards,<br/>").Append(HttpUtility.HtmlEncode(spvEmployeeName)).Append("</p>");
+                }
+                else
+                {
+                    if (!String.IsNullOrWhiteSpace(downloadUrl))
+                        body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                            .Append("\"><b>Download Reports</b></a></p>");
+                    body.Append("<p>Silakan gunakan link berikut untuk melakukan approval seluruh inspection pada batch ini:</p>")
                         .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                         .Append("\"><b>Approve All Inspection</b></a></p>")
                         .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
                         .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
-                        .Append("<p>Best Regards,<br/>IT Software</p>");
-                }
-                else
-                {
-                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
-                        .Append("\"><b>Download Reports</b></a></p>")
-                        .Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
-                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
-                        .Append("\">Open INSPEC Chief Batch Approval</a></p>")
-                        .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>")
-                        .Append("<p>Best Regards,<br/>IT Software</p>");
+                        .Append("<p>Best Regards,<br/>").Append(HttpUtility.HtmlEncode(spvEmployeeName)).Append("</p>");
                 }
 
                 string chiefBcc = String.Join(";", chiefBccAddresses);
@@ -6367,7 +6374,7 @@ WHERE I.ApprovalBatchID=@BatchID
                 if (!GF.SendEmail(
                         fromAddress,
                         fromName,
-                        isScheduled ? recipientEmail : emailTo,
+                        recipientEmail,
                         messageSubject,
                         body.ToString(),
                         "",
