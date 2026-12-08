@@ -2830,6 +2830,10 @@
                 </div>
                 </div>
                 <div id="inspectionApprovalBatchActions" class="inspection-approval-actions mb-2">
+                    <div id="inspectionPreviewProfitCenterControl" class="inspection-filter-control d-none">
+                        <label for="selInspectionPreviewProfitCenter" class="form-label small mb-1">Daily Log Profit Center</label>
+                        <select id="selInspectionPreviewProfitCenter" class="form-select form-select-sm"><option value="ALL" selected>ALL</option></select>
+                    </div>
                     <span class="small text-muted align-self-center me-1">Selected: <strong id="inspectionApprovalSelectedCount">0</strong></span>
                     <button type="button" id="btnInspectionApprovalPreview" class="btn btn-sm btn-outline-primary" disabled title="Select inspections to enable Preview"><i class="bi bi-file-earmark-excel me-1"></i>Preview</button>
                     <button type="button" id="btnCreateStandardApprovalBatch" class="btn btn-sm btn-outline-success d-none" disabled title="Select SPV-approved STANDARD or BATCH/PARAM inspections in one workflow mode"><i class="bi bi-send me-1"></i>Send to CHIEF</button>
