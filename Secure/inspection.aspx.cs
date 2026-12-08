@@ -6055,8 +6055,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         if (fallbackSender == null || fallbackSender.Rows.Count != 1)
                             throw new InvalidOperationException("Email SPV kosong dan konfigurasi fallback AutoEmail belum tersedia atau tidak tunggal.");
                         fromAddress = Convert.ToString(fallbackSender.Rows[0]["EmailAddress"]).Trim();
-                        // Match the scheduler's configured sender identity.
-                        fromName = "IT Software";
+                        fromName = Convert.ToString(fallbackSender.Rows[0]["EmployeeName"]).Trim();
                     }
                 }
             }
