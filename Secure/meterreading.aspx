@@ -364,15 +364,13 @@
 <div class="col-lg-8"><div class="row g-2">
 <div class="col-sm-6"><div class="bg-light p-2 rounded border h-100">
 <label class="form-label small text-primary text-uppercase fw-bold mb-2">Before Photo <span class="text-muted fw-normal">(Optional)</span></label>
-<div id="photoPlaceholderBefore" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoBefore" class="rounded" style="display:none;" alt="Before meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture BEFORE</span></div>
+<div id="photoPlaceholderBefore" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoBefore" class="rounded" style="display:none;" alt="Before meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture BEFORE</span><button id="btnRetakePhotoBefore" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake Before Photo"><i class="bi bi-camera-fill"></i></button></div>
 <input type="file" id="fileCameraBefore" accept="image/*" capture="environment">
-<button id="btnRetakePhotoBefore" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake Before Photo"><i class="bi bi-camera-fill"></i></button>
 </div></div>
 <div class="col-sm-6"><div class="bg-light p-2 rounded border h-100">
 <label class="form-label small text-primary text-uppercase fw-bold mb-2">After Photo <span class="text-muted fw-normal">(Optional)</span></label>
-<div id="photoPlaceholderAfter" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoAfter" class="rounded" style="display:none;" alt="After meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture AFTER</span></div>
+<div id="photoPlaceholderAfter" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoAfter" class="rounded" style="display:none;" alt="After meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture AFTER</span><button id="btnRetakePhotoAfter" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake After Photo"><i class="bi bi-camera-fill"></i></button></div>
 <input type="file" id="fileCameraAfter" accept="image/*" capture="environment">
-<button id="btnRetakePhotoAfter" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake After Photo"><i class="bi bi-camera-fill"></i></button>
 </div></div></div></div></div>
 
 <%--<div class="mt-4">
