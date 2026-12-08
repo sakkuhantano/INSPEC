@@ -1268,10 +1268,12 @@
                         '<input type="text" class="form-control form-control-sm text-uppercase" maxlength="30" autocomplete="off" ' +
                         'placeholder="Contoh: B 1234 XYZ" data-motor-nopol value="' +
                         esc(point.PointName || point.Nopol || "") + '"' + (readOnly ? " disabled" : "") + '></div>';
+                    var inspectionAreaName = record.InspectionAreaName || record.AreaName ||
+                        record.Area || record.InspectionTypeDetailName || record.InspectionTypeDetailCode || "—";
                     var inspectionAreaHtml = '<div class="alert alert-primary py-2 px-3 mb-2" role="status">' +
                         '<div class="small text-uppercase fw-semibold text-muted">Area Inspeksi</div>' +
-                        '<div class="fw-bold">' + esc(record.InspectionTypeDetailName || record.InspectionTypeDetailCode || "—") + '</div>' +
-                        '<div class="small text-muted">Detail: ' + esc(record.InspectionTypeDetailCode || "—") +
+                        '<div class="fw-bold">' + esc(inspectionAreaName) + '</div>' +
+                        '<div class="small text-muted">Inspection Detail: ' + esc(record.InspectionTypeDetailCode || "—") +
                         (record.ScheduledTime ? ' · Shift: ' + esc(record.ScheduledTime) : '') + '</div></div>';
                     detailHtml =
                         '<div class="inspection-motor-detail" data-motor-detail>' +
@@ -1626,7 +1628,8 @@
                 Items: [],
                 NextPhotoSeqNo: 1
             });
-            await persistInspectionRecord(record);
+            // Do not persist a newly added empty Motor row. Its first real input
+            // will trigger saveMotorPoint and persist the complete draft.
             renderList();
             updateSummary();
             var nextCard = Array.prototype.find.call(
@@ -3089,6 +3092,7 @@
             motorListKeyword = "";
             motorListPage = 1;
             motorExpandedPointId = "";
+            motorExpandedRecordId = "";
             resetMapView();
             closePoint();
         }
@@ -3143,12 +3147,12 @@
         if (!currentPoints.length && record.MotorListExplicitlyCleared !== true &&
             Array.isArray(record.PointMaster)) currentPoints = record.PointMaster;
 
-        // Backward-compatible recovery for a saved Motor draft created before
-        // the first M001 seed was persisted. Always expose one editable vehicle.
+        // Backward-compatible recovery for a Motor draft created before the
+        // first M001 seed existed. This is only an in-memory editor row: opening
+        // the checklist must not persist a blank inspection as a Draft.
         if (isDynamicMotorRecord(record) && !currentPoints.length && record.MotorListExplicitlyCleared !== true) {
-            var firstMotorId = -1;
             var firstMotor = {
-                InspectionPointID: firstMotorId,
+                InspectionPointID: -1,
                 ClientPointID: String(newInspectionId()),
                 PointCode: "M001",
                 PointName: "",
@@ -3163,32 +3167,6 @@
             setup.points = currentPoints;
             setup.maps = [];
             record.BatchMapSetup = setup;
-            record.Points = Array.isArray(record.Points) ? record.Points : [];
-            if (!record.Points.some(function (point) {
-                return Number(point.InspectionPointID) === firstMotorId && !String(point.ScheduleTime || "");
-            })) {
-                record.Points.push({
-                    ClientPointID: firstMotor.ClientPointID,
-                    InspectionPointID: firstMotor.InspectionPointID,
-                    PointCode: firstMotor.PointCode,
-                    PointName: "",
-                    Nopol: "",
-                    ScheduleTime: "",
-                    InspectionDateTime: new Date().toISOString(),
-                    Status: "PENDING",
-                    PointCondition: "",
-                    AbnormalRemark: "",
-                    Items: [],
-                    NextPhotoSeqNo: 1
-                });
-            }
-            record.SyncStatus = "PENDING";
-            record.UpdatedAt = new Date().toISOString();
-            if (typeof persistInspectionRecord === "function") {
-                persistInspectionRecord(record).catch(function (error) {
-                    console.error("Unable to persist initial Motor point:", error);
-                });
-            }
         }
 
         if (!currentMaps.some(function (map) { return Number(map.MapID) === Number(currentMapId); }))
