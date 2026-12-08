@@ -3382,10 +3382,25 @@ SELECT U.*,
 INTO #Ranked
 FROM #U U;
 
-SELECT R.*, (SELECT COUNT(1) FROM #Ranked) AS TotalCount,
+SELECT R.*, VD.VoidDate,
+       (SELECT COUNT(1) FROM #Ranked) AS TotalCount,
        F.FilterRows
 FROM #Ranked R
 CROSS JOIN #UF F
+OUTER APPLY
+(
+    SELECT MAX(H.LastVoidDate) AS VoidDate
+    FROM #ApprovalHistorySummary H
+    WHERE H.EntityID=R.InspectionID
+      AND H.EntityType=CASE
+          WHEN R.InspectionMode='BATCH' AND R.ScheduleSelectionMode='INSPECT'
+              THEN 'LIGHTNING'
+          ELSE 'INSPECTION'
+      END
+      AND H.HasVoid=1
+      AND H.LastVoidDate IS NOT NULL
+      AND (H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)
+) VD
 WHERE R.RowNumber BETWEEN ((@Page-1)*@PageSize)+1 AND @Page*@PageSize
 ORDER BY R.RowNumber;
 
