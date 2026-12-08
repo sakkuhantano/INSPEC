@@ -8645,7 +8645,7 @@ async function loadInspectionApprovalQueue() {
         const cachedCountResult =
             inspectionApprovalCountsCache.value &&
             inspectionApprovalCountsCache.key === countKey &&
-            (Date.now() - inspectionApprovalCountsCache.timestamp) < 30000
+            (Date.now() - inspectionApprovalCountsCache.timestamp) < 60000
                 ? inspectionApprovalCountsCache.value : null;
 
         // Render the requested queue as soon as its own server request completes.
