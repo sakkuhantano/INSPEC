@@ -10473,7 +10473,8 @@ function renderChiefBatchInspectionRows() {
                 '<td>' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
                 '<td>' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") + '</td>' +
                 '<td>' + escInspection(row.TemplateNo || "") + '</td>' +
-                '<td>' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</td>' +
+                '<td><div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
+                    '<div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SubmittedDate) || "") + '</div></td>' +
                 '<td><div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
                     (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
@@ -10506,7 +10507,8 @@ function renderChiefBatchInspectionRows() {
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Template</span><span class="chief-batch-mobile-card-field-value">' +
                             escInspection(row.TemplateNo || "—") + '</span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Technician</span><span class="chief-batch-mobile-card-field-value">' +
-                            escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</span></div>' +
+                            '<div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
+                            '<div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SubmittedDate) || "") + '</div></span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">SPV Approved</span><span class="chief-batch-mobile-card-field-value">' +
                             approver + '</span></div>' +
                     '</div>' +
