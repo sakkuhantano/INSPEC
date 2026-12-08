@@ -6040,14 +6040,16 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     string ids = String.Join(",", memberIds.Select(id =>
                         id.ToString(CultureInfo.InvariantCulture)).ToArray());
 
-                    // A single broken InspectionTypeCode must not block the other reports
-                    // or the scheduled Chief email. Keep the failure visible and traceable.
+                    // Log and trace the original generator diagnostics as well as the
+                    // wrapper exception, without replacing the friendly batch error message.
+                    Exception diagnosticError = new InvalidOperationException(
+                        technicalDetail, reportError);
                     WriteReportErrorsLog(
                         processMode, approvalBatchId, Convert.ToString(group.First()["BatchNo"]),
-                        typeCode, ids, reportError);
+                        typeCode, ids, diagnosticError);
                     System.Diagnostics.Trace.TraceError(
                         "INSPEC batch XLSX failed. Mode={0}; ApprovalBatchID={1}; InspectionTypeCode={2}; InspectionIDs={3}; Error={4}",
-                        processMode, approvalBatchId, typeCode, ids, reportError);
+                        processMode, approvalBatchId, typeCode, ids, diagnosticError);
 
                     reports.Add(new Dictionary<string, string>
                     {
