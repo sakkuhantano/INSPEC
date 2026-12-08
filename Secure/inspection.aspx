@@ -1,4 +1,4 @@
-<%@ Page Title="Inspection Entry" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="inspection.aspx.cs" Inherits="INSPEC.Secure.inspection" %>
+﻿<%@ Page Title="Inspection Entry" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="inspection.aspx.cs" Inherits="INSPEC.Secure.inspection" %>
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
 <style>
@@ -3140,11 +3140,11 @@
             </select>
         </div>
 
-        <div class="inspection-step mb-3" id="inspectionDetailStep">
-            <div class="fw-bold" id="inspectionDetailStepTitle">3. Inspection Detail</div>
+        <div class="inspection-step mb-3">
+            <div class="fw-bold">3. Inspection Detail</div>
             <div class="inspection-muted">Pilih lokasi atau objek yang akan diperiksa.</div>
         </div>
-        <div class="mb-3" id="inspectionDetailField">
+        <div class="mb-3">
             <label for="selInspectionDetailDropdownButton" class="form-label small fw-semibold">Inspection Detail</label>
             <div id="inspectionDetailDropdown" class="dropdown">
                 <button type="button" id="selInspectionDetailDropdownButton"
@@ -3198,24 +3198,15 @@
             <div class="inspection-muted mt-1">Tenant dan Suite No wajib dipilih untuk detail inspeksi per tenant.</div>
         </div>
         <div class="inspection-step mb-3">
-            <div class="fw-bold" id="inspectionScheduleStepTitle">4. Schedule Time</div>
+            <div class="fw-bold">4. Schedule Time</div>
             <div class="inspection-muted">Pilih jam sesuai jadwal detail. Jika detail tidak memiliki jadwal, inspeksi akan dicatat sebagai Tanpa Jadwal.</div>
         </div>
         <div class="mb-3">
-            <label for="selInspectionScheduleTime" class="form-label small fw-semibold">Shift / Schedule Time</label>
+            <label for="selInspectionScheduleTime" class="form-label small fw-semibold">Schedule Time</label>
             <select id="selInspectionScheduleTime" class="form-select form-select-sm" disabled>
                 <option value="">Pilih jam...</option>
             </select>
             <div id="inspectionScheduleHint" class="inspection-muted mt-1"></div>
-        </div>
-
-        <div id="inspectionAreaMapPanel" class="mb-3 d-none">
-            <div class="fw-bold small mb-2" id="inspectionAreaMapStepTitle">4. Area Motor</div>
-            <label for="selInspectionAreaMap" id="inspectionAreaMapLabel" class="form-label small fw-semibold">Area Motor</label>
-            <select id="selInspectionAreaMap" class="form-select form-select-sm" disabled>
-                <option value="">Pilih Area Inspeksi...</option>
-            </select>
-            <div id="inspectionAreaMapHint" class="inspection-muted mt-1">Area dipilih dari Master Inspection Map. Denah tidak diperlukan.</div>
         </div>
 
         <div class="mb-3">
@@ -3353,11 +3344,6 @@
     </div>
     <div id="inspectionChecklistPane" class="d-none">
     <div id="inspectionFormPanel" class="inspection-card p-3 mb-3 d-none">
-        <div id="inspectionChecklistAreaBanner" class="alert alert-primary py-2 px-3 mb-3 d-none" role="status">
-            <div class="small text-uppercase fw-semibold text-muted">Area Inspeksi</div>
-            <div id="inspectionChecklistAreaName" class="fw-bold"></div>
-            <div id="inspectionChecklistAreaCode" class="small text-muted"></div>
-        </div>
         <div class="inspection-photo-panel mb-3"><div class="fw-bold mb-2"><i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION BEFORE</div><div id="inspectionPhotoBeforeList" class="d-flex flex-wrap gap-2 mb-2"></div><div class="d-flex align-items-center justify-content-between gap-2"><label class="inspection-muted mb-0">Ambil foto sebelum inspeksi</label><button type="button" id="btnAddInspectionBeforePhoto" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('inspectionPhotoBeforeInput').click()"><i class="bi bi-camera"></i> Take Picture</button><input id="inspectionPhotoBeforeInput" type="file" accept="image/*" capture="environment" multiple hidden /></div><div id="inspectionBeforePhotoCount" class="inspection-muted mt-1">0 foto</div><div class="inspection-muted small">Tanggal dan jam pengambilan (HH:mm:ss) otomatis ditempel pada foto.</div></div>
         <div id="inspectionChecklistGateMessage" class="alert alert-warning py-2 small"></div><div id="inspectionChecklistHost"></div>
         <div id="inspectionPointConditionPanel" class="d-none mt-3"></div>

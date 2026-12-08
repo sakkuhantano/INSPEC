@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -23,19 +23,12 @@ namespace INSPEC.Secure
         {
             if (String.IsNullOrWhiteSpace(employeeId)) return false;
 
-            employeeId = employeeId.Trim();
-
-            // The reserved INSPEC "sa" login is the application-wide inspection administrator.
-            // It must not depend on SPV/Chief COMVAL membership or an additional user-group row.
-            if (String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase))
-                return true;
-
             // A WebForms request can call this check from Page_Load, multiple WebMethods,
             // queue loaders and approval actions. Cache only for the lifetime of the
             // current request: this removes repeated DB round-trips without allowing a
             // role change to remain cached across requests.
             HttpContext context = HttpContext.Current;
-            string cacheKey = "INSPEC.IsAdministrator." + employeeId;
+            string cacheKey = "INSPEC.IsAdministrator." + employeeId.Trim();
             if (context != null && context.Items.Contains(cacheKey))
                 return Convert.ToBoolean(context.Items[cacheKey]);
 
@@ -212,7 +205,7 @@ WHERE AppID='INSPEC'
             }
         }
 
-    protected void Page_Load(object sender, EventArgs e)
+        protected void Page_Load(object sender, EventArgs e)
         {
             // Scheduled Chief email links are bearer-token actions and must work without an INSPEC browser session.
             string chiefAction = (Request.QueryString["chiefAction"] ?? String.Empty).Trim().ToLowerInvariant();
@@ -727,38 +720,6 @@ WHERE IT.InspectionTypeCode=@InspectionTypeCode
                         record["_ServerInspectionPointMode"] = serverInspectionPointMode;
                         record["_ServerScheduleSelectionMode"] = serverScheduleSelectionMode;
 
-                        long selectedInspectionMapID = TokenLong(record, "InspectionMapID");
-                        if (isDynamicPoints)
-                        {
-                            if (selectedInspectionMapID <= 0)
-                                throw new Exception("Motor: pilih Area Inspeksi (MapCode) pada tab PARAM sebelum sync.");
-                            DataTable selectedArea = br.EQueryP(@"
-SELECT MapID, MapCode, MapName
-FROM dbo.PIP_M_InspectionMap
-WHERE MapID=@MapID AND CompanyID=@CompanyID AND LocationID=@LocationID
-  AND InspectionTypeCode=@InspectionTypeCode
-  AND InspectionTypeDetailCode=@InspectionTypeDetailCode
-  AND (@InspectionTypeCode<>'SEC.MTR' OR MapCode=@InspectionTypeDetailCode)
-  AND IsCurrentVersion=1 AND IsActive=1
-  AND ISNULL(LTRIM(RTRIM(MapCode)),'')<>''",
-                                new SqlParameter[] {
-                                    new SqlParameter("@MapID", selectedInspectionMapID),
-                                    new SqlParameter("@CompanyID", companyId),
-                                    new SqlParameter("@LocationID", locationId),
-                                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
-                                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
-                                });
-                            if (selectedArea == null || selectedArea.Rows.Count != 1)
-                                throw new Exception("Area Inspeksi Motor sudah tidak aktif atau tidak sesuai dengan Inspection Detail. Pilih ulang area dari parameter.");
-                            record["InspectionMapID"] = selectedInspectionMapID;
-                            record["InspectionMapCode"] = Convert.ToString(selectedArea.Rows[0]["MapCode"]);
-                            record["InspectionMapName"] = Convert.ToString(selectedArea.Rows[0]["MapName"]);
-                        }
-                        else if (selectedInspectionMapID > 0)
-                        {
-                            throw new Exception("InspectionMapID hanya boleh digunakan oleh inspeksi Motor DYNAMIC.");
-                        }
-
                         syncStage = "validate inspection template detail";
                         DataTable templateDetailCheck = br.EQueryP(@"
 SELECT T.IDTemplate
@@ -786,39 +747,11 @@ WHERE T.IDTemplate=@IDTemplate
          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')=@InspectionMode
   )
   AND (
-       (
-           @InspectionTypeCode='SEC.MTR'
-           AND
-           (
-               ISNULL(T.InspectionTypeDetailCode,'')=''
-               OR NOT EXISTS
-               (
-                   SELECT 1
-                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') MotorAllowed
-                   WHERE UPPER(LTRIM(RTRIM(MotorAllowed.val))) IN
-                       ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF')
-               )
-               OR EXISTS
-               (
-                   SELECT 1
-                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') MotorAllowed
-                   WHERE UPPER(LTRIM(RTRIM(MotorAllowed.val)))=@InspectionTypeDetailCode
-               )
-           )
-       )
-       OR
-       (
-           @InspectionTypeCode<>'SEC.MTR'
-           AND
-           (
-               ISNULL(T.InspectionTypeDetailCode,'')=''
-               OR EXISTS
-               (
-                   SELECT 1
-                   FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') AllowedDetail
-                   WHERE LTRIM(RTRIM(AllowedDetail.val))=@InspectionTypeDetailCode
-               )
-           )
+       ISNULL(T.InspectionTypeDetailCode,'')=''
+       OR EXISTS (
+           SELECT 1
+           FROM dbo.SplitStringConvertToTable(T.InspectionTypeDetailCode, ';') AllowedDetail
+           WHERE LTRIM(RTRIM(AllowedDetail.val))=@InspectionTypeDetailCode
        )
   )",
                             new SqlParameter[] {
@@ -1270,13 +1203,13 @@ ORDER BY F.IDItem,F.DisplayOrder",
                         {
                             if (!isDynamicPoints)
                             {
-                            syncStage = "validate batch map coverage";
-                            JArray submittedPointArray = record["Points"] as JArray ?? new JArray();
-                            var submittedPointIDs = new HashSet<long>();
-                            foreach (JObject submittedPoint in submittedPointArray.OfType<JObject>())
-                                submittedPointIDs.Add(TokenLong(submittedPoint, "InspectionPointID"));
+                                syncStage = "validate batch map coverage";
+                                JArray submittedPointArray = record["Points"] as JArray ?? new JArray();
+                                var submittedPointIDs = new HashSet<long>();
+                                foreach (JObject submittedPoint in submittedPointArray.OfType<JObject>())
+                                    submittedPointIDs.Add(TokenLong(submittedPoint, "InspectionPointID"));
 
-                            DataTable coveragePoints = br.EQueryP(@"
+                                DataTable coveragePoints = br.EQueryP(@"
 SELECT P.InspectionPointID, M.MapID, ISNULL(M.RequireAllPoints,1) AS RequireAllPoints,
        ISNULL(P.IsNormalAbnormalRequired,0) AS IsNormalAbnormalRequired, P.PointCode
 FROM dbo.PIP_M_InspectionPoint P
@@ -1286,53 +1219,53 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@InspectionTypeCode
   AND M.InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND P.IsActive=1 AND M.IsCurrentVersion=1 AND M.IsActive=1",
-                                new SqlParameter[] {
+                                    new SqlParameter[] {
                                     new SqlParameter("@CompanyID", companyId),
                                     new SqlParameter("@LocationID", locationId),
                                     new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
                                     new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode)
                                 });
-                            var submittedMapIDs = new HashSet<long>();
-                            foreach (DataRow coveragePoint in coveragePoints.Rows)
-                            {
-                                long coveragePointID = Convert.ToInt64(coveragePoint["InspectionPointID"]);
-                                if (submittedPointIDs.Contains(coveragePointID))
-                                    submittedMapIDs.Add(Convert.ToInt64(coveragePoint["MapID"]));
-                            }
-                            if (submittedMapIDs.Count == 0)
-                                throw new Exception("Inspection Point tidak termasuk master map aktif untuk Inspection Type dan Detail ini.");
-
-                            var validMasterPointIDs = new HashSet<long>();
-                            foreach (DataRow masterPoint in coveragePoints.Rows)
-                            {
-                                long mapID = Convert.ToInt64(masterPoint["MapID"]);
-                                if (!submittedMapIDs.Contains(mapID))
-                                    continue;
-
-                                long masterPointID = Convert.ToInt64(masterPoint["InspectionPointID"]);
-                                validMasterPointIDs.Add(masterPointID);
-                                if (Convert.ToBoolean(masterPoint["RequireAllPoints"]) && !submittedPointIDs.Contains(masterPointID))
-                                    throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                        " wajib diinspeksi sesuai pengaturan master map.");
-
-                                JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
-                                    TokenLong(point, "InspectionPointID") == masterPointID);
-                                if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
+                                var submittedMapIDs = new HashSet<long>();
+                                foreach (DataRow coveragePoint in coveragePoints.Rows)
                                 {
-                                    string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
-                                    string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
-                                    if (condition != "NORMAL" && condition != "ABNORMAL")
-                                        throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                            " wajib memilih kondisi NORMAL atau ABNORMAL.");
-                                    if (condition == "ABNORMAL" && String.IsNullOrWhiteSpace(abnormalRemark))
-                                        throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
-                                            " wajib mengisi Abnormal Remark.");
+                                    long coveragePointID = Convert.ToInt64(coveragePoint["InspectionPointID"]);
+                                    if (submittedPointIDs.Contains(coveragePointID))
+                                        submittedMapIDs.Add(Convert.ToInt64(coveragePoint["MapID"]));
                                 }
-                            }
-                            foreach (long submittedPointID in submittedPointIDs)
-                                if (!validMasterPointIDs.Contains(submittedPointID))
-                                    throw new Exception("Inspection Point " + submittedPointID +
-                                        " tidak termasuk master point aktif untuk Inspection Type dan Detail ini.");
+                                if (submittedMapIDs.Count == 0)
+                                    throw new Exception("Inspection Point tidak termasuk master map aktif untuk Inspection Type dan Detail ini.");
+
+                                var validMasterPointIDs = new HashSet<long>();
+                                foreach (DataRow masterPoint in coveragePoints.Rows)
+                                {
+                                    long mapID = Convert.ToInt64(masterPoint["MapID"]);
+                                    if (!submittedMapIDs.Contains(mapID))
+                                        continue;
+
+                                    long masterPointID = Convert.ToInt64(masterPoint["InspectionPointID"]);
+                                    validMasterPointIDs.Add(masterPointID);
+                                    if (Convert.ToBoolean(masterPoint["RequireAllPoints"]) && !submittedPointIDs.Contains(masterPointID))
+                                        throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
+                                            " wajib diinspeksi sesuai pengaturan master map.");
+
+                                    JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
+                                        TokenLong(point, "InspectionPointID") == masterPointID);
+                                    if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
+                                    {
+                                        string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
+                                        string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
+                                        if (condition != "NORMAL" && condition != "ABNORMAL")
+                                            throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
+                                                " wajib memilih kondisi NORMAL atau ABNORMAL.");
+                                        if (condition == "ABNORMAL" && String.IsNullOrWhiteSpace(abnormalRemark))
+                                            throw new Exception("Titik " + Convert.ToString(masterPoint["PointCode"]) +
+                                                " wajib mengisi Abnormal Remark.");
+                                    }
+                                }
+                                foreach (long submittedPointID in submittedPointIDs)
+                                    if (!validMasterPointIDs.Contains(submittedPointID))
+                                        throw new Exception("Inspection Point " + submittedPointID +
+                                            " tidak termasuk master point aktif untuk Inspection Type dan Detail ini.");
                             }
                         }
                         else if (String.Equals(inspectionMode, "STANDARD", StringComparison.OrdinalIgnoreCase))
@@ -1483,7 +1416,6 @@ WHERE InspectionID=@InspectionID",
                             syncStage = "execute Batch inspection sync procedure";
                             procedureName = "spUTL_PIP_T_Inspection_Batch_Sync";
                             syncParameters.Add(new SqlParameter("@p_ApprovalUrl", inspectionApprovalUrl));
-                            syncParameters.Add(new SqlParameter("@p_InspectionMapID", isDynamicPoints ? (object)selectedInspectionMapID : DBNull.Value));
                             syncParameters.Add(new SqlParameter("@p_Points", batchPoints));
                             syncParameters.Add(new SqlParameter("@p_Items", batchItems));
                             syncParameters.Add(new SqlParameter("@p_ItemValues", batchItemValues));
@@ -2071,7 +2003,7 @@ WHERE InspectionID=@InspectionID",
         [WebMethod]
         public static object CheckInspectionDuplicate(string employeeId, string companyId, string locationId,
             string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode,
-            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo, long inspectionMapID = 0)
+            string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
@@ -2181,7 +2113,6 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND SectionID=@SectionID
   AND InspectionTypeDetailCode=@InspectionTypeDetailCode
   AND ISNULL(ScheduledTime,'')=ISNULL(@ScheduledTime,'')
   AND IDTemplate=@IDTemplate
-  AND (@InspectionMapID<=0 OR ISNULL(InspectionMapID,0)=0 OR InspectionMapID=@InspectionMapID)
   AND ISNULL(TenantID,'')=CASE WHEN @IsTenantInspection=1 THEN @TenantID ELSE '' END
   AND ISNULL(SuiteNo,'')=CASE WHEN @IsTenantInspection=1 THEN @SuiteNo ELSE '' END
   AND InspectionDate >= CONVERT(DATETIME, CONVERT(VARCHAR(10), @InspectionDate, 120), 120)
@@ -2195,7 +2126,6 @@ new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                         new SqlParameter("@ScheduledTime", scheduledTime ?? ""),
                         new SqlParameter("@IDTemplate", templateId),
-                        new SqlParameter("@InspectionMapID", inspectionMapID),
                         new SqlParameter("@IsTenantInspection", isTenantInspection ? 1 : 0),
                         new SqlParameter("@TenantID", tenantId),
                         new SqlParameter("@SuiteNo", suiteNo),
@@ -2239,7 +2169,8 @@ WHERE S.SectionID=@SectionID
                 if (rows == null || rows.Rows.Count == 0)
                     throw new HttpException(403, "Inspection Section is not assigned to this employee.");
 
-                return new {
+                return new
+                {
                     success = true,
                     SectionID = Convert.ToString(rows.Rows[0]["SectionID"]),
                     ProfitCenterNo = Convert.ToString(rows.Rows[0]["ProfitCenterNo"])
@@ -2686,24 +2617,16 @@ WHERE IT.InspectionTypeCode=@TypeCode AND IT.IsActive=1
   AND
   (
       ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
-      AND (
-           (ISNULL(IT.InspectionPointMode,'')='MAP'
-            AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT'))
-           OR (@TypeCode='CP' AND @DetailCode='MCDP-CP-MT'
-               AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
-           OR (@TypeCode='SEC.MTR'
-               AND ISNULL(IT.InspectionPointMode,'')='DYNAMIC'
-               AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
-      )
+      AND ISNULL(IT.InspectionPointMode,'')='MAP'
+      AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT')
   )
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=IT.SectionID)",
                     new SqlParameter[] {
                         new SqlParameter("@TypeCode", typeCode),
-                        new SqlParameter("@DetailCode", detailCode),
                         new SqlParameter("@SectionList", sectionList)
                     });
                 if (type == null || type.Rows.Count == 0)
-                    throw new HttpException(403, "Inspection Type is not configured for BATCH/MAP or Motor DYNAMIC with the required schedule mode, or not assigned to this inspector.");
+                    throw new HttpException(403, "Inspection Type is not configured for BATCH/MAP with PARAM or INSPECT schedule, or not assigned to this inspector.");
 
                 DataTable detail = br.EQueryP(@"
 SELECT InspectionTypeDetailCode, InspectionTypeDetailName, ScheduleTime
@@ -2722,7 +2645,7 @@ WHERE InspectionTypeCode=@TypeCode AND InspectionTypeDetailCode=@DetailCode
                 DataTable points = br.EQueryP(@"
 SELECT P.InspectionPointID, P.PointCode, P.PointName, P.PointObjectType,
        P.PointDescription, P.ObjectReferenceType, P.ObjectReferenceID,
-       P.ObjectReferenceCode, M.MapID AS MapID, M.InspectionTypeDetailCode AS MapDetailCode, P.MapX, P.MapY,
+       P.ObjectReferenceCode, M.MapID AS MapID, P.MapX, P.MapY,
        ISNULL(P.ShapeType,'CIRCLE') AS ShapeType,P.SvgPathData,P.ShapeAttributes,P.StrokeWidth,P.DisplayOrder,
        M.MapCode, M.MapName, M.Description, M.ImagePath AS MapUrl, M.MapVersion,
        M.MapGroupID, ISNULL(G.GroupCode,'') AS GroupCode, ISNULL(G.GroupName,'') AS GroupName,
@@ -2734,21 +2657,9 @@ LEFT JOIN dbo.PIP_M_InspectionPoint P ON P.MapID=M.MapID AND P.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionMapGroup G ON G.MapGroupID=M.MapGroupID AND G.CompanyID=M.CompanyID AND G.LocationID=M.LocationID
 WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
   AND M.InspectionTypeCode=@TypeCode
-  AND ((@TypeCode='SEC.MTR' AND M.InspectionTypeDetailCode IN
-            ('MOTOR_TENANT','MOTOR_EXXON','MOTOR_TAMU','MOTOR_STAFF'))
-       OR (@TypeCode<>'SEC.MTR' AND M.InspectionTypeDetailCode=@DetailCode))
-  AND (@TypeCode<>'SEC.MTR' OR EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionTypeDetail D
-       WHERE D.InspectionTypeCode=M.InspectionTypeCode
-         AND D.InspectionTypeDetailCode=M.InspectionTypeDetailCode
-         AND D.CompanyID=M.CompanyID AND D.LocationID=M.LocationID
-         AND D.IsActive=1))
+  AND M.InspectionTypeDetailCode=@DetailCode
   AND M.IsCurrentVersion=1 AND M.IsActive=1
-  AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
-ORDER BY CASE M.MapCode
-             WHEN 'MOTOR_TENANT' THEN 1 WHEN 'MOTOR_EXXON' THEN 2
-             WHEN 'MOTOR_TAMU' THEN 3 WHEN 'MOTOR_STAFF' THEN 4 ELSE 99 END,
-         P.DisplayOrder, P.PointCode",
+ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
@@ -2767,7 +2678,6 @@ ORDER BY CASE M.MapCode
                         mapRows.Add(new Dictionary<string, object> {
                             { "MapID", mapId },
                             { "MapCode", GF.GetString(row["MapCode"]) },
-                            { "MapDetailCode", GF.GetString(row["MapDetailCode"]) },
                             { "MapName", GF.GetString(row["MapName"]) },
                             { "Description", GF.GetString(row["Description"]) },
                             { "MapGroupID", row["MapGroupID"] == DBNull.Value ? 0 : Convert.ToInt64(row["MapGroupID"]) },
@@ -2900,13 +2810,11 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.ScheduledTime, I.IDTemplate, I.IDVersion, I.TemplateNo, I.TemplateName,
        I.TemplateVersion, I.InspectionDate, I.StartDateTime, I.EndDateTime,
        I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName, I.Status,
-       I.InspectionMapID, ISNULL(IM.MapCode,'') AS InspectionMapCode, ISNULL(IM.MapName,'') AS InspectionMapName,
        I.IsSubmitted, I.IsApproved, I.IsApproved1, I.IsApproved2,
        I.ApprovedDate, I.SyncDate, I.ReasonVoid, I.ReasonVoid1, I.ReasonVoid2,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-LEFT JOIN dbo.PIP_M_InspectionMap IM ON IM.MapID=I.InspectionMapID
 LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=I.OwnerEmployeeID
 LEFT JOIN dbo.M_HRD_Employee ES ON ES.EmployeeID=I.SubmittedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=I.ApprovedBy
@@ -3281,7 +3189,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
     SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
     WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-      AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
+      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
   )
   AND @ApprovalUserScopeValid=1
   AND
@@ -3392,7 +3300,7 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND @ApprovalUserScopeValid=1
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I'
       AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-      AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
+      AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
   AND
   (
     (@ApprovalTab='OUTSTANDING' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
@@ -3565,21 +3473,21 @@ DROP TABLE #U;";
             }
 
             var data = new List<Dictionary<string, object>>();
-                var filters = new List<Dictionary<string, object>>();
-                int totalCount = 0;
-                foreach (DataRow row in rows.Rows)
+            var filters = new List<Dictionary<string, object>>();
+            int totalCount = 0;
+            foreach (DataRow row in rows.Rows)
+            {
+                if (row["TotalCount"] != DBNull.Value) totalCount = Convert.ToInt32(row["TotalCount"]);
+                var item = new Dictionary<string, object>();
+                foreach (DataColumn col in rows.Columns)
                 {
-                    if (row["TotalCount"] != DBNull.Value) totalCount = Convert.ToInt32(row["TotalCount"]);
-                    var item = new Dictionary<string, object>();
-                    foreach (DataColumn col in rows.Columns)
-                    {
-                        if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" || col.ColumnName == "FilterRows") continue;
-                        item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
-                    }
-                    data.Add(item);
-                    if (filters.Count == 0)
-                        filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
+                    if (col.ColumnName == "TotalCount" || col.ColumnName == "RowNumber" || col.ColumnName == "FilterRows") continue;
+                    item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
                 }
+                data.Add(item);
+                if (filters.Count == 0)
+                    filters = ParseUnifiedApprovalFilterRows(Convert.ToString(row["FilterRows"]));
+            }
             return new { success = true, data = data, totalCount = totalCount, page = page, pageSize = pageSize, filters = filters };
         }
 
@@ -3663,7 +3571,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
    WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
      AND ISNULL(T.TemplateType,'W')='I'
      AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-     AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
+     AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
  )
  AND @ApprovalUserScopeValid=1
  AND
@@ -3866,7 +3774,7 @@ SET @Tomorrow=DATEADD(DAY,1,@Today);
             AND ISNULL(T.TemplateType,'W')='I'
             AND (ISNULL(T.CompanyScope,'S')='A'
                  OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-            AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
+            AND (ISNULL(T.EmployeeList,'')=''
                  OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
       )
 ),
@@ -4117,7 +4025,7 @@ WHERE ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
       OR (R.IsCS=1 AND V.VoidCE=1)
       OR (R.IsCE=1 AND V.VoidCS=1))
   ))
- AND EXISTS(SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I' AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%')) AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
+ AND EXISTS(SELECT 1 FROM dbo.PIP_M_CheckListWOPM T WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID AND ISNULL(T.TemplateType,'W')='I' AND (ISNULL(T.CompanyScope,'S')='A' OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%')) AND (ISNULL(T.EmployeeList,'')='' OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%')))
  AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
  AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
  AND (@TemplateId IS NULL OR I.IDTemplate=@TemplateId)
@@ -4402,7 +4310,7 @@ WHERE I.InspectionID=@InspectionID
         AND ISNULL(T.TemplateType,'W')='I'
         AND (ISNULL(T.CompanyScope,'S')='A'
              OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-        AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
+        AND (ISNULL(T.EmployeeList,'')=''
              OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
   )
   AND (
@@ -5366,7 +5274,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             }
             catch
             {
-                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); }
+                catch { }
                 throw;
             }
             finally
@@ -6787,7 +6696,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     }, true, true);
                 if (saved == null || saved.Rows.Count == 0)
                     throw new HttpException(500, "Void batch tidak mengembalikan status hasil.");
-                return new {
+                return new
+                {
                     success = true,
                     approvalBatchId = approvalBatchId,
                     voidCount = Convert.ToInt32(saved.Rows[0]["VoidCount"]),
@@ -6815,10 +6725,14 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                         new SqlParameter("@p_CompanyID", companyId),
                         new SqlParameter("@p_LocationID", locationId)
                     }, true, true);
-                return new { success = true, approvalBatchId = approvalBatchId,
+                return new
+                {
+                    success = true,
+                    approvalBatchId = approvalBatchId,
                     approvedBy = employeeId,
                     inspectionCount = saved != null && saved.Rows.Count > 0
-                        ? Convert.ToInt32(saved.Rows[0]["InspectionCount"]) : 0 };
+                        ? Convert.ToInt32(saved.Rows[0]["InspectionCount"]) : 0
+                };
             }
         }
 
@@ -6856,7 +6770,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     availableReports.Select(report => report["StoragePath"]),
                     previewFolder, zipName);
                 string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
-                return new {
+                return new
+                {
                     success = true,
                     isZip = true,
                     reportCount = availableReports.Count,
@@ -6868,8 +6783,12 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             {
                 WriteReportErrorsLog("CHIEF_BATCH_REPORT_PREVIEW", approvalBatchId, "", "", "", ex);
                 System.Diagnostics.Trace.TraceError("GenerateChiefApprovalBatchReports: " + ex);
-                return new { success = false, message = HttpContext.Current.IsDebuggingEnabled
-                    ? ex.GetBaseException().Message : "Gagal membuat report batch CHIEF." };
+                return new
+                {
+                    success = false,
+                    message = HttpContext.Current.IsDebuggingEnabled
+                        ? ex.GetBaseException().Message : "Gagal membuat report batch CHIEF."
+                };
             }
         }
 
@@ -7048,7 +6967,8 @@ WHERE ApprovalBatchID=@BatchID",
             }
             catch (Exception ex)
             {
-                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); }
+                catch { }
                 System.Diagnostics.Trace.TraceError("DownloadScheduledChiefReports: " + ex);
                 WritePublicChiefActionPage("Gagal download report", "Report tidak dapat dipaketkan. Silakan hubungi Admin.");
             }
@@ -7280,7 +7200,8 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
                 }
             }
 
-            return new {
+            return new
+            {
                 success = issues.Count == 0,
                 message = issues.Count == 0 ? "" :
                     "Pengiriman dibatalkan. Konfigurasi Chief belum lengkap: " + String.Join(" ", issues.ToArray()),
@@ -7323,7 +7244,8 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
             }
 
             // Preserve the exact public WebMethod response shape used by inspection.js.
-            return new {
+            return new
+            {
                 success = result.success,
                 approvalBatchId = result.approvalBatchId,
                 batchNo = result.batchNo,
@@ -7432,9 +7354,12 @@ WHERE ApprovalBatchID=@BatchID",
             }
             return new StandardBatchProcessResult
             {
-                success = true, approvalBatchId = batchId, batchNo = batchNo,
+                success = true,
+                approvalBatchId = batchId,
+                batchNo = batchNo,
                 inspectionCount = Convert.ToInt32(created.Rows[0]["InspectionCount"]),
-                emailStatus = emailStatus, emailMessage = emailMessage,
+                emailStatus = emailStatus,
+                emailMessage = emailMessage,
                 emailError = emailFailureDetail
             };
         }
@@ -8107,11 +8032,13 @@ ORDER BY I.InspectionID",
                                         ? result.emailMessage : result.emailError, 3900);
                                     failureNotifications.Add(new ScheduledChiefFailure
                                     {
-                                        CompanyID = companyId, LocationID = locationId,
+                                        CompanyID = companyId,
+                                        LocationID = locationId,
                                         ProfitCenterNo = profitCenterNo,
                                         SectionIDs = String.IsNullOrWhiteSpace(groupSections) ? "(tidak teridentifikasi)" : groupSections,
                                         InspectionDate = batchDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
-                                        ApprovalBatchID = result.approvalBatchId, BatchNo = result.batchNo,
+                                        ApprovalBatchID = result.approvalBatchId,
+                                        BatchNo = result.batchNo,
                                         FailureStage = "Pembuatan report / pengiriman email Chief",
                                         ErrorMessage = groupError
                                     });
@@ -8125,11 +8052,13 @@ ORDER BY I.InspectionID",
                             groupsFailed++;
                             failureNotifications.Add(new ScheduledChiefFailure
                             {
-                                CompanyID = companyId, LocationID = locationId,
+                                CompanyID = companyId,
+                                LocationID = locationId,
                                 ProfitCenterNo = profitCenterNo,
                                 SectionIDs = String.IsNullOrWhiteSpace(groupSections) ? "(tidak teridentifikasi)" : groupSections,
                                 InspectionDate = batchDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
-                                ApprovalBatchID = groupBatchId, BatchNo = groupBatchNo,
+                                ApprovalBatchID = groupBatchId,
+                                BatchNo = groupBatchNo,
                                 FailureStage = "Pembuatan batch / pemrosesan scheduler",
                                 ErrorMessage = groupError
                             });
@@ -8458,11 +8387,16 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                             new SqlParameter("@RunID", runId)
                         }, false, true);
                 }
-                return new {
-                    jobRunId = runId.ToString("D"), status = runStatus,
-                    profitCentersProcessed = groupsProcessed, profitCentersFailed = groupsFailed,
-                    batchesCreated = batchesCreated, inspectionsBatched = inspectionsBatched,
-                    emailsSent = emailsSent, emailsFailed = emailsFailed,
+                return new
+                {
+                    jobRunId = runId.ToString("D"),
+                    status = runStatus,
+                    profitCentersProcessed = groupsProcessed,
+                    profitCentersFailed = groupsFailed,
+                    batchesCreated = batchesCreated,
+                    inspectionsBatched = inspectionsBatched,
+                    emailsSent = emailsSent,
+                    emailsFailed = emailsFailed,
                     failureNotificationStatus = failureNotificationStatus,
                     reportFailureNotificationStatus = reportFailureNotificationStatus,
                     summary = summary
@@ -8801,9 +8735,9 @@ WHERE I.InspectionID IN (" + String.Join(",", idParameters.ToArray()) + @")
   AND ISNULL(T.TemplateType,'W')='I'
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-  AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
+  AND (ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
-  AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
+  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
   AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') M WHERE M.MenuID='20022'))
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
@@ -8886,7 +8820,7 @@ WHERE I.InspectionID=@InspectionID
   AND ISNULL(T.TemplateType,'W')='I' 
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-  AND (@IsAdministrator=1 OR ISNULL(T.EmployeeList,'')=''
+  AND (ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
   AND ISNULL(I.IsSubmitted,0)=1
   AND
