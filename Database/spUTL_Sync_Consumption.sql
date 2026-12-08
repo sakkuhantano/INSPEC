@@ -21,19 +21,18 @@ DECLARE @tmp_Consumption TABLE
 	Ending1 MONEY,
 	Ending2 MONEY,
 	Remark VARCHAR(500),
-	[FileName] VARCHAR(100), 
-	FileType VARCHAR(50), 
-	[Alias] VARCHAR(100),
+	[FileName] VARCHAR(100),
 	Wattage MONEY, PipeSize MONEY, MeterFactor MONEY, RateGroup VARCHAR(20)
 )
 INSERT @tmp_Consumption
-SELECT C1, C2, C3, CAST(C4 AS SMALLDATETIME), C5, C13, C14, 
+SELECT C1, C2, C3, CAST(C4 AS SMALLDATETIME), C5, C13, C14,
        CAST(C6 AS MONEY), CAST(C7 AS MONEY), CAST(C8 AS MONEY), CAST(C9 AS MONEY), C10,
-       CASE WHEN C11 <> '' THEN
-       REPLACE(REPLACE(REPLACE(REPLACE(CONVERT(VARCHAR, GETDATE(), 25), '-', ''), ' ', ''), ':', ''), '.', '')+CAST(ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS VARCHAR(5))
-       ELSE '' END,
-       CASE WHEN C11 <> '' THEN (SELECT TOP 1 aa.val FROM dbo.SplitStringConvertToTable(A.C11,'.') aa ORDER BY aa.id DESC) ELSE '' END,
-       CASE WHEN C11 <> '' THEN (SELECT TOP 1 LEFT(aa.val,100) FROM dbo.SplitStringConvertToTable(A.C11,'.') aa ORDER BY aa.id) ELSE '' END,
+       CASE
+           WHEN ISNULL(C11,'')<>'' AND ISNULL(C19,'')<>'' THEN C11+';'+C19
+           WHEN ISNULL(C11,'')<>'' THEN C11
+           WHEN ISNULL(C19,'')<>'' THEN C19
+           ELSE ''
+       END,
        CAST(C15 AS MONEY), CAST(C16 AS MONEY), CAST(C17 AS MONEY), C18
 FROM @p_Dt A
 
@@ -82,12 +81,12 @@ INSERT INTO UTL_T_ELC_Consumption
 FeeMeter,FeeUsage1,FeeUsage2,FeeBPJU,FeeDiscount,FeeAdmin,TotalAmount,PrintCode,[Status],
 BatasEnergy,BatasDaya,DisinsentifEnergy,TenantID,RateGroup,MeterFactor,Wattage,OtherCharges,
 UpdateUser,UpdateDate,Anomali,SuiteNo,KWHCharges1,KWHCharges2,BillNo,ARBillNo,SendNo,Remark,
-[FileName],Alias,FileType)
+[FileName])
 SELECT A.CompanyID, a.LocationID, a.MeterNo, a.Period, a.Beginning1, a.Beginning2, a.Ending1, a.Ending2, b.MeterUsage1, b.MeterUsage2,
 b.FeeMeter, b.FeeUsage1, b.FeeUsage2, b.BPJU, b.Discount, b.FeeAdmin, b.TotalAmount, 0, 0, 
 0, 0, 0, B.TenantID, B.RateGroup, B.MeterFactor, B.Wattage, 0,
 @p_UpdateUser, GETDATE(), '', a.SuiteNo, b.KWHCharges1, b.KWHCharges2,'','','',a.Remark,
-a.[FileName], a.Alias, a.FileType
+a.[FileName]
 FROM @tmp_Consumption A
 CROSS APPLY dbo.UTL_CalculateELC_Bill(a.CompanyID,a.LocationID,a.TenantID,a.MeterNo,
 									CONVERT(VARCHAR(6),a.Period,112),a.Beginning1,a.Ending1,
@@ -101,12 +100,12 @@ INSERT INTO UTL_T_WTR_Consumption
 TotalAmount,PrintCode,[Status],UpdateUser,UpdateDate,Anomali,TenantID,SuiteNo,RateGroup,MeterFactor,PipeSize,
 MeterUsage1,MeterUsage2,MeterUsage3,MeterUsage4,MeterUsage5,MeterUsage6,
 FeeUsage1,FeeUsage2,FeeUsage3,FeeUsage4,FeeUsage5,FeeUsage6,
-BillNo,ARBillNo,SendNo,Remark,[FileName],Alias,FileType)
+BillNo,ARBillNo,SendNo,Remark,[FileName])
 SELECT A.CompanyID, a.LocationID, a.MeterNo, a.Period, a.Beginning1, a.Ending1, b.MeterUsage, b.FeeMeter, b.FeeMaintenance, b.FeeUsage, b.FeeAdmin,
 b.TotalAmount, 0, 0, @p_UpdateUser, GETDATE(), '', a.TenantID, a.SuiteNo, b.RateGroup, b.MeterFactor, b.PipeSize,
 b.MeterUsage1, b.MeterUsage2, b.MeterUsage3, b.MeterUsage4, b.MeterUsage5, b.MeterUsage6,
 b.FeeUsage1, b.FeeUsage2, b.FeeUsage3, b.FeeUsage4, b.FeeUsage5, b.FeeUsage6,
-'', '', '', a.Remark, a.[FileName], a.Alias, a.FileType
+'', '', '', a.Remark, a.[FileName]
 FROM @tmp_Consumption A
 CROSS APPLY dbo.UTL_CalculateWTR_Bill(a.CompanyID,a.LocationID,a.TenantID,a.MeterNo,
 									CONVERT(VARCHAR(6),a.Period,112),a.Beginning1,a.Ending1,DEFAULT) B
@@ -117,10 +116,10 @@ AND a.[Type]='AIR'
 INSERT INTO UTL_T_GAS_Consumption
 (CompanyID,LocationID,MeterNo,Period,Beginning,EndingMid,Ending,MeterUsage,FeeUsage,TotalAmount,
 PrintCode,[Status],UpdateUser,UpdateDate,Anomali,TenantID,SuiteNo,RateGroup,MeterFactor,
-BillNo,ARBillNo,SendNo,Remark,[FileName],Alias,FileType)
+BillNo,ARBillNo,SendNo,Remark,[FileName])
 SELECT A.CompanyID, a.LocationID, a.MeterNo, a.Period, a.Beginning1, 0, a.Ending1, b.MeterUsage, b.TotalAmount, b.TotalAmount,
 0,0,@p_UpdateUser,GETDATE(),'',a.TenantID,A.SuiteNo, b.RateGroup, b.MeterFactor, 
-'', '', '', a.Remark, a.[FileName], a.Alias, a.FileType
+'', '', '', a.Remark, a.[FileName]
 FROM @tmp_Consumption A
 CROSS APPLY dbo.UTL_CalculateGAS_Bill(a.CompanyID,a.LocationID,a.TenantID,a.MeterNo,
 									CONVERT(VARCHAR(6),a.Period,112),a.Beginning1,a.Ending1,DEFAULT) B
