@@ -3105,8 +3105,9 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
                 inspectionDateFromValue.Value > inspectionDateThruValue.Value)
                 throw new HttpException(400, "Inspection Date From tidak boleh melewati Inspection Date Thru.");
 
+            bool countOnly = pageSize == 0;
             page = page < 1 ? 1 : page;
-            pageSize = pageSize <= 0 ? 25 : Math.Min(pageSize, 100);
+            pageSize = countOnly ? 0 : (pageSize <= 0 ? 25 : Math.Min(pageSize, 100));
             sortColumn = String.IsNullOrWhiteSpace(sortColumn) ? "InspectionDate" : sortColumn;
             sortDirection = String.Equals(sortDirection, "ASC", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
 
@@ -3402,6 +3403,15 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
 
+-- Count-only calls stop here: badges need only the count, not filter metadata,
+-- sorting, ROW_NUMBER, or a paged result set.
+IF @PageSize=0
+BEGIN
+    SELECT COUNT(1) AS TotalCount FROM #U;
+    DROP TABLE #U;
+    RETURN;
+END;
+
 SELECT
     STUFF((SELECT DISTINCT CHAR(10)
              +ISNULL(CONVERT(VARCHAR(50),F.InspectionTypeCode),'')+CHAR(9)+ISNULL(F.InspectionTypeName,'')
@@ -3549,6 +3559,13 @@ DROP TABLE #U;";
                     buildTag + "; SQL_SHA256=" + sqlFingerprint + "; " +
                     (ex.Message ?? "Approval queue SQL execution failed."),
                     ex);
+            }
+
+            if (countOnly)
+            {
+                int count = rows == null || rows.Rows.Count == 0 || rows.Rows[0]["TotalCount"] == DBNull.Value
+                    ? 0 : Convert.ToInt32(rows.Rows[0]["TotalCount"]);
+                return new { success = true, totalCount = count };
             }
 
             var data = new List<Dictionary<string, object>>();
@@ -3918,7 +3935,7 @@ FROM ApprovalEvents;",
                 // One unified queue count covers STANDARD and Lightning in a single history aggregation.
                 object pendingQueue = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, "OUTSTANDING", "", "",
-                    "", "", "", "", "", "", "", "", 1, 1, "InspectionDate", "DESC");
+                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
                 System.Reflection.PropertyInfo pendingCountProperty = pendingQueue == null
                     ? null : pendingQueue.GetType().GetProperty("totalCount");
                 int pendingApprovalCount = pendingCountProperty == null
