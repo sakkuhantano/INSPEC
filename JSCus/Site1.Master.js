@@ -74,7 +74,7 @@ function getAuthorizedAppFeatures() {
         supervisor: !!(ids["20012"] || ids["20022"])
     };
 }
-function hasAuthorizedMenu(menuId) { var menus=(getLoginData()||{}).menus||[]; return menus.some(function(m){return String(m.MenuID)===String(menuId);}); }
+window.hasAuthorizedMenu = function (menuId) { var menus=(getLoginData()||{}).menus||[]; return menus.some(function(m){return String(m.MenuID)===String(menuId);}); };
 window.appFeatures = getAuthorizedAppFeatures();
 
 function toggleSidebar() {
