@@ -2913,6 +2913,7 @@ SET NOCOUNT ON;
 IF OBJECT_ID('tempdb..#EmployeeApprovalConfig') IS NOT NULL DROP TABLE #EmployeeApprovalConfig;
 IF OBJECT_ID('tempdb..#ApprovalSectionRole') IS NOT NULL DROP TABLE #ApprovalSectionRole;
 IF OBJECT_ID('tempdb..#ApprovalHistorySummary') IS NOT NULL DROP TABLE #ApprovalHistorySummary;
+IF OBJECT_ID('tempdb..#RequiredApprovalHistory') IS NOT NULL DROP TABLE #RequiredApprovalHistory;
 
 DECLARE @ApprovalUserScopeValid BIT;
 DECLARE @ApprovalToday DATETIME;
@@ -3006,6 +3007,7 @@ BEGIN
             ON C.ID=CONVERT(VARCHAR(30),I.CompanyID)
                 +CONVERT(VARCHAR(30),I.LocationID)+';'+SR.ChiefRole
         WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(I.IsActive,1)=1
           AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
           AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
           AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
@@ -3022,6 +3024,7 @@ BEGIN
         INNER JOIN dbo.PIP_M_InspectionType IT
             ON IT.InspectionTypeCode=I.InspectionTypeCode
         WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(I.IsActive,1)=1
           AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
           AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
           AND I.InspectionMode='BATCH'
@@ -3046,6 +3049,7 @@ BEGIN
         INNER JOIN dbo.PIP_M_InspectionType IT
             ON IT.InspectionTypeCode=I.InspectionTypeCode
         WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+          AND ISNULL(I.IsActive,1)=1
           AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
           AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
           AND I.InspectionMode='BATCH'
