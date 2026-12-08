@@ -5940,6 +5940,7 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                 long[] memberIds = group.Select(row => Convert.ToInt64(row["InspectionID"]))
                     .OrderBy(id => id).ToArray();
 
+                string reportTechnicalMessage = "";
                 try
                 {
                     if (String.IsNullOrWhiteSpace(typeCode))
@@ -5971,6 +5972,22 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
 
                         var report = R_Report.GenerateInspectionXlsx(
                             selected, companyId, locationId, employeeId);
+
+                        // Preserve the generator's full technical diagnostics separately
+                        // from the user-friendly message used in the batch/email summary.
+                        reportTechnicalMessage = report == null
+                            ? "ReportFileResult is null."
+                            : "Generator=R_Report.GenerateInspectionXlsx" + Environment.NewLine +
+                              "Status=" + Convert.ToString(report.Status) + Environment.NewLine +
+                              "Success=" + report.Success.ToString() + Environment.NewLine +
+                              "FileName=" + Convert.ToString(report.FileName) + Environment.NewLine +
+                              "StoragePath=" + Convert.ToString(report.StoragePath) + Environment.NewLine +
+                              "FileExists=" + (!String.IsNullOrWhiteSpace(report.StoragePath) &&
+                                  File.Exists(report.StoragePath)).ToString() + Environment.NewLine +
+                              "Message=" + Convert.ToString(report.Message) + Environment.NewLine +
+                              "TechnicalMessage:" + Environment.NewLine +
+                              Convert.ToString(report.TechnicalMessage);
+
                         if (report == null || !report.Success ||
                             String.IsNullOrWhiteSpace(report.StoragePath) || !File.Exists(report.StoragePath))
                         {
@@ -6015,6 +6032,10 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                     string detail = reportError.GetBaseException().Message ?? reportError.Message ?? "Unknown report error.";
                     if (detail.Length > 1500) detail = detail.Substring(0, 1500);
                     string technicalDetail = reportError.ToString() ?? detail;
+                    if (!String.IsNullOrWhiteSpace(reportTechnicalMessage))
+                        technicalDetail += Environment.NewLine + Environment.NewLine +
+                            "----- R_Report Technical Diagnostics -----" + Environment.NewLine +
+                            reportTechnicalMessage;
                     if (technicalDetail.Length > 7000) technicalDetail = technicalDetail.Substring(0, 7000);
                     string ids = String.Join(",", memberIds.Select(id =>
                         id.ToString(CultureInfo.InvariantCulture)).ToArray());
@@ -8856,10 +8877,28 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                         String.IsNullOrWhiteSpace(report.StoragePath) ||
                         !File.Exists(report.StoragePath))
                     {
-                        throw new InvalidOperationException(
-                            report != null && !String.IsNullOrWhiteSpace(report.Message)
+                        string failureMessage = report != null &&
+                            !String.IsNullOrWhiteSpace(report.Message)
                                 ? report.Message
-                                : "Gagal membuat file Excel untuk Inspection Type " + typeGroup.Key + ".");
+                                : "Gagal membuat file Excel untuk Inspection Type " + typeGroup.Key + ".";
+                        string technicalMessage = report == null
+                            ? "ReportFileResult is null."
+                            : "Generator=R_Report.GenerateInspectionXlsx" + Environment.NewLine +
+                              "InspectionTypeCode=" + typeGroup.Key + Environment.NewLine +
+                              "Status=" + Convert.ToString(report.Status) + Environment.NewLine +
+                              "Success=" + report.Success.ToString() + Environment.NewLine +
+                              "FileName=" + Convert.ToString(report.FileName) + Environment.NewLine +
+                              "StoragePath=" + Convert.ToString(report.StoragePath) + Environment.NewLine +
+                              "FileExists=" + (!String.IsNullOrWhiteSpace(report.StoragePath) &&
+                                  File.Exists(report.StoragePath)).ToString() + Environment.NewLine +
+                              "Message=" + Convert.ToString(report.Message) + Environment.NewLine +
+                              "TechnicalMessage:" + Environment.NewLine +
+                              Convert.ToString(report.TechnicalMessage);
+
+                        throw new InvalidOperationException(
+                            failureMessage + Environment.NewLine + Environment.NewLine +
+                            "----- R_Report Technical Diagnostics -----" + Environment.NewLine +
+                            technicalMessage);
                     }
 
                     generatedPaths.Add(report.StoragePath);
