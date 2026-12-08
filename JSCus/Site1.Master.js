@@ -1222,6 +1222,13 @@ async function refreshDashboardCounts(summary = null) {
                 await uploadPendingWO();
             }
             if (role.canInputInspection) {
+                // Refresh the authoritative Inspection Type/template snapshot before
+                // examining pending offline transactions. Compatible drafts are reconciled
+                // conservatively; incompatible records remain untouched in IndexedDB.
+                step++;
+                updateSyncProgress(step, totalSteps, "Downloading inspection masters/templates");
+                await getInspectionData();
+
                 step++;
                 updateSyncProgress(step, totalSteps, "Uploading inspections");
                 await uploadPendingInspections();
@@ -1263,11 +1270,6 @@ async function refreshDashboardCounts(summary = null) {
                 step++;
                 updateSyncProgress(step,totalSteps,"Downloading checklist");
                 await getCheckList();
-            }
-            if (role.canInputInspection) {
-                step++;
-                updateSyncProgress(step, totalSteps, "Downloading inspection templates");
-                await getInspectionData();
             }
             window.dispatchEvent(new CustomEvent("syncCompleted"));
 
