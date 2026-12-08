@@ -493,8 +493,9 @@
     #inspectionApprovalTable [data-approval-sort]:focus-visible, .inspection-record-table [data-inspection-sort]:focus-visible {
         outline: 2px solid var(--bs-primary); outline-offset: 2px;
     }
-    /* SPV approval grid: fit all columns, including Status, inside the desktop content area. */
-    #inspectionApprovalTable { width: 100%; max-width: 100%; min-width: 1000px; font-size: .78rem; box-sizing: border-box; }
+    /* SPV approval grid: keep date/time values on one line; allow horizontal
+       scrolling rather than letting the date column collapse into wrapped text. */
+    #inspectionApprovalTable { width: 100%; max-width: 100%; min-width: 1100px; font-size: .78rem; box-sizing: border-box; }
     #inspectionApprovalTable > :not(caption) > * > * { padding: .35rem .45rem; }
     #inspectionApprovalTable thead th { font-size: .75rem; }
     #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
@@ -511,13 +512,23 @@
         #inspectionApprovalListView > .table-responsive { width: 100%; max-width: 100%; overflow-x: auto; }
         /* Keep the additional approval/sent timestamp readable without squeezing
            Type, Detail and Technician into unusably narrow columns. */
-        #inspectionApprovalTable { table-layout: auto; min-width: 1000px; white-space: normal; }
+        #inspectionApprovalTable { table-layout: auto; min-width: 1100px; white-space: normal; }
         #inspectionApprovalTable th, #inspectionApprovalTable td { vertical-align: middle; }
-        #inspectionApprovalTable td[data-label="Transaction No."] { min-width: 130px; }
-        #inspectionApprovalTable td[data-label="Type"] { min-width: 105px; }
-        #inspectionApprovalTable td[data-label="Detail Type"] { min-width: 140px; overflow-wrap: anywhere; }
-        #inspectionApprovalTable td[data-label="Technician"] { min-width: 125px; overflow-wrap: anywhere; }
-        #inspectionApprovalTable td[data-label="Approved / Sent"] { min-width: 112px; white-space: nowrap; }
+        #inspectionApprovalTable th:nth-child(6),
+        #inspectionApprovalTable th:nth-child(7),
+        #inspectionApprovalTable th:nth-child(8),
+        #inspectionApprovalTable th:nth-child(10) { white-space: nowrap; }
+        #inspectionApprovalTable td[data-label="Transaction No."] { min-width: 126px; }
+        #inspectionApprovalTable td[data-label="Type"] { min-width: 100px; }
+        #inspectionApprovalTable td[data-label="Detail Type"] { min-width: 135px; overflow-wrap: anywhere; }
+        #inspectionApprovalTable td[data-label="Date"] { min-width: 96px; white-space: nowrap; }
+        #inspectionApprovalTable td[data-label="Time"] { min-width: 68px; white-space: nowrap; }
+        #inspectionApprovalTable td[data-label="Start – End"] { min-width: 132px; white-space: nowrap; }
+        #inspectionApprovalTable td[data-label="Technician"] { min-width: 120px; overflow-wrap: anywhere; }
+        #inspectionApprovalTable td[data-label="Approved / Sent"],
+        #inspectionApprovalTable td[data-label="Approved"],
+        #inspectionApprovalTable td[data-label="Sent to Chief"],
+        #inspectionApprovalTable td[data-label="Voided"] { min-width: 145px; white-space: nowrap !important; }
         #inspectionApprovalTable td[data-label="Status"] { min-width: 82px; white-space: normal; text-align: center; }
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
@@ -670,6 +681,38 @@
         #chiefBatchPanel .table { font-size:.78rem; }
         #chiefBatchPanel .table > :not(caption) > * > * { padding:.3rem .35rem; }
     }
+
+    /* Chief batch filters must remain above the inspection grid while native
+       select menus are open. Keep a visible frame around the scrollable grid. */
+    #chiefBatchPanel { position: relative; isolation: isolate; overflow: visible; }
+    #chiefBatchDetailView { position: relative; min-width: 0; }
+    #chiefBatchPanel .chief-batch-detail-filters {
+        position: relative;
+        z-index: 20;
+        isolation: isolate;
+        overflow: visible;
+        padding: .4rem .5rem;
+        border: 1px solid var(--bs-border-color);
+        border-radius: .55rem;
+        background: var(--bs-body-bg);
+    }
+    #chiefBatchPanel .chief-batch-detail-filters .inspection-filter-control {
+        position: relative;
+        min-width: 210px;
+        flex: 0 1 280px;
+    }
+    #chiefBatchPanel .chief-batch-detail-filters select {
+        position: relative;
+        z-index: 21;
+    }
+    #chiefBatchPanel #chiefBatchInspectionGrid {
+        position: relative;
+        z-index: 1;
+        border: 1px solid var(--bs-border-color);
+        border-radius: .55rem;
+        overflow: auto;
+    }
+    #chiefBatchPanel #chiefBatchInspectionGrid > .table { margin-bottom: 0; }
 
     /* Supervisor approval: compact, equal-width status tabs. */
     #inspectionApprovalQueueTabs { min-width: 0; }
