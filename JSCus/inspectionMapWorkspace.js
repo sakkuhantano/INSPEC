@@ -1111,6 +1111,8 @@
             try {
                 if (typeof window.waitForInspectionPhotoWrites === "function")
                     await window.waitForInspectionPhotoWrites();
+                var wasPersistedBeforeDelete = typeof isInspectionRecordPersisted === "function"
+                    ? await isInspectionRecordPersisted(record.LocalInspectionID) : true;
                 var clientPointId = String(point.ClientPointID || "");
                 if (clientPointId && typeof db !== "undefined" && db &&
                     db.objectStoreNames.contains("inspection_photos")) {
@@ -1147,7 +1149,24 @@
                 record.UpdatedAt = new Date().toISOString();
                 if (String(motorExpandedPointId) === String(point.InspectionPointID))
                     motorExpandedPointId = "";
-                await persistInspectionRecord(record);
+                var hasOtherMotorInput = (record.Points || []).some(function (other) {
+                    if (String(other.Nopol || other.PointName || "").trim()) return true;
+                    return (Array.isArray(other.Items) ? other.Items : []).some(function (item) {
+                        if (String(item.Value || "").trim()) return true;
+                        var values = item.Values || {};
+                        if (Object.keys(values).some(function (key) {
+                            return values[key] != null && String(values[key]).trim() !== "";
+                        })) return true;
+                        return (Array.isArray(item.RepeatValues) ? item.RepeatValues : []).some(function (row) {
+                            var fields = row && row.Values ? row.Values : {};
+                            return Object.keys(fields).some(function (key) {
+                                return fields[key] != null && String(fields[key]).trim() !== "";
+                            });
+                        });
+                    });
+                });
+                if (wasPersistedBeforeDelete || hasOtherMotorInput)
+                    await persistInspectionRecord(record);
                 renderList();
                 updateSummary();
                 showToast((point.PointCode || "Motor") + " berhasil dihapus dari draft.", "success");
