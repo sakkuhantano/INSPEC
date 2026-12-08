@@ -1,4 +1,4 @@
-ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
+CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
     @p_ClientInspectionID VARCHAR(36),
     @p_CompanyID VARCHAR(10),
     @p_LocationID VARCHAR(3),
@@ -25,7 +25,6 @@ ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
     @p_GPSCapturedAt DATETIME = NULL,
     @p_TenantID VARCHAR(10) = '',
     @p_SuiteNo VARCHAR(10) = '',
-    @p_InspectionMapID BIGINT = NULL,
     @p_ApprovalUrl NVARCHAR(1000) = NULL,
     @p_InspectionNo VARCHAR(10),
     @p_Points dbo.Type_N_Tbl_C13 READONLY,
@@ -92,10 +91,7 @@ BEGIN
     DECLARE @V_InspectionPointMode VARCHAR(10), @V_IsDynamic BIT;
     /* InspectionPointMode is the sole mode setting: MAP points retain a master
        InspectionPointID; DYNAMIC points are identified by a NULL InspectionPointID. */
-    SELECT @V_InspectionPointMode=
-        CASE WHEN @p_InspectionTypeCode='CP' AND @p_InspectionTypeDetailCode='MCDP-CP-MT'
-             THEN 'DYNAMIC'
-             ELSE UPPER(LTRIM(RTRIM(ISNULL(InspectionPointMode,'')))) END
+    SELECT @V_InspectionPointMode=UPPER(LTRIM(RTRIM(ISNULL(InspectionPointMode,''))))
     FROM dbo.PIP_M_InspectionType
     WHERE InspectionTypeCode=@p_InspectionTypeCode AND SectionID=@p_SectionID;
 
@@ -107,35 +103,11 @@ BEGIN
 
     SET @V_IsDynamic=CASE WHEN @V_InspectionPointMode='DYNAMIC' THEN 1 ELSE 0 END;
 
-    IF @V_IsDynamic=1
-    BEGIN
-        IF ISNULL(@p_InspectionMapID,0)<=0 OR NOT EXISTS
-        (
-            SELECT 1 FROM dbo.PIP_M_InspectionMap M
-            WHERE M.MapID=@p_InspectionMapID
-              AND M.CompanyID=@p_CompanyID AND M.LocationID=@p_LocationID
-              AND M.InspectionTypeCode=@p_InspectionTypeCode
-              AND M.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
-              AND (@p_InspectionTypeCode<>'SEC.MTR' OR M.MapCode=@p_InspectionTypeDetailCode)
-              AND M.IsCurrentVersion=1 AND M.IsActive=1
-              AND ISNULL(LTRIM(RTRIM(M.MapCode)),'')<>''
-        )
-        BEGIN
-            RAISERROR('Dynamic BATCH inspection requires a valid active Inspection Area (MapCode).',16,1);
-            RETURN;
-        END;
-    END
-    ELSE IF @p_InspectionMapID IS NOT NULL
-    BEGIN
-        RAISERROR('MapID header selection is only valid for DYNAMIC BATCH inspections; MAP inspections select areas through Inspection Points.',16,1);
-        RETURN;
-    END;
-
     /* Canonical STANDARD duplicate protection is intentionally bypassed for BATCH.
        Car Park inspections are map-scoped (B1/B2/B3 independent), while Motor
-       is area-scoped by InspectionMapID. Lightning is a single daily batch
-       containing all configured maps, so any map overlap correctly blocks a
-       second daily transaction. */
+       remains one dynamic batch per date/type/detail/template. Lightning is a
+       single daily batch containing all configured maps, so any map overlap
+       correctly blocks a second daily transaction. */
     IF @V_IsDynamic=1 AND EXISTS
     (
         SELECT 1
@@ -149,7 +121,6 @@ BEGIN
           AND I.InspectionTypeDetailCode=@p_InspectionTypeDetailCode
           AND ISNULL(I.ScheduledTime,'')=ISNULL(@p_ScheduledTime,'')
           AND I.IDTemplate=@p_IDTemplate
-          AND (ISNULL(I.InspectionMapID,0)=0 OR I.InspectionMapID=@p_InspectionMapID)
           AND I.InspectionDate>=CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120)
           AND I.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),@p_InspectionDate,120),120))
     )
@@ -502,7 +473,6 @@ BEGIN
             @p_GPSCapturedAt=@p_GPSCapturedAt,
             @p_TenantID=@p_TenantID,
             @p_SuiteNo=@p_SuiteNo,
-            @p_InspectionMapID=@p_InspectionMapID,
             @p_InspectionMode='BATCH',
             @p_InspectionNo=@V_InspectionNo,
             @p_Photos=@V_EmptyPhotos,
@@ -684,4 +654,3 @@ BEGIN
         RAISERROR(@V_ErrorMessage,@V_ErrorSeverity,@V_ErrorState);
     END CATCH;
 END;
-GO
