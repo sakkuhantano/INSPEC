@@ -31,6 +31,42 @@ namespace INSPEC.Secure {
         protected global::System.Web.UI.UpdatePanel upLogAktivitas;
         
         /// <summary>
+        /// btnInitializeDailyLogContext control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.LinkButton btnInitializeDailyLogContext;
+        
+        /// <summary>
+        /// pnlDailyLogContextShell control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Panel pnlDailyLogContextShell;
+        
+        /// <summary>
+        /// litDailyLogContextMessage control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litDailyLogContextMessage;
+        
+        /// <summary>
+        /// phDailyLogReady control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.PlaceHolder phDailyLogReady;
+        
+        /// <summary>
         /// txtPeriod control.
         /// </summary>
         /// <remarks>
@@ -58,13 +94,13 @@ namespace INSPEC.Secure {
         protected global::System.Web.UI.WebControls.Literal litProfitCenterNo;
         
         /// <summary>
-        /// litSectionID control.
+        /// ddlSectionID control.
         /// </summary>
         /// <remarks>
         /// Auto-generated field.
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
-        protected global::System.Web.UI.WebControls.Literal litSectionID;
+        protected global::System.Web.UI.WebControls.DropDownList ddlSectionID;
         
         /// <summary>
         /// ddlLogType control.
@@ -74,6 +110,15 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.DropDownList ddlLogType;
+        
+        /// <summary>
+        /// lblDateCaption control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Label lblDateCaption;
         
         /// <summary>
         /// btnPrevious control.
@@ -101,15 +146,6 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.LinkButton btnNext;
-        
-        /// <summary>
-        /// lblDateCaption control.
-        /// </summary>
-        /// <remarks>
-        /// Auto-generated field.
-        /// To modify move field declaration from designer file to code-behind file.
-        /// </remarks>
-        protected global::System.Web.UI.WebControls.Label lblDateCaption;
         
         /// <summary>
         /// pnlNotice control.
@@ -218,6 +254,15 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.LinkButton btnSummary;
+        
+        /// <summary>
+        /// btnDownloadExcel control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.LinkButton btnDownloadExcel;
         
         /// <summary>
         /// rptMembers control.

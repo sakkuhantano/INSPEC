@@ -73,7 +73,7 @@
 .la-record-time{width:29%;padding-right:12px}
 .la-record-time strong{color:#295370}
 .la-record-time small{display:block;font-size:10px;color:#8a9cab;margin-top:4px}
-.la-record-desc{width:48%;line-height:1.6;white-space:pre-wrap;overflow-wrap:break-word;padding-right:10px}
+.la-record-desc{width:48%;line-height:1.6;white-space:normal;overflow-wrap:break-word;padding-right:10px}
 .la-record-actions{width:23%;text-align:right;white-space:nowrap}
 .la-record-actions button{border:1px solid #b8dae6;border-radius:13px;background:#fff;padding:5px 9px;color:#008da9;margin-left:3px}
 
@@ -162,7 +162,7 @@
 .la-server-table td.la-action-cell .la-row-button{display:inline-block;vertical-align:middle;text-align:center}
 
 
-/* Konfirmasi Hapus dan notifikasi Save/Edit/Delete — ringan, responsif, IE10/11. */
+/* Konfirmasi Hapus dan notifikasi Save/Edit/Delete - ringan, responsif, IE10/11. */
 
 .la-confirm h3{font-size:15px;color:#263f53;margin-bottom:5px}
 .la-confirm p{margin:0 0 8px}
@@ -183,7 +183,7 @@
 
 
 
-/* UI polish v2 — kotak ringkasan, ikon cari, tombol aksi konsisten.
+/* UI polish v2 - kotak ringkasan, ikon cari, tombol aksi konsisten.
    CSS IE10/11 compatible: display:table/inline-block, tanpa flex/grid. */
 .la-stats-grid{display:table;width:100%;table-layout:fixed;margin:13px 0 3px;border-spacing:0}
 .la-stat-cell{display:table-cell;vertical-align:top;width:33.3333%;padding-right:9px}
@@ -246,7 +246,7 @@
 .la-net-filters .la-search-button-cell .la-search-button{display:block;width:41px;height:35px;line-height:33px;border-left:0;margin:0}
 
 
-/* Log Aktivitas — spacing fix only (VS2013 / IE10+).
+/* Log Aktivitas - spacing fix only (VS2013 / IE10+).
    Paste at the VERY END of Content/log-aktivitas-updatepanel.css */
 
 /* Detail child row: breathing room above/below the records. */
@@ -296,7 +296,7 @@
 }
 
 
-/* Bootstrap Datepicker — konsisten dengan tema ERP, tidak terpotong oleh panel. */
+/* Bootstrap Datepicker - konsisten dengan tema ERP, tidak terpotong oleh panel. */
 .la-page .la-date-panel { overflow: visible; }
 .la-page .la-date-tools { overflow: visible; }
 .la-page input.la-server-date { width: 176px; min-width: 0; max-width: 100%;
@@ -538,14 +538,14 @@
 
 
 /* ===============================================================
-   FINAL FLOAT NOTIFICATION — satu-satunya message style
+   FINAL FLOAT NOTIFICATION - satu-satunya message style
    ASP.NET Web Forms 4.5 / IE10+ / UpdatePanel
    =============================================================== */
 .la-page .la-float-notice{
     position:fixed!important;
     top:20px!important;right:20px!important;left:auto!important;bottom:auto!important;
     z-index:2147483000!important;
-    display:block!important;box-sizing:border-box!important;
+    display:block;box-sizing:border-box!important;
     width:400px!important;max-width:calc(100% - 40px)!important;
     margin:0!important;padding:0!important;
     border:1px solid #e4eaf0!important;border-left:5px solid #20a465!important;
@@ -568,7 +568,7 @@
     width:44px!important;padding:1px 10px 0 0!important;color:#20a465!important;font-size:0!important;
 }
 .la-page .la-float-notice .la-notice-symbol:before{
-    content:"✓"!important;display:block!important;box-sizing:border-box!important;
+    content:"\2713"!important;display:block!important;box-sizing:border-box!important;
     width:34px!important;height:34px!important;line-height:34px!important;margin:0!important;
     border:0!important;border-radius:50%!important;background:#eaf7f0!important;color:#20a465!important;
     text-align:center!important;font-family:Arial,sans-serif!important;font-size:18px!important;font-weight:bold!important;
@@ -614,7 +614,7 @@
 }
 
 /* =====================================================================
-   DETAIL AKTIVITAS — FINAL MODERN MODAL
+   DETAIL AKTIVITAS - FINAL MODERN MODAL
    Satu-satunya style untuk modal ringkasan. Kompatibel IE10/IE11.
    ===================================================================== */
 .la-page .la-summary-overlay{
@@ -767,6 +767,393 @@
 }
 
 
+/* Dropdown Section ID: memakai style existing Jenis Log, tanpa CSS override berlapis. */
+.la-page .la-header-field.la-section-field{min-width:145px}
+@media(max-width:520px){
+  .la-page .la-header-field.la-section-field{width:calc(50% - 9px);min-width:0}
+}
+
+/* Tombol Download Excel */
+.la-page a.la-excel-action {
+    display: inline-block; box-sizing: border-box; vertical-align: middle;
+    height: 42px; line-height: 40px; padding: 0 20px; margin: 0 0 0 8px;
+    border: 1px solid #1f7a4c; border-radius: 21px; background: #218854; color: #fff !important;
+    text-align: center; font-size: 12px; font-weight: bold; white-space: nowrap; text-decoration: none !important;
+}
+.la-page a.la-excel-action:hover, .la-page a.la-excel-action:focus {
+    background: #196b41; border-color: #196b41; color: #fff !important; text-decoration: none !important;
+}
+@media(max-width:760px) {
+    .la-page a.la-excel-action {
+        display: block; width: 100%; margin: 9px 0 0;
+    }
+}
+
+
+/* Daily Log - single-row responsive toolbar. Replace previous Responsive_UI_Fix.css.
+   Paste at the end of the ASPX style block. IE10/11: prefixed flex and media fallback. */
+.la-page .la-filters.la-net-filters.la-filters-enhanced {
+    display: -ms-flexbox;
+    display: flex;
+    -ms-flex-wrap: nowrap;
+    flex-wrap: nowrap;
+    -ms-flex-align: center;
+    align-items: center;
+    padding: 4px 16px 14px;
+    font-size: 12px;
+    white-space: nowrap;
+    container-type: inline-size;
+    container-name: dailylog-toolbar;
+}
+.la-page .la-filters-enhanced > .la-search-group {
+    position: relative;
+    display: block;
+    -ms-flex: 1 1 0px;
+    flex: 1 1 0px;
+    width: 0;
+    min-width: 64px;
+    max-width: none;
+    height: 36px;
+    margin: 0 8px 0 0;
+    padding: 0 34px 0 0;
+    border: 1px solid #bccbd4;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: none;
+    overflow: hidden;
+}
+.la-page .la-filters-enhanced .la-search-input-cell {
+    display: block; width: 100%; min-width: 0;
+}
+.la-page .la-filters-enhanced .la-search-input-cell input.la-search-input {
+    display: block;
+    box-sizing: border-box;
+    width: 100%; min-width: 0; max-width: none;
+    height: 34px; line-height: 18px;
+    margin: 0; padding: 8px 10px;
+    border: 0 !important;
+    border-radius: 0;
+    background: #fff;
+    text-overflow: ellipsis;
+}
+.la-page .la-filters-enhanced .la-search-button-cell {
+    position: absolute; display: block; top: 0; right: 0;
+    width: 34px; height: 34px;
+    border-left: 1px solid #dce6eb;
+}
+.la-page .la-net-filters .la-search-button-cell .la-search-button {
+    display: block; width: 100%; height: 34px; line-height: 32px;
+    padding: 0; margin: 0; border: 0; border-radius: 0;
+    background: #f3f9fb; text-align: center;
+}
+.la-page .la-filters-enhanced > select {
+    -ms-flex: 0 0 130px; flex: 0 0 130px;
+    display: block; box-sizing: border-box;
+    width: 130px; min-width: 0; max-width: none; height: 36px;
+    margin: 0 8px 0 0; padding: 6px 9px;
+    border: 1px solid #bccbd4; border-radius: 6px;
+    background: #fff; color: #31485c; font-size: 12px;
+}
+.la-page .la-filters-enhanced > a.la-summary-action,
+.la-page .la-filters-enhanced > a.la-excel-action {
+    display: block;
+    -ms-flex: 0 0 auto; flex: 0 0 auto;
+    box-sizing: border-box;
+    width: auto; min-width: 0; max-width: none;
+    height: 36px; line-height: 34px;
+    padding: 0 12px; margin: 0 8px 0 0;
+    border-radius: 6px;
+    font-size: 12px; font-weight: bold;
+    text-align: center; text-decoration: none !important;
+    white-space: nowrap;
+}
+.la-page .la-filters-enhanced > a.la-summary-action {
+    background: #008ca7; border: 1px solid #008ca7; color: #fff !important;
+}
+.la-page .la-filters-enhanced > a.la-excel-action {
+    margin-right: 0; background: #f1f8f4;
+    border: 1px solid #a6c9b3; color: #217346 !important;
+}
+.la-page .la-filters-enhanced > a.la-summary-action:hover,
+.la-page .la-filters-enhanced > a.la-summary-action:focus {
+    background: #00788f; border-color: #00788f;
+}
+.la-page .la-filters-enhanced > a.la-excel-action:hover,
+.la-page .la-filters-enhanced > a.la-excel-action:focus {
+    background: #e1f1e7; border-color: #52936e; color: #185c38 !important;
+}
+.la-page .la-excel-icon {
+    display: inline-block; width: 17px; height: 18px;
+    vertical-align: middle; margin-right: 5px;
+}
+.la-page .la-excel-icon svg { display: block; width: 17px; height: 18px; }
+.la-page .la-excel-label { vertical-align: middle; }
+/* Desktop: icon + label. Compact: icon only, with accessible name on the link. */
+@media (max-width: 900px) {
+    .la-page .la-filters-enhanced > a.la-excel-action {
+        -ms-flex: 0 0 36px; flex: 0 0 36px;
+        width: 36px; padding: 0;
+    }
+    .la-page .la-excel-icon { margin-right: 0; }
+    .la-page .la-excel-label { display: none; }
+}
+@media (max-width: 480px) {
+    .la-page .la-filters-enhanced > .la-search-group,
+    .la-page .la-filters-enhanced > select,
+    .la-page .la-filters-enhanced > a.la-summary-action { margin-right: 5px; }
+    .la-page .la-filters-enhanced > select {
+        -ms-flex: 0 0 97px; flex: 0 0 97px;
+        width: 97px; padding: 4px; font-size: 11px;
+    }
+    .la-page .la-filters-enhanced > a.la-summary-action { padding: 0 7px; font-size: 11px; }
+    .la-page .la-summary-suffix { display: none; }
+    .la-page .la-filters-enhanced > .la-search-group { padding-right: 29px; }
+    .la-page .la-filters-enhanced .la-search-button-cell { width: 29px; }
+    .la-page .la-filters-enhanced .la-search-input-cell input.la-search-input { padding-left: 6px; font-size: 11px; }
+}
+/* Modern browsers also respond to the panel width (e.g. ERP sidebar open). */
+@container dailylog-toolbar (max-width: 550px) {
+    .la-page .la-filters-enhanced > a.la-excel-action {
+        -ms-flex: 0 0 36px; flex: 0 0 36px;
+        width: 36px; padding: 0;
+    }
+    .la-page .la-excel-icon { margin-right: 0; }
+    .la-page .la-excel-label { display: none; }
+}
+@container dailylog-toolbar (max-width: 400px) {
+    .la-page .la-filters-enhanced > .la-search-group,
+    .la-page .la-filters-enhanced > select,
+    .la-page .la-filters-enhanced > a.la-summary-action { margin-right: 5px; }
+    .la-page .la-filters-enhanced > select {
+        -ms-flex: 0 0 97px; flex: 0 0 97px;
+        width: 97px; padding: 4px; font-size: 11px;
+    }
+    .la-page .la-filters-enhanced > a.la-summary-action { padding: 0 7px; font-size: 11px; }
+    .la-page .la-summary-suffix { display: none; }
+    .la-page .la-filters-enhanced > .la-search-group { padding-right: 29px; }
+    .la-page .la-filters-enhanced .la-search-button-cell { width: 29px; }
+    .la-page .la-filters-enhanced .la-search-input-cell input.la-search-input { padding-left: 6px; font-size: 11px; }
+}
+@media (max-width: 760px) {
+    .la-page .la-filters.la-net-filters.la-filters-enhanced { padding: 4px 12px 12px; }
+}
+@media (max-width: 360px) {
+    .la-page .la-filters.la-net-filters.la-filters-enhanced { padding-left: 8px; padding-right: 8px; }
+}
+/* Preserve the preceding patch's employee table corrections. */
+/* Only the main employee table, not the Summary modal or nested details. */
+.la-page .la-table-wrap > .la-server-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+.la-page .la-server-table tr.la-member-row > td {
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+}
+.la-page .la-server-table tr.la-member-row > td.la-action-cell .la-row-button {
+    width: 76px;
+    max-width: 100%;
+    height: 32px;
+    line-height: 30px;
+    border-radius: 5px;
+    white-space: nowrap;
+}
+@media (max-width: 900px) {
+    .la-page .la-table-wrap > .la-server-table > thead > tr > th,
+    .la-page .la-server-table tr.la-member-row > td { padding-left: 7px; padding-right: 7px; }
+    .la-page .la-server-table tr.la-member-row .la-status { white-space: normal; }
+}
+@media (max-width: 600px) {
+    /* Preserve the existing mobile card layout, make the action compact. */
+    .la-page .la-table-wrap > .la-server-table > colgroup {
+        display: none;
+    }
+    .la-page .la-server-table tr.la-member-row > td.la-action-cell {
+        text-align: right !important;
+    }
+    .la-page .la-server-table tr.la-member-row > td.la-action-cell .la-row-button {
+        width: 100px;
+        max-width: 100%;
+    }
+}
+/* Very narrow ERP content panes: keep all four actions on a single line. */
+@media (max-width: 360px) {
+    .la-page .la-filters-enhanced > .la-search-group { min-width: 48px; }
+    .la-page .la-filters-enhanced > select { -ms-flex: 0 0 86px; flex: 0 0 86px; width: 86px; padding-left: 3px; }
+    .la-page .la-filters-enhanced > a.la-summary-action { padding: 0 5px; }
+}
+@container dailylog-toolbar (max-width: 290px) {
+    .la-page .la-filters-enhanced > .la-search-group { min-width: 48px; }
+    .la-page .la-filters-enhanced > select { -ms-flex: 0 0 86px; flex: 0 0 86px; width: 86px; padding-left: 3px; }
+    .la-page .la-filters-enhanced > a.la-summary-action { padding: 0 5px; }
+}
+
+
+/* Header responsive: four equal fields, balanced 2 x 2 on narrow ERP panes.
+   All rules scoped to the date panel; toolbar and modal remain unchanged. */
+.la-page .la-head {
+    text-align:center; padding:14px 16px; border-radius:8px;
+    border-left:3px solid #008da9; margin-bottom:10px;
+}
+.la-page .la-heading {font-size:16px;line-height:21px;letter-spacing:.15px}
+.la-page .la-subhead {font-size:12px;line-height:17px;color:#637b8b;margin-top:3px}
+.la-page .la-date-panel {
+    padding:15px 16px 12px; border-radius:8px;
+    container-type:inline-size; container-name:dailylog-header;
+}
+.la-page .la-date-panel .la-date-tools,
+.la-page .la-date-panel .la-date-left {display:block;width:100%;}
+.la-page .la-date-panel .la-date-fields {display:block;font-size:0;margin:0 -5px;}
+.la-page .la-date-panel .la-date-fields > .la-header-field {
+    display:inline-block; vertical-align:top; width:25%; min-width:0;
+    max-width:none; margin:0; padding:0 5px; font-size:12px;
+}
+.la-page .la-date-panel .la-header-field .la-label {
+    font-size:11px;line-height:15px;font-weight:bold;color:#4f6879;margin:0 0 6px;
+}
+.la-page .la-date-panel .la-header-field input.la-server-date,
+.la-page .la-date-panel .la-header-field .la-header-value,
+.la-page .la-date-panel .la-header-field select.la-logtype-select {
+    display:block; width:100%;min-width:0;max-width:none;height:38px;
+    box-sizing:border-box;margin:0;border:1px solid #c8d6df;border-radius:6px;
+    color:#29485c;font-size:12px;line-height:20px;padding:8px 10px;
+}
+.la-page .la-date-panel .la-header-field .la-header-value {
+    background:#f3f7f9;border-color:#dce5eb;font-weight:bold;
+}
+.la-page .la-date-panel .la-header-field select.la-logtype-select {padding:6px 8px;background:#fff;}
+.la-page .la-date-panel .la-date-right {
+    display:block;width:100%;white-space:normal;text-align:left;
+    margin:13px 0 0;padding:11px 0 0;border-top:1px solid #e5edf1;
+    font-size:0;
+}
+.la-page .la-date-panel .la-date-caption {
+    display:inline-block;vertical-align:middle;width:calc(100% - 176px);
+    padding-right:8px;margin:0;font-size:12px;line-height:17px;
+    color:#506b7c;font-weight:normal;white-space:normal;
+}
+.la-page .la-date-panel .la-date-right .la-nav {
+    display:inline-block;vertical-align:middle;width:176px;
+    text-align:right;white-space:nowrap;font-size:0;
+}
+.la-page .la-date-panel .la-date-right .la-nav .la-server-nav {
+    height:34px;width:34px;min-width:34px;line-height:32px;
+    margin:0 0 0 4px;padding:0;border-radius:6px;
+    border:1px solid #c4d9e2;background:#fff;color:#087f99;font-size:18px;
+}
+.la-page .la-date-panel .la-date-right .la-nav .la-server-nav.la-today {
+    width:92px;min-width:92px;height:34px;line-height:32px;
+    font-size:12px;background:#eaf7fa;border-color:#b7dce6;color:#087b94;
+}
+.la-page .la-date-panel .la-date-right .la-nav .la-server-nav:hover {background:#dff2f6;border-color:#8dcbd9;}
+.la-page .la-date-panel .la-date-right .la-nav .la-server-nav.aspNetDisabled,
+.la-page .la-date-panel .la-date-right .la-nav .la-server-nav[disabled] {opacity:.4;cursor:default;}
+/* Viewport fallback for older browsers. */
+@media(max-width:760px) {
+    .la-page .la-date-panel .la-date-fields > .la-header-field {width:50%;padding-bottom:10px;}
+    .la-page .la-date-panel .la-date-fields > .la-header-field:nth-child(n+3) {padding-bottom:0;}
+}
+@media(max-width:420px) {
+    .la-page .la-date-panel {padding:12px 11px 11px;}
+    .la-page .la-head {padding:12px 11px;}
+    .la-page .la-date-panel .la-date-caption {font-size:11px;}
+}
+@media(max-width:340px) {
+    .la-page .la-date-panel .la-date-caption {display:block;width:100%;padding:0;margin-bottom:9px;}
+    .la-page .la-date-panel .la-date-right .la-nav {display:block;width:100%;text-align:center;}
+}
+/* Modern browsers adapt to the actual panel width, not the browser viewport. */
+@container dailylog-header (min-width:660px) {
+    .la-page .la-date-panel .la-date-fields > .la-header-field {width:25%;padding-bottom:0;}
+}
+@container dailylog-header (max-width:659px) {
+    .la-page .la-date-panel .la-date-fields > .la-header-field {width:50%;padding-bottom:10px;}
+    .la-page .la-date-panel .la-date-fields > .la-header-field:nth-child(n+3) {padding-bottom:0;}
+}
+@container dailylog-header (max-width:280px) {
+    .la-page .la-date-panel .la-date-caption {display:block;width:100%;padding:0;margin-bottom:9px;}
+    .la-page .la-date-panel .la-date-right .la-nav {display:block;width:100%;text-align:center;}
+}
+
+/* Delete confirmation only: compact, responsive, legacy-browser friendly. */
+.la-page .la-confirm-overlay {text-align:center;white-space:normal;line-height:1.5;}
+.la-page .la-confirm-overlay .la-dialog-center {padding:20px 12px;}
+.la-page .la-confirm-overlay .la-confirm-dialog {
+    position:relative;z-index:1;width:480px;max-width:100%;border:1px solid #e0e7eb;
+    border-radius:12px;box-shadow:0 20px 56px rgba(12,32,46,.28);white-space:normal;
+    font:13px/1.5 Arial,Tahoma,sans-serif;color:#263e4d;background:#fff;
+}
+.la-page .la-confirm-overlay .la-confirm-head {
+    position:relative;display:block;width:100%;padding:20px 50px 16px 20px;
+    background:#fff;border-bottom:1px solid #e8eef1;white-space:normal;
+}
+.la-page .la-confirm-overlay .la-confirm-head-icon {
+    display:inline-block;vertical-align:middle;width:42px;height:42px;
+    margin-right:11px;background:#fceaea;color:#b43c3c;border-radius:10px;
+    text-align:center;font:bold 22px/42px Arial,Tahoma,sans-serif;
+}
+.la-page .la-confirm-overlay .la-confirm-heading {display:inline-block;vertical-align:middle;max-width:calc(100% - 58px);}
+.la-page .la-confirm-overlay .la-confirm-head h3 {display:block;font-size:19px;line-height:1.3;font-weight:bold;color:#243c4b;margin:0;}
+.la-page .la-confirm-overlay .la-confirm-subtitle {display:block;font-size:12px;line-height:1.4;color:#617687;margin-top:4px;}
+.la-page .la-confirm-overlay .la-confirm-x {
+    display:block;position:absolute;top:17px;right:15px;width:32px;height:32px;
+    line-height:30px;text-align:center;background:#f3f6f8;border:1px solid #e4eaee;
+    border-radius:7px;color:#506676;font-size:22px;text-decoration:none!important;
+}
+.la-page .la-confirm-overlay .la-confirm-x:hover {background:#e9eef2;}
+.la-page .la-confirm-overlay .la-confirm-body {padding:16px 20px 18px;}
+.la-page .la-confirm-overlay .la-confirm-body>p {font-size:13px;color:#4c6373;line-height:1.5;margin:0 0 12px;}
+.la-page .la-confirm-overlay .la-confirm-preview {
+    margin:0;padding:14px 15px;background:#f7fafb;border:1px solid #dce6eb;
+    border-radius:8px;white-space:normal;line-height:1.5;overflow-wrap:break-word;word-wrap:break-word;
+}
+.la-page .la-confirm-overlay .la-confirm-person {font-size:14px;font-weight:bold;color:#263e4d;margin:0;}
+.la-page .la-confirm-overlay .la-confirm-time {font-size:12px;color:#526b7b;margin:5px 0 0;white-space:normal;}
+.la-page .la-confirm-overlay .la-confirm-description {
+    margin:12px 0 0;padding:11px 0 0;border-top:1px solid #dce6eb;
+    color:#263e4d;font-size:13px;line-height:1.5;white-space:normal;max-height:none;overflow:visible;
+}
+.la-page .la-confirm-overlay .la-confirm-field-label {display:block;color:#546c7c;font-size:11px;font-weight:bold;margin-bottom:4px;}
+.la-page .la-confirm-overlay .la-confirm-value {display:block;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;max-height:150px;overflow:auto;}
+.la-page .la-confirm-overlay .la-confirm-warning {
+    background:#fff6f1;border:1px solid #f2d9c9;border-radius:7px;
+    color:#814d32;font-size:12px;line-height:1.5;margin:13px 0 0;padding:10px 12px;
+}
+.la-page .la-confirm-overlay .la-confirm-buttons {
+    padding:14px 20px;background:#fff;border-top:1px solid #e8eef1;text-align:right;white-space:normal;font-size:0;
+}
+.la-page .la-confirm-overlay .la-confirm-buttons .la-pill {
+    display:inline-block;min-width:110px;margin:0 0 0 8px!important;padding:0 16px;
+    height:40px;line-height:38px;vertical-align:middle;text-align:center;border-radius:7px;
+    font-size:13px;font-weight:bold;text-decoration:none!important;
+}
+.la-page .la-confirm-overlay .la-confirm-buttons .la-neutral {background:#fff;border:1px solid #cad7de;color:#385364;}
+.la-page .la-confirm-overlay .la-confirm-buttons .la-neutral:hover {background:#f0f5f7;}
+.la-page .la-confirm-overlay .la-confirm-buttons .la-danger-solid {background:#b63838;border:1px solid #b63838;color:#fff;}
+.la-page .la-confirm-overlay .la-confirm-buttons .la-danger-solid:hover {background:#982c2c;border-color:#982c2c;}
+.la-page .la-confirm-overlay a:focus {outline:2px solid #087e83;outline-offset:2px;}
+@media(max-width:480px){
+    .la-page .la-confirm-overlay .la-dialog-center {padding:10px;}
+    .la-page .la-confirm-overlay .la-confirm-head {padding:16px 45px 14px 14px;}
+    .la-page .la-confirm-overlay .la-confirm-head h3 {font-size:17px;}
+    .la-page .la-confirm-overlay .la-confirm-head-icon {width:36px;height:36px;line-height:36px;margin-right:8px;}
+    .la-page .la-confirm-overlay .la-confirm-body {padding:14px;}
+    .la-page .la-confirm-overlay .la-confirm-buttons {padding:12px 14px;}
+    .la-page .la-confirm-overlay .la-confirm-buttons .la-pill {width:48%;min-width:0;margin:0!important;padding:0 5px;}
+    .la-page .la-confirm-overlay .la-confirm-buttons .la-danger-solid {margin-left:4%!important;}
+}
+
+    </style>
+    <style type="text/css">
+        .la-context-shell { min-height: 180px; padding: 30px 16px; text-align: center; }
+        .la-context-title { font-size: 16px; font-weight: 600; margin: 12px 0 6px; }
+        .la-context-message { font-size: 13px; margin: 0 auto 14px; max-width: 480px; overflow-wrap: break-word; }
+        .la-context-spinner { width: 26px; height: 26px; margin: 0 auto; border: 3px solid rgba(13,148,136,.2); border-top-color: #0d9488; border-radius: 50%; animation: laContextSpin .8s linear infinite; }
+        .la-context-shell[data-la-auto="0"] .la-context-spinner { display: none; }
+        .la-context-shell[data-la-auto="1"] #laContextRetry { display: none; }
+        @keyframes laContextSpin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .la-context-spinner { animation: none; } }
     </style>
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
@@ -775,10 +1162,25 @@
     <ContentTemplate>
     <div class="la-page">
         <div class="la-head">
-            <div class="la-heading">LOG AKTIVITAS ANAK BUAH</div>
+            <div class="la-heading">LOG AKTIVITAS HARIAN</div>
             <div class="la-subhead">Pencatatan shift dan monitoring aktivitas harian</div>
         </div>
 
+        <input type="hidden" id="laDailyLogCompany" name="laDailyLogCompany" value="" />
+        <input type="hidden" id="laDailyLogLocation" name="laDailyLogLocation" value="" />
+        <asp:LinkButton ID="btnInitializeDailyLogContext" runat="server" ClientIDMode="Static"
+            Style="display:none" CausesValidation="false" OnClick="btnInitializeDailyLogContext_Click">Initialize</asp:LinkButton>
+        <asp:Panel ID="pnlDailyLogContextShell" runat="server" ClientIDMode="Static"
+            CssClass="la-panel la-context-shell" role="status" aria-live="polite">
+            <div class="la-context-spinner" aria-hidden="true"></div>
+            <div class="la-context-title">Memuat data organisasi</div>
+            <div id="laContextMessage" class="la-context-message">
+                <asp:Literal ID="litDailyLogContextMessage" runat="server" Mode="Encode" />
+            </div>
+            <button id="laContextRetry" type="button" class="la-server-nav" onclick="laRetryDailyLogContext();">Coba lagi</button>
+            <noscript>JavaScript diperlukan untuk mengambil Company dan Location aktif.</noscript>
+        </asp:Panel>
+        <asp:PlaceHolder ID="phDailyLogReady" runat="server">
         <div class="la-panel la-date-panel">
             <div class="la-date-tools">
                 <div class="la-date-left">
@@ -795,14 +1197,18 @@
                             <span class="la-label">Profit Center No</span>
                             <div class="la-header-value"><asp:Literal ID="litProfitCenterNo" runat="server" Mode="Encode" /></div>
                         </div>
-                        <div class="la-header-field">
+                        <div class="la-header-field la-section-field">
                             <span class="la-label">Section ID</span>
-                            <div class="la-header-value"><asp:Literal ID="litSectionID" runat="server" Mode="Encode" /></div>
+                            <asp:DropDownList ID="ddlSectionID" runat="server" CssClass="la-logtype-select"
+                                EnableViewState="true" AutoPostBack="true"
+                                OnSelectedIndexChanged="ddlSectionID_SelectedIndexChanged"
+                                aria-label="Pilih section yang diizinkan">
+                            </asp:DropDownList>
                         </div>
                         <div class="la-header-field la-logtype-field">
                             <span class="la-label">Jenis Log</span>
                             <asp:DropDownList ID="ddlLogType" runat="server" CssClass="la-logtype-select"
-                                EnableViewState="false" AutoPostBack="true"
+                                EnableViewState="true" AutoPostBack="true"
                                 OnSelectedIndexChanged="ddlLogType_SelectedIndexChanged"
                                 aria-label="Pilih jenis log">
                             </asp:DropDownList>
@@ -810,6 +1216,7 @@
                     </div>
                 </div>
                 <div class="la-date-right">
+                    <asp:Label ID="lblDateCaption" runat="server" CssClass="la-date-caption" />
                     <div class="la-nav">
                         <asp:LinkButton ID="btnPrevious" runat="server" CssClass="la-server-nav"
                             OnClick="btnPrevious_Click" ToolTip="Tanggal sebelumnya" CausesValidation="false">&#8249;</asp:LinkButton>
@@ -820,7 +1227,6 @@
                     </div>
                 </div>
             </div>
-            <asp:Label ID="lblDateCaption" runat="server" CssClass="la-date-caption" />
 
 
         </div>
@@ -841,12 +1247,12 @@
         </asp:Panel>
         <div class="la-panel">
             <div class="la-list-header">
-                <strong>Daftar Anak Buah</strong>
+                <strong>Daftar Karyawan</strong>
                 <div class="la-hint">Klik Isi atau Lihat untuk membuka detail di bawah baris anggota.</div>
 
                 <div class="la-stats-grid" role="group" aria-label="Ringkasan aktivitas anak buah">
                     <div class="la-stat-cell"><div class="la-stat-box la-stat-total">
-                        <span class="la-stat-label">Total Anak Buah</span>
+                        <span class="la-stat-label">Total Karyawan</span>
                         <strong class="la-stat-number"><asp:Label ID="lblTotalMembers" runat="server" Text="0" /></strong>
                     </div></div>
                     <div class="la-stat-cell"><div class="la-stat-box la-stat-done">
@@ -880,8 +1286,15 @@
                     <asp:ListItem Value="empty">Belum Diisi</asp:ListItem>
                 </asp:DropDownList>
                 <asp:LinkButton ID="btnSummary" runat="server" CssClass="la-summary-action"
-                    OnClick="btnSummary_Click" CausesValidation="false">Detail Aktivitas</asp:LinkButton>
+                    OnClick="btnSummary_Click" CausesValidation="false"
+                    ToolTip="Detail Aktivitas" aria-label="Detail Aktivitas">Detail<span class="la-summary-suffix"> Aktivitas</span></asp:LinkButton>
+                <asp:LinkButton ID="btnDownloadExcel" runat="server" CssClass="la-excel-action"
+                    OnClick="btnDownloadExcel_Click" CausesValidation="false" OnClientClick="openDailyLogPopup();"
+                    ToolTip="Download Excel" aria-label="Download Excel"><span class="la-excel-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 20" focusable="false" aria-hidden="true"><path d="M4 1h8l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" fill="#fff" stroke="#217346"/><path d="M12 1v5h5" fill="none" stroke="#217346"/><rect x="1" y="6" width="11" height="11" rx="1" fill="#217346"/><path d="M4 9l5 5m0-5l-5 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg></span><span class="la-excel-label">Download Excel</span></asp:LinkButton>
             </asp:Panel>
+            <div id="laExcelReady" style="display:none; padding:0 16px 10px; font-size:13px;" role="status">
+                Laporan siap. <a id="laExcelReadyLink" target="_blank" rel="noopener noreferrer">Buka / unduh Excel</a>
+            </div>
             <%-- Modal ringkasan berada di bagian akhir halaman; tidak lagi inline di sini. --%>
             <%-- Ringkasan dipindahkan ke modal di luar panel tabel agar tidak terpotong overflow. --%>
             <div class="la-table-wrap">
@@ -891,7 +1304,7 @@
                         <col style="width:24%" /><col style="width:22%" /><col style="width:16%" />
                     </colgroup>
                     <thead><tr>
-                        <th>NO.</th><th>ANAK BUAH</th><th>SHIFT KERJA</th>
+                        <th>NO.</th><th>KARYAWAN</th><th>SHIFT KERJA</th>
                         <th>STATUS</th><th class="la-action-cell">AKSI</th>
                     </tr></thead>
                     <tbody>
@@ -900,7 +1313,12 @@
                             OnItemCommand="rptMembers_ItemCommand">
                             <ItemTemplate>
                                 <tr id="trMember" runat="server" class="la-member-row">
-                                    <td class="la-number"><asp:Literal ID="litNumber" runat="server" /></td>
+                                    <td class="la-number"><asp:Literal ID="litNumber" runat="server" />
+                                         <asp:HiddenField
+                                            ID="hfMemberSectionID"
+                                            runat="server"
+                                            Value='<%# Eval("SectionID") %>' />
+                                    </td>
                                     <td><div class="la-person"><%#: Eval("FullName") %></div>
                                         <div class="la-secondary"><%#: Eval("StaffCode") %></div></td>
                                     <td><asp:Literal ID="litShift" runat="server" /></td>
@@ -933,22 +1351,22 @@
                                                     <ItemTemplate>
                                                         <div class="la-record">
                                                             <div class="la-record-time">
-                                                                <strong><%#: Eval("StartTime") %> – <%#: Eval("EndTime") %></strong>
-                                                                <small><%# FormatDate(Convert.ToString(Eval("StartDate"))) %> → <%# FormatDate(Convert.ToString(Eval("EndDate"))) %></small>
+                                                                <strong><%#: Eval("StartTime") %> &ndash; <%#: Eval("EndTime") %></strong>
+                                                                <small><%# FormatDate(Convert.ToString(Eval("StartDate"))) %> &rarr; <%# FormatDate(Convert.ToString(Eval("EndDate"))) %></small>
                                                             </div>
                                                             <div class="la-record-desc">
                                                                 <div class="la-record-kind"><%#: Eval("LogTypeLabel") %></div>
                                                                 <div class="la-record-activity"><%#: Eval("ActivityText") %></div>
-                                                                <div class="la-record-status"><span>Status:</span> <%#: Eval("StatusText") %></div>
+                                                                <asp:PlaceHolder runat="server" Visible='<%# !String.IsNullOrWhiteSpace(Convert.ToString(Eval("StatusText"))) %>'><div class="la-record-status"><span>Status:</span> <%#: Eval("StatusText") %></div></asp:PlaceHolder>
                                                             </div>
                                                             <div class="la-record-actions">
                                                                 <asp:LinkButton ID="btnEdit" runat="server" Text="Edit" CssClass="la-mini-btn la-mini-edit"
                                                                     CommandName="EditEntry" CommandArgument='<%# Eval("ActivityId") %>'
-                                                                    ToolTip="Ubah aktivitas" Visible='<%# CanEditDetailEntry(Eval("StartDate"), Eval("IsCurrentMember")) %>'
+                                                                    ToolTip="Ubah aktivitas" Visible='<%# CanEditDetailEntry(Eval("StartDate"), Eval("EndDate"), Eval("IsCurrentMember")) %>'
                                                                     CausesValidation="false" />
                                                                 <asp:LinkButton ID="btnDelete" runat="server" Text="Hapus" CssClass="la-mini-btn la-mini-delete"
                                                                     CommandName="DeleteEntry" CommandArgument='<%# Eval("ActivityId") %>'
-                                                                    ToolTip="Hapus aktivitas" Visible='<%# CanEditDetailEntry(Eval("StartDate"), Eval("IsCurrentMember")) %>'
+                                                                    ToolTip="Hapus aktivitas" Visible='<%# CanEditDetailEntry(Eval("StartDate"), Eval("EndDate"), Eval("IsCurrentMember")) %>'
                                                                     CausesValidation="false" />
                                                             </div>
                                                         </div>
@@ -988,7 +1406,7 @@
                                                     </div>
                                                     <asp:TextBox ID="txtWorkStatus" runat="server" EnableViewState="false" TextMode="MultiLine" Rows="3"
                                                         CssClass="la-word-input" MaxLength="200" data-char-limit="200" placeholder="Contoh: Sedang diproses, Selesai, Menunggu tindak lanjut..." />
-                                                    <small class="la-status-help">Opsional, maksimum 200 karakter.</small>
+                                                    <small class="la-status-help"><%#: StatusHelpText() %></small>
                                                 </div>
                                                 <div class="la-form-footer">
                                                     <asp:LinkButton ID="btnSave" runat="server" CssClass="la-pill la-primary"
@@ -1005,26 +1423,36 @@
                                                 <div class="la-dialog-table"><div class="la-dialog-center">
                                                     <div class="la-confirm-dialog">
                                                         <div class="la-confirm-head">
-                                                            <h3>Hapus aktivitas?</h3>
+                                                            <span class="la-confirm-head-icon" aria-hidden="true">!</span>
+                                                            <div class="la-confirm-heading">
+                                                                <h3>Hapus aktivitas?</h3>
+                                                                <span class="la-confirm-subtitle">Konfirmasi penghapusan catatan</span>
+                                                            </div>
                                                             <asp:LinkButton ID="btnCloseDelete" runat="server" CssClass="la-confirm-x la-confirm-cancel"
                                                                 OnClick="btnCancel_Click" CausesValidation="false"
                                                                 ToolTip="Batal menghapus" aria-label="Batal menghapus">&#215;</asp:LinkButton>
                                                         </div>
                                                         <div class="la-confirm-body">
-                                                            <p>Yakin ingin menghapus catatan berikut?</p>
+                                                            <p>Apakah Anda yakin ingin menghapus aktivitas berikut?</p>
                                                             <div class="la-confirm-preview">
                                                                 <div class="la-confirm-person"><asp:Literal ID="litDeleteStaff" runat="server" Mode="Encode" /></div>
                                                                 <div class="la-confirm-time"><asp:Literal ID="litDeleteWhen" runat="server" Mode="Encode" /></div>
-                                                                <div class="la-confirm-description"><asp:Literal ID="litDeletePreview" runat="server" Mode="Encode" /></div>
-                                                                <div class="la-confirm-description"><b>Status:</b> <asp:Literal ID="litDeleteStatus" runat="server" Mode="Encode" /></div>
+                                                                <div class="la-confirm-description">
+                                                                    <span class="la-confirm-field-label">Aktivitas</span>
+                                                                    <span class="la-confirm-value"><asp:Literal ID="litDeletePreview" runat="server" Mode="Encode" /></span>
+                                                                </div>
+                                                                <asp:Panel ID="pnlDeleteStatus" runat="server" CssClass="la-confirm-description">
+                                                                    <span class="la-confirm-field-label">Status</span>
+                                                                    <span class="la-confirm-value"><asp:Literal ID="litDeleteStatus" runat="server" Mode="Encode" /></span>
+                                                                </asp:Panel>
                                                             </div>
-                                                            <p class="la-confirm-warning">Aktivitas ini akan dinonaktifkan dan tidak ditampilkan lagi. Data tetap tersimpan.</p>
-                                                            <div class="la-confirm-buttons">
+                                                            <div class="la-confirm-warning">Aktivitas akan dinonaktifkan dan tidak ditampilkan lagi. Riwayat data tetap tersimpan.</div>
+                                                        </div>
+                                                        <div class="la-confirm-buttons">
                                                                 <asp:LinkButton ID="btnCancelDelete" runat="server" CssClass="la-pill la-neutral la-confirm-cancel"
                                                                     OnClick="btnCancel_Click" CausesValidation="false">Batal</asp:LinkButton>
                                                                 <asp:LinkButton ID="btnConfirmDelete" runat="server" CssClass="la-pill la-danger-solid"
                                                                     OnClick="btnConfirmDelete_Click" CausesValidation="false">Ya, Hapus</asp:LinkButton>
-                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div></div>
@@ -1100,6 +1528,8 @@
                                             <th>Nama</th>
                                             <th>Aktivitas</th>
                                             <th>Status</th>
+                                            <th>Entry User</th>
+                                            <th>Update User</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1112,6 +1542,8 @@
                                                     <td class="la-summary-name"><%#: Eval("FullName") %></td>
                                                     <td class="la-summary-activity"><%#: Eval("Activity") %></td>
                                                     <td class="la-summary-status"><%#: Eval("StatusText") %></td>
+                                                    <td><%#: Eval("EntryUserName") %></td>
+                                                    <td><%#: Eval("UpdateUserName") %></td>
                                                 </tr>
                                             </ItemTemplate>
                                         </asp:Repeater>
@@ -1138,6 +1570,7 @@
                 </div>
             </div>
         </asp:Panel>
+        </asp:PlaceHolder>
     </div>
     </ContentTemplate>
     </asp:UpdatePanel>
@@ -1146,103 +1579,306 @@
     </asp:UpdateProgress>
 
     <script type="text/javascript">
+        // Use the existing ERP company synchronization before sending one async postback.
+        // The posted organization remains a selection hint; server HRD/auth checks are unchanged.
+        (function (w, d) {
+            var attempted = false, busy = false, hooked = false, timer = null, sentResponse = "", sentCompany = "", sentLocation = "";
+            function shell() { return d.getElementById('pnlDailyLogContextShell'); }
+            function display(message, retry) {
+                var node = shell();
+                if (!node) return;
+                var text = d.getElementById('laContextMessage');
+                var button = d.getElementById('laContextRetry');
+                if (message && text) text.textContent = message;
+                if (button) button.style.display = retry ? 'inline-block' : 'none';
+                var title = node.querySelector('.la-context-title');
+                if (title) title.textContent = retry ? 'Data organisasi belum siap' : 'Memuat data organisasi';
+                node.setAttribute('data-la-auto', retry ? '0' : '1');
+            }
+            function manager() {
+                return w.Sys && w.Sys.WebForms && w.Sys.WebForms.PageRequestManager
+                    ? w.Sys.WebForms.PageRequestManager.getInstance() : null;
+            }
+            function value(field) { return field ? String(field.value || '').trim() : ''; }
+            function syncFields(company, location) {
+                if (!company || !location) return 'HiddenField organisasi MasterPage tidak ditemukan.';
+                if (value(company) && value(location)) return '';
+                if (typeof w.getLoginData !== 'function' || typeof w.syncLegacyMasterCompanyFields !== 'function')
+                    return 'Fungsi sinkronisasi MasterPage belum tersedia.';
+                try {
+                    var data = w.getLoginData();
+                    if (!data) return 'Data login browser belum tersedia.';
+                    // Use MasterPage's own default selection only when no company is selected.
+                    if (!String(data.curcompany || '').trim() && typeof w.loadCompanyName === 'function') {
+                        w.loadCompanyName();
+                        data = w.getLoginData();
+                    }
+                    if (!data || !String(data.curcompany || '').trim())
+                        return 'Company aktif belum dipilih pada ERP.';
+                    w.syncLegacyMasterCompanyFields(data);
+                    return value(company) && value(location) ? '' : 'Pilihan Company atau Location ERP belum lengkap.';
+                } catch (error) {
+                    return 'Sinkronisasi organisasi MasterPage gagal.';
+                }
+            }
+            function hook(prm) {
+                if (hooked) return;
+                hooked = true;
+                // Microsoft AJAX builds the request body before initializeRequest.
+                // Verify/attach only the two module fields on our bootstrap request.
+                prm.add_initializeRequest(function (sender, args) {
+                    if (!busy) return;
+                    var request = args.get_request();
+                    var body = request.get_body() || '';
+                    function ensureField(name, val) {
+                        var pair = encodeURIComponent(name) + '=' + encodeURIComponent(val);
+                        var re = new RegExp('(^|&)' + name + '=[^&]*');
+                        if (re.test(body)) body = body.replace(re, function (match, sep) { return sep + pair; });
+                        else body += (body && body.charAt(body.length - 1) !== '&' ? '&' : '') + pair;
+                    }
+                    ensureField('laDailyLogCompany', sentCompany);
+                    ensureField('laDailyLogLocation', sentLocation);
+                    request.set_body(body);
+                });
+                prm.add_endRequest(function (sender, args) {
+                    if (!busy) return;
+                    busy = false;
+                    if (args.get_error && args.get_error()) {
+                        if (shell()) {
+                            args.set_errorHandled(true);
+                            display('Server gagal memuat organisasi. Klik Coba lagi atau hubungi administrator.', true);
+                        }
+                    } else if (shell()) {
+                        var node = shell();
+                        if (node.getAttribute('data-la-response') === sentResponse) {
+                            display('POST selesai, tetapi UpdatePanel belum memperbarui tampilan Daily Log. Klik Coba lagi.', true);
+                        } else {
+                            // Keep the actual server message, not an inferred missing-field error.
+                            display(null, true);
+                        }
+                    }
+                });
+            }
+
+            function attempt(start) {
+                timer = null;
+                if (!shell() || busy) return;
+                if (w.navigator && w.navigator.onLine === false) {
+                    display('Koneksi offline. Sambungkan kembali lalu klik Coba lagi.', true);
+                    return;
+                }
+                var prm = manager();
+                var trigger = d.getElementById('btnInitializeDailyLogContext');
+                var company = d.getElementById('hfMnCompanyID');
+                var location = d.getElementById('hfMnLocationID');
+                var reason = syncFields(company, location);
+                var c = value(company), l = value(location);
+                if (c.length > 10 || l.length > 3) {
+                    display('Company atau Location tidak valid. Hubungi administrator.', true);
+                    return;
+                }
+                var target = trigger && trigger.getAttribute('data-la-target');
+                if (!reason && c && l && prm && target && typeof w.__doPostBack === 'function' && !prm.get_isInAsyncPostBack()) {
+                    try {
+                        var companyInput = d.getElementById('laDailyLogCompany');
+                        var locationInput = d.getElementById('laDailyLogLocation');
+                        if (!companyInput || !locationInput || !trigger || !companyInput.form ||
+                            companyInput.form !== locationInput.form || companyInput.form !== company.form ||
+                            companyInput.form !== location.form) {
+                            display('Field inisialisasi tidak berada dalam form ASP.NET yang sama. Hubungi administrator.', true);
+                            return;
+                        }
+                        companyInput.value = sentCompany = c;
+                        locationInput.value = sentLocation = l;
+                        sentResponse = shell().getAttribute('data-la-response');
+                        hook(prm);
+                        busy = true;
+                        display('Memuat konfigurasi dan aktivitas...', false);
+                        // Registered async LinkButton; use WebForms' generated postback handler.
+                        w.__doPostBack(target, '');
+                        if (!prm.get_isInAsyncPostBack() && busy) {
+                            busy = false;
+                            display('Partial postback tidak dimulai. Klik Coba lagi.', true);
+                        }
+                    } catch (error) {
+                        busy = false;
+                        display('Konteks organisasi belum dapat dikirim. Klik Coba lagi.', true);
+                    }
+                    return;
+                }
+                // Bounded local wait for scripts/DOM, not an HTTP polling loop.
+                if (new Date().getTime() - start < 20000) {
+                    timer = w.setTimeout(function () { attempt(start); }, 150);
+                } else {
+                    display((reason || (!target ? 'Tombol inisialisasi belum terdaftar.' : 'UpdatePanel belum siap.')) + ' Klik Coba lagi atau hubungi administrator.', true);
+                }
+            }
+            function begin() {
+                if (!shell() || busy) return;
+                if (timer !== null) { w.clearTimeout(timer); timer = null; }
+                display('Menyiapkan Company dan Location aktif...', false);
+                attempt(new Date().getTime());
+            }
+            function autoStart() {
+                var node = shell();
+                if (!node || attempted) return;
+                attempted = true;
+                if (node.getAttribute('data-la-auto') === '1') begin();
+                else display(null, true);
+            }
+            w.laRetryDailyLogContext = begin;
+            if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', autoStart, false);
+            else w.setTimeout(autoStart, 0);
+        })(window, document);
+
         // Interaksi DOM saja; semua CRUD tetap event C# + UpdatePanel.
         // Satu sistem pesan saja: pnlNotice dari server diposisikan sebagai floating card.
         var laNoticeTimer = null;
         function laDismissServerNotice() {
             var notice = document.getElementById('<%= pnlNotice.ClientID %>');
-        if (notice) { notice.style.display = 'none'; }
-        if (laNoticeTimer) { window.clearTimeout(laNoticeTimer); laNoticeTimer = null; }
-    }
-    function laScheduleNoticeHide(delay) {
-        var notice = document.getElementById('<%= pnlNotice.ClientID %>');
-        if (!notice) { return; }
-        notice.style.display = 'block';
-        if (laNoticeTimer) { window.clearTimeout(laNoticeTimer); }
-        laNoticeTimer = window.setTimeout(laDismissServerNotice, delay || 4500);
-    }
-    (function (w) {
-        function attachPeriodPicker() {
-            if (!w.jQuery || !w.jQuery.fn || !w.jQuery.fn.datepicker) { return; }
-            var element = w.document.getElementById('<%= txtPeriod.ClientID %>');
-            if (!element) { return; }
-            var $picker = w.jQuery(element);
-            if ($picker.data('la-picker-ready')) { return; }
-            $picker.data('la-picker-ready', true);
-            $picker.datepicker({
-                format: 'dd-mm-yyyy',
-                autoclose: true,
-                todayHighlight: true,
-                container: 'body',
-                endDate: $picker.attr('data-end-date')
-            });
-            $picker.on('changeDate.laPeriod', function () {
-                var current = $picker.val();
-                if (!current || current === $picker.attr('data-server-date')) { return; }
-                if (w.Sys && w.Sys.WebForms && w.Sys.WebForms.PageRequestManager &&
-                    w.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack()) { return; }
-                if (typeof w.__doPostBack === 'function') {
-                    w.__doPostBack('<%= btnPeriodChanged.UniqueID %>', '');
+            if (notice) { notice.style.display = 'none'; }
+            if (laNoticeTimer) { window.clearTimeout(laNoticeTimer); laNoticeTimer = null; }
+        }
+        function laScheduleNoticeHide(delay) {
+            var notice = document.getElementById('<%= pnlNotice.ClientID %>');
+                if (!notice) { return; }
+
+                notice.style.display = 'block';
+
+                if (laNoticeTimer) {
+                    window.clearTimeout(laNoticeTimer);
+                }
+
+                laNoticeTimer = window.setTimeout(
+                    laDismissServerNotice,
+                    delay || 5000
+                );
+            }
+
+            var dailyLogPopup = null;
+
+            function openDailyLogPopup() {
+                // A direct click may open a separate tab/window. Never navigate the main page.
+                closeDailyLogPopup();
+                var ready = document.getElementById('laExcelReady');
+                if (ready) { ready.style.display = 'none'; }
+                try {
+                    dailyLogPopup = window.open('about:blank', '_blank',
+                        'width=800,height=600,resizable=yes,scrollbars=yes');
+                    if (dailyLogPopup) {
+                        dailyLogPopup.document.write('<div style="font-family:Arial;padding:25px;">Menyiapkan laporan Excel...</div>');
+                        dailyLogPopup.document.close();
+                    }
+                } catch (ex) { closeDailyLogPopup(); }
+            }
+
+            function closeDailyLogPopup() {
+                try {
+                    if (dailyLogPopup && !dailyLogPopup.closed) { dailyLogPopup.close(); }
+                } catch (ex) { }
+                dailyLogPopup = null;
+            }
+
+            function dailyLogExcelReady(url) {
+                // Always offer a direct link if the browser blocks or closes the popup.
+                var link = document.getElementById('laExcelReadyLink');
+                var ready = document.getElementById('laExcelReady');
+                if (link && ready) {
+                    link.href = url;
+                    ready.style.display = 'block';
+                }
+                try {
+                    if (dailyLogPopup && !dailyLogPopup.closed) {
+                        var popup = dailyLogPopup;
+                        dailyLogPopup = null;
+                        popup.location.href = url;
+                        popup.focus();
+                    }
+                } catch (ex) { closeDailyLogPopup(); }
+            }
+
+            (function (w) {
+                function attachPeriodPicker() {
+                    if (!w.jQuery || !w.jQuery.fn || !w.jQuery.fn.datepicker) { return; }
+                    var element = w.document.getElementById('<%= txtPeriod.ClientID %>');
+                if (!element) { return; }
+                var $picker = w.jQuery(element);
+                if ($picker.data('la-picker-ready')) { return; }
+                $picker.data('la-picker-ready', true);
+                $picker.datepicker({
+                    format: 'dd-mm-yyyy',
+                    autoclose: true,
+                    todayHighlight: true,
+                    container: 'body',
+                    endDate: $picker.attr('data-end-date')
+                });
+                $picker.on('changeDate.laPeriod', function () {
+                    var current = $picker.val();
+                    if (!current || current === $picker.attr('data-server-date')) { return; }
+                    if (w.Sys && w.Sys.WebForms && w.Sys.WebForms.PageRequestManager &&
+                        w.Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack()) { return; }
+                    if (typeof w.__doPostBack === 'function') {
+                        w.__doPostBack('<%= btnPeriodChanged.UniqueID %>', '');
                 }
             });
         }
-        function normalizeTime(raw) {
-            var s = (raw || '').replace(/\s/g, '');
-            var m, hours, mins;
-            if (/^\d{1,2}:\d{1,2}$/.test(s)) {
-                m = s.split(':'); hours = +m[0]; mins = +m[1];
-            } else if (/^\d{3,4}$/.test(s)) {
-                hours = +s.substring(0, s.length - 2); mins = +s.substring(s.length - 2);
-            } else if (/^\d{1,2}$/.test(s)) { hours = +s; mins = 0; }
-            else { return raw; }
-            if (hours > 23 || mins > 59) { return raw; }
-            return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
-        }
-        function attachTimeInputs() {
-            var inputs = document.querySelectorAll('.la-auto-time');
-            for (var i = 0; i < inputs.length; i++) {
-                if (inputs[i].getAttribute('data-la-bound')) { continue; }
-                inputs[i].setAttribute('data-la-bound', '1');
-                inputs[i].onblur = function () { this.value = normalizeTime(this.value); };
+            function normalizeTime(raw) {
+                var s = (raw || '').replace(/\s/g, '');
+                var m, hours, mins;
+                if (/^\d{1,2}:\d{1,2}$/.test(s)) {
+                    m = s.split(':'); hours = +m[0]; mins = +m[1];
+                } else if (/^\d{3,4}$/.test(s)) {
+                    hours = +s.substring(0, s.length - 2); mins = +s.substring(s.length - 2);
+                } else if (/^\d{1,2}$/.test(s)) { hours = +s; mins = 0; }
+                else { return raw; }
+                if (hours > 23 || mins > 59) { return raw; }
+                return (hours < 10 ? '0' : '') + hours + ':' + (mins < 10 ? '0' : '') + mins;
             }
-        }
-        // Hitung karakter, termasuk spasi dan baris baru. Konsisten dengan C# string.Length.
-        function refreshCharacterCounter(input) {
-            if (!input) { return; }
-            var limit = parseInt(input.getAttribute('data-char-limit'), 10);
-            if (!limit || limit < 1) { return; }
-            var value = input.value || '';
-            if (value.length > limit) {
-                input.value = value.substring(0, limit);
-                value = input.value;
+            function attachTimeInputs() {
+                var inputs = document.querySelectorAll('.la-auto-time');
+                for (var i = 0; i < inputs.length; i++) {
+                    if (inputs[i].getAttribute('data-la-bound')) { continue; }
+                    inputs[i].setAttribute('data-la-bound', '1');
+                    inputs[i].onblur = function () { this.value = normalizeTime(this.value); };
+                }
             }
-            var field = input.parentNode;
-            var counter = field && field.querySelector ? field.querySelector('.la-word-counter') : null;
-            var remaining = counter && counter.querySelector ? counter.querySelector('.la-word-remaining') : null;
-            var left = Math.max(0, limit - value.length);
-            if (remaining) {
-                if ('textContent' in remaining) { remaining.textContent = left; }
-                else { remaining.innerText = left; }
+            // Hitung karakter, termasuk spasi dan baris baru. Konsisten dengan C# string.Length.
+            function refreshCharacterCounter(input) {
+                if (!input) { return; }
+                var limit = parseInt(input.getAttribute('data-char-limit'), 10);
+                if (!limit || limit < 1) { return; }
+                var value = input.value || '';
+                if (value.length > limit) {
+                    input.value = value.substring(0, limit);
+                    value = input.value;
+                }
+                var field = input.parentNode;
+                var counter = field && field.querySelector ? field.querySelector('.la-word-counter') : null;
+                var remaining = counter && counter.querySelector ? counter.querySelector('.la-word-remaining') : null;
+                var left = Math.max(0, limit - value.length);
+                if (remaining) {
+                    if ('textContent' in remaining) { remaining.textContent = left; }
+                    else { remaining.innerText = left; }
+                }
+                if (counter) {
+                    counter.className = 'la-word-counter' + (left <= Math.ceil(limit * 0.10) ? ' la-word-counter-low' : '');
+                }
             }
-            if (counter) {
-                counter.className = 'la-word-counter' + (left <= Math.ceil(limit * 0.10) ? ' la-word-counter-low' : '');
+            function attachCharacterCounters() {
+                var inputs = w.document.querySelectorAll ? w.document.querySelectorAll('.la-word-input') : [];
+                for (var i = 0; i < inputs.length; i++) {
+                    (function (input) {
+                        refreshCharacterCounter(input);
+                        if (input.getAttribute('data-la-char-bound')) { return; }
+                        input.setAttribute('data-la-char-bound', '1');
+                        input.oninput = function () { refreshCharacterCounter(input); };
+                        input.onkeyup = function () { refreshCharacterCounter(input); };
+                        input.onpaste = function () { w.setTimeout(function () { refreshCharacterCounter(input); }, 0); };
+                    })(inputs[i]);
+                }
             }
-        }
-        function attachCharacterCounters() {
-            var inputs = w.document.querySelectorAll ? w.document.querySelectorAll('.la-word-input') : [];
-            for (var i = 0; i < inputs.length; i++) {
-                (function (input) {
-                    refreshCharacterCounter(input);
-                    if (input.getAttribute('data-la-char-bound')) { return; }
-                    input.setAttribute('data-la-char-bound', '1');
-                    input.oninput = function () { refreshCharacterCounter(input); };
-                    input.onkeyup = function () { refreshCharacterCounter(input); };
-                    input.onpaste = function () { w.setTimeout(function () { refreshCharacterCounter(input); }, 0); };
-                })(inputs[i]);
-            }
-        }
-        function attachDialogs() {
-            var summary = w.document.getElementById('<%= pnlSummary.ClientID %>');
+            function attachDialogs() {
+                var summary = w.document.getElementById('<%= pnlSummary.ClientID %>');
             var confirm = w.document.querySelector ? w.document.querySelector('.la-confirm-overlay') : null;
             var any = !!(summary || confirm);
             if (w.document.body) { w.document.body.style.overflow = any ? 'hidden' : ''; }
@@ -1256,13 +1892,13 @@
             w.__laSummaryWasOpen = !!summary;
             w.__laDeleteWasOpen = !!confirm;
         }
-        function attachControls() { attachPeriodPicker(); attachTimeInputs(); attachCharacterCounters(); attachDialogs(); }
-        if (w.document.addEventListener) {
-            w.document.addEventListener('keydown', function (ev) {
-                ev = ev || w.event;
-                if ((ev.keyCode || ev.which) !== 27) { return; }
-                var confirm = w.document.querySelector ? w.document.querySelector('.la-confirm-overlay') : null;
-                var modal = w.document.getElementById('<%= pnlSummary.ClientID %>');
+            function attachControls() { attachPeriodPicker(); attachTimeInputs(); attachCharacterCounters(); attachDialogs(); }
+            if (w.document.addEventListener) {
+                w.document.addEventListener('keydown', function (ev) {
+                    ev = ev || w.event;
+                    if ((ev.keyCode || ev.which) !== 27) { return; }
+                    var confirm = w.document.querySelector ? w.document.querySelector('.la-confirm-overlay') : null;
+                    var modal = w.document.getElementById('<%= pnlSummary.ClientID %>');
                 var control = confirm ? confirm.querySelector('.la-confirm-cancel') :
                     (modal ? w.document.getElementById('<%= btnCloseSummary.ClientID %>') : null);
                 if (!control) { return; }
@@ -1270,11 +1906,11 @@
                 if (control.click) { control.click(); }
             }, false);
         }
-        if (w.Sys && w.Sys.Application) {
-            w.Sys.Application.add_load(attachControls);
-        } else if (w.jQuery) {
-            w.jQuery(attachControls);
-        }
-    })(window);
+            if (w.Sys && w.Sys.Application) {
+                w.Sys.Application.add_load(attachControls);
+            } else if (w.jQuery) {
+                w.jQuery(attachControls);
+            }
+        })(window);
     </script>
 </asp:Content>
