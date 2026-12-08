@@ -1370,7 +1370,7 @@ async function refreshDashboardCounts(summary = null) {
                 const tx = db.transaction("meter","readwrite");
                 const store = tx.objectStore("meter");
                 batch.forEach(function(m) {
-                    if (failed.has(String(m.MeterNo))) return;
+                    if (failed.has(String(m.Type) + "|" + String(m.MeterNo))) return;
                     m.Status = "SYNCED";
                     m.SyncErrorCode = "";
                     m.SyncErrorMessage = "";
