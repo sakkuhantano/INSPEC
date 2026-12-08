@@ -838,7 +838,6 @@ async function loadMeterList(resetPage = true) {
     $("#divNoMeter").hide();
     try {
         meterList = await getMeterList();
-        refreshMeterSearchOptions();
         filteredMeter = meterList.slice();
         if(resetPage)
             currentPage = 1;
@@ -848,8 +847,6 @@ async function loadMeterList(resetPage = true) {
         $("#divLoadingMeter").hide();
     }
 }
-function refreshMeterSearchOptions(){var list=document.getElementById('meterSearchOptions');if(!list)return;list.innerHTML='';var seen={};meterList.forEach(function(m){if(m.Type!==currentType)return;var n=String(m.MeterNo||'').trim();if(!n||seen[n.toUpperCase()])return;seen[n.toUpperCase()]=true;var o=document.createElement('option');o.value=n;o.label=[m.TenantName||'',m.TenantID||'',m.SuiteNo||''].filter(Boolean).join(' | ');list.appendChild(o);});}
-function openExactMeterFromSearch(){var k=String($('#txtSearch').val()||'').trim();if(!k)return false;var a=meterList.filter(function(m){return m.Type===currentType&&String(m.MeterNo||'').trim().toUpperCase()===k.toUpperCase();});if(a.length===1){openMeter(a[0].MeterNo);return true;}if(a.length>1){showToast('More than one meter matches this number.','warning');return true;}return false;}
 function applyFilter() {
 
     const keyword =
@@ -2134,7 +2131,6 @@ $(document).keydown(function(e){
             saveMeter();
     }
 });
-$("#txtSearch").on("change",function(){openExactMeterFromSearch();});
 $("#txtSearch").keydown(function(e){
 
     if(e.key=="ArrowDown"){
@@ -2168,8 +2164,6 @@ $("#txtSearch").keydown(function(e){
     else if(e.key=="Enter"){
 
         e.preventDefault();
-
-        if(openExactMeterFromSearch()) return;
 
         if(highlightedMeter>=0){
 
