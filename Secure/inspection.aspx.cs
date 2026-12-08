@@ -3091,6 +3091,7 @@ CREATE TABLE #U
     IsApproved BIT NULL,
     ApprovedBy VARCHAR(50) NULL,
     ApprovedDate DATETIME NULL,
+    SentDate DATETIME NULL,
     ApprovalBatchID BIGINT NULL,
     IsApproved1 BIT NULL,
     Approved1By VARCHAR(50) NULL,
@@ -3120,7 +3121,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
@@ -3130,7 +3131,7 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,I.ApprovalBatchID,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,B.SentDate,I.ApprovalBatchID,
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -3242,7 +3243,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
@@ -3253,7 +3254,7 @@ SELECT
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
     I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,
-    CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
+    CAST(NULL AS DATETIME),CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
     ISNULL(NULLIF(IT.InspectionPointMode,''),''),
@@ -6155,13 +6156,16 @@ ORDER BY
             List<Dictionary<string, string>> scheduledReportFailures =
                 new List<Dictionary<string, string>>();
             DateTime approvalTokenExpiresUtc = DateTime.UtcNow.AddDays(30);
-            if (isScheduled)
             {
-                List<Dictionary<string, string>> scheduledReports = GenerateStandardBatchReports(
-                    approvalBatchId, employeeId, companyId, locationId, true, "SCHEDULED_SEND_TO_CHIEF");
-                scheduledReportTypeCount = scheduledReports.Count(report =>
+                // Manual Send to Chief and the scheduler use the same immutable XLSX snapshot.
+                // The public download token allows Chief to download the ZIP without the SPV session.
+                List<Dictionary<string, string>> batchReports = GenerateStandardBatchReports(
+                    approvalBatchId, employeeId, companyId, locationId, true,
+                    isScheduled ? "SCHEDULED_SEND_TO_CHIEF" : "MANUAL_SEND_TO_CHIEF");
+                scheduledReportTypeCount = batchReports.Count(report =>
                     !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
-                    String.IsNullOrWhiteSpace(report["Error"]));
+                    String.IsNullOrWhiteSpace(report["Error"]) &&
+                    File.Exists(report["StoragePath"]));
 
                 using (var countBr = new WAL.BR.CF())
                 {
@@ -6180,10 +6184,10 @@ WHERE I.ApprovalBatchID=@BatchID
                         totalInspectionTypeCount = Convert.ToInt32(inspectionTypeCount.Rows[0]["InspectionTypeCount"]);
                 }
 
-                scheduledReportFailures = scheduledReports.Where(report =>
+                scheduledReportFailures = batchReports.Where(report =>
                     !String.IsNullOrWhiteSpace(report["Error"])).ToList();
 
-                if (scheduledReportFailures.Count > 0)
+                if (isScheduled && scheduledReportFailures.Count > 0)
                 {
                     var reportFailureNotices = scheduledReportFailures.Select(report =>
                         new ScheduledChiefFailure
@@ -6203,9 +6207,6 @@ WHERE I.ApprovalBatchID=@BatchID
                             ErrorMessage = Convert.ToString(report["TechnicalError"])
                         }).ToList();
 
-                    // Collect failures across all ProfitCenters. The scheduler sends
-                    // one consolidated report-error notification after every department
-                    // has completed; Chief approval emails remain per ProfitCenter.
                     if (reportFailureCollector != null)
                     {
                         foreach (ScheduledChiefFailure reportFailure in reportFailureNotices)
@@ -6221,7 +6222,8 @@ WHERE I.ApprovalBatchID=@BatchID
                 downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
                     HttpUtility.UrlEncode(downloadToken);
             }
-            else
+
+            if (!isScheduled)
             {
                 approvalUrl = origin + appRoot + "/Secure/inspection.aspx?type=approval&view=chiefbatch&batchId=" +
                     approvalBatchId.ToString(CultureInfo.InvariantCulture);
@@ -6343,7 +6345,9 @@ WHERE I.ApprovalBatchID=@BatchID
                 }
                 else
                 {
-                    body.Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
+                    body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                        .Append("\"><b>Download Reports</b></a></p>")
+                        .Append("<p>Di halaman tersebut Chief dapat memeriksa checklist, preview/download XLSX per Inspection Type, approve seluruh batch, atau Void sebagian maupun seluruh inspeksi dengan mengisi Reason Void:</p>")
                         .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                         .Append("\">Open INSPEC Chief Batch Approval</a></p>")
                         .Append("<p>Approval hanya dapat dilakukan setelah login menggunakan NIK yang terdaftar pada konfigurasi CHIEF untuk Company/Location dan ProfitCenter Section tersebut.</p>")
