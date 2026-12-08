@@ -8642,38 +8642,41 @@ async function loadInspectionApprovalQueue() {
         };
         const countKey = [countParameters.employeeId, countParameters.companyId,
             countParameters.locationId, countParameters.dateFrom, countParameters.dateThru].join("|");
-        let countRequest;
-        if (inspectionApprovalCountsCache.value &&
+        const cachedCountResult =
+            inspectionApprovalCountsCache.value &&
             inspectionApprovalCountsCache.key === countKey &&
-            (Date.now() - inspectionApprovalCountsCache.timestamp) < 30000) {
-            countRequest = Promise.resolve(inspectionApprovalCountsCache.value);
-        } else {
-            countRequest = inspectionApprovalPost("GetInspectionApprovalCounts", countParameters)
-                .then(value => {
-                    inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: value };
-                    return value;
-                })
-                .catch(countError => {
-                    console.warn("Unable to refresh Inspection approval tab counts:", countError);
-                    return null;
-                });
-        }
+            (Date.now() - inspectionApprovalCountsCache.timestamp) < 30000
+                ? inspectionApprovalCountsCache.value : null;
 
-        const [queueResult, countResult] = await Promise.all([
-            inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters),
-            countRequest
-        ]);
+        // Render the requested queue as soon as its own server request completes.
+        // Badge counts use four tab-count queries and must not block the inspection grid.
+        const queueResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters);
         if (requestSequence !== inspectionApprovalLoadSequence) return;
 
         inspectionApprovalRows = (queueResult && queueResult.data) || [];
         const totalCount = Number(queueResult && queueResult.totalCount) || 0;
         inspectionApprovalTotalCount = totalCount;
         inspectionApprovalPage = Number(queueResult && queueResult.page) || inspectionApprovalPage;
-        if (countResult) updateInspectionApprovalCounts(countResult);
 
         populateInspectionApprovalFilters((queueResult && queueResult.filters) || []);
         renderInspectionApprovalQueue(totalCount);
         setInspectionApprovalLoadingState("hidden");
+
+        if (cachedCountResult) {
+            updateInspectionApprovalCounts(cachedCountResult);
+        } else {
+            // Fetch badge counts after the grid is visible, so the four count passes
+            // do not compete with the queue query during the initial render.
+            inspectionApprovalPost("GetInspectionApprovalCounts", countParameters)
+                .then(value => {
+                    inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: value };
+                    if (requestSequence === inspectionApprovalLoadSequence)
+                        updateInspectionApprovalCounts(value);
+                })
+                .catch(countError => {
+                    console.warn("Unable to refresh Inspection approval tab counts:", countError);
+                });
+        }
 
         if (!approvalInspectionDeepLinkHandled && window.location && window.location.search) {
             const query = new URLSearchParams(window.location.search);
