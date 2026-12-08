@@ -9256,7 +9256,7 @@ async function previewSelectedInspections() {
         hideReportProgress();
         if (result.isZip) {
             showToast("Berhasil membuat satu ZIP berisi " + Number(result.reportCount || reports.length) +
-                " report dari seluruh Inspection Type Code.", "success");
+                " file Excel, termasuk " + Number(result.dailyLogCount || 0) + " Daily Log.", "success");
             window.location.href = reports[0].filePath;
         } else if (reports.length === 1) {
             showToast("Report berhasil dibuat: " + reports[0].fileName, "success");
