@@ -1191,6 +1191,11 @@ function isMeterReadOnly(meter) {
 }
 function updateCurrentMeter() {
     currentMeter.Remark = txtRemarks.value.trim();
+    currentMeter.BlobBefore = currentPhotoBeforeBlob;
+    currentMeter.FileNameBefore = currentPhotoBeforeFileName;
+    currentMeter.BlobAfter = currentPhotoAfterBlob;
+    currentMeter.FileNameAfter = currentPhotoAfterFileName;
+    // Keep legacy single-photo fields aligned with BEFORE for older cached drafts.
     currentMeter.Blob = currentPhotoBeforeBlob;
     currentMeter.FileName = currentPhotoBeforeFileName;
 
@@ -1535,11 +1540,8 @@ function setDetailReadOnly(readOnly) {
         .prop("readonly", readOnly);
 
     // Optional: photo tidak boleh diubah jika sudah SYNCED
-    $("#fileCamera")
-        .prop("disabled", readOnly);
-
-    $("#btnRetakePhoto")
-        .prop("disabled", readOnly);
+    $('input[id^="fileCamera"]').prop("disabled", readOnly);
+    $('[id^="btnRetakePhoto"]').prop("disabled", readOnly);
 }
 async function saveMeter() {
     if (!currentMeter)
