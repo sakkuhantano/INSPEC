@@ -10382,7 +10382,7 @@ function populateChiefBatchInspectionDetailFilter() {
         Array.from(values.entries()).sort((a,b) => a[1].localeCompare(b[1])).map(pair =>
             '<option value="' + escInspection(pair[0]) + '">' + escInspection(pair[1]) + '</option>'
         ).join("");
-    detail.disabled = !selectedType;
+    detail.disabled = false;
     detail.value = values.has(previous) ? previous : "";
 }
 
@@ -10402,8 +10402,7 @@ function populateChiefBatchInspectionFilters() {
         ).join("");
     type.value = "";
     detail.value = "";
-    detail.innerHTML = '<option value="">All details</option>';
-    detail.disabled = true;
+    populateChiefBatchInspectionDetailFilter();
 }
 
 function getChiefBatchInspectionPageCount() {
