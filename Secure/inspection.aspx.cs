@@ -8983,7 +8983,7 @@ ORDER BY LTRIM(RTRIM(ProfitCenterNo))",
                         {
                             var dailyLogResults = T_DailyLogEmployee.GenerateScheduledDailyLogXlsx(
                                 companyId, locationId, inspectionDate, employeeId, profitCenterNo);
-                            foreach (var dailyLog in dailyLogResults ?? new T_DailyLogEmployee.ReportFileResult[0])
+                            foreach (var dailyLog in dailyLogResults ?? new ReportFileResult[0])
                             {
                                 if (dailyLog != null && dailyLog.Success &&
                                     !String.IsNullOrWhiteSpace(dailyLog.StoragePath) &&
