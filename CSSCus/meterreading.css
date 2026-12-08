@@ -65,14 +65,14 @@ body {
     border:2px dashed #0d6efd;
     background:#eef6ff;
 }
-#fileCamera{
+input[id^="fileCamera"]{
     position:absolute;
     left:-9999px;
     width:1px;
     height:1px;
     opacity:0;
 }
-#imgMeterPhoto{
+img[id^="imgMeterPhoto"]{
     display:block;
     width:100%;
     height:100%;
