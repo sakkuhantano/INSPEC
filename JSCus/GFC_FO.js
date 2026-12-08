@@ -1677,12 +1677,22 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
 
         // A blank DRAFT has no checklist/point/photo content, so changing only
         // its mode metadata cannot reinterpret or discard technician input.
+        const batchSetupPoints = record.BatchMapSetup &&
+            Array.isArray(record.BatchMapSetup.points) ? record.BatchMapSetup.points : [];
+        const pointMasterRows = Array.isArray(record.PointMaster) ? record.PointMaster : [];
+        const noFollowUpSelected = !record.FollowUp ||
+            normalize(record.FollowUp) === "NO FOLLOW UP";
+
         const isEmptyDraft = normalize(record.Status) === "DRAFT" &&
             points.length === 0 &&
+            batchSetupPoints.length === 0 &&
+            pointMasterRows.length === 0 &&
             !hasItemAnswers(record.Items) &&
             !String(record.Summary || "").trim() &&
+            noFollowUpSelected &&
             !String(record.FollowUpSection || "").trim() &&
             !String(record.FollowUpRemark || "").trim() &&
+            !String(record.FollowUpWONo || "").trim() &&
             photos.length === 0 &&
             hasNoMapPayload;
 
