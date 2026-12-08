@@ -357,63 +357,23 @@
 </div>
 </div>-->
 <div class="row g-3 align-items-stretch">
-	<div class="col-md-6 d-flex">
-		<div class="bg-light p-2 rounded border w-100">
-		<label class="form-label small text-primary text-uppercase fw-bold mb-1">Remark</label>
-		<textarea
-			id="txtRemarks"
-			class="form-control"
-			rows="4"
-			maxlength="500"
-			placeholder="Optional remark...">
-		</textarea>
-		</div>
-	</div>
-	<div class="col-md-6 d-flex">
-		<div class="bg-light p-2 rounded border w-100">
-		  <label class="form-label small text-primary text-uppercase fw-bold mb-1">Photo Evidence</label>
-		  
-		  <div id="photoContainer" class="position-relative w-100 text-center">
-			<!-- Area Placeholder / Container Gambar -->
-			<div id="photoPlaceholder" class="photo-placeholder w-100 p-2 rounded bg-light">
-			  <img id="imgMeterPhoto" class="rounded" style="display:none;" alt="Meter Photo">
-			  <i class="bi bi-camera fs-1 text-muted mb-2" id="iconCamera" style="display: none;"></i>
-			  <span class="text-muted small text-center" id="textCapture" style="display: none;">Tap to capture meter reading</span>
-			</div>
-
-			<!-- Input Camera (Hidden) -->
-			<input type="file" id="fileCamera" accept="image/*" capture="environment">
-
-			<!-- Tombol Retake Photo -->
-			<button id="btnRetakePhoto" type="button" class="btn btn-sm btn-primary rounded-circle photo-retake" title="Retake Photo">
-			  <i class="bi bi-camera-fill"></i>
-			</button>
-		  </div>
-		</div>		
-		
-		
-		<!--<div class="bg-light p-2 rounded border w-100">
-		<label class="form-label small text-primary text-uppercase fw-bold mb-1">Photo Evidence</label>
-		<div id="photoContainer" class="position-relative w-100 text-center">
-		<div class="photo-placeholder w-100 p-2 rounded d-flex flex-column align-items-center justify-content-center bg-light mb-1" id="photoPlaceholder">
-		<img id="imgMeterPhoto" style="display:none;" class="rounded"/>
-		<i class="bi bi-camera fs-1 text-muted mb-2"></i>
-		<input type="file" id="fileCamera" accept="image/*" capture="environment" style="display:none;">
-		<span class="text-muted small text-center">Tap to capture meter reading</span>
-		</div>
-		 <button
-				id="btnRetakePhoto"
-				type="button"
-				class="btn btn-sm btn-primary rounded-circle photo-retake"
-				style="display:none;"
-				title="Retake Photo">
-				<i class="bi bi-camera-fill"></i>
-		</button>
-
-		</div>
-		</div>-->
-	</div>
-</div>
+<div class="col-lg-4 d-flex"><div class="bg-light p-2 rounded border w-100">
+<label class="form-label small text-primary text-uppercase fw-bold mb-1">Remark</label>
+<textarea id="txtRemarks" class="form-control" rows="5" maxlength="500" placeholder="Optional remark..."></textarea>
+</div></div>
+<div class="col-lg-8"><div class="row g-2">
+<div class="col-sm-6"><div class="bg-light p-2 rounded border h-100">
+<label class="form-label small text-primary text-uppercase fw-bold mb-2">Before Photo <span class="text-muted fw-normal">(Optional)</span></label>
+<div id="photoPlaceholderBefore" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoBefore" class="rounded" style="display:none;" alt="Before meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture BEFORE</span></div>
+<input type="file" id="fileCameraBefore" accept="image/*" capture="environment">
+<button id="btnRetakePhotoBefore" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake Before Photo"><i class="bi bi-camera-fill"></i></button>
+</div></div>
+<div class="col-sm-6"><div class="bg-light p-2 rounded border h-100">
+<label class="form-label small text-primary text-uppercase fw-bold mb-2">After Photo <span class="text-muted fw-normal">(Optional)</span></label>
+<div id="photoPlaceholderAfter" class="photo-placeholder w-100 p-2 rounded"><img id="imgMeterPhotoAfter" class="rounded" style="display:none;" alt="After meter photo"><i class="bi bi-camera fs-1 text-muted"></i><span class="text-muted small">Tap to capture AFTER</span></div>
+<input type="file" id="fileCameraAfter" accept="image/*" capture="environment">
+<button id="btnRetakePhotoAfter" type="button" class="btn btn-sm btn-primary photo-retake" title="Retake After Photo"><i class="bi bi-camera-fill"></i></button>
+</div></div></div></div></div>
 
 <%--<div class="mt-4">
 <label class="form-label small text-muted text-uppercase fw-bold mb-1">Remarks / Notes</label>
