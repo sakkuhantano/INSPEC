@@ -9242,7 +9242,8 @@ async function previewSelectedInspections() {
                 inspectionIds: rows.map(row => Number(row.InspectionID)),
                 employeeId: inspectionLogin.employeeid,
                 companyId: inspectionCompanyID,
-                locationId: inspectionLocationID
+                locationId: inspectionLocationID,
+                profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL"
             })
         });
         const payload = await response.json();
@@ -10024,7 +10025,33 @@ function showChiefBatchPanel() {
     loadChiefApprovalBatchQueue();
 }
 
+async function loadSpvPreviewProfitCenters() {
+    const control = document.getElementById("inspectionPreviewProfitCenterControl");
+    const select = document.getElementById("selInspectionPreviewProfitCenter");
+    if (!control || !select || select.dataset.loaded === "1") return;
+    try {
+        const response = await fetch("inspection.aspx/GetPreviewProfitCenters", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ companyId: inspectionCompanyID, locationId: inspectionLocationID })
+        });
+        const payload = await response.json();
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        if (!response.ok || !result || !result.success || !result.isAdministrator) return;
+        select.innerHTML = '<option value="ALL" selected>ALL</option>' +
+            (result.profitCenters || []).map(function (pc) {
+                const value = String(pc || "").trim();
+                return value ? '<option value="' + escInspection(value) + '">' + escInspection(value) + '</option>' : '';
+            }).join("");
+        select.dataset.loaded = "1";
+        control.classList.remove("d-none");
+    } catch (error) {
+        console.warn("Load Preview Profit Centers failed:", error);
+    }
+}
+
 function showSpvApprovalPanel() {
+    loadSpvPreviewProfitCenters();
     currentChiefApprovalBatchID = 0;
     currentChiefApprovalBatch = null;
     const chiefPanel = document.getElementById("chiefBatchPanel");
