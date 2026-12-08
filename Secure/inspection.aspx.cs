@@ -3519,30 +3519,43 @@ WHERE
  OR (@BatchStatus NOT IN ('','NOT_SENT','SENT')
      AND ISNULL(BatchStatus,'')<>@BatchStatus);
 
-SELECT U.*,
-           ROW_NUMBER() OVER
-           (
-             ORDER BY
-               CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='ASC' THEN U.InspectionDate END ASC,
-               CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='DESC' THEN U.InspectionDate END DESC,
-               CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='ASC' THEN U.InspectionNo END ASC,
-               CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='DESC' THEN U.InspectionNo END DESC,
-               CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='ASC' THEN U.InspectionTypeName END ASC,
-               CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='DESC' THEN U.InspectionTypeName END DESC,
-               CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='ASC' THEN U.InspectionTypeDetailName END ASC,
-               CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='DESC' THEN U.InspectionTypeDetailName END DESC,
-               CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='ASC' THEN U.ScheduledTime END ASC,
-               CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='DESC' THEN U.ScheduledTime END DESC,
-               CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='ASC' THEN U.StartDateTime END ASC,
-               CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='DESC' THEN U.StartDateTime END DESC,
-               CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='ASC' THEN U.EndDateTime END ASC,
-               CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='DESC' THEN U.EndDateTime END DESC,
-               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='ASC' THEN U.TechnicianName END ASC,
-               CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='DESC' THEN U.TechnicianName END DESC,
-               CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='ASC' THEN U.WorkflowStatus END ASC,
-               CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='DESC' THEN U.WorkflowStatus END DESC,
-               U.InspectionID DESC
-           ) AS RowNumber
+-- Keep the sort/paging table narrow. The checklist detail is fetched by
+-- InspectionID on demand; large narrative/remark/follow-up fields are not needed
+-- to render or select a row in the SPV queue.
+SELECT
+    U.InspectionID,U.ClientInspectionID,U.InspectionNo,U.CompanyID,U.LocationID,U.SectionID,
+    U.InspectionTypeCode,U.InspectionTypeName,U.InspectionTypeDetailCode,U.InspectionTypeDetailName,
+    U.TenantID,U.SuiteNo,U.IDTemplate,U.ScheduledTime,U.TemplateNo,
+    U.InspectionDate,U.StartDateTime,U.EndDateTime,
+    U.OwnerEmployeeID,U.TechnicianName,U.Status,U.IsSubmitted,
+    U.IsApproved,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
+    U.IsApproved1,U.Approved1Date,U.IsApproved2,U.Approved2Date,
+    U.ReasonVoid,U.ReasonVoid1,U.ReasonVoid2,
+    U.InspectionMode,U.ScheduleSelectionMode,U.InspectionPointMode,
+    U.WorkflowStatus,U.CurrentStageCode,U.BatchStatus,
+    ROW_NUMBER() OVER
+    (
+      ORDER BY
+        CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='ASC' THEN U.InspectionDate END ASC,
+        CASE WHEN @SortColumn='InspectionDate' AND @SortDirection='DESC' THEN U.InspectionDate END DESC,
+        CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='ASC' THEN U.InspectionNo END ASC,
+        CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='DESC' THEN U.InspectionNo END DESC,
+        CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='ASC' THEN U.InspectionTypeName END ASC,
+        CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='DESC' THEN U.InspectionTypeName END DESC,
+        CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='ASC' THEN U.InspectionTypeDetailName END ASC,
+        CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='DESC' THEN U.InspectionTypeDetailName END DESC,
+        CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='ASC' THEN U.ScheduledTime END ASC,
+        CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='DESC' THEN U.ScheduledTime END DESC,
+        CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='ASC' THEN U.StartDateTime END ASC,
+        CASE WHEN @SortColumn='StartDateTime' AND @SortDirection='DESC' THEN U.StartDateTime END DESC,
+        CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='ASC' THEN U.EndDateTime END ASC,
+        CASE WHEN @SortColumn='EndDateTime' AND @SortDirection='DESC' THEN U.EndDateTime END DESC,
+        CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='ASC' THEN U.TechnicianName END ASC,
+        CASE WHEN @SortColumn='TechnicianName' AND @SortDirection='DESC' THEN U.TechnicianName END DESC,
+        CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='ASC' THEN U.WorkflowStatus END ASC,
+        CASE WHEN @SortColumn='WorkflowStatus' AND @SortDirection='DESC' THEN U.WorkflowStatus END DESC,
+        U.InspectionID DESC
+    ) AS RowNumber
 INTO #Ranked
 FROM #U U;
 
