@@ -528,7 +528,7 @@
         #inspectionApprovalTable td[data-label="Approved / Sent"],
         #inspectionApprovalTable td[data-label="Approved"],
         #inspectionApprovalTable td[data-label="Sent to Chief"],
-        #inspectionApprovalTable td[data-label="Voided"] { min-width: 145px; white-space: nowrap !important; }
+        #inspectionApprovalTable td[data-label="Void Date"] { min-width: 145px; white-space: nowrap !important; }
         #inspectionApprovalTable td[data-label="Status"] { min-width: 82px; white-space: normal; text-align: center; }
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
