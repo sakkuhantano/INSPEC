@@ -8444,8 +8444,8 @@ function setInspectionApprovalTab(tab, reload) {
     const dateFilters = document.getElementById("inspectionApprovalDateFilters");
     if (dateFilters) dateFilters.classList.toggle("d-none", !approved);
     const actionDateHeader = document.getElementById("thInspectionApprovalActionDate");
-    if (actionDateHeader) actionDateHeader.textContent = approved ? "Approved" :
-        (submitted ? "Sent to Chief" : "Approved / Sent");
+    if (actionDateHeader) actionDateHeader.textContent = voided ? "Voided" :
+        (approved ? "Approved" : (submitted ? "Sent to Chief" : "Approved / Sent"));
     const filterVisibility = {
         selApprovalSection: ["OUTSTANDING", "APPROVED", "BATCH_SUBMITTED", "VOID"],
         selApprovalBatchStatus: ["APPROVED"],
@@ -9012,9 +9012,14 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             : '';
         const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
-        const actionDate = currentInspectionApprovalTab === "APPROVED"
-            ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
-            : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null);
+        const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Voided" :
+            (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
+                (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
+        const actionDate = currentInspectionApprovalTab === "VOID"
+            ? row.VoidDate
+            : (currentInspectionApprovalTab === "APPROVED"
+                ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
+                : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
         const actionDateHtml = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "—";
@@ -9030,7 +9035,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             '<td data-label="Time">' + escInspection(row.ScheduledTime || "-") + '</td>' +
             '<td data-label="Start – End">' + escInspection(range) + '</td>' +
             '<td data-label="Technician">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName || row.OwnerEmployeeName, row.OwnerEmployeeID)) + '</td>' +
-            '<td data-label="Approved / Sent">' + actionDateHtml + '</td>' +
+            '<td data-label="' + escInspection(actionDateLabel) + '">' + actionDateHtml + '</td>' +
             '<td data-label="Status">' + statusHtml + '</td>' +
             '</tr>';
     }).join("");
