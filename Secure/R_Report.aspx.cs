@@ -449,6 +449,8 @@ namespace INSPEC.Secure
                     var items = group.Items;  // ItemDef tetap di Report.cs
                     var units = group.Units;  // SELURUH unit master (termasuk yang kosong)
                     string layout = group.Layout;
+                    bool verticalFlatStandard = layout == "V" &&
+                        headerMode == "NONE" && group.ReportMode == "STANDARD";
                     bool horizontalAuto = layout == "H" && group.ReportMode == "STANDARD" && headerMode == "AUTO";
                     List<HorizontalChoiceColumn> horizontalColumns = layout == "H"
                         ? (horizontalAuto ? BuildHorizontalAutoColumns(items, report.HorizontalAutoChildFields)
@@ -483,7 +485,28 @@ namespace INSPEC.Secure
                     // Tanggal transaksi bisa berbeda; jangan beri label hanya tanggal pertama.
                     var dates = headers.Select(h => BRC.Report.DateOf(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
                     string periodLabel = dates.Count == 1 ? dates[0] : "MULTI DATE";
-                    Put(ws.Cells[2, 1], "PERIODE " + periodLabel + "  |  " + group.GroupLabel);
+                    if (verticalFlatStandard)
+                    {
+                        // Metadata umum satu informasi per baris. Nama unit sudah
+                        // tampil pada header kolom dinamis (Row 4), bukan di Row 2.
+                        var metadata = new List<string> { "PERIODE " + periodLabel };
+                        foreach (string field in (group.GroupLabel ?? String.Empty)
+                            .Split(new[] { " | " }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string label = field.Trim();
+                            if (label.Length == 0 || label.StartsWith("Inspection Type Detail:",
+                                StringComparison.OrdinalIgnoreCase))
+                                continue;
+                            metadata.Add(label);
+                        }
+                        Put(ws.Cells[2, 1], String.Join("\n", metadata.ToArray()));
+                        ExcelRange metadataRange = ws.Cells[2, 1, 2, lastCol];
+                        metadataRange.Style.WrapText = true;
+                        metadataRange.Style.ShrinkToFit = false;
+                        metadataRange.Style.VerticalAlignment = ExcelVerticalAlignment.Center;
+                    }
+                    else
+                        Put(ws.Cells[2, 1], "PERIODE " + periodLabel + "  |  " + group.GroupLabel);
                     ws.Cells[2, 1, 2, lastCol].Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
                     ws.Cells[2, 1, 2, lastCol].Style.Font.Size = 12;
 
@@ -761,6 +784,22 @@ namespace INSPEC.Secure
                     ws.View.FreezePanes(firstRow, layout == "H" ? 4 : 2);
 
                     ConfigurePageSetup(ws, layout);
+                    if (verticalFlatStandard)
+                    {
+                        // Hitung setelah AutoFit dan batas lebar kolom existing.
+                        // Merged cell tidak dapat mengandalkan AutoFit tinggi baris.
+                        double mergedWidth = 0;
+                        for (int col = 1; col <= lastCol; col++)
+                            if (!ws.Column(col).Hidden)
+                                mergedWidth += ws.Column(col).Width;
+
+                        // Margin konservatif untuk font 12pt dan word wrapping.
+                        int chars = Math.Max(8, (int)(mergedWidth * 0.75) - 2);
+                        string metadataText = Convert.ToString(ws.Cells[2, 1].Value,
+                            CultureInfo.InvariantCulture);
+                        int lines = ApproximateLines(metadataText, chars);
+                        ws.Row(2).Height = Math.Min(409, Math.Max(20, (lines + 1) * 18.0));
+                    }
                     if (horizontalAuto)
                         FitHorizontalAutoRemarkCells(ws, inlineRemarkCells);
                     if (layout == "H")
@@ -1605,8 +1644,17 @@ namespace INSPEC.Secure
             if (report.MasterItems == null)
                 throw new InvalidOperationException("Master checklist untuk layout T tidak tersedia.");
             int maxCols = 3;
+            bool hasBatch = headers.Any(Rpt.IsBatchInspection);
             foreach (DataRow h in headers)
             {
+                if (Rpt.IsBatchInspection(h))
+                {
+                    Rpt.BatchBlock batch = report.BatchBlocks[Rpt.GetValue(h, "InspectionID")];
+                    if (batch.Items.Count >= 16384)
+                        throw new InvalidOperationException("Jumlah kolom T BATCH melebihi batas Excel.");
+                    maxCols = Math.Max(maxCols, 1 + batch.Items.Count);
+                    continue;
+                }
                 if (BRC.Report.GetValue(h, "VersionCount") != "1")
                     throw new InvalidOperationException("IDVersion/IDTemplate checklist T tidak valid.");
                 int count = 3;
@@ -1623,19 +1671,33 @@ namespace INSPEC.Secure
                 ExcelHorizontalAlignment.Center;
             ws.Row(1).Height = 34;
 
+            // V8.28: ukur lebar selama penulisan, hanya untuk worksheet pure BATCH.
+            // Mixed T mempertahankan AutoFit lama agar blok T non-BATCH tidak berubah.
+            bool batchOnly = hasBatch && headers.All(Rpt.IsBatchInspection);
+            int[] batchWidths = batchOnly ? new int[maxCols + 1] : null;
+            long batchPointCount = 0;
+            var batchTimer = hasBatch ? System.Diagnostics.Stopwatch.StartNew() : null;
+
             // V8.20: T memakai satu metadata per transaksi, tanpa subjudul GroupingBy.
             // GroupingBy tetap dipakai untuk pembagian dan nama worksheet.
             ws.Row(2).Height = 8;
             int currentRow = 3;
             foreach (DataRow h in headers)
             {
+                if (Rpt.IsBatchInspection(h))
+                {
+                    Rpt.BatchBlock batch = report.BatchBlocks[Rpt.GetValue(h, "InspectionID")];
+                    batchPointCount += batch.PointValues.Count;
+                    currentRow = WriteBatchChecklistTemplate(ws, currentRow, h, batch, batchWidths);
+                    continue;
+                }
                 bool hasRemark1 = BRC.Report.GetValue(h, "VersionRemark1Required") == "1";
                 bool hasRemark2 = BRC.Report.GetValue(h, "VersionRemark2Required") == "1";
                 string remark1Title = BRC.Report.GetValue(h, "VersionRemark1Text").Trim();
                 string remark2Title = BRC.Report.GetValue(h, "VersionRemark2Text").Trim();
-                if ((hasRemark1 && remark1Title.Length == 0) ||
-                    (hasRemark2 && remark2Title.Length == 0))
-                    throw new InvalidOperationException("Judul Remark pada VERSION wajib terisi bila flag = 1.");
+                //if ((hasRemark1 && remark1Title.Length == 0) ||
+                //    (hasRemark2 && remark2Title.Length == 0))
+                //    throw new InvalidOperationException("Judul Remark pada VERSION wajib terisi bila flag = 1.");
 
                 int blockLastCol = 3 + (hasRemark1 ? 1 : 0) + (hasRemark2 ? 1 : 0);
                 string headerMode = group.ChecklistHeaderMode ?? "NONE";
@@ -1763,16 +1825,169 @@ namespace INSPEC.Secure
 
             if (currentRow > 1048576)
                 throw new InvalidOperationException("Jumlah baris layout T melebihi batas Excel.");
-            // T tidak menggunakan FreezePanes. Lebar seluruh kolom
-            // disesuaikan lewat AutoFit yang juga dipakai layout H dan V.
-            ConfigurePageSetup(ws, "T");
-            // Portrait dengan satu halaman lebar; panjang otomatis mengikuti data.
+            // T tidak menggunakan FreezePanes. Pure BATCH tidak memindai ulang
+            // seluruh worksheet; T biasa/mixed tetap menggunakan AutoFit existing.
+            if (batchOnly)
+            {
+                ws.Column(1).Width = 12;
+                for (int col = 2; col <= maxCols; col++)
+                    ws.Column(col).Width = Math.Max(16.0,
+                        Math.Min(42.0, batchWidths[col] * 1.10 + 3.0));
+            }
+            ConfigurePageSetup(ws, batchOnly ? "T_BATCH" : "T", !batchOnly);
+            if (hasBatch)
+            {
+                ws.Column(1).Width = 12;
+                // Column widths are shared on a worksheet; preserve T STANDARD minimums.
+                for (int col = 2; col <= maxCols; col++)
+                    ws.Column(col).Width = Math.Max(16, ws.Column(col).Width);
+            }
+            // Portrait untuk T lama; BATCH landscape karena checklist menjadi kolom.
             ws.PrinterSettings.FitToPage = true;
             ws.PrinterSettings.FitToWidth = 1;
             ws.PrinterSettings.FitToHeight = 0;
-            ws.PrinterSettings.Orientation = eOrientation.Portrait;
+            ws.PrinterSettings.Orientation = hasBatch ? eOrientation.Landscape : eOrientation.Portrait;
             ws.PrinterSettings.PaperSize = ePaperSize.A3;
             ws.PrinterSettings.PrintArea = ws.Cells[1, 1, currentRow - 1, maxCols];
+            if (batchTimer != null)
+            {
+                batchTimer.Stop();
+                System.Diagnostics.Trace.TraceInformation(
+                    "InspectionReport T BATCH render; Points={0}; Columns={1}; FullAutoFit={2}; ElapsedMs={3}",
+                    batchPointCount, maxCols, !batchOnly, batchTimer.ElapsedMilliseconds);
+            }
+        }
+
+        // V8.27: raw checklist values; PointCode/PointName/Time are not displayed.
+        // Each point is one row even if two points have the same plate number.
+        private static int WriteBatchChecklistTemplate(ExcelWorksheet ws, int row,
+            DataRow h, Rpt.BatchBlock batch, int[] batchWidths)
+        {
+            int lastCol = 1 + batch.Items.Count;
+            List<Rpt.ApprovalRole> approvalRoles = VisibleApprovalRoles(new DataRow[] { h });
+            int approvalCount = approvalRoles.Count;
+            if ((long)row + batch.PointValues.Count + approvalCount + 3 > 1048576L)
+                throw new InvalidOperationException("Jumlah baris T BATCH melebihi batas Excel.");
+            string metadata = "INSPECTION NO: " + Rpt.GetValue(h, "InspectionNo") +
+                "  |  DATE: " + Rpt.DateOf(h) + "  |  UNIT: " + Rpt.UnitName(h);
+            string schedule = Rpt.TimeOf(h).Trim();
+            if (schedule.Length > 0) metadata += "  |  TIME: " + schedule;
+            ExcelRange band = ws.Cells[row, 1, row, lastCol];
+            band.Merge = true;
+            Put(ws.Cells[row, 1], metadata);
+            StyleChecklistBand(band, true);
+            ws.Row(row++).Height = Math.Min(180, Math.Max(30, ApproximateLines(metadata, 55) * 16));
+            int tableStart = row;
+            Put(ws.Cells[row, 1], "NO");
+            for (int i = 0; i < batch.Items.Count; i++)
+            {
+                string label = batch.Items[i].Label;
+                Put(ws.Cells[row, i + 2], label);
+                if (batchWidths != null)
+                {
+                    int width;
+                    MeasureBatchText(label, out width);
+                    batchWidths[i + 2] = Math.Max(batchWidths[i + 2], width);
+                }
+            }
+            ExcelRange columnHeader = ws.Cells[row, 1, row, lastCol];
+            StyleChecklistBand(columnHeader, true);
+            columnHeader.Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+            ws.Row(row++).Height = 42;
+            // V8.28: format teks satu kali per range, isi object[] per blok kecil.
+            // String tetap string (termasuk leading zero, +/- dan =); tidak ada Formula.
+            // Missing result tetap null; result kosong tetap string kosong seperti sebelumnya.
+            int firstDataRow = row;
+            int pointCount = batch.PointValues.Count;
+            if (pointCount > 0)
+                ws.Cells[firstDataRow, 1, firstDataRow + pointCount - 1, lastCol]
+                    .Style.Numberformat.Format = "@";
+            int chunkSize = Math.Max(1, Math.Min(256, 16384 / lastCol));
+            var rows = new List<object[]>(chunkSize);
+            int chunkStart = row;
+            int number = 0;
+            foreach (Dictionary<string, DataRow> values in batch.PointValues)
+            {
+                object[] data = new object[lastCol];
+                data[0] = (++number).ToString(CultureInfo.InvariantCulture);
+                int lines = 1;
+                for (int i = 0; i < batch.Items.Count; i++)
+                {
+                    DataRow result;
+                    if (!values.TryGetValue(batch.Items[i].Id, out result)) continue;
+                    string value = Rpt.GetValue(result, "Value");
+                    // Same 32000-character policy as PutResultValue.
+                    data[i + 1] = value.Length > 32000 ? value.Substring(0, 32000) : value;
+                    int width;
+                    lines = Math.Max(lines, MeasureBatchText(value, out width));
+                    if (batchWidths != null)
+                        batchWidths[i + 2] = Math.Max(batchWidths[i + 2], width);
+                }
+                rows.Add(data);
+                // Preserve the existing T BATCH row-height rule.
+                ws.Row(row++).Height = Math.Min(409, Math.Max(22, (lines + 1) * 16));
+                if (rows.Count == chunkSize)
+                {
+                    ws.Cells[chunkStart, 1].LoadFromArrays(rows);
+                    rows.Clear();
+                    chunkStart = row;
+                }
+            }
+            if (rows.Count > 0)
+                ws.Cells[chunkStart, 1].LoadFromArrays(rows);
+            ExcelRange table = ws.Cells[tableStart, 1, row - 1, lastCol];
+            table.Style.Border.Top.Style = ExcelBorderStyle.Thin;
+            table.Style.Border.Bottom.Style = ExcelBorderStyle.Thin;
+            table.Style.Border.Left.Style = ExcelBorderStyle.Thin;
+            table.Style.Border.Right.Style = ExcelBorderStyle.Thin;
+            table.Style.WrapText = true;
+            table.Style.VerticalAlignment = ExcelVerticalAlignment.Center;
+            table.Style.HorizontalAlignment = ExcelHorizontalAlignment.Center;
+            // Keep the existing T approval rules (Option C).
+            foreach (Rpt.ApprovalRole role in approvalRoles)
+            {
+                if (lastCol == 2)
+                {
+                    Put(ws.Cells[row, 1], Rpt.ApprovalLabel(role));
+                    string person = Rpt.ApprovalDisplay(h, role);
+                    Put(ws.Cells[row, 2], person);
+                    if (batchWidths != null)
+                    {
+                        int width;
+                        MeasureBatchText(person, out width);
+                        batchWidths[2] = Math.Max(batchWidths[2], width);
+                    }
+                    ws.Cells[row, 1, row, 2].Style.WrapText = true;
+                    ws.Row(row++).Height = 64;
+                }
+                else
+                    WriteChecklistPersonRow(ws, row++, lastCol, Rpt.ApprovalLabel(role), Rpt.ApprovalDisplay(h, role));
+            }
+            return row + 2;
+        }
+
+        // Equivalent to ApproximateLines(text, 13), plus longest logical line.
+        // No Replace/Split arrays per checklist cell. Width is an estimate, not font measurement.
+        private static int MeasureBatchText(string text, out int longestLine)
+        {
+            longestLine = 0;
+            if (String.IsNullOrEmpty(text)) return 1;
+            int lines = 0;
+            int length = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char ch = text[i];
+                if (ch == '\r') continue;
+                if (ch == '\n')
+                {
+                    lines += Math.Max(1, (length + 12) / 13);
+                    longestLine = Math.Max(longestLine, length);
+                    length = 0;
+                }
+                else length++;
+            }
+            longestLine = Math.Max(longestLine, length);
+            return lines + Math.Max(1, (length + 12) / 13);
         }
 
         // Perkiraan tinggi baris untuk item/remark panjang supaya tidak terpotong
@@ -2019,6 +2234,7 @@ namespace INSPEC.Secure
         // PENTING: halaman pemanggil wajib memvalidasi hak akses Print/Preview SPV
         // dan mengambil companyId/locationId/userId dari konteks login server,
         // bukan dari nilai input pengguna.
+        // Version saya
         public static ReportFileResult GenerateInspectionXlsx(
             DataTable selectedInspections,
             string companyId,
@@ -2031,8 +2247,8 @@ namespace INSPEC.Secure
                     throw new ArgumentNullException("selectedInspections");
                 if (!selectedInspections.Columns.Contains("InspectionID"))
                     throw new ArgumentException("DataTable harus memiliki kolom InspectionID.");
-                if (selectedInspections.Rows.Count == 0 || selectedInspections.Rows.Count > 500)
-                    throw new InvalidOperationException("Pilih 1 sampai 500 baris inspeksi.");
+                //if (selectedInspections.Rows.Count == 0 || selectedInspections.Rows.Count > 500)
+                //    throw new InvalidOperationException("Pilih 1 sampai 500 baris inspeksi.");
                 if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId))
                     throw new ArgumentException("CompanyID/LocationID wajib diisi.");
                 if (String.IsNullOrWhiteSpace(userId))
@@ -2075,7 +2291,8 @@ namespace INSPEC.Secure
                     Status = "FAILED",
                     FileName = String.Empty,
                     StoragePath = String.Empty,
-                    Message = isDebug ? ex.GetBaseException().Message : friendly
+                    Message = isDebug ? ex.GetBaseException().Message : friendly,
+                    TechnicalMessage = ex.ToString()
                 };
             }
         }
@@ -2103,13 +2320,11 @@ namespace INSPEC.Secure
                 "MasterPage tidak menyediakan data login: " + memberName);
         }
 
-        // Dipanggil oleh overload DataTable empat parameter setelah scope transaksi
-        // cocok dengan companyId/locationId yang diterima dari halaman terotorisasi.
         private static ReportFileResult GenerateInspectionXlsxCore(
-            IEnumerable<string> inspectionIds,
-            string companyId,
-            string locationId,
-            string userId)
+   IEnumerable<string> inspectionIds,
+   string companyId,
+   string locationId,
+   string userId)
         {
             string storagePath = null;
             string exportFolder = null;
@@ -2128,8 +2343,8 @@ namespace INSPEC.Secure
 
                 if (selected.Count == 0)
                     throw new InvalidOperationException("Pilih minimal satu InspectionID.");
-                if (selected.Count > 500)
-                    throw new InvalidOperationException("Maksimal 500 InspectionID per export.");
+                //if (selected.Count > 500)
+                //    throw new InvalidOperationException("Maksimal 500 InspectionID per export.");
 
                 stage = "BACA DATABASE / REPORT.CS";
                 // Sumber data, GroupingBy (;), IDVersion, semua Lift master,
@@ -2149,29 +2364,22 @@ namespace INSPEC.Secure
                     Guid.NewGuid().ToString("N").Substring(0, 8);
                 string V_FileNameType = V_FileName + V_FileSuffix + "." + V_FileType;
 
-                if (String.IsNullOrWhiteSpace(V_Path_FolerView))
-                    throw new InvalidOperationException("GF.Path_FolerView() belum dikonfigurasi.");
-                if (!Directory.Exists(V_Path_FolerView))
-                    Directory.CreateDirectory(V_Path_FolerView);
-
-                string exportRoot = Path.GetFullPath(V_Path_FolerView).TrimEnd(
-                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string userFolder = SafeFolderSegment(userId);
-                exportFolder = Path.Combine(exportRoot, userFolder);
-                string fullExportFolder = Path.GetFullPath(exportFolder).TrimEnd(
-                    Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (!String.Equals(Path.GetDirectoryName(fullExportFolder), exportRoot,
-                    StringComparison.OrdinalIgnoreCase) ||
-                    !String.Equals(Path.GetFileName(fullExportFolder), userFolder, StringComparison.Ordinal))
-                    throw new InvalidOperationException("Folder export NIK tidak valid.");
-                if (!Directory.Exists(exportFolder))
-                    Directory.CreateDirectory(exportFolder);
+                exportFolder = GetReportUserFolder(V_Path_FolerView, userId);
                 storagePath = Path.Combine(exportFolder, V_FileNameType);
 
                 stage = "GENERATE XLSX / EPPLUS";
                 // _CreateXLSXFile melakukan new ExcelPackage(newFile),
                 // menulis worksheet H/V, kemudian pck.Save().
+                var epplusTimer = report.BatchBlocks != null && report.BatchBlocks.Count > 0
+                    ? System.Diagnostics.Stopwatch.StartNew() : null;
                 _CreateXLSXFile(report, new FileInfo(storagePath));
+                if (epplusTimer != null)
+                {
+                    System.Diagnostics.Trace.TraceInformation(
+                        "InspectionReport T BATCH generate and save; ElapsedMs={0}",
+                        epplusTimer.ElapsedMilliseconds);
+                    epplusTimer.Restart();
+                }
 
                 stage = "UJI FILE HASIL SAVE";
                 FileInfo created = new FileInfo(storagePath);
@@ -2197,6 +2405,13 @@ namespace INSPEC.Secure
                 if (actualSheets != report.Groups.Count)
                     throw new InvalidOperationException("Jumlah worksheet hasil save tidak cocok dengan GroupingBy.");
 
+                if (epplusTimer != null)
+                {
+                    epplusTimer.Stop();
+                    System.Diagnostics.Trace.TraceInformation(
+                        "InspectionReport T BATCH reopen and validate; ElapsedMs={0}",
+                        epplusTimer.ElapsedMilliseconds);
+                }
                 System.Diagnostics.Trace.TraceInformation(
                     "InspectionReport SUCCESS; InspectionCount={0}; Sheets={1}; Bytes={2}",
                     selected.Count, actualSheets, created.Length);
@@ -2235,9 +2450,174 @@ namespace INSPEC.Secure
                     Status = "FAILED",
                     FileName = String.Empty,
                     StoragePath = String.Empty,
-                    Message = isDebug ? "[DEBUG " + stage + "] " + ex.GetBaseException().Message : friendly
+                    Message = isDebug ? "[DEBUG " + stage + "] " + ex.GetBaseException().Message : friendly,
+                    TechnicalMessage = ex.ToString()
                 };
             }
+        }
+
+        // Dipanggil oleh overload DataTable empat parameter setelah scope transaksi
+        // cocok dengan companyId/locationId yang diterima dari halaman terotorisasi.
+        // MY VERSION
+        //private static ReportFileResult GenerateInspectionXlsxCore(
+        //    IEnumerable<string> inspectionIds,
+        //    string companyId,
+        //    string locationId,
+        //    string userId)
+        //{
+        //    string storagePath = null;
+        //    string exportFolder = null;
+        //    string stage = "VALIDASI INPUT";
+        //    try
+        //    {
+        //        if (inspectionIds == null)
+        //            throw new ArgumentNullException("inspectionIds");
+        //        if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId))
+        //            throw new ArgumentException("CompanyID/LocationID login tidak boleh kosong.");
+        //        if (String.IsNullOrWhiteSpace(userId))
+        //            throw new ArgumentException("UserID untuk nama folder export wajib diisi.");
+
+        //        List<string> selected = Rpt.NormalizeInspectionIds(inspectionIds)
+        //            .Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
+
+        //        if (selected.Count == 0)
+        //            throw new InvalidOperationException("Pilih minimal satu InspectionID.");
+        //        if (selected.Count > 500)
+        //            throw new InvalidOperationException("Maksimal 500 InspectionID per export.");
+
+        //        stage = "BACA DATABASE / REPORT.CS";
+        //        // Sumber data, GroupingBy (;), IDVersion, semua Lift master,
+        //        // checklist, serta layout H/V tetap menggunakan kode existing.
+        //        ReportData report = Rpt.Prepare(selected, companyId, locationId);
+        //        if (report == null || report.Groups == null || report.Groups.Count == 0)
+        //            throw new InvalidOperationException("Tidak ada worksheet yang dapat dibuat.");
+
+        //        stage = "BUAT NAMA DAN FOLDER";
+        //        // Format kantor: Path_FolerView, DBSDatetime dan ExcelPackage.Save().
+        //        // FileName tetap identik dengan InspectionTypeName (kecuali karakter
+        //        // yang tidak diperbolehkan oleh filesystem).
+        //        string V_FileType = "xlsx";
+        //        string V_Path_FolerView = GF.Path_FolerView();
+        //        string V_FileName = Path.GetFileNameWithoutExtension(SafeExcelFileName(report.Title));
+        //        string V_FileNameType = V_FileName + "." + V_FileType;
+
+        //        if (String.IsNullOrWhiteSpace(V_Path_FolerView))
+        //            throw new InvalidOperationException("GF.Path_FolerView() belum dikonfigurasi.");
+        //        if (!Directory.Exists(V_Path_FolerView))
+        //            Directory.CreateDirectory(V_Path_FolerView);
+
+        //        // UserID dan waktu di nama subfolder agar nama file Excel
+        //        // tidak perlu diberi prefix/suffix dan tetap sama dengan judul.
+        //        // GUID di sini hanya menghindari bentrok antar-request, BUKAN token login.
+        //        string folderName = "[" + SafeFolderSegment(userId) + "]" +
+        //            SafeFolderSegment(GF.DBSDatetime().ToString(GF.FormatDateTime2)) +
+        //            "_" + Guid.NewGuid().ToString("N").Substring(0, 8);
+        //        exportFolder = Path.Combine(V_Path_FolerView, folderName);
+        //        Directory.CreateDirectory(exportFolder);
+        //        storagePath = Path.Combine(exportFolder, V_FileNameType);
+
+        //        stage = "GENERATE XLSX / EPPLUS";
+        //        // _CreateXLSXFile melakukan new ExcelPackage(newFile),
+        //        // menulis worksheet H/V, kemudian pck.Save().
+        //        _CreateXLSXFile(report, new FileInfo(storagePath));
+
+        //        stage = "UJI FILE HASIL SAVE";
+        //        FileInfo created = new FileInfo(storagePath);
+        //        if (!created.Exists || created.Length == 0)
+        //            throw new IOException("File Excel tidak tersimpan atau kosong.");
+
+        //        // Self-test yang bisa dijalankan langsung di halaman kita.
+        //        // File dibuka lagi dari DISK menggunakan EPPlus, bukan byte[] HTTP.
+        //        int actualSheets = 0;
+        //        using (ExcelPackage check = new ExcelPackage(new FileInfo(storagePath)))
+        //        {
+        //            foreach (ExcelWorksheet sheet in check.Workbook.Worksheets)
+        //            {
+        //                actualSheets++;
+        //                if (sheet.Dimension == null)
+        //                    throw new InvalidOperationException("Worksheet '" + sheet.Name + "' kosong.");
+        //                if (!String.Equals(sheet.Cells[1, 1].Text.Trim(),
+        //                        report.Title.Trim(), StringComparison.Ordinal))
+        //                    throw new InvalidOperationException(
+        //                        "Judul worksheet '" + sheet.Name + "' tidak cocok dengan InspectionTypeName.");
+        //            }
+        //        }
+        //        if (actualSheets != report.Groups.Count)
+        //            throw new InvalidOperationException("Jumlah worksheet hasil save tidak cocok dengan GroupingBy.");
+
+        //        System.Diagnostics.Trace.TraceInformation(
+        //            "InspectionReport SUCCESS; InspectionCount={0}; Sheets={1}; Bytes={2}",
+        //            selected.Count, actualSheets, created.Length);
+
+        //        return new ReportFileResult
+        //        {
+        //            Success = true,
+        //            Status = "SUCCESS",
+        //            FileName = V_FileNameType,
+        //            StoragePath = storagePath,
+        //            Message = "Excel berhasil dibuat dan lolos pemeriksaan EPPlus."
+        //        };
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        // Informasi lengkap disimpan di Trace, tidak dikirim ke browser publik.
+        //        System.Diagnostics.Trace.TraceError(
+        //            "GenerateInspectionXlsx FAILED at " + stage + ": " + ex.ToString());
+        //        if (!String.IsNullOrWhiteSpace(storagePath))
+        //        {
+        //            try { if (File.Exists(storagePath)) File.Delete(storagePath); }
+        //            catch (Exception cleanupEx)
+        //            { System.Diagnostics.Trace.TraceWarning(cleanupEx.ToString()); }
+        //        }
+        //        if (!String.IsNullOrWhiteSpace(exportFolder))
+        //        {
+        //            try
+        //            {
+        //                if (Directory.Exists(exportFolder) &&
+        //                    Directory.GetFileSystemEntries(exportFolder).Length == 0)
+        //                    Directory.Delete(exportFolder);
+        //            }
+        //            catch (Exception cleanupEx)
+        //            { System.Diagnostics.Trace.TraceWarning(cleanupEx.ToString()); }
+        //        }
+        //        // Saat Web.config compilation debug=true, tampilkan tahap dan
+        //        // pesan asli agar mudah ditelusuri pada halaman kita sendiri.
+        //        bool isDebug = HttpContext.Current != null && HttpContext.Current.IsDebuggingEnabled;
+        //        string friendly = ex is ArgumentException || ex is InvalidOperationException ||
+        //                          ex is UnauthorizedAccessException
+        //            ? ex.Message : "Gagal membuat Excel. Periksa log server.";
+        //        return new ReportFileResult
+        //        {
+        //            Success = false,
+        //            Status = "FAILED",
+        //            FileName = String.Empty,
+        //            StoragePath = String.Empty,
+        //            Message = isDebug ? "[DEBUG " + stage + "] " + ex.GetBaseException().Message : friendly
+        //        };
+        //    }
+        //}
+
+        // Shared ViewTmp/<NIK> policy for Inspection and department Daily Log.
+        internal static string GetReportUserFolder(string root, string userId)
+        {
+            if (String.IsNullOrWhiteSpace(root))
+                throw new InvalidOperationException("GF.Path_FolerView() belum dikonfigurasi.");
+            if (!Directory.Exists(root))
+                Directory.CreateDirectory(root);
+
+            string exportRoot = Path.GetFullPath(root).TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string userFolder = SafeFolderSegment(userId);
+            string exportFolder = Path.Combine(exportRoot, userFolder);
+            string fullExportFolder = Path.GetFullPath(exportFolder).TrimEnd(
+                Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!String.Equals(Path.GetDirectoryName(fullExportFolder), exportRoot,
+                StringComparison.OrdinalIgnoreCase) ||
+                !String.Equals(Path.GetFileName(fullExportFolder), userFolder, StringComparison.Ordinal))
+                throw new InvalidOperationException("Folder export NIK tidak valid.");
+            if (!Directory.Exists(exportFolder))
+                Directory.CreateDirectory(exportFolder);
+            return exportFolder;
         }
 
         // Folder hanya menggunakan karakter yang aman untuk filesystem dan URL.
@@ -2332,9 +2712,9 @@ namespace INSPEC.Secure
             }
         }
 
-        private static void ConfigurePageSetup(ExcelWorksheet ws, string layout)
+        private static void ConfigurePageSetup(ExcelWorksheet ws, string layout, bool autoFit = true)
         {
-            AutoFitReportColumns(ws, layout);
+            if (autoFit) AutoFitReportColumns(ws, layout);
             ws.PrinterSettings.FitToPage = false;
             ws.PrinterSettings.Scale = 63;
             ws.PrinterSettings.TopMargin = 0.15M;
@@ -2613,6 +2993,99 @@ namespace INSPEC.Secure
                     break;
             }
         }
+
+        // Internal scheduler: one workbook per current ProfitCenterNo.
+        // Call only from a trusted, authorized server process (not a WebMethod).
+        public static ReportFileResult[] GenerateDailyLogXlsx(
+            string companyId, string locationId, DateTime periodDate, string userId)
+        {
+            try
+            {
+                // UserID is the trusted scheduler's authorized output identity, not a data filter.
+                // Reject ambiguous folder aliases instead of silently sanitizing/truncating an ID.
+                userId = (userId ?? String.Empty).Trim();
+                string deviceName = userId.Split('.')[0].ToUpperInvariant();
+                if (userId.Length == 0 ||
+                    !String.Equals(userId, SafeFolderSegment(userId), StringComparison.Ordinal) ||
+                    deviceName == "CON" || deviceName == "PRN" || deviceName == "AUX" ||
+                    deviceName == "NUL" || Regex.IsMatch(deviceName, @"^(COM|LPT)[1-9]$"))
+                    throw new ArgumentException("UserID untuk nama folder export tidak valid.", "userId");
+
+                return T_DailyLogEmployee.GenerateScheduledDailyLogXlsx(
+                    companyId, locationId, periodDate, userId);
+            }
+            catch (Exception ex)
+            {
+                // A query/validation error BEFORE grouping has no known profit center.
+                System.Diagnostics.Trace.TraceError("Scheduled Daily Log scope: " + ex);
+                return new ReportFileResult[]
+                {
+                    new ReportFileResult
+                    {
+                        Success = false,
+                        Status = "FAILED",
+                        FileName = String.Empty,
+                        StoragePath = String.Empty,
+                        Message = "Gagal mengambil data scheduled Daily Log. Periksa log server.",
+                        TechnicalMessage = ex.ToString(),
+                        ProfitCenterNo = String.Empty
+                    }
+                };
+            }
+        }
+    }
+
+    // Scheduler request types. Kept in the same namespace as R_Report and T_DailyLogEmployee.
+    public sealed class DailyLogReportScope
+    {
+        public string CompanyID { get; private set; }
+        public string LocationID { get; private set; }
+        public string ProfitCenterNo { get; private set; }
+        public string SectionID { get; private set; }
+
+        public DailyLogReportScope(string companyId, string locationId,
+            string profitCenterNo, string sectionId)
+        {
+            CompanyID = Required(companyId, 10, "CompanyID");
+            LocationID = Required(locationId, 3, "LocationID");
+            ProfitCenterNo = Required(profitCenterNo, 20, "ProfitCenterNo");
+            SectionID = Required(sectionId, 50, "SectionID");
+            if (String.Equals(SectionID, "ALL", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(ProfitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(LocationID, "ALL", StringComparison.OrdinalIgnoreCase) ||
+                String.Equals(CompanyID, "ALL", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Scheduler harus mengirim scope konkret, bukan ALL.");
+        }
+
+        internal static string Required(string value, int maxLength, string field)
+        {
+            value = (value ?? String.Empty).Trim();
+            if (value.Length == 0 || value.Length > maxLength || value.Any(Char.IsControl))
+                throw new ArgumentException(field + " tidak valid.");
+            return value;
+        }
+    }
+
+    public sealed class DailyLogReportRequest
+    {
+        public string EmployeeID { get; private set; }
+        public DateTime PeriodDate { get; private set; }
+        private readonly DailyLogReportScope[] scopes;
+        public DailyLogReportScope[] Scopes { get { return (DailyLogReportScope[])scopes.Clone(); } }
+
+        public DailyLogReportRequest(string employeeId, DateTime periodDate,
+            DailyLogReportScope[] requestedScopes)
+        {
+            EmployeeID = DailyLogReportScope.Required(employeeId, 10, "EmployeeID");
+            PeriodDate = periodDate.Date;
+            if (requestedScopes == null || requestedScopes.Length == 0)
+                throw new ArgumentException("Scope laporan wajib diisi.");
+            DailyLogReportScope[] copy = (DailyLogReportScope[])requestedScopes.Clone();
+            if (copy.Any(x => x == null)) throw new ArgumentException("Scope tidak boleh null.");
+            scopes = copy.GroupBy(x => String.Join("\u001f", new string[] {
+                x.CompanyID, x.LocationID, x.ProfitCenterNo, x.SectionID }),
+                StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToArray();
+        }
     }
 
     public sealed class ReportFileResult
@@ -2622,5 +3095,7 @@ namespace INSPEC.Secure
         public string FileName { get; set; }
         public string StoragePath { get; set; }
         public string Message { get; set; }
+        public string TechnicalMessage { get; set; }
+        public string ProfitCenterNo { get; set; }
     }
 }
