@@ -2757,6 +2757,12 @@ namespace INSPEC.Secure
         internal static ReportFileResult[] GenerateScheduledDailyLogXlsx(
             string companyId, string locationId, DateTime periodDate, string userId)
         {
+            return GenerateScheduledDailyLogXlsx(companyId, locationId, periodDate, userId, "ALL");
+        }
+
+        internal static ReportFileResult[] GenerateScheduledDailyLogXlsx(
+            string companyId, string locationId, DateTime periodDate, string userId, string requestedProfitCenterNo)
+        {
             companyId = (companyId ?? String.Empty).Trim();
             locationId = (locationId ?? String.Empty).Trim();
             periodDate = periodDate.Date;
@@ -2768,6 +2774,12 @@ namespace INSPEC.Secure
                 throw new ArgumentException("CompanyID dan LocationID harus konkret dan valid.");
             if (periodDate.Year < 1753 || periodDate > TodayDate.AddDays(1))
                 throw new ArgumentException("PeriodDate tidak valid.");
+
+            requestedProfitCenterNo = (requestedProfitCenterNo ?? "ALL").Trim();
+            if (requestedProfitCenterNo.Length == 0) requestedProfitCenterNo = "ALL";
+            SafeSqlLiteral(requestedProfitCenterNo, 20, "ProfitCenterNo filter");
+            if (requestedProfitCenterNo.Any(Char.IsControl))
+                throw new ArgumentException("ProfitCenterNo filter tidak valid.");
 
             DataTable rows = ReadScheduledDepartmentActivity(companyId, locationId, periodDate);
             // Fail closed BEFORE creating any files if routing cannot be established.
@@ -2782,6 +2794,18 @@ namespace INSPEC.Secure
                     throw new InvalidOperationException("Mapping HRD aktif tidak valid untuk ActivityId " +
                         Convert.ToString(row["ActivityId"], CultureInfo.InvariantCulture) +
                         ". Periksa Company, Location, dan Profit Center sebelum mengirim laporan.");
+            }
+
+            if (!String.Equals(requestedProfitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
+            {
+                DataTable filteredRows = rows.Clone();
+                foreach (DataRow sourceRow in rows.Rows)
+                {
+                    if (String.Equals(Convert.ToString(sourceRow["ProfitCenterNo"]).Trim(),
+                        requestedProfitCenterNo, StringComparison.OrdinalIgnoreCase))
+                        filteredRows.ImportRow(sourceRow);
+                }
+                rows = filteredRows;
             }
 
             var results = new List<ReportFileResult>();
