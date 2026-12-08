@@ -8823,17 +8823,61 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
         }
 
         [WebMethod(EnableSession = true)]
+        public static object GetPreviewProfitCenters(string companyId, string locationId)
+        {
+            RequireSameOriginPost();
+            string employeeId = GFC.CurrentEmployeeID();
+            if (!IsInspectionAdministrator(employeeId))
+                return new { success = true, isAdministrator = false, profitCenters = new string[0] };
+
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            DataTable rows;
+            using (var br = new WAL.BR.CF())
+            {
+                rows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(ProfitCenterNo)) AS ProfitCenterNo
+FROM dbo.M_HRD_Employee
+WHERE CompanyID=@CompanyID
+  AND LocationID=@LocationID
+  AND TerminationDate=''
+  AND NULLIF(LTRIM(RTRIM(ProfitCenterNo)), '') IS NOT NULL
+  AND UPPER(LTRIM(RTRIM(ProfitCenterNo)))<>'ALL'
+ORDER BY LTRIM(RTRIM(ProfitCenterNo))",
+                    new SqlParameter[] {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+            }
+
+            string[] profitCenters = rows == null ? new string[0] :
+                rows.AsEnumerable()
+                    .Select(row => Convert.ToString(row["ProfitCenterNo"]).Trim())
+                    .Where(value => value.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+            return new { success = true, isAdministrator = true, profitCenters = profitCenters };
+        }
+
+        [WebMethod(EnableSession = true)]
         public static object GenerateReport(
             long[] inspectionIds,
             string employeeId,
             string companyId,
-            string locationId)
+            string locationId,
+            string profitCenterNo)
         {
             List<string> generatedPaths = new List<string>();
             try
             {
                 // Never trust the employee identity supplied by the browser.
-                employeeId = GFC.RequireMenuEmployee("20022");
+                employeeId = GFC.CurrentEmployeeID();
+                bool isAdministrator = IsInspectionAdministrator(employeeId);
+                if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
+                profitCenterNo = (profitCenterNo ?? "ALL").Trim();
+                if (profitCenterNo.Length == 0) profitCenterNo = "ALL";
+                if (!isAdministrator && !String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
+                    throw new UnauthorizedAccessException("Profit Center filter hanya tersedia untuk SA/Admin.");
 
                 // Keep the global retention sweep, then validate the new request before replacing this user's Preview.
                 CleanupInspectionReportStorage(0);
@@ -8921,8 +8965,57 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     generatedCounts.Add(typeGroup.Count());
                 }
 
-                // SPV keeps a direct XLSX download for one Inspection Type Code.
-                // Multiple Inspection Type Codes are packaged into one ZIP download.
+                // SA/Admin Preview also includes Daily Log per distinct InspectionDate.
+                // Daily Log failures are logged but never cancel the inspection reports.
+                int dailyLogCount = 0;
+                if (isAdministrator)
+                {
+                    DateTime[] inspectionDates = authorized.AsEnumerable()
+                        .Where(row => row["InspectionDate"] != DBNull.Value)
+                        .Select(row => Convert.ToDateTime(row["InspectionDate"], CultureInfo.InvariantCulture).Date)
+                        .Distinct()
+                        .OrderBy(date => date)
+                        .ToArray();
+
+                    foreach (DateTime inspectionDate in inspectionDates)
+                    {
+                        try
+                        {
+                            var dailyLogResults = T_DailyLogEmployee.GenerateScheduledDailyLogXlsx(
+                                companyId, locationId, inspectionDate, employeeId, profitCenterNo);
+                            foreach (var dailyLog in dailyLogResults ?? new T_DailyLogEmployee.ReportFileResult[0])
+                            {
+                                if (dailyLog != null && dailyLog.Success &&
+                                    !String.IsNullOrWhiteSpace(dailyLog.StoragePath) &&
+                                    File.Exists(dailyLog.StoragePath))
+                                {
+                                    generatedPaths.Add(dailyLog.StoragePath);
+                                    dailyLogCount++;
+                                }
+                                else if (dailyLog != null)
+                                {
+                                    string detail = "Daily Log ProfitCenterNo=" + dailyLog.ProfitCenterNo +
+                                        "; Status=" + dailyLog.Status + "; Message=" + dailyLog.Message +
+                                        "; TechnicalMessage=" + dailyLog.TechnicalMessage;
+                                    System.Diagnostics.Trace.TraceError("SPV Daily Log Preview: " + detail);
+                                    WriteReportErrorsLog("SPV_MANUAL_DAILYLOG_PREVIEW", 0, "",
+                                        companyId + "/" + locationId + "/" + inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+                                        profitCenterNo, new InvalidOperationException(detail));
+                                }
+                            }
+                        }
+                        catch (Exception dailyLogError)
+                        {
+                            System.Diagnostics.Trace.TraceError("SPV Daily Log Preview failed for " +
+                                inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ": " + dailyLogError);
+                            WriteReportErrorsLog("SPV_MANUAL_DAILYLOG_PREVIEW", 0, "",
+                                companyId + "/" + locationId + "/" + inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
+                                profitCenterNo, dailyLogError);
+                        }
+                    }
+                }
+
+                // Package inspection and Daily Log workbooks together when required.
                 List<object> reports = new List<object>();
                 bool isZip = generatedPaths.Count > 1;
                 if (isZip)
@@ -8974,9 +9067,10 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
                     status = "SUCCESS",
                     isZip = isZip,
                     reportCount = generatedPaths.Count,
+                    dailyLogCount = dailyLogCount,
                     reports = reports,
                     message = isZip
-                        ? "Report dari seluruh Inspection Type Code berhasil digabung ke satu file ZIP."
+                        ? "Inspection Report dan Daily Log berhasil digabung ke satu file ZIP."
                         : "Report berhasil dibuat."
                 };
             }
