@@ -13,7 +13,7 @@
       PIP_T_InspectionResultValue (InspectionID, InspectionResultSeqNo, ObjectIndex, FieldName)
       PIP_T_InspectionPhoto       (InspectionID, SeqNo) with optional InspectionPointSeqNo
       PIP_T_InspectionApprovalHistory (InspectionID, SeqNo)
-      PIP_T_InspectionEmailOutbox  ApprovalSeqNo -> history (EntityID, ApprovalSeqNo)
+      PIP_T_InspectionEmailOutbox  (InspectionID, ApprovalSeqNo) -> history (InspectionID, SeqNo)
 
     Photo SeqNo is rebuilt as a single sequence per InspectionID. The point link
     remains nullable for STANDARD inspection-level photos.
@@ -178,7 +178,7 @@ BEGIN TRY
     JOIN NumberedHistory N
       ON N.ApprovalEventID=H.ApprovalEventID;
 
-    /* Outbox rows keep EntityID (the InspectionID). Only the event component changes. */
+    /* Outbox InspectionID is copied from legacy EntityID; ApprovalSeqNo maps the old ApprovalEventID. */
     UPDATE O
        SET ApprovalSeqNo_New=H.SeqNo_New
     FROM dbo.PIP_T_InspectionEmailOutbox O
