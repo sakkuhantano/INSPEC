@@ -110,6 +110,7 @@ BEGIN TRY
 
     DECLARE @SQL NVARCHAR(MAX);
     DECLARE @OrphanApprovalHistoryRows BIGINT;
+    DECLARE @CurrentStep NVARCHAR(200);
 
     /* Capture this count before InspectionID_New is renamed to InspectionID.
        SQL Server may compile the final reporting query against the old layout. */
@@ -411,17 +412,37 @@ BEGIN TRY
     )
         RAISERROR('A foreign key still references PIP_T_InspectionPoint.InspectionPointTransactionID after FK cleanup.',16,1);
 
-    /* Drop legacy columns through dynamic SQL. This forces SQL Server to compile
-       each DROP COLUMN only after the preceding FK/PK/index/constraint cleanup
-       has executed, avoiding premature dependency binding in the parent batch. */
-    SET @SQL=N'
-        ALTER TABLE dbo.PIP_T_InspectionPoint DROP COLUMN InspectionPointTransactionID;
-        ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionResultID,InspectionPointTransactionID;
-        ALTER TABLE dbo.PIP_T_InspectionResultValue DROP COLUMN InspectionResultID;
-        ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID,InspectionPointTransactionID,SeqNo;
-        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;
-        ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;';
-    EXEC sp_executesql @SQL;
+    /* Drop each legacy column in its own dynamic batch. The step label is
+       included in CATCH so the exact table/column is known if SQL Server finds
+       a remaining dependency. */
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionPoint.InspectionPointTransactionID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPoint DROP COLUMN InspectionPointTransactionID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionResult.InspectionResultID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionResultID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionResult.InspectionPointTransactionID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionPointTransactionID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionResultValue.InspectionResultID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResultValue DROP COLUMN InspectionResultID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionPhoto.InspectionPhotoID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionPhoto.InspectionPointTransactionID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPointTransactionID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionPhoto.SeqNo';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN SeqNo;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionApprovalHistory.ApprovalEventID,EntityID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;';
+
+    SET @CurrentStep=N'DROP dbo.PIP_T_InspectionEmailOutbox.ApprovalEventID';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;';
+
+    SET @CurrentStep=NULL;
 
     EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.EntityID','InspectionID','COLUMN';
 
@@ -527,6 +548,10 @@ BEGIN CATCH
     IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
     DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
     SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
-    RAISERROR(@Err,@Sev,@State);
+    IF @CurrentStep IS NOT NULL
+        RAISERROR(N'Phase 2 failed at step "%s". SQL Server error: %s',
+                  @Sev,@State,@CurrentStep,@Err);
+    ELSE
+        RAISERROR(@Err,@Sev,@State);
     RETURN;
 END CATCH;
