@@ -6578,8 +6578,8 @@ ORDER BY
                     String.IsNullOrWhiteSpace(report["Error"]) &&
                     File.Exists(report["StoragePath"]));
 
-                // Only scheduled Chief batches include Daily Log. The generator returns
-                // one result per Profit Center; this batch receives only its own workbook.
+                // The scheduler adds Daily Log to its immutable batch snapshot here.
+                // Chief Preview uses the same generator but writes into the preview folder.
                 if (isScheduled && AddScheduledDailyLogSnapshot(
                     dailyLogReportCache, approvalBatchId, employeeId,
                     companyId, locationId, batch, reportFailureCollector))
