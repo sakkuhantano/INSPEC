@@ -658,6 +658,39 @@ BEGIN
           AND ISNULL(I.IsApproved1,0)=0;
         IF @BatchParamCount>0
         BEGIN
+            /*
+              Final Chief approval must create any recommended internal Follow Up WO.
+              Use the same generator as the individual approval path, inside this
+              batch transaction, so an error rolls back both WO creation and approval.
+            */
+            DECLARE @FollowUpInspectionID BIGINT;
+            DECLARE ChiefFollowUpWOCursor CURSOR LOCAL FAST_FORWARD FOR
+                SELECT I.InspectionID
+                FROM dbo.PIP_T_Inspection I
+                JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+                WHERE I.ApprovalBatchID=@p_ApprovalBatchID
+                  AND ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH'
+                  AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                  AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM'
+                  AND ISNULL(I.IsApproved1,0)=0
+                  AND ISNULL(I.FollowUp,'No Follow Up')<>'No Follow Up'
+                ORDER BY I.InspectionID;
+
+            OPEN ChiefFollowUpWOCursor;
+            FETCH NEXT FROM ChiefFollowUpWOCursor INTO @FollowUpInspectionID;
+            WHILE @@FETCH_STATUS=0
+            BEGIN
+                EXEC dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO
+                    @p_InspectionID=@FollowUpInspectionID,
+                    @p_EmployeeID=@p_EmployeeID,
+                    @p_CompanyID=@C,
+                    @p_LocationID=@L;
+
+                FETCH NEXT FROM ChiefFollowUpWOCursor INTO @FollowUpInspectionID;
+            END;
+            CLOSE ChiefFollowUpWOCursor;
+            DEALLOCATE ChiefFollowUpWOCursor;
+
             DECLARE @HistoryFirstID BIGINT;
             SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
             FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
