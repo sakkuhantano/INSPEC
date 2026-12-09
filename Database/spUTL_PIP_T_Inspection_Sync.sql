@@ -751,62 +751,58 @@ BEGIN
             );
         END;
 
-        DELETE V
-        FROM dbo.PIP_T_InspectionResultValue V
-        JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=V.InspectionResultID
-        WHERE R.InspectionID=@V_InspectionID;
+        DELETE FROM dbo.PIP_T_InspectionResultValue
+        WHERE InspectionID=@V_InspectionID;
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
 
         DECLARE @V_ResultMap TABLE
         (
             IDItem INT NOT NULL PRIMARY KEY,
-            InspectionResultID BIGINT NOT NULL
+            SeqNo INT NOT NULL
         );
 
-        /* Legacy schema: PIP_T_InspectionResult.InspectionResultID is NOT IDENTITY
-           and does not have a default. Generate the key explicitly while the sync
-           transaction holds an exclusive lock on the result table. */
-        DECLARE @V_NextInspectionResultID BIGINT;
-        SELECT @V_NextInspectionResultID=ISNULL(MAX(InspectionResultID),0)
-        FROM dbo.PIP_T_InspectionResult WITH (TABLOCKX);
-
+        ;WITH NumberedItems AS
+        (
+            SELECT I.*,
+                   ROW_NUMBER() OVER (ORDER BY I.DisplayOrder,I.IDItem) AS NewSeqNo
+            FROM @tbl_Items I
+        )
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionResultID, InspectionID, IDItem, ItemLabel, ItemType, Value, Remark1, Remark2, IsAnomali,
-            DisplayOrder, EntryUser, EntryDate, UpdateUser, UpdateDate
+            InspectionID,SeqNo,InspectionPointSeqNo,IDItem,ItemLabel,ItemType,Value,Remark1,Remark2,IsAnomali,
+            DisplayOrder,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        OUTPUT inserted.IDItem, inserted.InspectionResultID
-            INTO @V_ResultMap (IDItem, InspectionResultID)
-        SELECT @V_NextInspectionResultID + ROW_NUMBER() OVER (ORDER BY I.IDItem),
-               @V_InspectionID, I.IDItem, I.ItemLabel, I.ItemType, I.Value, I.Remark1, I.Remark2,
-               I.IsAnomali, I.DisplayOrder, @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
-        FROM @tbl_Items I;
+        OUTPUT inserted.IDItem,inserted.SeqNo
+            INTO @V_ResultMap (IDItem,SeqNo)
+        SELECT @V_InspectionID,CONVERT(INT,I.NewSeqNo),NULL,I.IDItem,I.ItemLabel,I.ItemType,
+               I.Value,I.Remark1,I.Remark2,I.IsAnomali,I.DisplayOrder,
+               @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
+        FROM NumberedItems I;
 
         INSERT dbo.PIP_T_InspectionResultValue
         (
-            InspectionResultID, ObjectIndex, FieldName, Value, EntryUser, EntryDate, UpdateUser, UpdateDate
+            InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName,Value,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        SELECT M.InspectionResultID, V.ObjectIndex, V.FieldName, V.Value,
-               @p_UpdateUser, GETDATE(), @p_UpdateUser, GETDATE()
+        SELECT @V_InspectionID,M.SeqNo,V.ObjectIndex,V.FieldName,V.Value,
+               @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
         FROM @tbl_ItemValues V
         JOIN @V_ResultMap M ON M.IDItem=V.IDItem;
 
         /* Header, checklist, and photo metadata commit or roll back together. */
         DELETE FROM dbo.PIP_T_InspectionPhoto WHERE InspectionID=@V_InspectionID;
-        DECLARE @V_NextPhotoID BIGINT;
-        SELECT @V_NextPhotoID=ISNULL(MAX(InspectionPhotoID),0)
-        FROM dbo.PIP_T_InspectionPhoto WITH (UPDLOCK, HOLDLOCK);
+
         ;WITH PhotoRows AS
         (
-            SELECT P.C1, P.C2, P.C3, P.C4,
-                   @V_NextPhotoID + ROW_NUMBER() OVER (ORDER BY CAST(ISNULL(NULLIF(P.C4,''),'0') AS INT), P.C2) AS NewInspectionPhotoID
+            SELECT P.C1,P.C2,P.C3,
+                   ROW_NUMBER() OVER
+                       (ORDER BY CAST(ISNULL(NULLIF(P.C4,''),'0') AS INT),P.C2) AS NewSeqNo
             FROM @p_Photos P
         )
         INSERT dbo.PIP_T_InspectionPhoto
-            (InspectionPhotoID, InspectionID, PhotoType, FileName, FileType, SeqNo, EntryUser, EntryDate)
-        SELECT P.NewInspectionPhotoID, @V_InspectionID, ISNULL(P.C1,''), ISNULL(P.C2,''), ISNULL(P.C3,''),
-               CAST(ISNULL(NULLIF(P.C4,''),'0') AS INT), @p_UpdateUser, GETDATE()
+            (InspectionID,InspectionPointSeqNo,SeqNo,PhotoType,FileName,FileType,EntryUser,EntryDate)
+        SELECT @V_InspectionID,NULL,CONVERT(INT,P.NewSeqNo),
+               ISNULL(P.C1,''),ISNULL(P.C2,''),ISNULL(P.C3,''),@p_UpdateUser,GETDATE()
         FROM PhotoRows P;
 
         IF @p_Status='DONE' AND @p_InspectionMode='STANDARD'
