@@ -33,6 +33,12 @@ ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalBatch_Void
 AS
 BEGIN
     SET NOCOUNT ON; SET XACT_ABORT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
     SET @p_Remark=LTRIM(RTRIM(ISNULL(@p_Remark,N'')));
     IF @p_Remark=N'' BEGIN RAISERROR('Reason Void is required.',16,1); RETURN; END;
 
