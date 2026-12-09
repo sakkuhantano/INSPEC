@@ -6514,7 +6514,7 @@ async function openSavedInspection(localId) {
         String(record.Status || "").trim().toUpperCase() === "DRAFT" &&
         String(record.SyncStatus || "").trim().toUpperCase() !== "SYNCED" &&
         Number(record.ServerInspectionID || 0) <= 0 &&
-        /^TEMP-/i.test(String(record.InspectionNo || ""));
+        (!String(record.InspectionNo || "").trim() || /^TEMP-/i.test(String(record.InspectionNo || "")));
     const isStaticMapBatch = isInspectionMapMode(record.InspectionMode) &&
         !isDynamicInspectionType(record);
 
