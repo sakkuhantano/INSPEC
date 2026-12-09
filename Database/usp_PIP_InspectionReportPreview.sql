@@ -424,6 +424,7 @@ BEGIN
     FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
     INNER JOIN dbo.PIP_M_CheckListWOPM_Item I
         ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
+    INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
     INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
     INNER JOIN #Headers H ON H.IDVersion=S.IDVersion
     WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,N''))))=N'TIME';
