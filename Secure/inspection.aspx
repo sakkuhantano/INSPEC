@@ -416,31 +416,45 @@
             align-items: end;
             gap: .5rem !important;
         }
-        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child > .inspection-filter-control,
-        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child > .inspection-date-control {
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control,
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control {
             min-width: 0;
             width: 100%;
             flex: none;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control .input-group {
+            display: flex;
+            width: 100%;
+            min-width: 0;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control .input-group > .form-control {
+            flex: 1 1 auto;
+            width: 1%;
+            min-width: 0;
         }
         #inspectionApprovalDateFilters:not(.d-none) {
             display: contents !important;
         }
         #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
+            display: block;
             width: 100%;
             min-width: 0;
-            border-right: 1px solid var(--bs-border-color) !important;
-            box-shadow: inset -1px 0 0 var(--bs-border-color);
+            min-height: calc(1.5em + .5rem + 2px);
+            border: 1px solid var(--bs-border-color) !important;
+            border-radius: var(--bs-border-radius-sm);
+            box-shadow: none !important;
             background-clip: padding-box;
         }
-        #selInspectionPreviewProfitCenter {
-            border-right: 1px solid var(--bs-border-color) !important;
-            box-shadow: inset -1px 0 0 var(--bs-border-color);
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control,
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control {
+            box-sizing: border-box;
         }
     }
     @media (max-width: 767.98px) {
         #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
-            border-right: 1px solid var(--bs-border-color) !important;
-            box-shadow: inset -1px 0 0 var(--bs-border-color);
+            border: 1px solid var(--bs-border-color) !important;
+            border-radius: var(--bs-border-radius-sm);
+            box-shadow: none !important;
         }
     }
     @media (max-width: 575.98px) {
