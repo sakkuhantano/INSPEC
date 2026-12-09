@@ -764,11 +764,11 @@ WHERE a.SectionID = @SectionID
                         if (itemType == "REPEAT")
                         {
                             ArrayList repeatFieldsForValidation = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
-                            if ((repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2 || repeatFieldsForValidation.Count > 3) && _errMsg == "")
+                            if ((repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2) && _errMsg == "")
                             {
                                 errorDetails.Add("type", "ITEM");
                                 errorDetails.Add("field", "RepeatFields");
-                                _errMsg = "REPEAT must contain between 2 and 3 child fields.";
+                                _errMsg = "REPEAT must contain at least 2 child fields.";
                                 errorDetails.Add("message", _errMsg);
                             }
                         }
@@ -1350,8 +1350,8 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 if (repeat == null || repeatFields == null)
                                                     throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have configuration and child fields.");
                                                 bool isCalculateVarMtd = repeat.ContainsKey("IsCalculateVarMtd") && repeat["IsCalculateVarMtd"] != null && Convert.ToBoolean(repeat["IsCalculateVarMtd"]);
-                                                if (repeatFields.Count < 2 || repeatFields.Count > 3)
-                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have between 2 and 3 child fields.");
+                                                if (repeatFields.Count < 2)
+                                                    throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have at least 2 child fields.");
                                                 if (isCalculateVarMtd)
                                                 {
                                                     if (repeatFields.Count != 2)
