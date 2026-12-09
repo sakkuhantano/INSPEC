@@ -1174,16 +1174,51 @@ async function getInspectionData() {
             console.warn("Inspection tenant/suite cache refresh failed:", tenantSyncError);
         }
 
-        await downloadReturnedInspections();
-        await downloadTodayInspectionSlots();
+        // Inspection masters/templates are safe to refresh during maintenance.
+        // Returned inspections and today's occupied slots are transaction-derived
+        // snapshots; do not download/replace them while transaction sync is disabled.
+        let transactionSyncEnabled = false;
+        let transactionSyncStatusMessage = "";
+        try {
+            const statusResponse = await fetch("inspection.aspx/GetInspectionSyncUploadStatus", {
+                method: "POST",
+                headers: { "Content-Type": "application/json; charset=utf-8" },
+                body: "{}"
+            });
+            const statusPayload = await statusResponse.json();
+            const status = statusPayload && Object.prototype.hasOwnProperty.call(statusPayload, "d")
+                ? statusPayload.d : statusPayload;
+            transactionSyncEnabled = !!(statusResponse.ok && status && status.enabled === true);
+            transactionSyncStatusMessage = status && status.message
+                ? String(status.message) : "Status maintenance transaksi tidak dapat diverifikasi.";
+        } catch (statusError) {
+            transactionSyncStatusMessage = "Status maintenance transaksi tidak dapat diverifikasi.";
+            console.warn("Inspection transaction download skipped because maintenance status is unavailable:", statusError);
+        }
+
+        if (transactionSyncEnabled) {
+            await downloadReturnedInspections();
+            await downloadTodayInspectionSlots();
+        } else {
+            // Keep existing transaction/slot cache intact. Never replace it with an
+            // empty snapshot just because the server is in maintenance or unreachable.
+            showToast("Master Inspection berhasil diperbarui. Download transaksi dan slot inspeksi sementara ditunda. " +
+                transactionSyncStatusMessage, "warning");
+        }
         console.log("Inspection offline data sync success", {
             types: (masters.types || []).length,
             details: details.length,
             templates: templatesToCache.length,
+            transactionsDownloaded: transactionSyncEnabled,
             obsoleteTemplateDetailCodesRemoved: removedObsoleteTemplateDetailCodes,
             templatesOmittedWithoutActiveDetails: omittedTemplatesWithoutActiveDetails
         });
-        return { types: (masters.types || []).length, details: details.length, templates: templatesToCache.length };
+        return {
+            types: (masters.types || []).length,
+            details: details.length,
+            templates: templatesToCache.length,
+            transactionsDownloaded: transactionSyncEnabled
+        };
     } catch (err) {
         console.error("Inspection offline data sync failed:", err);
         throw err;
