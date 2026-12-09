@@ -3,7 +3,7 @@
     SQL Server 2008 compatible and safe to re-run.
 
     Supports the queue's repeated latest-VOID / latest-SUBMISSION checks:
-      EntityType + EntityID + StageCode + ActionCode + ActionDate
+      EntityType + InspectionID + StageCode + ActionCode + ActionDate
 
     This is additive only. It does not alter workflow data, constraints, or existing indexes.
 */
@@ -23,11 +23,11 @@ BEGIN
         ON dbo.PIP_T_InspectionApprovalHistory
         (
             EntityType,
-            EntityID,
+            InspectionID,
             StageCode,
             ActionCode,
             ActionDate
         )
-        INCLUDE (ApprovalEventID);
+        INCLUDE (SeqNo);
 END;
 GO
