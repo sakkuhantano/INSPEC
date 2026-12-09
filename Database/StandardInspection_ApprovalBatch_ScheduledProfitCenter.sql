@@ -22,6 +22,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
 
     BEGIN TRY
 
@@ -307,6 +313,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
 
     DECLARE @BatchID BIGINT,@C VARCHAR(10),@L VARCHAR(3),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
             @ChiefEmployeeID VARCHAR(50),@BatchStatus VARCHAR(20),@InspectionCount INT,
