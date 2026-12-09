@@ -429,6 +429,15 @@ function clearTemplateSessionContinuation() {
     catch (error) { console.warn("Template Builder session continuation marker could not be cleared:", error); }
     try { localStorage.removeItem(key); }
     catch (error) { console.warn("Template Builder local continuation marker could not be cleared:", error); }
+
+    // Retire the old shared-key continuation marker after migration/recovery.
+    const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
+    const legacyKey = "INSPEC.TemplateBuilder.Draft.v1." + [
+        login.userid || login.employeeid || "unknown", login.employeeid || "",
+        companyId || "", locationId || ""
+    ].map(function (value) { return encodeURIComponent(String(value)); }).join(".") + ".continuation";
+    try { sessionStorage.removeItem(legacyKey); } catch (_) {}
+    try { localStorage.removeItem(legacyKey); } catch (_) {}
 }
 
 function bindTemplatePostbackContinuation() {
