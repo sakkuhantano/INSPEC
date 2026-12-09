@@ -405,6 +405,75 @@ BEGIN
     RETURN;
 END;
 
+/* Existing database identities must be unique in their own entity namespace. */
+IF EXISTS (SELECT IDTemplate FROM @tbl_Template WHERE IDTemplate>0 GROUP BY IDTemplate HAVING COUNT(*)>1)
+   OR EXISTS (SELECT RuntimeTemplateID FROM @tbl_Template GROUP BY RuntimeTemplateID HAVING RuntimeTemplateID<=0 OR COUNT(*)>1)
+BEGIN RAISERROR('Save All blocked: duplicate or invalid Template identity.',16,1); RETURN; END;
+IF EXISTS (SELECT RuntimeVersionID FROM @tbl_Version GROUP BY RuntimeVersionID HAVING RuntimeVersionID<=0 OR COUNT(*)>1)
+   OR EXISTS (SELECT IDVersion FROM @tbl_Version WHERE IDVersion>0 GROUP BY IDVersion HAVING COUNT(*)>1)
+BEGIN RAISERROR('Save All blocked: duplicate or invalid Version identity.',16,1); RETURN; END;
+IF EXISTS (SELECT IDSection FROM @tbl_Section WHERE IDSection>0 GROUP BY IDSection HAVING COUNT(*)>1)
+   OR EXISTS (SELECT IDSubSection FROM @tbl_SubSection WHERE IDSubSection>0 GROUP BY IDSubSection HAVING COUNT(*)>1)
+   OR EXISTS (SELECT IDItem FROM @tbl_Item WHERE IDItem>0 GROUP BY IDItem HAVING COUNT(*)>1)
+   OR EXISTS (SELECT IDGroup FROM @tbl_Group WHERE IDGroup>0 GROUP BY IDGroup HAVING COUNT(*)>1)
+BEGIN RAISERROR('Save All blocked: a persisted structure ID is submitted more than once.',16,1); RETURN; END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_Version V
+    WHERE V.IDVersion>0
+      AND NOT EXISTS (SELECT 1 FROM @tbl_Section S WHERE S.RuntimeVersionID=V.RuntimeVersionID)
+)
+BEGIN
+    RAISERROR('Save All blocked: a submitted Version cannot be saved with zero Sections.',16,1);
+    RETURN;
+END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_Section Incoming
+    JOIN dbo.PIP_M_CheckListWOPM_Section ExistingSection ON ExistingSection.IDSection=Incoming.IDSection
+    JOIN @tbl_Version TargetVersion ON TargetVersion.RuntimeVersionID=Incoming.RuntimeVersionID
+    WHERE Incoming.IDSection>0
+      AND (TargetVersion.IDVersion<=0 OR ExistingSection.IDVersion<>TargetVersion.IDVersion)
+)
+BEGIN
+    RAISERROR('Save All blocked: an existing Section cannot be reassigned to another Version.',16,1);
+    RETURN;
+END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_Item Incoming
+    JOIN dbo.PIP_M_CheckListWOPM_Item ExistingItem ON ExistingItem.IDItem=Incoming.IDItem
+    JOIN dbo.PIP_M_CheckListWOPM_Section ExistingSection ON ExistingSection.IDSection=ExistingItem.IDSection
+    JOIN @tbl_Section TargetSection ON TargetSection.RuntimeSectionID=Incoming.RuntimeSectionID
+    JOIN @tbl_Version TargetVersion ON TargetVersion.RuntimeVersionID=TargetSection.RuntimeVersionID
+    WHERE Incoming.IDItem>0
+      AND (TargetVersion.IDVersion<=0 OR ExistingSection.IDVersion<>TargetVersion.IDVersion)
+)
+BEGIN
+    RAISERROR('Save All blocked: an existing Item cannot be moved outside its original Version.',16,1);
+    RETURN;
+END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_Group Incoming
+    JOIN dbo.PIP_M_CheckListWOPM_ItemGroup ExistingGroup ON ExistingGroup.IDGroup=Incoming.IDGroup
+    JOIN @tbl_Item TargetItem ON TargetItem.RuntimeItemID=Incoming.RuntimeItemID
+    WHERE Incoming.IDGroup>0
+      AND ExistingGroup.IDItem<>TargetItem.IDItem
+)
+BEGIN
+    RAISERROR('Save All blocked: an existing Group cannot be reassigned to another Item. Duplicate it instead.',16,1);
+    RETURN;
+END;
+
 BEGIN TRY
     BEGIN TRANSACTION;
 
