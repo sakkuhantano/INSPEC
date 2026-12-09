@@ -475,7 +475,7 @@ BEGIN
 
         /* Every inspection in a Chief-approved scheduled batch must receive
            the inspection-level Chief approval fields, including STANDARD. */
-        DECLARE @HistoryCount INT,@HistoryFirstID BIGINT;
+        DECLARE @HistoryCount INT;
         SELECT @HistoryCount=COUNT(*)
         FROM dbo.PIP_T_Inspection I
         WHERE I.ApprovalBatchID=@BatchID
@@ -483,20 +483,23 @@ BEGIN
 
         IF @HistoryCount>0
         BEGIN
-            SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
-            FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
-
             ;WITH ApprovalHistoryRows AS
             (
                 SELECT I.InspectionID,I.SectionID,
-                       ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+                       ISNULL
+                       (
+                           (SELECT MAX(Hist.SeqNo)
+                            FROM dbo.PIP_T_InspectionApprovalHistory Hist WITH (UPDLOCK,HOLDLOCK)
+                            WHERE Hist.InspectionID=I.InspectionID),
+                           0
+                       )+1 AS SeqNo
                 FROM dbo.PIP_T_Inspection I
                 WHERE I.ApprovalBatchID=@BatchID
                   AND ISNULL(I.IsApproved1,0)=0
             )
             INSERT dbo.PIP_T_InspectionApprovalHistory
-                (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-            SELECT @HistoryFirstID+H.RowNumber-1,
+                (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+            SELECT H.SeqNo,
                    'INSPECTION',H.InspectionID,@C,@L,H.SectionID,@ChiefRole,'APPROVED',@ChiefEmployeeID,
                    @ApprovalDate,N'Chief approval by email link'
             FROM ApprovalHistoryRows H;
