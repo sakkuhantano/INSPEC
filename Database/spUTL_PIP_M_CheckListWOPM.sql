@@ -74,7 +74,7 @@ SELECT CAST(C1 AS INT),
                 CASE WHEN CAST(C2 AS BIGINT)>0 THEN CAST(C2 AS INT) ELSE NULL END
             ELSE NULL END,
        C3, UPPER(C4), NULLIF(C5,''), NULLIF(C6,''),
-       NULLIF(C7,''), NULLIF(C8,''), CAST(ISNULL(NULLIF(C9,''),'0') AS BIT),
+       NULLIF(C7,''), NULLIF(C8,''), CAST(1 AS BIT),
        NULLIF(C10,''), CAST(ISNULL(NULLIF(C11,''),'0') AS INT),
        CAST(ISNULL(NULLIF(C12,''),'1') AS BIT), CAST(ISNULL(NULLIF(C13,''),'1') AS BIT)
 FROM @p_dt_RepeatField;
@@ -732,7 +732,7 @@ WHERE NOT EXISTS
 
 UPDATE F
 SET FieldLabel=S.FieldLabel, FieldType=S.FieldType, OptionList=S.OptionList, Unit=S.Unit,
-    MinValue=S.MinValue, MaxValue=S.MaxValue, IsRequired=S.IsRequired,
+    MinValue=S.MinValue, MaxValue=S.MaxValue, IsRequired=1,
     GroupName=S.GroupName, DisplayOrder=S.DisplayOrder,
     MinInclusive=S.MinInclusive, MaxInclusive=S.MaxInclusive
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
@@ -759,6 +759,10 @@ DECLARE @tbl_NewRepeatField TABLE
     MaxInclusive BIT
 );
 DECLARE @V_NextRepeatID INT;
+
+UPDATE F SET IsRequired=1
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+JOIN @tbl_ResolvedRepeat R ON R.IDItem=F.IDItem;
 
 IF EXISTS (SELECT 1 FROM @tbl_RepeatField WHERE IDRepeat IS NULL)
 BEGIN
