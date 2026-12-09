@@ -1,3 +1,146 @@
+IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO','P') IS NULL
+    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO AS RETURN 0;');
+GO
+ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO
+    @p_InspectionID BIGINT,
+    @p_EmployeeID VARCHAR(50),
+    @p_CompanyID VARCHAR(10),
+    @p_LocationID VARCHAR(3)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT OFF;
+
+    DECLARE @V_TransactionStarted BIT=0,@V_SavepointCreated BIT=0;
+    BEGIN TRY
+        IF @@TRANCOUNT=0
+        BEGIN
+            BEGIN TRANSACTION;
+            SET @V_TransactionStarted=1;
+        END
+        ELSE
+        BEGIN
+            SAVE TRANSACTION GenerateInspectionFollowUpWO;
+            SET @V_SavepointCreated=1;
+        END;
+
+        DECLARE @V_InspectionNo VARCHAR(10),@V_OwnerEmployeeID VARCHAR(50),
+                @V_SectionID VARCHAR(10),@V_FollowUp VARCHAR(30),
+                @V_FollowUpSection VARCHAR(10),@V_FollowUpRemark VARCHAR(300),
+                @V_FollowUpWONo VARCHAR(10),@V_KeyHDWO INT,@V_WONo VARCHAR(10),
+                @V_AutoNum VARCHAR(30),@V_RequestedBy VARCHAR(50),
+                @V_DescriptionWO VARCHAR(255);
+        DECLARE @V_AutoNumResult TABLE (ID VARCHAR(10),SeqNo INT);
+
+        IF ISNULL(LTRIM(RTRIM(@p_EmployeeID)),'')=''
+            RAISERROR('Chief identity is required to generate the inspection Follow Up WO.',16,1);
+
+        SELECT @V_InspectionNo=ISNULL(InspectionNo,''),
+               @V_OwnerEmployeeID=OwnerEmployeeID,
+               @V_SectionID=SectionID,
+               @V_FollowUp=ISNULL(FollowUp,'No Follow Up'),
+               @V_FollowUpSection=ISNULL(FollowUpSection,''),
+               @V_FollowUpRemark=ISNULL(FollowUpRemark,''),
+               @V_FollowUpWONo=ISNULL(FollowUpWONo,'')
+        FROM dbo.PIP_T_Inspection WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID
+          AND CompanyID=@p_CompanyID
+          AND LocationID=@p_LocationID;
+
+        IF @V_OwnerEmployeeID IS NULL
+            RAISERROR('Inspection was not found for Follow Up WO generation.',16,1);
+
+        IF @V_FollowUp NOT IN ('No Follow Up','Recommend Follow Up')
+            RAISERROR('Inspection Follow Up selection is invalid.',16,1);
+
+        IF @V_FollowUp='Recommend Follow Up'
+        BEGIN
+            IF @V_FollowUpSection NOT IN ('ACON','COMM','MECH','ELEC','CIVIL','PFIT','PHKP','PSEC')
+                RAISERROR('A valid Follow Up Responsible Section is required.',16,1);
+            IF LEN(LTRIM(RTRIM(@V_FollowUpRemark)))=0
+                RAISERROR('Follow Up Work Order Description is required.',16,1);
+
+            IF @V_FollowUpWONo=''
+            BEGIN
+                SELECT @V_KeyHDWO=ISNULL(MAX(KeyHD),0)+1
+                FROM dbo.PIP_T_WO WITH (TABLOCKX,HOLDLOCK);
+
+                SET @V_AutoNum='PIPWO'+@p_CompanyID+@p_LocationID;
+                INSERT INTO @V_AutoNumResult
+                EXECUTE dbo.sp_GetGenerateAutoNumID 'pip',@V_AutoNum,1;
+                SELECT @V_WONo=ID FROM @V_AutoNumResult;
+
+                IF ISNULL(@V_WONo,'')=''
+                    RAISERROR('Failed to generate internal Follow Up WO number.',16,1);
+
+                SELECT @V_RequestedBy=LEFT(ISNULL(
+                    (SELECT TOP 1 SWU.UserID
+                     FROM dbo.SysWebUser SWU
+                     WHERE SWU.EmployeeID=@V_OwnerEmployeeID),
+                    @V_OwnerEmployeeID),50);
+
+                SET @V_DescriptionWO=LEFT(
+                    CASE WHEN @V_InspectionNo='' THEN ''
+                         ELSE 'Inspection '+@V_InspectionNo+': ' END+
+                    @V_FollowUpRemark,255);
+
+                INSERT INTO dbo.PIP_T_WO
+                (
+                    KeyHD,CompanyID,LocationID,WONo,WODate,WOType,StartDate,JONo,
+                    PMType,Description,LocationNo,SectionID,RequestedBy,CompletedBy,CompletedDate,
+                    CancelReason,SIIAmount,IsDelete,IsJO,IsApproved,ApprovedUser,ApprovedDate,
+                    EntryUser,EntryDate,UpdateUser,UpdateDate,IsPrint,[RePrint],
+                    Feedback1,Feedback2,Feedback3,Feedback4,Feedback5,EquipmentCode,SectionIDUser,
+                    isApprovedDH,ApprovedDHUser,ApprovedDHDate,ReasonDH,
+                    isApprovedHelpDesk,ApprovedHelpDeskUser,ApprovedHelpDeskDate,ReasonHelpDesk,
+                    isCompleteDC,ReasonDC,LastStatusTransaction,ProfitCenterNo,
+                    isRespondDC,ApprovedRespondDCUser,ApprovedRespondDCDate,ReasonRespondDC,
+                    isCompletedUser,CompletedUser,CompletedDateUser,ReasonUser
+                )
+                VALUES
+                (
+                    @V_KeyHDWO,@p_CompanyID,@p_LocationID,@V_WONo,
+                    CONVERT(VARCHAR(8),GETDATE(),112),'I',CONVERT(VARCHAR(8),GETDATE(),112),'',
+                    '',@V_DescriptionWO,'',@V_FollowUpSection,@V_RequestedBy,'','',
+                    '',0,0,1,0,'','',
+                    @p_EmployeeID,GETDATE(),@p_EmployeeID,GETDATE(),0,0,
+                    0,0,0,0,0,'',@V_SectionID,
+                    1,@p_EmployeeID,GETDATE(),'',
+                    1,@p_EmployeeID,GETDATE(),'',
+                    0,'','', '',
+                    0,'','','',
+                    0,'','',''
+                );
+
+                UPDATE dbo.PIP_T_Inspection
+                SET FollowUpWONo=@V_WONo,UpdateUser=@p_EmployeeID,UpdateDate=GETDATE()
+                WHERE InspectionID=@p_InspectionID
+                  AND CompanyID=@p_CompanyID
+                  AND LocationID=@p_LocationID
+                  AND ISNULL(FollowUpWONo,'')='';
+
+                IF @@ROWCOUNT<>1
+                    RAISERROR('Inspection Follow Up WO number could not be linked to the inspection.',16,1);
+            END;
+        END;
+
+        IF @V_TransactionStarted=1
+            COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @V_TransactionStarted=1 AND XACT_STATE()<>0
+            ROLLBACK TRANSACTION;
+        ELSE IF @V_SavepointCreated=1 AND XACT_STATE()=1
+            ROLLBACK TRANSACTION GenerateInspectionFollowUpWO;
+
+        DECLARE @V_ErrorMessage NVARCHAR(4000),@V_ErrorSeverity INT,@V_ErrorState INT;
+        SELECT @V_ErrorMessage=ERROR_MESSAGE(),@V_ErrorSeverity=ERROR_SEVERITY(),@V_ErrorState=ERROR_STATE();
+        RAISERROR(@V_ErrorMessage,@V_ErrorSeverity,@V_ErrorState);
+        RETURN;
+    END CATCH;
+END;
+GO
+
 ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Approval]
 (
     @p_InspectionID BIGINT,
@@ -150,82 +293,11 @@ BEGIN
                )
            )
         BEGIN
-            IF @V_FollowUp NOT IN ('No Follow Up','Recommend Follow Up')
-                RAISERROR('Inspection Follow Up selection is invalid.', 16, 1);
-
-            IF @V_FollowUp='Recommend Follow Up'
-            BEGIN
-                IF @V_FollowUpSection NOT IN ('ACON','COMM','MECH','ELEC','CIVIL','PFIT','PHKP','PSEC')
-                    RAISERROR('A valid Follow Up Responsible Section is required.', 16, 1);
-                IF LEN(LTRIM(RTRIM(@V_FollowUpRemark)))=0
-                    RAISERROR('Follow Up Work Order Description is required.', 16, 1);
-            END;
-
-            /*
-              Do not update IsApproved here. ApprovalWorkflow owns the final
-              header transition and requires IsSubmitted=1, IsApproved=0.
-              This procedure only validates scope and creates the Follow Up WO.
-            */
-            IF @V_FollowUp='Recommend Follow Up' AND ISNULL(@V_FollowUpWONo,'')=''
-            BEGIN
-                DECLARE @V_KeyHDWO INT;
-                DECLARE @V_WONo VARCHAR(10);
-                DECLARE @V_AutoNum VARCHAR(30);
-                DECLARE @V_RequestedBy VARCHAR(50);
-                DECLARE @V_DescriptionWO VARCHAR(255);
-                DECLARE @V_AutoNumResult TABLE (ID VARCHAR(10), SeqNo INT);
-
-                SELECT @V_KeyHDWO=ISNULL(MAX(KeyHD),0)+1
-                FROM dbo.PIP_T_WO WITH (TABLOCKX, HOLDLOCK);
-
-                SET @V_AutoNum='PIPWO'+@p_CompanyID+@p_LocationID;
-                INSERT INTO @V_AutoNumResult
-                EXECUTE dbo.sp_GetGenerateAutoNumID 'pip', @V_AutoNum, 1;
-                SELECT @V_WONo=ID FROM @V_AutoNumResult;
-
-                IF ISNULL(@V_WONo,'')=''
-                    RAISERROR('Failed to generate internal Follow Up WO number.', 16, 1);
-
-                SELECT @V_RequestedBy=LEFT(ISNULL(
-                    (SELECT TOP 1 SWU.UserID FROM dbo.SysWebUser SWU WHERE SWU.EmployeeID=@V_OwnerEmployeeID),
-                    @V_OwnerEmployeeID),50);
-
-                SET @V_DescriptionWO=LEFT(
-                    CASE WHEN @V_InspectionNo='' THEN '' ELSE 'Inspection '+@V_InspectionNo+': ' END+
-                    @V_FollowUpRemark,255);
-
-                INSERT INTO dbo.PIP_T_WO
-                (
-                    KeyHD, CompanyID, LocationID, WONo, WODate, WOType, StartDate, JONo,
-                    PMType, Description, LocationNo, SectionID, RequestedBy, CompletedBy, CompletedDate,
-                    CancelReason, SIIAmount, IsDelete, IsJO, IsApproved, ApprovedUser, ApprovedDate,
-                    EntryUser, EntryDate, UpdateUser, UpdateDate, IsPrint, [RePrint],
-                    Feedback1, Feedback2, Feedback3, Feedback4, Feedback5, EquipmentCode, SectionIDUser,
-                    isApprovedDH, ApprovedDHUser, ApprovedDHDate, ReasonDH,
-                    isApprovedHelpDesk, ApprovedHelpDeskUser, ApprovedHelpDeskDate, ReasonHelpDesk,
-                    isCompleteDC, ReasonDC, LastStatusTransaction, ProfitCenterNo,
-                    isRespondDC, ApprovedRespondDCUser, ApprovedRespondDCDate, ReasonRespondDC,
-                    isCompletedUser, CompletedUser, CompletedDateUser, ReasonUser
-                )
-                VALUES
-                (
-                    @V_KeyHDWO, @p_CompanyID, @p_LocationID, @V_WONo,
-                    CONVERT(VARCHAR(8),GETDATE(),112), 'I', CONVERT(VARCHAR(8),GETDATE(),112), '',
-                    '', @V_DescriptionWO, '', @V_FollowUpSection, @V_RequestedBy, '', '',
-                    '', 0, 0, 1, 0, '', '',
-                    @p_EmployeeID, GETDATE(), @p_EmployeeID, GETDATE(), 0, 0,
-                    0, 0, 0, 0, 0, '', @V_SectionID,
-                    1, @p_EmployeeID, GETDATE(), '',
-                    1, @p_EmployeeID, GETDATE(), '',
-                    0, '', '', '',
-                    0, '', '', '',
-                    0, '', '', ''
-                );
-
-                UPDATE dbo.PIP_T_Inspection
-                SET FollowUpWONo=@V_WONo, UpdateUser=@p_EmployeeID, UpdateDate=GETDATE()
-                WHERE InspectionID=@p_InspectionID;
-            END;
+            EXEC dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO
+                @p_InspectionID=@p_InspectionID,
+                @p_EmployeeID=@p_EmployeeID,
+                @p_CompanyID=@p_CompanyID,
+                @p_LocationID=@p_LocationID;
         END;
 
         /* VOID header reset is performed by ApprovalWorkflow. */
