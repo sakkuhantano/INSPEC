@@ -55,6 +55,7 @@ namespace INSPEC.Secure
             public Rpt.ItemDef Item;
             public string Choice; // null = kolom standar; non-null = kolom opsi.
             public DataRow ChildField; // V8.25: master child, takes precedence over OPTION.
+            public bool AppendTimeSummary; // Add variance/MTD to the End TIME child column.
             public List<string> HeaderKeys;
             public List<string> HeaderLabels;
         }
@@ -113,7 +114,12 @@ namespace INSPEC.Secure
                     fields.GroupBy(f => MText(f, "IDRepeat"), comparer).Any(g => g.Count() > 1))
                     throw new InvalidOperationException("H STANDARD AUTO: master child kosong/duplikat IDItem " + id);
                 List<HorizontalChoiceColumn> leaves = fields.Count > 0
-                    ? fields.Select(f => new HorizontalChoiceColumn { Item = item, ChildField = f }).ToList()
+                    ? fields.Select(f => new HorizontalChoiceColumn
+                    {
+                        Item = item,
+                        ChildField = f,
+                        AppendTimeSummary = IsSecondTimeChild(fields, f)
+                    }).ToList()
                     : BuildHorizontalColumns(new List<Rpt.ItemDef> { item }, "AUTO");
                 bool hasSub = !String.IsNullOrEmpty(item.SubSectionKey);
                 // Count all items inside the immediate parent. For a direct Section item,
@@ -206,9 +212,12 @@ namespace INSPEC.Secure
             Dictionary<string, Dictionary<string, string>> index)
         {
             Dictionary<string, string> byField;
-            string value;
-            if (index.TryGetValue(MResultKey(result), out byField) &&
-                byField.TryGetValue(MText(column.ChildField, "IDRepeat"), out value))
+            string value = String.Empty;
+            if (index.TryGetValue(MResultKey(result), out byField))
+                byField.TryGetValue(MText(column.ChildField, "IDRepeat"), out value);
+            if (column.AppendTimeSummary)
+                value = AppendTimeSummary(result, value);
+            if (!String.IsNullOrWhiteSpace(value))
                 PutResultValue(ws.Cells[row, col], value);
         }
 
@@ -373,7 +382,7 @@ namespace INSPEC.Secure
         private static void WriteHorizontalValue(ExcelWorksheet ws, int row,
             int col, HorizontalChoiceColumn column, DataRow result)
         {
-            string rawValue = BRC.Report.GetValue(result, "Value");
+            string rawValue = AppendTimeSummary(result, BRC.Report.GetValue(result, "Value"));
             if (column.Choice == null)
             {
                 // Nilai dikirim persis seperti pada PIP_T_InspectionResult.Value.
@@ -668,7 +677,7 @@ namespace INSPEC.Secure
                                     DataRow result;
                                     if (!valuesByUnit[j][k].TryGetValue(item.Id, out result))
                                         continue;
-                                    string value = BRC.Report.GetValue(result, "Value");
+                                    string value = AppendTimeSummary(result, BRC.Report.GetValue(result, "Value"));
                                     if (String.IsNullOrWhiteSpace(value)) continue;
                                     // Per satu unit, beberapa transaksi tidak boleh saling menimpa.
                                     matches.Add(value);
@@ -682,7 +691,7 @@ namespace INSPEC.Secure
                                     {
                                         DataRow r;
                                         if (!valuesByUnit[j][k].TryGetValue(item.Id, out r)) continue;
-                                        string val = BRC.Report.GetValue(r, "Value");
+                                        string val = AppendTimeSummary(r, BRC.Report.GetValue(r, "Value"));
                                         if (String.IsNullOrWhiteSpace(val)) continue;
                                         DataRow h = rowsByUnit[j][k];
                                         valueLines.Add(BRC.Report.DateOf(h) + " " +
@@ -862,6 +871,48 @@ namespace INSPEC.Secure
         private static string MText(DataRow row, string col)
         {
             return Rpt.GetValue(row, col).Trim();
+        }
+
+        private static bool IsSecondTimeChild(IEnumerable<DataRow> fields, DataRow candidate)
+        {
+            if (fields == null || candidate == null) return false;
+            List<DataRow> timeFields = fields
+                .Where(f => String.Equals(MText(f, "FieldType"), "TIME",
+                    StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => MOrder(f, "DisplayOrder"))
+                .ThenBy(f => MOrder(f, "IDRepeat"))
+                .ThenBy(f => MText(f, "IDRepeat"), StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            return timeFields.Count == 2 &&
+                MSame(MText(timeFields[1], "IDRepeat"), MText(candidate, "IDRepeat"));
+        }
+
+        private static string FormatDurationMinutes(DataRow result, string column)
+        {
+            if (result == null || !result.Table.Columns.Contains(column)) return String.Empty;
+            string raw = Rpt.GetValue(result, column).Trim();
+            long minutes;
+            if (raw.Length == 0 ||
+                !Int64.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out minutes) ||
+                minutes < 0)
+                return String.Empty;
+            return (minutes / 60).ToString(CultureInfo.InvariantCulture) + ":" +
+                (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        private static string TimeSummaryText(DataRow result)
+        {
+            string variance = FormatDurationMinutes(result, "TimeVarianceMinutes");
+            string mtd = FormatDurationMinutes(result, "TimeMTDMinutes");
+            if (variance.Length == 0 || mtd.Length == 0) return String.Empty;
+            return "Variance: " + variance + " | MTD: " + mtd;
+        }
+
+        private static string AppendTimeSummary(DataRow result, string value)
+        {
+            string summary = TimeSummaryText(result);
+            if (summary.Length == 0) return value ?? String.Empty;
+            return String.IsNullOrWhiteSpace(value) ? summary : value + Environment.NewLine + summary;
         }
 
         // The report SP keeps the legacy column name but returns InspectionID:SeqNo.
@@ -1170,13 +1221,18 @@ namespace INSPEC.Secure
                             if (byItem != null && byItem.TryGetValue(item.Id, out result))
                             {
                                 if (item.Fields.Count == 0)
-                                    PutResultValue(ws.Cells[row, col], Rpt.GetValue(result, "Value"));
+                                    PutResultValue(ws.Cells[row, col],
+                                        AppendTimeSummary(result, Rpt.GetValue(result, "Value")));
                                 else
                                     for (int j = 0; j < item.Fields.Count; j++)
                                     {
                                         string val;
-                                        if (repeatValues.TryGetValue(MFieldKey(MResultKey(result),
+                                        if (!repeatValues.TryGetValue(MFieldKey(MResultKey(result),
                                             MText(item.Fields[j], "IDRepeat")), out val))
+                                            val = String.Empty;
+                                        if (IsSecondTimeChild(item.Fields, item.Fields[j]))
+                                            val = AppendTimeSummary(result, val);
+                                        if (!String.IsNullOrWhiteSpace(val))
                                             PutResultValue(ws.Cells[row, col + j], val);
                                     }
                             }
@@ -1585,7 +1641,7 @@ namespace INSPEC.Secure
                                 }
                                 if (match != null)
                                     PutResultValue(ws.Cells[currentRow, j + 4],
-                                        BRC.Report.GetValue(match, "Value"));
+                                        AppendTimeSummary(match, BRC.Report.GetValue(match, "Value")));
                             }
                             currentRow++;
                         }
@@ -1804,7 +1860,7 @@ namespace INSPEC.Secure
                     DataRow result;
                     if (values.TryGetValue(item.Id, out result))
                     {
-                        string status = BRC.Report.GetValue(result, "Value");
+                        string status = AppendTimeSummary(result, BRC.Report.GetValue(result, "Value"));
                         PutResultValue(ws.Cells[currentRow, 3], status);
                         estimatedLines = Math.Max(estimatedLines, ApproximateLines(status, 15));
                         c = 4;
@@ -1933,7 +1989,7 @@ namespace INSPEC.Secure
                 {
                     DataRow result;
                     if (!values.TryGetValue(batch.Items[i].Id, out result)) continue;
-                    string value = Rpt.GetValue(result, "Value");
+                    string value = AppendTimeSummary(result, Rpt.GetValue(result, "Value"));
                     // Same 32000-character policy as PutResultValue.
                     data[i + 1] = value.Length > 32000 ? value.Substring(0, 32000) : value;
                     int width;
