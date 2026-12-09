@@ -38,23 +38,64 @@ namespace INSPEC.Secure
         protected void Page_Load(object sender, EventArgs e)
         {
             Page.Form.Enctype = "multipart/form-data";
+
             if (!String.IsNullOrEmpty(Request.QueryString["inspecPhoto"]))
             {
                 ServePhotoPreview();
                 return;
             }
+
             InitToolbar();
+
             if (!IsPostBack)
             {
+                string dateParameter = Request.QueryString["date"];
+
+                if (!String.IsNullOrWhiteSpace(dateParameter))
+                {
+                    DateTime requestedDate;
+
+                    if (!DateTime.TryParseExact(
+                        dateParameter,
+                        DateFormat,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out requestedDate))
+                    {
+                        throw new HttpException(
+                            400,
+                            "Parameter tanggal inspeksi tidak valid.");
+                    }
+
+                    if (requestedDate.Date > DateTime.Today)
+                    {
+                        throw new HttpException(
+                            400,
+                            "Tanggal inspeksi tidak boleh melebihi hari ini.");
+                    }
+
+                    ViewState["LightingDate"] =
+                        requestedDate.ToString(
+                            DateFormat,
+                            CultureInfo.InvariantCulture);
+                }
+
+                // Sinkronkan dengan hidden field untuk Load Date,
+                // Save, dan Approval.
+                hfLightingDate.Value = SelectedDateIso;
+
                 using (WAL.BR.SysWebMenu sw = new WAL.BR.SysWebMenu())
                 {
                     sw.AppID = PB.AppID;
                     sw.MenuID = _MenuID;
+
                     if (sw.SelectOneByMenuID().Rows.Count > 0)
                     {
-                        Master.Mn_lit_Title = WAL.PB.AppID + " -> " + sw.Description;
+                        Master.Mn_lit_Title =
+                            WAL.PB.AppID + " -> " + sw.Description;
                     }
                 }
+
                 BindPage();
             }
         }
@@ -466,13 +507,12 @@ namespace INSPEC.Secure
                         null);
                 }
 
-                // LI-02: Approval has committed. Queue notification independently.
-                // Email/queue failures must NEVER be shown as an approval failure.
-                // LI-02: Approval sudah committed.
-                // Queue dan kirim email langsung untuk inspeksi ini saja.
-                // Kegagalan email tidak boleh membatalkan approval.
+                // LIGHTING-07B: Approval has already committed before notification work.
+                // CHECKED -> Verifier; VERIFIED -> Acknowledger 1;
+                // ACKNOWLEDGED_1 -> Acknowledger 2; ACKNOWLEDGED_2 -> FINAL, no email.
+                // Queue / SMTP failures must never roll back a committed approval.
 
-                if (approvalCode == "CHECKED" || approvalCode == "VERIFIED")
+                if (approvalCode == "VERIFIED" || approvalCode == "ACKNOWLEDGED_1")
                 {
                     bool queueSucceeded = false;
 

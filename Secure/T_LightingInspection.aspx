@@ -313,6 +313,14 @@
 #lightingApp .li-missing-trigger:focus-visible{outline:2px solid #d89a2b;outline-offset:2px}
 #lightingApp .li-kpi-dirty{display:inline-flex;align-items:center;min-height:30px;font-size:12px;color:#7b8997}
 @media(max-width:600px){#lightingApp .li-kpis{gap:4px 12px;font-size:12px}#lightingApp .li-kpi-value{font-size:13px}}
+
+#lightingApp .li-map .li-shape {
+    filter: drop-shadow(0 0 2px rgba(0, 0, 0, .45));
+}
+
+#lightingApp .li-map .li-shape:hover {
+    filter: drop-shadow(0 0 5px rgba(0, 230, 118, .8));
+}
 </style>
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
@@ -513,7 +521,12 @@
             ;
         }
         function color(l) {
-            var s=status(l).status;return s==='ON'?'#16834a':s==='OFF'?'#c83f3f':'#9caab7';
+            var s = status(l).status;
+
+            if (s === 'ON')  return '#00E676';
+            if (s === 'OFF') return '#FF4545';
+
+            return '#9CAAB7';
         }
         function button(label,active,fn) {
             var b=document.createElement('button');b.type='button';b.className='li-btn'+(active?' active':'');b.textContent=label;b.onclick=fn;return b;
@@ -1162,6 +1175,16 @@
         }
         ;
         render();
+
+        if (data.scopePending && <%= !IsPostBack && !String.IsNullOrWhiteSpace(Request.QueryString["date"]) ? "true" : "false" %>) {
+            var loadAttempts = 0;
+            var loadLinkedDate = function () {
+                var company = byId('hfMnCompanyID'), location = byId('hfMnLocationID');
+                if (company && location && company.value && location.value) byId('liLoad').click();
+                else if (++loadAttempts < 100) setTimeout(loadLinkedDate, 100);
+            };
+            loadLinkedDate();
+        }
 
         if (data.mapWarning) {
             msg(data.mapWarning, false);

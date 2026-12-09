@@ -40,6 +40,24 @@ namespace INSPEC.Secure {
         protected global::System.Web.UI.WebControls.FileUpload fuParkingDamagePhoto;
         
         /// <summary>
+        /// hfParkingApprovalAction control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hfParkingApprovalAction;
+        
+        /// <summary>
+        /// hfParkingApprovalMapID control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hfParkingApprovalMapID;
+        
+        /// <summary>
         /// hfParkingApprovalRowVer control.
         /// </summary>
         /// <remarks>
@@ -56,6 +74,15 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.HiddenField hfParkingConfirmNoVehicles;
+        
+        /// <summary>
+        /// hfParkingActiveFloor control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hfParkingActiveFloor;
         
         /// <summary>
         /// btnParkingApprove control.
@@ -85,6 +112,15 @@ namespace INSPEC.Secure {
         protected global::System.Web.UI.WebControls.HiddenField hfParkingDate;
         
         /// <summary>
+        /// hfParkingShift control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.HiddenField hfParkingShift;
+        
+        /// <summary>
         /// btnParkingSave control.
         /// </summary>
         /// <remarks>
@@ -101,6 +137,15 @@ namespace INSPEC.Secure {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.LinkButton btnParkingLoad;
+
+        /// <summary>
+        /// btnParkingExcel control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.LinkButton btnParkingExcel;
         
         /// <summary>
         /// Master property.

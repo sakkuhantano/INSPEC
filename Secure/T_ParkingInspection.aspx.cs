@@ -34,6 +34,18 @@ namespace INSPEC.Secure
             }
         }
 
+        public string SelectedShiftCode
+        {
+            get { return (ViewState["ParkingShift"] as string) ?? "SHIFT1"; }
+        }
+
+        private static string ValidateShift(string shift)
+        {
+            if (shift != "SHIFT1" && shift != "SHIFT2")
+                throw new InvalidOperationException("Pilihan shift tidak valid.");
+            return shift;
+        }
+
         private string CompanyID
         {
             get { return Master.Mn_CompanyID; }
@@ -97,6 +109,18 @@ namespace INSPEC.Secure
 
             if (!IsPostBack)
             {
+                string dateParameter = Request.QueryString["date"];
+                if (!String.IsNullOrWhiteSpace(dateParameter))
+                {
+                    DateTime requestedDate;
+                    if (!DateTime.TryParseExact(dateParameter, DateFormat,
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out requestedDate))
+                        throw new HttpException(400, "Parameter tanggal inspeksi tidak valid.");
+                    if (requestedDate.Date > DateTime.Today)
+                        throw new HttpException(400, "Tanggal inspeksi tidak boleh melebihi hari ini.");
+                    ViewState["ParkingDate"] = requestedDate.ToString(DateFormat,
+                        CultureInfo.InvariantCulture);
+                }
                 LoadMenuTitle();
                 BindPage();
             }
@@ -143,6 +167,7 @@ namespace INSPEC.Secure
             EventArgs e)
         {
             DateTime inspectionDate;
+            string postedShift = ValidateShift(hfParkingShift.Value);
 
             if (!DateTime.TryParseExact(
                 hfParkingDate.Value,
@@ -171,6 +196,8 @@ namespace INSPEC.Secure
                     DateFormat,
                     CultureInfo.InvariantCulture);
 
+            ViewState["ParkingShift"] = postedShift;
+            ViewState["ParkingCompassReady"] = true;
             BindPage();
         }
 
@@ -230,30 +257,29 @@ namespace INSPEC.Secure
         // =========================================================
 
 
+        // R2D-03: preview by photo ID + shift/date. WAL user authorization is
+        // checked against the photo's actual company/location inside BRC.
         private void ServePhotoPreview()
         {
             long photoID;
             DateTime photoDate;
             string userID = Convert.ToString(Master.Mn_UserID).Trim();
-
-            // WAL session context must be established by the application's login flow.
-            // ASP.NET Context.User.Identity.IsAuthenticated is false in this WAL application.
-            // Active Master CompanyID/LocationID can be empty on direct photo GET.
             if (String.IsNullOrWhiteSpace(userID))
-                throw new HttpException(403, "Sesi pengguna WAL tidak valid.");
+                throw new HttpException(403, "Sesi WAL tidak valid.");
             if (!Int64.TryParse(Request.QueryString["inspecPhoto"], out photoID) || photoID <= 0 ||
                 !DateTime.TryParseExact(Request.QueryString["photoDate"], DateFormat,
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out photoDate))
-                throw new HttpException(400, "Parameter preview foto tidak valid.");
-
+                throw new HttpException(400, "Parameter preview tidak valid.");
+            string requestedShift = Request.QueryString["photoShift"];
+            if (requestedShift != "SHIFT1" && requestedShift != "SHIFT2")
+                throw new HttpException(400, "Shift preview tidak valid.");
             try
             {
                 string mime;
                 byte[] bytes;
-                using (var photos = new INSPEC.BRC.T_InspectionPhotos())
-                    bytes = photos.ReadPhotoForUser(PB.Path_WebFolder1, userID,
-                        photoDate, "Parking", photoID, out mime);
-
+                using (var service = new INSPEC.BRC.T_ParkingShiftPhotos())
+                    bytes = service.ReadForUser(PB.Path_WebFolder1, userID,
+                        photoDate, requestedShift, photoID, out mime);
                 Response.Clear();
                 Response.ContentType = mime;
                 Response.AddHeader("X-Content-Type-Options", "nosniff");
@@ -262,18 +288,10 @@ namespace INSPEC.Secure
                 Response.BinaryWrite(bytes);
                 Context.ApplicationInstance.CompleteRequest();
             }
-            catch (System.IO.FileNotFoundException ex)
-            {
-                System.Diagnostics.Trace.TraceWarning(
-                    "[INSPEC PARKING PREVIEW] PhotoID=" + photoID + ": " + ex.Message);
-                throw new HttpException(404, "Foto tidak ditemukan.");
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                System.Diagnostics.Trace.TraceWarning(
-                    "[INSPEC PARKING PREVIEW] Access denied: " + ex.Message);
-                throw new HttpException(403, "Akses foto tidak diizinkan.");
-            }
+            catch (System.IO.FileNotFoundException)
+            { throw new HttpException(404, "Foto tidak ditemukan."); }
+            catch (UnauthorizedAccessException)
+            { throw new HttpException(403, "Akses foto ditolak."); }
         }
 
         private void BindPage()
@@ -319,7 +337,8 @@ namespace INSPEC.Secure
                     data = br.Get(
                         companyID,
                         locationID,
-                        inspectionDate);
+                        inspectionDate,
+                        SelectedShiftCode);
                 }
 
                 if (data == null)
@@ -441,33 +460,35 @@ namespace INSPEC.Secure
                 payload["maps"] = parkingMaps;
                 payload["slots"] = Rows(data.Tables[slotIndex]);
                 payload["shapes"] = Rows(data.Tables[shapeIndex]);
-                using (var photos = new INSPEC.BRC.T_InspectionPhotos())
-                    payload["inspectionPhotos"] = photos.ListByDate(
-                        companyID, locationID, inspectionDate, "Parking");
-
-                // PARKING-04C: read daily status, approval history, and current WAL role.
-                // No approval button is authorized solely by this JSON; SQL revalidates it.
+                // R2D-03: exact InspectionID photo retrieval; no legacy date-only list.
+                // Photos are scoped by the exact shift's InspectionID + SlotID.
+                using (var service = new INSPEC.BRC.T_ParkingShiftPhotos())
+                    payload["inspectionPhotos"] = service.ListForShift(
+                        companyID, locationID, inspectionDate, SelectedShiftCode);
+                payload["photoBridgePending"] = false;
                 using (var approvalBR = new INSPEC.BRC.T_ParkingInspection())
                 {
-                    string currentUser = Convert.ToString(Master.Mn_UserID).Trim();
-                    DataSet daily = approvalBR.GetDailyApproval(companyID, locationID, inspectionDate, currentUser);
-                    DataTable headers = daily.Tables[0];
-                    payload["dailyWorkflow"] = headers.Rows.Count == 0 ? "NOT CREATED" :
-                        Convert.ToString(headers.Rows[0]["WorkflowStatus"]);
-                    payload["parkingDailyID"] = headers.Rows.Count == 0 ? null :
-                        (object)Convert.ToInt64(headers.Rows[0]["ParkingDailyID"]);
-                    payload["approvalRowVer"] = headers.Rows.Count == 0 ? null :
-                        Convert.ToBase64String((byte[])headers.Rows[0]["RowVer"]);
-                    payload["approvalHistory"] = Rows(daily.Tables[1]);
-                    payload["approvalPermissions"] = Rows(daily.Tables[2]);
-                    DataSet validation = approvalBR.ValidateDaily(companyID, locationID, inspectionDate);
-                    if (validation.Tables.Count < 1 || validation.Tables[0].Rows.Count != 1 ||
-                        !validation.Tables[0].Columns.Contains("IsReadyForChecked"))
-                        throw new DataException("Result validasi Parking tidak sesuai.");
-                    DataRow summary = validation.Tables[0].Rows[0];
-                    payload["approvalValidation"] = Rows(validation.Tables[0])[0];
+                    DataSet flow = approvalBR.GetShiftOverview(companyID, locationID, inspectionDate);
+                    if (flow.Tables.Count != 3)
+                        throw new DataException("Format result set approval R2D-02 tidak sesuai.");
+                    payload["floorWorkflow"] = Rows(flow.Tables[0]);
+                    payload["approvalHistory"] = Rows(flow.Tables[1]);
+                    payload["dailyWorkflow"] = flow.Tables[2].Rows.Count == 0 ? "NOT CREATED" :
+                        Convert.ToString(flow.Tables[2].Rows[0]["WorkflowStatus"]);
+                    payload["approvalRowVer"] = flow.Tables[2].Rows.Count == 0 ? null :
+                        Convert.ToBase64String((byte[])flow.Tables[2].Rows[0]["RowVer"]);
+                    string actor = Convert.ToString(Master.Mn_UserID).Trim();
+                    payload["approvalCanChecked"] = approvalBR.CanApprove(companyID, locationID, actor, "CHECKED");
+                    payload["approvalCanVerified"] = approvalBR.CanApprove(companyID, locationID, actor, "VERIFIED");
+                    payload["approvalCanAcknowledged"] = approvalBR.CanApprove(companyID, locationID, actor, "ACKNOWLEDGED");
                 }
-
+                payload["shiftCode"] = SelectedShiftCode;
+                if (ViewState["ParkingCompassReady"] != null)
+                {
+                    using (var compass = new INSPEC.BRC.ParkingCompassConfig())
+                        payload["compass"] = new JavaScriptSerializer().DeserializeObject(
+                            compass.GetJson(companyID, locationID));
+                }
                 payload["scopePending"] = false;
                 payload["loadError"] = false;
 
@@ -548,54 +569,180 @@ namespace INSPEC.Secure
 
 
 
-        // PARKING-04C: same approval flow pattern as Lighting; daily status is authoritative.
+        // R2D-04: choose the exact action at the server, then let SQL enforce role/order.
         protected void btnParkingApprove_Click(object sender, EventArgs e)
         {
+            string parkingEmailError = null;
             try
             {
-                if (hfParkingDate.Value != SelectedDateIso)
-                    throw new InvalidOperationException("Tanggal berubah. Klik Load Date dahulu.");
+                if (hfParkingDate.Value != SelectedDateIso || hfParkingShift.Value != SelectedShiftCode)
+                    throw new InvalidOperationException("Tanggal atau shift berubah. Load Date / Shift kembali.");
                 string actor = Convert.ToString(Master.Mn_UserID).Trim();
                 if (String.IsNullOrWhiteSpace(actor) || actor.Length > 50 ||
                     String.IsNullOrWhiteSpace(CompanyID) || String.IsNullOrWhiteSpace(LocationID))
-                    throw new UnauthorizedAccessException("Sesi WAL atau lokasi tidak valid.");
+                    throw new UnauthorizedAccessException("User WAL atau scope tidak valid.");
                 DateTime date = ParseDate(SelectedDateIso);
-                byte[] postedRowVer;
-                try { postedRowVer = Convert.FromBase64String(hfParkingApprovalRowVer.Value); }
-                catch (FormatException) { throw new InvalidOperationException("RowVer konfirmasi invalid."); }
-                if (postedRowVer.Length != 8)
-                    throw new InvalidOperationException("RowVer konfirmasi harus 8 byte.");
+                string action = hfParkingApprovalAction.Value;
+                int mapID;
+                if (action != "CHECKED" && action != "VERIFIED" && action != "ACKNOWLEDGED")
+                    throw new InvalidOperationException("Aksi approval tidak dikenal.");
+
                 using (var br = new INSPEC.BRC.T_ParkingInspection())
                 {
-                    DataSet latest = br.GetDailyApproval(CompanyID, LocationID, date, actor);
-                    if (latest.Tables[0].Rows.Count != 1)
-                        throw new InvalidOperationException("Header approval harian belum tersedia.");
-                    DataRow header = latest.Tables[0].Rows[0];
-                    byte[] currentRowVer = (byte[])header["RowVer"];
-                    if (!currentRowVer.SequenceEqual(postedRowVer))
-                        throw new InvalidOperationException("Data inspeksi sudah berubah. Load Date kembali.");
-                    string status = Convert.ToString(header["WorkflowStatus"]);
-                    string code;
-                    switch (status)
+                    // A rejected role may not create a daily header as a side effect.
+                    if (!br.CanApprove(CompanyID, LocationID, actor, action))
+                        throw new UnauthorizedAccessException("Akun WAL tidak memiliki role approval ini.");
+                    DataSet flow = br.GetShiftOverview(CompanyID, LocationID, date);
+                    if (flow.Tables.Count != 3) throw new DataException("Overview approval tidak lengkap.");
+                    if (flow.Tables[2].Rows.Count > 0 &&
+                        Convert.ToString(flow.Tables[2].Rows[0]["WorkflowStatus"]) != "DRAFT")
+                        throw new InvalidOperationException("Tanggal ini sudah terkunci/final.");
+                    if (flow.Tables[0].AsEnumerable().Any(r => r.IsNull("ShiftCode")))
+                        throw new InvalidOperationException("Tanggal legacy tidak boleh memakai approval dua shift.");
+
+                    if (action == "CHECKED")
                     {
-                        case "DRAFT": code = "CHECKED"; break;
-                        case "CHECKED": code = "VERIFIED"; break;
-                        case "VERIFIED": code = "ACKNOWLEDGED"; break;
-                        default: throw new InvalidOperationException("Tidak ada approval selanjutnya.");
+                        if (!Int32.TryParse(hfParkingApprovalMapID.Value, out mapID) || mapID <= 0)
+                            throw new InvalidOperationException("MapID CHECKED tidak valid.");
+                        bool active = false;
+                        using (var verify = new INSPEC.BRC.T_ParkingInspection())
+                        {
+                            // Floor belongs to current maps and must have DRAFT header.
+                            DataSet floorData = verify.Get(CompanyID, LocationID, date, SelectedShiftCode);
+                            int mi = floorData.Tables.Count == 5 ? 2 : 0;
+                            foreach (DataRow row in floorData.Tables[mi].Rows)
+                                if (Convert.ToInt32(row["MapID"]) == mapID) active = true;
+                        }
+                        if (!active)
+                            throw new InvalidOperationException("Lantai aktif tidak ditemukan dalam scope.");
+                        DataRow existingFloor = flow.Tables[0].AsEnumerable().FirstOrDefault(r =>
+                            Convert.ToInt32(r["MapID"]) == mapID &&
+                            Convert.ToString(r["ShiftCode"]) == SelectedShiftCode);
+                        if (existingFloor != null &&
+                            Convert.ToString(existingFloor["WorkflowStatus"]) != "DRAFT")
+                            throw new InvalidOperationException("Lantai ini sudah CHECKED atau terkunci.");
+                        bool confirmEmpty = hfParkingConfirmNoVehicles.Value == "1";
+                        // An absent header must only be initialized for an explicitly empty floor.
+                        // SQL rechecks WAL access, scope, emptiness and locking under day applock.
+                        if (existingFloor == null && !confirmEmpty)
+                            throw new InvalidOperationException(
+                                "Lantai belum dibuat. Konfirmasi bahwa lantai ini tidak memiliki kendaraan.");
+                        br.EnsureDailyDraft(CompanyID, LocationID, date, actor);
+                        if (existingFloor == null)
+                            br.EnsureEmptyFloorDraft(CompanyID, LocationID, date,
+                                mapID, SelectedShiftCode, actor, confirmEmpty);
+                        br.CheckFloor(CompanyID, LocationID, date, mapID,
+                            SelectedShiftCode, actor, confirmEmpty);
                     }
-                    // Never trust role/action from browser. Permission preview is non-authoritative.
-                    // Stored procedure MUST enforce WAL membership, location, order and distinct actors.
-                    br.ApproveDaily(CompanyID, LocationID, date, code, actor, currentRowVer,
-                        hfParkingConfirmNoVehicles.Value == "1" && code == "CHECKED");
+                    else if (action == "VERIFIED")
+                    {
+                        br.VerifyShift(
+                            CompanyID,
+                            LocationID,
+                            date,
+                            SelectedShiftCode,
+                            actor);
+
+                        try
+                        {
+                            using (var email =
+                                new INSPEC.BRC.ParkingApprovalEmailDispatcher())
+                            {
+                                email.QueueAndDispatchCommitted(
+                                    CompanyID,
+                                    LocationID,
+                                    date,
+                                    SelectedShiftCode,
+                                    actor,
+                                    System.Configuration.ConfigurationManager
+                                        .AppSettings["INSPECParkingBaseUrl"],
+                                    WAL.PB.Path_WebFolder1,
+                                    System.Configuration.ConfigurationManager
+                                        .AppSettings["INSPECLightingImagePhysicalRoot"]);
+                            }
+                        }
+                        catch (Exception emailError)
+                        {
+                            parkingEmailError = emailError.Message;
+                            System.Diagnostics.Trace.TraceError(
+                                "[INSPEC PARKING EMAIL] " +
+                                "VERIFIED committed but email failed. " +
+                                "Date=" + date.ToString("yyyy-MM-dd") +
+                                "; Shift=" + SelectedShiftCode +
+                                "; Error=" + emailError.ToString());
+
+                            // Approval sudah committed, sehingga jangan throw ulang.
+                            // Perlu ditampilkan melalui mekanisme notifikasi terpisah
+                            // agar pengguna tahu email membutuhkan penanganan.
+                        }
+                    }
+                    else
+                    {
+                        if (flow.Tables[2].Rows.Count != 1)
+                            throw new InvalidOperationException("Header harian belum ada.");
+                        byte[] posted;
+                        try { posted = Convert.FromBase64String(hfParkingApprovalRowVer.Value); }
+                        catch (FormatException) { throw new InvalidOperationException("RowVer tidak valid."); }
+                        byte[] current = (byte[])flow.Tables[2].Rows[0]["RowVer"];
+                        if (posted.Length != 8 || !posted.SequenceEqual(current))
+                            throw new InvalidOperationException("Status berubah. Load Date kembali.");
+                        br.AcknowledgeDay(CompanyID, LocationID, date, actor, posted);
+                    }
                 }
                 BindPage();
-                Alert("Approval Parking berhasil.");
+                if (!String.IsNullOrWhiteSpace(parkingEmailError))
+                    Alert("Approval " + action + " berhasil, tetapi email gagal: " + parkingEmailError);
+                else
+                    Alert(action == "CHECKED" ? "Submit berhasil." : "Approval " + action + " berhasil.");
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("[PARKING R2D04 APPROVAL] " + ex);
                 BindPage();
                 Alert("Approval Parking gagal: " + ex.Message);
             }
+        }
+
+        protected void btnParkingExcel_Click(object sender, EventArgs e)
+        {
+            byte[] excel;
+            DateTime date;
+            try
+            {
+                if (hfParkingDate.Value != SelectedDateIso)
+                    throw new InvalidOperationException("Tanggal berubah. Klik Load Date / Shift dahulu.");
+                string actor = Convert.ToString(Master.Mn_UserID).Trim();
+                if (String.IsNullOrWhiteSpace(actor) || actor.Length > 50 ||
+                    String.IsNullOrWhiteSpace(CompanyID) || String.IsNullOrWhiteSpace(LocationID))
+                    throw new UnauthorizedAccessException("User WAL atau scope tidak valid.");
+                using (var br = new INSPEC.BRC.T_ParkingInspection())
+                    if (!br.CanApprove(CompanyID, LocationID, actor, "VERIFIED") &&
+                        !br.CanApprove(CompanyID, LocationID, actor, "ACKNOWLEDGED"))
+                        throw new UnauthorizedAccessException("Hanya Supervisor dan Acknowledger 1 yang dapat mengunduh Excel.");
+                date = ParseDate(SelectedDateIso);
+                excel = INSPEC.BRC.ParkingTwoShiftReportService.BuildVerifiedDayExcel(
+                    CompanyID, LocationID, date, WAL.PB.Path_WebFolder1,
+                    System.Configuration.ConfigurationManager.AppSettings["INSPECLightingImagePhysicalRoot"]);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceError("[PARKING EXCEL] " + ex);
+                BindPage();
+                Alert("Generate Excel Parking gagal: " + ex.Message);
+                return;
+            }
+
+            Response.Clear();
+            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            Response.AddHeader("Content-Disposition", "attachment; filename=ParkingInspection_" +
+                date.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_SHIFT1_SHIFT2.xlsx");
+            Response.AddHeader("Content-Length", excel.Length.ToString(CultureInfo.InvariantCulture));
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            Response.BinaryWrite(excel);
+            Response.Flush();
+            Response.SuppressContent = true;
+            Context.ApplicationInstance.CompleteRequest();
         }
 
         // =========================================================
@@ -625,206 +772,91 @@ namespace INSPEC.Secure
         // SAVE PARKING INSPECTION
         // =========================================================
 
-        protected void btnParkingSave_Click(
-            object sender,
-            EventArgs e)
+        protected void btnParkingSave_Click(object sender, EventArgs e)
         {
             try
             {
-                if (hfParkingDate.Value != SelectedDateIso)
-                {
-                    throw new InvalidOperationException(
-                        "Tanggal berubah. " +
-                        "Klik Load Date sebelum Save.");
-                }
-
-                string companyID = CompanyID;
-                string locationID = LocationID;
-
-                if (String.IsNullOrWhiteSpace(companyID) ||
-                    String.IsNullOrWhiteSpace(locationID))
-                {
-                    throw new InvalidOperationException(
-                        "CompanyID/LocationID belum tersedia.");
-                }
-
-                string userID =
-                    Convert.ToString(Master.Mn_UserID).Trim();
-
-                if (String.IsNullOrWhiteSpace(userID))
-                {
-                    throw new UnauthorizedAccessException(
-                        "UserID login tidak tersedia.");
-                }
-
-                var serializer =
-                    new JavaScriptSerializer();
-
-                serializer.MaxJsonLength = 5000000;
-
-                Entry item =
-                    serializer.Deserialize<Entry>(
-                        hfParkingPayload.Value);
-
-                if (item == null ||
-                    item.MapID <= 0 ||
-                    item.SlotID <= 0)
-                {
-                    throw new InvalidOperationException(
-                        "MapID atau SlotID tidak valid.");
-                }
-
-                string noPolisi =
-                    (item.NoPolisi ?? "").Trim().ToUpperInvariant();
-
-                string jenis =
-                    (item.Jenis ?? "").Trim().ToUpperInvariant();
-
-                string notes =
-                    (item.Notes ?? "").Trim();
-
-                if (String.IsNullOrWhiteSpace(noPolisi) ||
-                    noPolisi.Length > 40)
-                {
-                    throw new InvalidOperationException(
-                        "No Polisi wajib diisi " +
-                        "dan maksimal 40 karakter.");
-                }
-
-                if (String.IsNullOrWhiteSpace(jenis) ||
-                    jenis.Length > 100)
-                {
-                    throw new InvalidOperationException(
-                        "Jenis kendaraan wajib diisi " +
-                        "dan maksimal 100 karakter.");
-                }
-
-                if (notes.Length > 2000)
-                {
-                    throw new InvalidOperationException(
-                        "Catatan maksimal 2000 karakter.");
-                }
-
-                if (String.IsNullOrWhiteSpace(item.Pintu) ||
-                    String.IsNullOrWhiteSpace(item.Body) ||
+                // Date+shift are both server-side ViewState; reject stale/forged posts.
+                if (hfParkingDate.Value != SelectedDateIso ||
+                    hfParkingShift.Value != SelectedShiftCode)
+                    throw new InvalidOperationException("Tanggal/shift berubah. Klik Load Date / Shift.");
+                string company = CompanyID, location = LocationID;
+                string actor = Convert.ToString(Master.Mn_UserID).Trim();
+                if (String.IsNullOrWhiteSpace(company) || String.IsNullOrWhiteSpace(location) ||
+                    String.IsNullOrWhiteSpace(actor))
+                    throw new UnauthorizedAccessException("Konteks WAL tidak valid.");
+                DateTime date = ParseDate(SelectedDateIso);
+                if (date > DateTime.Today)
+                    throw new InvalidOperationException("Tanggal inspeksi tidak boleh di masa depan.");
+                var serializer = new JavaScriptSerializer { MaxJsonLength = 5000000 };
+                Entry item = serializer.Deserialize<Entry>(hfParkingPayload.Value);
+                if (item == null || item.MapID <= 0 || item.SlotID <= 0)
+                    throw new InvalidOperationException("MapID/SlotID tidak valid.");
+                string plate = (item.NoPolisi ?? "").Trim().ToUpperInvariant();
+                string jenis = (item.Jenis ?? "").Trim().ToUpperInvariant();
+                string notes = (item.Notes ?? "").Trim();
+                if (plate.Length < 1 || plate.Length > 40 || jenis.Length < 1 || jenis.Length > 100 ||
+                    notes.Length > 2000)
+                    throw new InvalidOperationException("No Polisi/Jenis/Catatan tidak sesuai batas panjang.");
+                if (String.IsNullOrWhiteSpace(item.Pintu) || String.IsNullOrWhiteSpace(item.Body) ||
                     String.IsNullOrWhiteSpace(item.Roda))
-                    throw new InvalidOperationException(
-                        "Pintu, Body, dan Roda wajib diisi sebelum Save.");
+                    throw new InvalidOperationException("Pintu/Body/Roda wajib diisi.");
+                ValidateOption("Pintu", item.Pintu, "Terkunci", "Tidak terkunci");
+                ValidateOption("Body", item.Body, "Bagus", "Baret");
+                ValidateOption("Roda", item.Roda, "Bagus", "Kempes");
 
-                // Validasi pilihan sesuai master PIP
-                // Section 204.
-
-                ValidateOption(
-                    "Pintu",
-                    item.Pintu,
-                    "Terkunci",
-                    "Tidak terkunci");
-
-                ValidateOption(
-                    "Body",
-                    item.Body,
-                    "Bagus",
-                    "Baret");
-
-                ValidateOption(
-                    "Roda",
-                    item.Roda,
-                    "Bagus",
-                    "Kempes");
-
-                DateTime inspectionDate =
-                    ParseDate(SelectedDateIso);
-
-                // PHOTO-03E: check existing evidence before modifying the transaction.
-                // Photos are scoped by CompanyID+LocationID, date, MapID and SlotID.
-                bool hasOverview = false;
-                bool hasDamage = false;
-                using (var photos = new INSPEC.BRC.T_InspectionPhotos())
+                // Fully validate uploaded image bytes BEFORE Save (avoid invalid file
+                // creating a header/detail). File+SQL cannot be atomic; recover below.
+                INSPEC.BRC.T_ParkingShiftPhotos.PreparedPhoto overview = null, damage = null;
+                if (fuParkingPhoto.HasFile)
+                    overview = INSPEC.BRC.T_ParkingShiftPhotos.Prepare("OVERVIEW", fuParkingPhoto.PostedFile);
+                if (fuParkingDamagePhoto.HasFile)
+                    damage = INSPEC.BRC.T_ParkingShiftPhotos.Prepare("DAMAGE", fuParkingDamagePhoto.PostedFile);
+                bool damageRequired = item.Body == "Baret" || item.Roda == "Kempes";
+                int existingID;
+                bool existingDamage = false;
+                using (var service = new INSPEC.BRC.T_ParkingShiftPhotos())
                 {
-                    foreach (var existing in photos.ListByDate(
-                        companyID, locationID, inspectionDate, "Parking"))
+                    existingID = service.FindSlotInspectionID(company, location, date,
+                        SelectedShiftCode, item.MapID, item.SlotID);
+                    if (existingID > 0)
                     {
-                        if (existing.ObjectID != item.SlotID || existing.MapID != item.MapID)
-                            continue;
-                        if (existing.PhotoType == "OVERVIEW") hasOverview = true;
-                        if (existing.PhotoType == "DAMAGE") hasDamage = true;
+                        existingDamage = service.HasEvidence(company, location, existingID, item.SlotID, "DAMAGE");
                     }
                 }
+                if (damageRequired && !existingDamage && damage == null)
+                    throw new InvalidOperationException("Foto DAMAGE diperlukan untuk Baret/Kempes.");
 
-                bool newOverview = fuParkingPhoto.HasFile;
-                bool newDamage = fuParkingDamagePhoto.HasFile;
-                bool needsDamage = item.Body == "Baret" || item.Roda == "Kempes";
-
-                // Validate both inputs BEFORE Save to avoid creating a detail without evidence.
-                if (!hasOverview && !newOverview)
-                    throw new InvalidOperationException(
-                        "Foto kendaraan (overview) wajib dilampirkan sebelum Save.");
-                if (needsDamage && !hasDamage && !newDamage)
-                    throw new InvalidOperationException(
-                        "Body Baret / Roda Kempes wajib memiliki foto kerusakan.");
-
-                ValidatePendingPhoto(fuParkingPhoto, "Foto kendaraan");
-                ValidatePendingPhoto(fuParkingDamagePhoto, "Foto kerusakan");
-
-                using (var br =
-                    new INSPEC.BRC.T_ParkingInspection())
-                {
-                    br.Save(
-                        companyID,
-                        locationID,
-                        item.MapID,
-                        inspectionDate,
-                        item.SlotID,
-                        noPolisi,
-                        jenis,
-                        item.Pintu,
-                        item.Body,
-                        item.Roda,
-                        notes,
-                        userID);
-                }
-
-                // Save detail first; Upload() needs InspectionID + SlotID to exist.
-                // Both images are uploaded in the same Save click (same HTTP postback).
-                // The operations are sequential, not one SQL+filesystem transaction.
+                int inspectionID;
+                using (var br = new INSPEC.BRC.T_ParkingInspection())
+                    inspectionID = br.Save(company, location, item.MapID, date, item.SlotID,
+                        plate, jenis, item.Pintu, item.Body, item.Roda, notes, actor, SelectedShiftCode);
                 try
                 {
-                    if (newOverview || newDamage)
+                    using (var service = new INSPEC.BRC.T_ParkingShiftPhotos())
                     {
-                        using (var photos = new INSPEC.BRC.T_InspectionPhotos())
-                        {
-                            if (newOverview)
-                                photos.Upload(PB.Path_WebFolder1, companyID, locationID,
-                                    "Parking", item.SlotID, inspectionDate, 0, item.MapID,
-                                    "OVERVIEW", fuParkingPhoto.PostedFile, userID);
-                            if (newDamage)
-                                photos.Upload(PB.Path_WebFolder1, companyID, locationID,
-                                    "Parking", item.SlotID, inspectionDate, 0, item.MapID,
-                                    "DAMAGE", fuParkingDamagePhoto.PostedFile, userID);
-                        }
+                        if (overview != null)
+                            service.Commit(PB.Path_WebFolder1, company, location, date,
+                                SelectedShiftCode, inspectionID, item.MapID, item.SlotID, overview, actor);
+                        if (damage != null)
+                            service.Commit(PB.Path_WebFolder1, company, location, date,
+                                SelectedShiftCode, inspectionID, item.MapID, item.SlotID, damage, actor);
                     }
                 }
-                catch (Exception uploadError)
+                catch (Exception ex)
                 {
-                    System.Diagnostics.Trace.TraceError(
-                        "[INSPEC PARKING PHOTO] Save detail succeeded, upload failed: " +
-                        uploadError.ToString());
-                    throw new InvalidOperationException(
-                        "Data kendaraan sudah tersimpan sebagai DRAFT, tetapi upload foto gagal. " +
-                        "Buka kembali slot ini, pilih foto yang belum tersimpan, lalu Save lagi. " +
-                        "Detail: " + uploadError.Message);
+                    System.Diagnostics.Trace.TraceError("[PARKING R2D03] SQL detail committed; photo failure: " + ex);
+                    throw new InvalidOperationException("Data kendaraan sudah tersimpan sebagai DRAFT; satu atau lebih foto gagal. " +
+                        "Buka slot pada tanggal/shift yang sama lalu upload ulang foto yang belum muncul. " + ex.Message);
                 }
-
                 BindPage();
-                Alert("Parking Inspection dan foto berhasil disimpan.");
+                Alert("Inspeksi berhasil disimpan.");
             }
             catch (Exception ex)
             {
+                System.Diagnostics.Trace.TraceError("[PARKING R2D03] Save failed: " + ex);
                 BindPage();
-
-                Alert(
-                    "Save Parking Inspection gagal: " +
-                    ex.Message);
+                Alert("Save Parking gagal: " + ex.Message);
             }
         }
 
