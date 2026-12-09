@@ -1429,7 +1429,7 @@ function createNewItem()
         MinValue:0,
         MaxValue:0,
         Groups:[],
-        Repeat:{RepeatMode:'FIELDS',ColumnCount:3,ObjectLabel:'Object',CountMode:'FLEX',FixedCount:null,MinCount:1,MaxCount:null},
+        Repeat:{RepeatMode:'FIELDS',ColumnCount:3,ObjectLabel:'Object',CountMode:'FLEX',FixedCount:null,MinCount:1,MaxCount:null,IsCalculateVarMtd:false},
         RepeatFields:[]
     };
 }
@@ -9770,7 +9770,8 @@ function createRepeatField() {
     return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:false, GroupName:'', DisplayOrder:1 };
 }
 function renderRepeatEditor(item) {
-    item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null };
+    item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false };
+    item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
     item.RepeatFields.forEach((field,index)=>{ if(field.IDRepeat==null)field.IDRepeat=0; if(!Number(field.IDRepeat) && !Number(field.RuntimeRepeatID))field.RuntimeRepeatID=-Math.abs(generateRuntimeID()); field.DisplayOrder=index+1; if(field.MinInclusive==null)field.MinInclusive=true; if(field.MaxInclusive==null)field.MaxInclusive=true; });
     const cfg=item.Repeat, get=id=>document.getElementById(id), put=(id,v)=>{if(get(id))get(id).value=v==null?'':v;};
@@ -9778,6 +9779,17 @@ function renderRepeatEditor(item) {
     const parentRequired=get('propMandatoryValue'); if(parentRequired){parentRequired.checked=false;parentRequired.disabled=true;}
     put('repeatMode',cfg.RepeatMode||'FIELDS'); put('repeatColumnCount',cfg.ColumnCount||3); put('repeatObjectLabel',cfg.ObjectLabel||'Object'); put('repeatCountMode',cfg.CountMode||'FLEX'); put('repeatFixedCount',cfg.FixedCount); put('repeatMinCount',cfg.MinCount==null?1:cfg.MinCount); put('repeatMaxCount',cfg.MaxCount);
     const host=get('repeatFieldsHost'); if(!host)return;
+    let calcToggle=get('repeatCalculateVarMtd');
+    if(!calcToggle){
+        const wrap=document.createElement('div');
+        wrap.className='form-check form-switch mb-3';
+        wrap.innerHTML='<input class="form-check-input" type="checkbox" id="repeatCalculateVarMtd"><label class="form-check-label" for="repeatCalculateVarMtd"><strong>Calculate Variance &amp; MTD</strong><div class="form-text">Requires exactly 2 child fields with matching Number or Time types. Field 1 = Start, Field 2 = Stop.</div></label>';
+        host.parentElement.insertBefore(wrap,host);
+        calcToggle=wrap.querySelector('#repeatCalculateVarMtd');
+    }
+    calcToggle.checked=!!cfg.IsCalculateVarMtd;
+    calcToggle.disabled=isReadonlyMode;
+    calcToggle.onchange=function(){cfg.IsCalculateVarMtd=calcToggle.checked;renderRepeatEditor(item);markCurrentVersionDirty();};
     const mode=String(cfg.RepeatMode||'FIELDS').toUpperCase();
     host.innerHTML=item.RepeatFields.map((f,i)=>{
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
@@ -11297,6 +11309,16 @@ async function validateCurrentTemplate() {
                     addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"ColumnCount","REPEAT columns must be between 1 and 6.");
                 if (!fields.length)
                     addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","At least one REPEAT child field is required.");
+                if (cfg.IsCalculateVarMtd === true || cfg.IsCalculateVarMtd === 1 || cfg.IsCalculateVarMtd === "1") {
+                    if (fields.length !== 2)
+                        addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","Variance/MTD calculation requires exactly 2 child fields: Start then Stop.");
+                    else {
+                        const firstType=String(fields[0].FieldType||"").toUpperCase();
+                        const secondType=String(fields[1].FieldType||"").toUpperCase();
+                        if (firstType!==secondType || !["NUMBER","TIME"].includes(firstType))
+                            addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"FieldType","Variance/MTD requires matching NUMBER/NUMBER or TIME/TIME fields. Field 1 is Start and field 2 is Stop.");
+                    }
+                }
                 const identities = new Set();
                 fields.forEach(function(field,index) {
                     const idRepeat=Number(field.IDRepeat||0);
