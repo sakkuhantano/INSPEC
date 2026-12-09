@@ -418,9 +418,10 @@ BEGIN
              InspectionTypeDetailCode, ScheduledTime, InspectionNo;  
   
     -- Resultset 2: checklist sesuai transaksi yang DIPILIH saja.  
-    SELECT r.InspectionResultID, r.InspectionID, r.IDItem, r.ItemLabel,  
-           r.ItemType, r.Value, r.Remark1, r.Remark2, r.IsAnomali,  
-           r.DisplayOrder, r.InspectionPointTransactionID  
+    SELECT CONVERT(NVARCHAR(30),r.InspectionID) + N':' + CONVERT(NVARCHAR(20),r.SeqNo) AS InspectionResultID,
+           r.InspectionID, r.IDItem, r.ItemLabel,
+           r.ItemType, r.Value, r.Remark1, r.Remark2, r.IsAnomali,
+           r.DisplayOrder, r.InspectionPointSeqNo AS InspectionPointTransactionID  
     FROM #Headers AS h  
     INNER JOIN dbo.PIP_T_InspectionResult AS r  
         ON r.InspectionID = h.InspectionID  
@@ -503,13 +504,15 @@ BEGIN
   
         -- 7: nilai REPEAT transaksi yang dipilih saja. Jangan join master di sini:  
         -- field tidak dikenal harus terdeteksi C#, bukan dibuang diam-diam.  
-        SELECT v.InspectionResultID, v.FieldName, v.Value  
+        SELECT CONVERT(NVARCHAR(30),r.InspectionID) + N':' + CONVERT(NVARCHAR(20),r.SeqNo) AS InspectionResultID,
+               v.FieldName, v.Value  
         FROM dbo.PIP_T_InspectionResultValue AS v  
         INNER JOIN dbo.PIP_T_InspectionResult AS r  
-            ON r.InspectionResultID = v.InspectionResultID  
+            ON r.InspectionID = v.InspectionID
+           AND r.SeqNo = v.InspectionResultSeqNo  
         INNER JOIN #Headers AS h ON h.InspectionID = r.InspectionID  
         WHERE h.ReportLayout = N'H' AND h.ReportMode = N'TIME_MATRIX' AND r.ItemType = N'REPEAT'  
-        ORDER BY v.InspectionResultID, v.FieldName;  
+        ORDER BY v.InspectionID, v.InspectionResultSeqNo, v.FieldName;  
     END  
     ELSE IF EXISTS (SELECT 1 FROM #Headers WHERE ReportLayout = N'H'  
                     AND ReportMode = N'STANDARD' AND ChecklistHeaderMode = N'AUTO')  
@@ -527,27 +530,29 @@ BEGIN
   
         -- 6 = child values from selected inspections only. No join to child master:  
         -- unknown FieldName for an expanded item must be detected in C#.  
-        SELECT v.InspectionResultID, v.FieldName, v.Value  
+        SELECT CONVERT(NVARCHAR(30),r.InspectionID) + N':' + CONVERT(NVARCHAR(20),r.SeqNo) AS InspectionResultID,
+               v.FieldName, v.Value  
         FROM dbo.PIP_T_InspectionResultValue AS v  
         INNER JOIN dbo.PIP_T_InspectionResult AS r  
-            ON r.InspectionResultID = v.InspectionResultID  
+            ON r.InspectionID = v.InspectionID
+           AND r.SeqNo = v.InspectionResultSeqNo  
         INNER JOIN #Headers AS h ON h.InspectionID = r.InspectionID  
         WHERE h.ReportLayout = N'H' AND h.ReportMode = N'STANDARD'  
           AND h.ChecklistHeaderMode = N'AUTO'  
-        ORDER BY v.InspectionResultID, v.FieldName;  
+        ORDER BY v.InspectionID, v.InspectionResultSeqNo, v.FieldName;  
     END
     ELSE IF EXISTS (SELECT 1 FROM #Headers WHERE ReportLayout = N'T'
                     AND UPPER(LTRIM(RTRIM(COALESCE(InspectionMode, N'')))) = N'BATCH')
     BEGIN
         -- V8.27: resultset 5 for T BATCH only. PointCode/time are internal ordering keys.
-        -- InspectionPointID is optional; use the transaction PK instead.
-        SELECT p.InspectionID, p.InspectionPointTransactionID,
+        -- InspectionPointID is optional; SeqNo is exposed with the legacy result-column alias.
+        SELECT p.InspectionID, p.SeqNo AS InspectionPointTransactionID,
                p.PointCode, p.InspectionDateTime
         FROM dbo.PIP_T_InspectionPoint AS p
         INNER JOIN #Headers AS h ON h.InspectionID = p.InspectionID
         WHERE h.ReportLayout = N'T'
           AND UPPER(LTRIM(RTRIM(COALESCE(h.InspectionMode, N'')))) = N'BATCH'
         ORDER BY p.InspectionID, p.PointCode, p.InspectionDateTime,
-                 p.InspectionPointTransactionID;
-    END;
+                 p.SeqNo;
+     END;
 END;
