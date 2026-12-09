@@ -34,7 +34,7 @@ INSERT @tbl_Version SELECT C1, C2, C3, C4, C5, C6, CAST(C7 AS SMALLDATETIME), C8
 
 DECLARE @tbl_Section TABLE 
 (IDSection INT, RuntimeSectionID INT, RuntimeVersionID INT, SectionName VARCHAR(200), DisplayOrder INT)
-INSERT @tbl_Section SELECT C1, C2, C3, C4, ROW_NUMBER() OVER ( PARTITION BY C3 ORDER BY (SELECT NULL)) FROM @p_dt_Section
+INSERT @tbl_Section SELECT C1, C2, C3, C4, ISNULL(NULLIF(C5, 0), 1) FROM @p_dt_Section
 
 DECLARE @tbl_SubSection TABLE
 (IDSubSection INT, RuntimeSubSectionID INT, RuntimeSectionID INT, SubSectionName VARCHAR(200), DisplayOrder INT)
