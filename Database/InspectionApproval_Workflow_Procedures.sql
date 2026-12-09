@@ -19,6 +19,12 @@ ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_SubmitWorkflow
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
  DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@Owner VARCHAR(50),@No VARCHAR(10),
          @Mode VARCHAR(10),@ScheduleMode VARCHAR(10),@WorkflowKey VARCHAR(30),@ChiefRole VARCHAR(20),
          @TypeName VARCHAR(100),@DetailName VARCHAR(100),@SPV VARCHAR(4000),@Chief VARCHAR(4000),
@@ -307,6 +313,12 @@ ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_ApprovalWorkflow
 AS
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT OFF;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
  SET @p_Action=UPPER(LTRIM(RTRIM(ISNULL(@p_Action,''))));
  SET @p_Remark=LTRIM(RTRIM(ISNULL(@p_Remark,N'')));
  IF @p_Action NOT IN ('APPROVE','VOID') BEGIN RAISERROR('Invalid Inspection approval action.',16,1); RETURN; END;
@@ -521,6 +533,12 @@ ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_Approval_Execute
 AS
 BEGIN
  SET NOCOUNT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
  SET XACT_ABORT OFF;
  /* CF.EQueryP owns the transaction for this approval operation. */
  BEGIN TRY
