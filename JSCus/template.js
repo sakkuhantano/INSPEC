@@ -6865,13 +6865,15 @@ function duplicateSection(sectionId)
         // an Item to the Section root when its parent mapping is missing.
         if (runtimeMapped !== undefined && databaseMapped !== undefined && runtimeMapped !== databaseMapped)
             throw new Error("Cannot duplicate Section: an Item has conflicting Sub-section identities.");
-        if (runtimeMapped !== undefined)
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0) {
+            if (runtimeMapped === undefined)
+                throw new Error("Cannot duplicate Section: an Item RuntimeSubSectionID is not inside the source Section.");
             newSubID = runtimeMapped;
-        else if (databaseMapped !== undefined)
+        } else if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0) {
+            if (databaseMapped === undefined)
+                throw new Error("Cannot duplicate Section: an Item IDSubSection is not inside the source Section.");
             newSubID = databaseMapped;
-        else if ((Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0) ||
-                 (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0))
-            throw new Error("Cannot duplicate Section: an Item refers to a Sub-section that is not inside the source Section.");
+        }
 
         item.IDItem = 0;
         item.RuntimeItemID = generateRuntimeID();
