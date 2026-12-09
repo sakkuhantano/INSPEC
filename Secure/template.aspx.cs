@@ -1338,6 +1338,8 @@ WHERE T.IDTemplate=@IDTemplate",
                                                     gRow["C4"] = group["GroupName"];
                                                     gRow["C5"] = fieldListStr;
                                                     gRow["C6"] = group["Unit"];
+                                                    // Preserve the editor's Group order; SQL uses a deterministic fallback only for legacy payloads.
+                                                    gRow["C7"] = group.ContainsKey("DisplayOrder") ? group["DisplayOrder"] : (dtGroup.Rows.Count + 1);
                                                     dtGroup.Rows.Add(gRow);
                                                 }
                                             }
