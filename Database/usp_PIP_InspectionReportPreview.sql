@@ -411,6 +411,154 @@ BEGIN
         RETURN;  
     END;  
   
+    /*
+       REPEAT TIME variance / MTD:
+       - TIME child pertama berdasarkan DisplayOrder = Start.
+       - TIME child kedua berdasarkan DisplayOrder = End.
+       - Start/End dipasangkan dengan InspectionResultSeqNo + ObjectIndex.
+       - End < Start berarti End terjadi pada hari berikutnya.
+       - MTD = jumlah durasi sejak tanggal 1 bulan transaksi sampai tanggal inspeksi.
+    */
+    SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder
+    INTO #TimeFields
+    FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+    INNER JOIN dbo.PIP_M_CheckListWOPM_Item I
+        ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
+    INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+    INNER JOIN #Headers H ON H.IDVersion=S.IDVersion
+    WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,N''))))=N'TIME';
+
+    IF EXISTS
+    (
+        SELECT IDItem
+        FROM #TimeFields
+        GROUP BY IDItem
+        HAVING COUNT(*)>2
+    )
+    BEGIN
+        DECLARE @TimePairError NVARCHAR(2047);
+        SELECT TOP 1 @TimePairError=
+            N'REPEAT IDItem=' + CONVERT(NVARCHAR(20),IDItem) +
+            N' memiliki lebih dari dua child TIME. Variance/MTD memerlukan dua field TIME: Start (DisplayOrder pertama) dan End (DisplayOrder kedua).'
+        FROM #TimeFields
+        GROUP BY IDItem
+        HAVING COUNT(*)>2
+        ORDER BY IDItem;
+        RAISERROR(@TimePairError,16,1);
+        RETURN;
+    END;
+
+    CREATE TABLE #TimeItemPair
+    (
+        IDItem INT NOT NULL PRIMARY KEY,
+        StartIDRepeat INT NOT NULL,
+        EndIDRepeat INT NOT NULL
+    );
+
+    ;WITH OrderedTimeFields AS
+    (
+        SELECT IDItem,IDRepeat,
+               COUNT(*) OVER (PARTITION BY IDItem) AS TimeFieldCount,
+               ROW_NUMBER() OVER (PARTITION BY IDItem ORDER BY DisplayOrder,IDRepeat) AS FieldOrder
+        FROM #TimeFields
+    )
+    INSERT #TimeItemPair(IDItem,StartIDRepeat,EndIDRepeat)
+    SELECT IDItem,
+           MAX(CASE WHEN FieldOrder=1 THEN IDRepeat END),
+           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END)
+    FROM OrderedTimeFields
+    WHERE TimeFieldCount=2
+    GROUP BY IDItem;
+
+    CREATE TABLE #TimeItemDuration
+    (
+        InspectionID BIGINT NOT NULL,
+        IDItem INT NOT NULL,
+        DurationMinutes BIGINT NOT NULL,
+        PRIMARY KEY(InspectionID,IDItem)
+    );
+
+    ;WITH RepeatObjectDuration AS
+    (
+        SELECT R.InspectionID,R.IDItem,
+               CASE WHEN T.EndMinutes>=T.StartMinutes
+                    THEN T.EndMinutes-T.StartMinutes
+                    ELSE T.EndMinutes+1440-T.StartMinutes
+               END AS DurationMinutes
+        FROM dbo.PIP_T_InspectionResult R
+        INNER JOIN dbo.PIP_T_Inspection H ON H.InspectionID=R.InspectionID
+        INNER JOIN #TimeItemPair P ON P.IDItem=R.IDItem
+        INNER JOIN dbo.PIP_T_InspectionResultValue SV
+            ON SV.InspectionID=R.InspectionID
+           AND SV.InspectionResultSeqNo=R.SeqNo
+           AND SV.FieldName=CONVERT(VARCHAR(11),P.StartIDRepeat)
+        INNER JOIN dbo.PIP_T_InspectionResultValue EV
+            ON EV.InspectionID=R.InspectionID
+           AND EV.InspectionResultSeqNo=R.SeqNo
+           AND EV.ObjectIndex=SV.ObjectIndex
+           AND EV.FieldName=CONVERT(VARCHAR(11),P.EndIDRepeat)
+        CROSS APPLY
+        (
+            SELECT
+                CASE WHEN LEN(LTRIM(RTRIM(SV.Value)))=5
+                       AND LTRIM(RTRIM(SV.Value)) LIKE '[0-2][0-9]:[0-5][0-9]'
+                       AND LEFT(LTRIM(RTRIM(SV.Value)),2) BETWEEN '00' AND '23'
+                     THEN CONVERT(INT,LEFT(LTRIM(RTRIM(SV.Value)),2))*60
+                          +CONVERT(INT,RIGHT(LTRIM(RTRIM(SV.Value)),2))
+                END AS StartMinutes,
+                CASE WHEN LEN(LTRIM(RTRIM(EV.Value)))=5
+                       AND LTRIM(RTRIM(EV.Value)) LIKE '[0-2][0-9]:[0-5][0-9]'
+                       AND LEFT(LTRIM(RTRIM(EV.Value)),2) BETWEEN '00' AND '23'
+                     THEN CONVERT(INT,LEFT(LTRIM(RTRIM(EV.Value)),2))*60
+                          +CONVERT(INT,RIGHT(LTRIM(RTRIM(EV.Value)),2))
+                END AS EndMinutes
+        ) T
+        WHERE H.CompanyID=@CompanyID
+          AND H.LocationID=@LocationID
+          AND ISNULL(H.IsActive,1)=1
+          AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,N''))))=N'DONE'
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),N'')=N''
+          AND H.InspectionDate >= DATEADD(MONTH,DATEDIFF(MONTH,0,(SELECT MIN(InspectionDate) FROM #Headers)),0)
+          AND H.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
+                CONVERT(VARCHAR(10),(SELECT MAX(InspectionDate) FROM #Headers),120),120))
+          AND T.StartMinutes IS NOT NULL
+          AND T.EndMinutes IS NOT NULL
+    )
+    INSERT #TimeItemDuration(InspectionID,IDItem,DurationMinutes)
+    SELECT InspectionID,IDItem,SUM(CONVERT(BIGINT,DurationMinutes))
+    FROM RepeatObjectDuration
+    GROUP BY InspectionID,IDItem;
+
+    CREATE TABLE #TimeItemSummary
+    (
+        InspectionID BIGINT NOT NULL,
+        IDItem INT NOT NULL,
+        TimeVarianceMinutes BIGINT NOT NULL,
+        TimeMTDMinutes BIGINT NOT NULL,
+        PRIMARY KEY(InspectionID,IDItem)
+    );
+
+    INSERT #TimeItemSummary
+        (InspectionID,IDItem,TimeVarianceMinutes,TimeMTDMinutes)
+    SELECT CurrentDuration.InspectionID,CurrentDuration.IDItem,
+           CurrentDuration.DurationMinutes,
+           SUM(HistoryDuration.DurationMinutes)
+    FROM #TimeItemDuration CurrentDuration
+    INNER JOIN #Headers CurrentHeader
+        ON CurrentHeader.InspectionID=CurrentDuration.InspectionID
+    INNER JOIN #TimeItemDuration HistoryDuration
+        ON HistoryDuration.IDItem=CurrentDuration.IDItem
+    INNER JOIN dbo.PIP_T_Inspection HistoryHeader
+        ON HistoryHeader.InspectionID=HistoryDuration.InspectionID
+       AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
+       AND HistoryHeader.LocationID=CurrentHeader.LocationID
+       AND HistoryHeader.InspectionDate >= DATEADD(MONTH,
+            DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
+       AND HistoryHeader.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
+            CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
+    GROUP BY CurrentDuration.InspectionID,CurrentDuration.IDItem,
+             CurrentDuration.DurationMinutes;
+
     -- Resultset 1: header transaksi yang DIPILIH saja.  
     -- Resultset 1 mengembalikan seluruh kolom header transaksi, plus  
     -- ReportLayout dan GroupingBy dari PIP_M_InspectionType.  
@@ -424,13 +572,16 @@ BEGIN
     SELECT CONVERT(NVARCHAR(30),r.InspectionID) + N':' + CONVERT(NVARCHAR(20),r.SeqNo) AS InspectionResultID,
            r.InspectionID, r.IDItem, r.ItemLabel,
            r.ItemType, r.Value, r.Remark1, r.Remark2, r.IsAnomali,
-           r.DisplayOrder, r.InspectionPointSeqNo AS InspectionPointTransactionID  
-    FROM #Headers AS h  
-    INNER JOIN dbo.PIP_T_InspectionResult AS r  
-        ON r.InspectionID = h.InspectionID  
-    ORDER BY h.InspectionTypeCode, h.IDVersion, h.InspectionDate,  
-             r.DisplayOrder, r.IDItem, h.InspectionNo;  
-  
+           r.DisplayOrder, r.InspectionPointSeqNo AS InspectionPointTransactionID,
+           ts.TimeVarianceMinutes,ts.TimeMTDMinutes
+    FROM #Headers AS h
+    INNER JOIN dbo.PIP_T_InspectionResult AS r
+        ON r.InspectionID = h.InspectionID
+    LEFT JOIN #TimeItemSummary ts
+        ON ts.InspectionID=r.InspectionID AND ts.IDItem=r.IDItem
+    ORDER BY h.InspectionTypeCode, h.IDVersion, h.InspectionDate,
+             r.DisplayOrder, r.IDItem, h.InspectionNo;
+
     -- Resultset 3: SELURUH unit dari master, termasuk yang belum diinspeksi.  
     -- Ini menjadi sumber daftar Lift/Floor untuk layout H maupun V.  
     SELECT InspectionTypeCode, InspectionTypeDetailCode, InspectionTypeDetailName  
