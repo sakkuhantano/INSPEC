@@ -913,6 +913,7 @@ string.Format(@"
     FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
     INNER JOIN dbo.PIP_M_CheckListWOPM_Item I
         ON I.IDItem=F.IDItem AND I.ItemType='REPEAT'
+    INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
     WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,''))))='TIME'
       AND EXISTS
       (
