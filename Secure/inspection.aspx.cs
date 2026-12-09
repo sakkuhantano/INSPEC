@@ -882,7 +882,7 @@ ORDER BY G.DisplayOrder",
                                     new SqlParameter("@IDVersion", TokenInt(record, "IDVersion"))
                                 });
                             DataTable versionRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+SELECT R.IDItem,R.RepeatMode,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -4409,7 +4409,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
                 { "countMode", GF.GetString(row["CountMode"]) },
                 { "fixedCount", row["FixedCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["FixedCount"]) },
                 { "minCount", row["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["MinCount"]) },
-                { "maxCount", row["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["MaxCount"]) }
+                { "maxCount", row["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["MaxCount"]) },
+                { "isCalculateVarMtd", row.Table.Columns.Contains("IsCalculateVarMtd") && row["IsCalculateVarMtd"] != DBNull.Value && Convert.ToBoolean(row["IsCalculateVarMtd"]) }
             };
         }
 
@@ -4874,7 +4875,7 @@ ORDER BY G.DisplayOrder",
                         new SqlParameter[] {
 new SqlParameter("@IDVersion", Convert.ToInt32(header.Rows[0]["IDVersion"])) });
                     DataTable templateRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -5282,7 +5283,7 @@ ORDER BY G.DisplayOrder",
                             new SqlParameter[] {
 new SqlParameter("@IDVersion", Convert.ToInt32(header["IDVersion"])) });
                         DataTable templateRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
