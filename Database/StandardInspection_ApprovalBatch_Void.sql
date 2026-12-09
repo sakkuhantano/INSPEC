@@ -126,20 +126,22 @@ BEGIN
       SELECT @VoidCount=COUNT(*) FROM @Ids;
       IF ISNULL(@VoidCount,0)=0 RAISERROR('No inspections were selected for Void.',16,1);
 
-      DECLARE @HistoryFirstID BIGINT;
-      SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
-      FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
-
       ;WITH VoidHistoryRows AS
       (
           SELECT I.InspectionID,
-                 ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+                 ISNULL
+                 (
+                     (SELECT MAX(Hist.SeqNo)
+                      FROM dbo.PIP_T_InspectionApprovalHistory Hist WITH (UPDLOCK,HOLDLOCK)
+                      WHERE Hist.InspectionID=I.InspectionID),
+                     0
+                 )+1 AS SeqNo
           FROM dbo.PIP_T_Inspection I
           JOIN @Ids X ON X.InspectionID=I.InspectionID
       )
       INSERT dbo.PIP_T_InspectionApprovalHistory
-        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-      SELECT @HistoryFirstID+H.RowNumber-1,
+        (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+      SELECT H.SeqNo,
              'INSPECTION',H.InspectionID,@C,@L,@S,@Role,'VOIDED',@p_EmployeeID,GETDATE(),@p_Remark
       FROM VoidHistoryRows H;
 
