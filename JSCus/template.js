@@ -5753,7 +5753,7 @@ function showItemProperties(itemData)
                 </div>
                 <div class="repeat-fields-toolbar">
                     <div>
-                        <div class="small fw-semibold">Child fields <span class="text-muted fw-normal">(minimum 2, maximum 3)</span></div>
+                        <div class="small fw-semibold">Child fields</div>
                         <div class="form-text mt-1">Define the fields that staff will fill in for each repeat record.</div>
                     </div>
                     <button type="button" id="addRepeatFieldBtn" class="btn btn-sm btn-outline-primary" ${isReadonlyMode ? 'disabled' : ''}><i class="bi bi-plus-lg me-1"></i>Add field</button>
@@ -9818,9 +9818,9 @@ function renderRepeatEditor(item) {
         html+='<button type="button" class="btn btn-sm btn-outline-danger repeat-remove-field" data-index="'+i+'" '+(isReadonlyMode||item.RepeatFields.length<=2?'disabled':'')+' aria-label="Remove '+title+'"><i class="bi bi-trash3"></i></button>';
         html+='</div></div>';
         html+='<div class="row g-3 repeat-field-grid">';
-        html+='<div class="col-12 col-md-7"><label class="form-label repeat-field-label">Field label <span class="text-danger">*</span></label>';
+        html+='<div class="col-12"><label class="form-label repeat-field-label">Field label <span class="text-danger">*</span></label>';
         html+='<input class="form-control" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" placeholder="e.g. Motor temperature" '+dis+'></div>';
-        html+='<div class="col-12 col-md-5"><label class="form-label repeat-field-label">Input type</label>';
+        html+='<div class="col-12"><label class="form-label repeat-field-label">Input type</label>';
         html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option><option value="TIME">Time (HH:mm)</option></select></div>';
         if(isOption) html+='<div class="col-12"><label class="form-label repeat-field-label">Available options <span class="text-danger">*</span></label><input class="form-control" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Normal; Warning; Critical" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
         if(type==='NUMBER'||isRange) html+='<div class="col-12 col-md-6"><label class="form-label repeat-field-label">Unit <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" placeholder="e.g. °C, bar, mm" '+dis+'></div>';
