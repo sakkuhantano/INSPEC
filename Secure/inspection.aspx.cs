@@ -52,14 +52,15 @@ WHERE SU.EmployeeID=@UserID
         }
 
         private const string InspectionSyncMaintenanceMessage =
-            "INSPEC sedang dalam maintenance. Upload pending sync dan pengiriman approval ke Chief sementara dinonaktifkan. Silakan coba kembali setelah maintenance selesai.";
+            "INSPEC sedang dalam maintenance. Upload/sinkronisasi transaksi, approval/void inspeksi, dan pengiriman email approval sementara dinonaktifkan. Silakan coba kembali setelah maintenance selesai.";
 
         private static bool IsInspectionSyncUploadAllowed()
         {
             bool enabled = false;
 
-            // Read the switch from COMVAL on every request so maintenance changes
-            // take effect immediately without editing Web.config or recycling IIS.
+            // This is a global maintenance switch. Do not apply the previous
+            // 192.168.23.128 workstation exception here: all clients and direct
+            // database procedures must observe the same COMVAL value.
             try
             {
                 using (var br = new WAL.BR.CF())
@@ -77,22 +78,12 @@ WHERE AppID='INSPEC'
             }
             catch (Exception ex)
             {
-                // Fail closed if COMVAL cannot be read. The local test workstation
-                // exception below remains available for controlled testing.
+                // Fail closed if COMVAL cannot be read.
                 System.Diagnostics.Trace.TraceError(
-                    "Unable to read INSPEC inspection sync upload COMVAL: {0}", ex);
+                    "Unable to read INSPEC inspection maintenance COMVAL: {0}", ex);
             }
 
-            if (enabled)
-                return true;
-
-            // Explicit exception for the authorized local test workstation only.
-            HttpContext context = HttpContext.Current;
-            string remoteAddress = context == null || context.Request == null
-                ? "" : (context.Request.UserHostAddress ?? "").Trim();
-
-            return String.Equals(remoteAddress, "192.168.23.128", StringComparison.OrdinalIgnoreCase) ||
-                   String.Equals(remoteAddress, "::ffff:192.168.23.128", StringComparison.OrdinalIgnoreCase);
+            return enabled;
         }
 
         private static bool IsInspectionSyncUploadEnabled()
@@ -4357,6 +4348,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             string companyId, string locationId, string remark, string approvalToken)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
             if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
@@ -7078,6 +7071,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string employeeId, string companyId, string locationId, string remark)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
@@ -7126,6 +7121,8 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
             string companyId, string locationId)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.CurrentEmployeeID();
             if (!IsInspectionAdministrator(employeeId))
                 employeeId = GFC.RequireMenuEmployee("20022");
@@ -7450,6 +7447,12 @@ WHERE ApprovalBatchID=@BatchID",
 
         private static void ApproveScheduledChiefBatch(string token)
         {
+            if (!IsInspectionSyncUploadEnabled())
+            {
+                WritePublicChiefActionPage("Maintenance", InspectionSyncMaintenanceMessage);
+                return;
+            }
+
             Guid approvalToken;
             if (!Guid.TryParseExact(token, "N", out approvalToken) || approvalToken == Guid.Empty)
             {
@@ -9434,6 +9437,8 @@ ORDER BY I.InspectionID";
             string employeeId, string companyId, string locationId, string remark)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
             if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
@@ -9457,6 +9462,8 @@ ORDER BY I.InspectionID";
             string companyId, string locationId, string remark)
         {
             RequireSameOriginPost();
+            if (!IsInspectionSyncUploadEnabled())
+                return InspectionSyncMaintenanceResponse();
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
             if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
@@ -9858,6 +9865,11 @@ ORDER BY InspectionPointSeqNo,PhotoType,SeqNo",
 
         private static object DispatchInspectionEmailOutbox(int batchSize, string senderEmployeeId, string companyId)
         {
+            // Read/queue endpoints may invoke dispatch as a side effect. Keep those
+            // endpoints readable during maintenance, but never claim or send outbox rows.
+            if (!IsInspectionSyncUploadEnabled())
+                return new { configured = false, maintenance = true, message = InspectionSyncMaintenanceMessage };
+
             /* Email is optional. Eligible rows are materialized once, then reused for the
                UPDLOCK/READPAST claim so the expensive approval-email function is not
                repeated inside the claim subquery. */
