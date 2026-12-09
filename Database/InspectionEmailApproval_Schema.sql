@@ -118,7 +118,7 @@ BEGIN
         NotificationKey VARCHAR(150) NOT NULL,
         ApprovalSeqNo INT NULL,
         EntityType VARCHAR(20) NOT NULL,
-        EntityID BIGINT NOT NULL,
+        InspectionID BIGINT NOT NULL,
         RecipientType VARCHAR(20) NOT NULL,
         RecipientEmployeeID VARCHAR(50) NOT NULL,
         RecipientEmail VARCHAR(320) NOT NULL,
@@ -137,7 +137,7 @@ BEGIN
         CONSTRAINT PK_PIP_T_InspectionEmailOutbox PRIMARY KEY CLUSTERED (EmailOutboxID),
         CONSTRAINT UQ_PIP_T_InspectionEmailOutbox_NotificationKey UNIQUE (NotificationKey),
         CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
-            FOREIGN KEY (EntityID,ApprovalSeqNo)
+            FOREIGN KEY (InspectionID,ApprovalSeqNo)
             REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo),
         CONSTRAINT CK_PIP_T_InspectionEmailOutbox_EntityType
             CHECK (EntityType IN ('INSPECTION', 'LIGHTNING')),
@@ -159,7 +159,7 @@ IF NOT EXISTS
 )
 BEGIN
     CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
-        ON dbo.PIP_T_InspectionEmailOutbox (EntityID,ApprovalSeqNo);
+        ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);
 END;
 GO
 
