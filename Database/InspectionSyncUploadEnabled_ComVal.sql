@@ -6,10 +6,10 @@
     CommonGroup = Scheduler
     ID          = INSPECTION_SYNC_UPLOAD_ENABLED
     Description = TRUE  -> allow pending inspection uploads
-                  FALSE -> block pending inspection uploads
+                  FALSE -> block inspection sync, approval/void writes, and guarded procedures
 
   Missing/inactive COMVAL or an unreadable COMVAL fails closed (disabled).
-  The authorized local test workstation 192.168.23.128 remains exempt.
+  There is no IP exception: FALSE blocks all clients and guarded direct stored-procedure calls.
 */
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -56,7 +56,7 @@ GO
      AND CommonGroup='Scheduler'
      AND ID='INSPECTION_SYNC_UPLOAD_ENABLED';
 
-  Disable uploads for maintenance:
+  Disable inspection writes for maintenance:
   UPDATE dbo.SysWebCommonValue
      SET Description='FALSE',
          IsDelete=0,
