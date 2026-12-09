@@ -3295,7 +3295,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 const heading=group&&group!==lastGroup?'<div class="col-12 mt-2 small fw-bold text-secondary" style="flex:0 0 100%;width:100%;max-width:100%">'+escInspection(group)+'</div>':"";
                 lastGroup=group;
                 const fieldValue=objectValues[key]==null?"":objectValues[key];
-                const fieldRequired=(field.isRequired||field.IsRequired)?' required aria-required="true"':"";
+                const fieldRequired=' required aria-required="true"';
                 let input="";
                 if(String(field.fieldType||field.FieldType||"").toUpperCase()==="OPTION"){
                     const rawOptions=field.optionList!=null?field.optionList:field.OptionList;
@@ -3593,7 +3593,7 @@ function validateInspectionItemsAll(items, templateSnapshot) {
                     const key=String(field.idRepeat||field.IDRepeat||"");
                     const raw=values[key]==null?"":String(values[key]).trim();
                     const fieldType=String(field.fieldType||field.FieldType||"").toUpperCase();
-                    if((field.isRequired||field.IsRequired) && !raw) invalid((field.fieldLabel||field.FieldLabel||key)+" wajib diisi pada "+label,"repeat-value");
+                    if(!raw) invalid((field.fieldLabel||field.FieldLabel||key)+" wajib diisi pada "+label+" (object "+(index+1)+")","repeat-value");
                     if(raw && fieldType==="TIME" && !isValidInspectionTime(raw))
                         invalid((field.fieldLabel||field.FieldLabel||key)+" harus menggunakan format HH:mm","repeat-value");
                     if(raw && ["NUMBER","RANGE"].includes(fieldType)){
