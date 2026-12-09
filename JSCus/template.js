@@ -6819,6 +6819,9 @@ function duplicateSection(sectionId)
     copy.IDSection = 0;
     copy.RuntimeSectionID = generateRuntimeID();
     copy.SectionName = (copy.SectionName || "Section") + " Copy";
+    copy.DisplayOrder = Math.max(0, ...(currentVersionData.Sections || []).map(function(section) {
+        return Number(section.DisplayOrder || 0);
+    })) + 1;
     copy.SubSections = copy.SubSections || [];
     copy.Items = copy.Items || [];
 
