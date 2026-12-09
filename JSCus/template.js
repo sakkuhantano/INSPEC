@@ -480,7 +480,16 @@ async function restoreTemplateSessionDraft() {
     let raw = null;
     try {
         const continuationKey = getTemplateSessionContinuationKey();
-        const continuation = sessionStorage.getItem(continuationKey) || localStorage.getItem(continuationKey);
+        let continuation = sessionStorage.getItem(continuationKey) || localStorage.getItem(continuationKey);
+        const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
+        const legacyBaseKey = "INSPEC.TemplateBuilder.Draft.v1." + [
+            login.userid || login.employeeid || "unknown", login.employeeid || "",
+            companyId || "", locationId || ""
+        ].map(function (value) { return encodeURIComponent(String(value)); }).join(".");
+        if (!continuation) {
+            try { continuation = sessionStorage.getItem(legacyBaseKey + ".continuation") ||
+                localStorage.getItem(legacyBaseKey + ".continuation"); } catch (_) {}
+        }
         if (!continuation) return false;
 
         const draftKey = getTemplateSessionDraftKey();
@@ -502,11 +511,7 @@ async function restoreTemplateSessionDraft() {
         // Backward-compatible recovery of the pre-tab-isolation draft. It is
         // read-only fallback; new checkpoints are always written to the tab key.
         if (!candidates.length) {
-            const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
-            const legacyKey = "INSPEC.TemplateBuilder.Draft.v1." + [
-                login.userid || login.employeeid || "unknown", login.employeeid || "",
-                companyId || "", locationId || ""
-            ].map(function (value) { return encodeURIComponent(String(value)); }).join(".");
+            const legacyKey = legacyBaseKey;
             [sessionStorage, localStorage].some(function (storage) {
                 try {
                     const value = storage.getItem(legacyKey);
@@ -554,15 +559,18 @@ async function restoreTemplateSessionDraft() {
                 return Object.keys(section.Templates || {}).length > 0;
             })).concat(snapshot.selection && snapshot.selection.sectionId ? [String(snapshot.selection.sectionId)] : [])
         ));
+        // Load all server baselines first, then validate every saved Template
+        // revision before mutating any live cache node (all-or-nothing recovery).
+        const restoreHeaders = {};
         for (const sectionId of sectionsToRestore) {
             const header = document.getElementById("rootHeader_" + sectionId);
+            restoreHeaders[sectionId] = header;
             if (header) await loadTemplatesBySection(sectionId, header);
-
+        }
+        const revisionConflicts = [];
+        sectionsToRestore.forEach(function (sectionId) {
             const liveSection = getSectionCache(sectionId);
             const savedSection = savedSections[sectionId] || { Templates: {}, Dirty: false };
-            // Do not apply a locally edited node over a newer server revision.
-            // Keep the browser draft and continuation marker intact for recovery.
-            const revisionConflicts = [];
             Object.values(savedSection.Templates || {}).forEach(function (savedNode) {
                 const savedTemplate = savedNode && savedNode.Template;
                 const savedId = Number(savedTemplate && savedTemplate.IDTemplate || 0);
@@ -575,11 +583,17 @@ async function restoreTemplateSessionDraft() {
                 if (savedRevision && liveRevision && savedRevision !== liveRevision)
                     revisionConflicts.push(savedTemplate.TemplateNo || savedId);
             });
-            if (revisionConflicts.length) {
-                showToast("Draft tidak dipulihkan karena Template berikut sudah berubah di server: " +
-                    revisionConflicts.join(", ") + ". Draft lokal tetap disimpan; salin/periksa perubahan sebelum melanjutkan.", "warning");
-                return false;
-            }
+        });
+        if (revisionConflicts.length) {
+            showToast("Draft tidak dipulihkan karena Template berikut sudah berubah di server: " +
+                Array.from(new Set(revisionConflicts)).join(", ") +
+                ". Draft lokal tetap disimpan; periksa konflik sebelum melanjutkan.", "warning");
+            return false;
+        }
+        for (const sectionId of sectionsToRestore) {
+            const header = restoreHeaders[sectionId];
+            const liveSection = getSectionCache(sectionId);
+            const savedSection = savedSections[sectionId] || { Templates: {}, Dirty: false };
             Object.entries(savedSection.Templates || {}).forEach(function (entry) {
                 const key = entry[0], savedNode = entry[1];
                 const savedId = Number(savedNode && savedNode.Template && savedNode.Template.IDTemplate || 0);
@@ -654,8 +668,9 @@ function validatePageAccess() {
 function generateRuntimeID()
 {
     const used = collectUsedPositiveRuntimeIDs();
-    let candidate = Math.max(Number(nextRuntimeId) || 100000, 100000);
-    if (used.size) candidate = Math.max(candidate, Math.max.apply(null, Array.from(used)));
+    let maximumUsed = 100000;
+    used.forEach(function (id) { if (id > maximumUsed) maximumUsed = id; });
+    let candidate = Math.max(Number(nextRuntimeId) || 100000, maximumUsed);
     do {
         candidate++;
         if (candidate > 2147483646) candidate = 100001;
