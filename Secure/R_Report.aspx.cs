@@ -904,8 +904,17 @@ namespace INSPEC.Secure
         {
             string variance = FormatDurationMinutes(result, "TimeVarianceMinutes");
             string mtd = FormatDurationMinutes(result, "TimeMTDMinutes");
-            if (variance.Length == 0 || mtd.Length == 0) return String.Empty;
-            return "Variance: " + variance + " | MTD: " + mtd;
+            if (variance.Length > 0 && mtd.Length > 0)
+                return "Variance: " + variance + " | MTD: " + mtd;
+            decimal numericVariance, numericMtd;
+            string rawVariance = result != null && result.Table.Columns.Contains("NumericVariance") ? Rpt.GetValue(result, "NumericVariance").Trim() : String.Empty;
+            string rawMtd = result != null && result.Table.Columns.Contains("NumericMTD") ? Rpt.GetValue(result, "NumericMTD").Trim() : String.Empty;
+            if (rawVariance.Length == 0 || rawMtd.Length == 0 ||
+                !Decimal.TryParse(rawVariance, NumberStyles.Number, CultureInfo.InvariantCulture, out numericVariance) ||
+                !Decimal.TryParse(rawMtd, NumberStyles.Number, CultureInfo.InvariantCulture, out numericMtd))
+                return String.Empty;
+            return "Variance: " + numericVariance.ToString("0.####", CultureInfo.InvariantCulture) +
+                " | MTD: " + numericMtd.ToString("0.####", CultureInfo.InvariantCulture);
         }
 
         private static string AppendTimeSummary(DataRow result, string value)
