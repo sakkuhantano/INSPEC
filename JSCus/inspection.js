@@ -6505,9 +6505,27 @@ async function openSavedInspection(localId) {
 
     currentInspectionRecord = record;
     await renderInspectionForm(record, record.Status === "DONE" && record.SyncStatus === "SYNCED" && !isVoidedServerInspectionRecord(record));
+
+    // Temporary local drafts are opened directly on CHECKLIST so technicians
+    // can immediately see the work area and the Delete Draft action.
+    // Keep PARAM as the entry point for server-backed records and unsaved/new
+    // inspections. Static MAP batches retain their map workspace entry point.
+    const isTemporaryLocalDraft =
+        String(record.Status || "").trim().toUpperCase() === "DRAFT" &&
+        String(record.SyncStatus || "").trim().toUpperCase() !== "SYNCED" &&
+        Number(record.ServerInspectionID || 0) <= 0 &&
+        /^TEMP-/i.test(String(record.InspectionNo || ""));
+    const isStaticMapBatch = isInspectionMapMode(record.InspectionMode) &&
+        !isDynamicInspectionType(record);
+
     if (isInspectionMapMode(record.InspectionMode) &&
         typeof showInspectionMapWorkspace === "function") {
         showInspectionMapWorkspace(record, true);
+    }
+
+    if (isTemporaryLocalDraft && !isStaticMapBatch) {
+        showInspectionEditorTab("checklist");
+        window.setTimeout(scrollInspectionEditorToTop, 0);
     }
 }
 
