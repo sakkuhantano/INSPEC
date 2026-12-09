@@ -34,19 +34,19 @@ INSERT @tbl_Version SELECT C1, C2, C3, C4, C5, C6, CAST(C7 AS SMALLDATETIME), C8
 
 DECLARE @tbl_Section TABLE 
 (IDSection INT, RuntimeSectionID INT, RuntimeVersionID INT, SectionName VARCHAR(200), DisplayOrder INT)
-INSERT @tbl_Section SELECT C1, C2, C3, C4, ISNULL(NULLIF(C5, 0), 1) FROM @p_dt_Section
+INSERT @tbl_Section SELECT C1, C2, C3, C4, CASE WHEN ISNULL(C5,0)=0 THEN ROW_NUMBER() OVER (PARTITION BY C3 ORDER BY C2) ELSE C5 END FROM @p_dt_Section
 
 DECLARE @tbl_SubSection TABLE
 (IDSubSection INT, RuntimeSubSectionID INT, RuntimeSectionID INT, SubSectionName VARCHAR(200), DisplayOrder INT)
-INSERT @tbl_SubSection SELECT C1, C2, C3, C4, C5 FROM @p_dt_SubSection
+INSERT @tbl_SubSection SELECT C1, C2, C3, C4, CASE WHEN ISNULL(C5,0)=0 THEN ROW_NUMBER() OVER (PARTITION BY C3 ORDER BY C2) ELSE C5 END FROM @p_dt_SubSection
 
 DECLARE @tbl_Item TABLE 
 (IDItem INT, RuntimeItemID INT, RuntimeSectionID INT, ItemLabel NVARCHAR(500), ItemType VARCHAR(20), Unit VARCHAR(20), IsRemark1Required BIT, IsRemark2Required BIT, IsValueRequired BIT, ShowUnitInRange BIT, OptionList VARCHAR(200), MinValue DECIMAL, MaxValue DECIMAL, DisplayOrder INT, MinTolerance MONEY, MaxTolerance MONEY, ModelCode VARCHAR(50), IsToleranceRequired BIT, RemarkRequiredOptions VARCHAR(8000), Remark1Text VARCHAR(100), Remark2Text VARCHAR(100), RuntimeSubSectionID INT, IsUseDefaultRemark1 BIT, IsUseDefaultRemark2 BIT, IsRemark1Mandatory BIT, IsRemark2Mandatory BIT)
-INSERT @tbl_Item SELECT C1, C2, C3, REPLACE(REPLACE(CONVERT(NVARCHAR(500), C4), NCHAR(30), NCHAR(8804)), NCHAR(31), NCHAR(8805)), C5, C6, C7, C18, C8, C9, C10, C11, C12, ISNULL(NULLIF(C22, 0), ROW_NUMBER() OVER ( PARTITION BY C3 ORDER BY (SELECT NULL))), C13, C14, C15, CAST(C16 AS BIT), C17, CASE WHEN CAST(ISNULL(NULLIF(C7, ''), '0') AS BIT)=1 THEN ISNULL(NULLIF(C19, ''), 'Remark') ELSE '' END, CASE WHEN CAST(ISNULL(NULLIF(C18, ''), '0') AS BIT)=1 THEN ISNULL(NULLIF(C20, ''), 'Remark') ELSE '' END, ISNULL(C21, 0), CAST(ISNULL(NULLIF(C23,''),'0') AS BIT), CAST(ISNULL(NULLIF(C24,''),'0') AS BIT), CAST(ISNULL(NULLIF(PARSENAME(REPLACE(ISNULL(C25,'0|0'),'|','.'), CASE WHEN LEN(ISNULL(C25,''))-LEN(REPLACE(ISNULL(C25,''),'|',''))>=2 THEN 3 ELSE 2 END),''),'0') AS BIT), CAST(ISNULL(NULLIF(PARSENAME(REPLACE(ISNULL(C25,'0|0'),'|','.'), CASE WHEN LEN(ISNULL(C25,''))-LEN(REPLACE(ISNULL(C25,''),'|',''))>=2 THEN 2 ELSE 1 END),''),'0') AS BIT) FROM @p_dt_Item
+INSERT @tbl_Item SELECT C1, C2, C3, REPLACE(REPLACE(CONVERT(NVARCHAR(500), C4), NCHAR(30), NCHAR(8804)), NCHAR(31), NCHAR(8805)), C5, C6, C7, C18, C8, C9, C10, C11, C12, CASE WHEN ISNULL(C22,0)=0 THEN ROW_NUMBER() OVER (PARTITION BY C3, ISNULL(C21,0) ORDER BY C2) ELSE C22 END, C13, C14, C15, CAST(C16 AS BIT), C17, CASE WHEN CAST(ISNULL(NULLIF(C7, ''), '0') AS BIT)=1 THEN ISNULL(NULLIF(C19, ''), 'Remark') ELSE '' END, CASE WHEN CAST(ISNULL(NULLIF(C18, ''), '0') AS BIT)=1 THEN ISNULL(NULLIF(C20, ''), 'Remark') ELSE '' END, ISNULL(C21, 0), CAST(ISNULL(NULLIF(C23,''),'0') AS BIT), CAST(ISNULL(NULLIF(C24,''),'0') AS BIT), CAST(ISNULL(NULLIF(PARSENAME(REPLACE(ISNULL(C25,'0|0'),'|','.'), CASE WHEN LEN(ISNULL(C25,''))-LEN(REPLACE(ISNULL(C25,''),'|',''))>=2 THEN 3 ELSE 2 END),''),'0') AS BIT), CAST(ISNULL(NULLIF(PARSENAME(REPLACE(ISNULL(C25,'0|0'),'|','.'), CASE WHEN LEN(ISNULL(C25,''))-LEN(REPLACE(ISNULL(C25,''),'|',''))>=2 THEN 2 ELSE 1 END),''),'0') AS BIT) FROM @p_dt_Item
 
 DECLARE @tbl_Group TABLE
 (IDGroup INT, RuntimeGroupID INT, RuntimeItemID INT, GroupName VARCHAR(100), FieldList VARCHAR(100), Unit VARCHAR(20), DisplayOrder INT)
-INSERT @tbl_Group SELECT C1, C2, C3, C4, C5, C6, ROW_NUMBER() OVER ( PARTITION BY C3 ORDER BY (SELECT NULL)) FROM @p_dt_Group
+INSERT @tbl_Group SELECT C1, C2, C3, C4, C5, C6, CASE WHEN ISNULL(C7,0)=0 THEN ROW_NUMBER() OVER (PARTITION BY C3 ORDER BY C2) ELSE C7 END FROM @p_dt_Group
 
 DECLARE @tbl_RepeatConfig TABLE
 (IDItem INT, RuntimeItemID INT, RepeatMode VARCHAR(10), ColumnCount INT, ObjectLabel NVARCHAR(100),
@@ -266,6 +266,80 @@ BEGIN
     RAISERROR('An Item can only be assigned to a Sub-section in the same Section.',16,1);
     RETURN;
 END;
+
+/* Reject ambiguous identities and malformed parent/order mappings before any destructive DML. */
+IF EXISTS (SELECT RuntimeSectionID FROM @tbl_Section GROUP BY RuntimeSectionID HAVING RuntimeSectionID<=0 OR COUNT(*)>1)
+    RAISERROR('Save All blocked: RuntimeSectionID must be positive and unique.',16,1);
+IF EXISTS (SELECT RuntimeSubSectionID FROM @tbl_SubSection GROUP BY RuntimeSubSectionID HAVING RuntimeSubSectionID<=0 OR COUNT(*)>1)
+    RAISERROR('Save All blocked: RuntimeSubSectionID must be positive and unique.',16,1);
+IF EXISTS (SELECT RuntimeItemID FROM @tbl_Item GROUP BY RuntimeItemID HAVING RuntimeItemID<=0 OR COUNT(*)>1)
+    RAISERROR('Save All blocked: RuntimeItemID must be positive and unique.',16,1);
+IF EXISTS (SELECT RuntimeGroupID FROM @tbl_Group GROUP BY RuntimeGroupID HAVING RuntimeGroupID<=0 OR COUNT(*)>1)
+    RAISERROR('Save All blocked: RuntimeGroupID must be positive and unique.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Section S
+    WHERE NOT EXISTS (SELECT 1 FROM @tbl_Version V WHERE V.RuntimeVersionID=S.RuntimeVersionID)
+)
+    RAISERROR('Save All blocked: a Section refers to a Version outside the submitted payload.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Item I
+    WHERE NOT EXISTS (SELECT 1 FROM @tbl_Section S WHERE S.RuntimeSectionID=I.RuntimeSectionID)
+)
+    RAISERROR('Save All blocked: an Item refers to a Section outside the submitted payload.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Group G
+    WHERE NOT EXISTS (SELECT 1 FROM @tbl_Item I WHERE I.RuntimeItemID=G.RuntimeItemID AND I.ItemType='GROUP')
+)
+    RAISERROR('Save All blocked: a Group must belong to a submitted GROUP Item.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_RepeatConfig C
+    GROUP BY C.RuntimeItemID HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate REPEAT configuration for one Item.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_RepeatField F
+    GROUP BY F.RuntimeItemID, F.DisplayOrder HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate REPEAT field DisplayOrder within one Item.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_RepeatField F
+    WHERE F.IDRepeat IS NULL
+    GROUP BY F.RuntimeRepeatID HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: new RuntimeRepeatID values must be globally unique.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Section S
+    GROUP BY S.RuntimeVersionID, S.DisplayOrder HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate Section DisplayOrder within one Version.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_SubSection S
+    GROUP BY S.RuntimeSectionID, S.DisplayOrder HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate Sub-section DisplayOrder within one Section.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Item I
+    GROUP BY I.RuntimeSectionID, I.RuntimeSubSectionID, I.DisplayOrder HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate Item DisplayOrder within one parent list.',16,1);
+IF EXISTS
+(
+    SELECT 1 FROM @tbl_Group G
+    GROUP BY G.RuntimeItemID, G.DisplayOrder HAVING COUNT(*)>1
+)
+    RAISERROR('Save All blocked: duplicate Group DisplayOrder within one Item.',16,1);
+
+BEGIN TRY
+    BEGIN TRANSACTION;
 
 --- begin processsing
 --- DELETED
@@ -843,6 +917,16 @@ BEGIN
 		
 	END
 END
-SELECT * FROM @tbl_Identity    
+COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    DECLARE @V_SaveAllError NVARCHAR(4000);
+    SET @V_SaveAllError=ERROR_MESSAGE();
+    RAISERROR('%s',16,1,@V_SaveAllError);
+    RETURN;
+END CATCH;
+
+SELECT * FROM @tbl_Identity
 
 --- end processsing
