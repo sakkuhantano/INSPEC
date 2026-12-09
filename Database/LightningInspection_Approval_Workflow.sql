@@ -535,7 +535,7 @@ BEGIN
             UPDATE dbo.PIP_T_InspectionEmailOutbox
             SET ApprovalToken=NULL
             WHERE ApprovalToken=@p_ApprovalToken AND EntityType='LIGHTNING'
-              AND EntityID=@p_InspectionID AND RecipientType='APPROVER'
+              AND InspectionID=@p_InspectionID AND RecipientType='APPROVER'
               AND RecipientEmployeeID=@p_ActorEmployeeID;
         END;
 
