@@ -1066,13 +1066,13 @@ ORDER BY C.IDItem;",
                             {
                                 itemRow["TimeVarianceMinutes"] = Convert.ToInt64(timeSummary["TimeVarianceMinutes"]);
                                 itemRow["TimeMTDMinutes"] = Convert.ToInt64(timeSummary["TimeMTDMinutes"]);
+                            }
                             DataRow numericSummary;
                             if (itemType == "REPEAT" &&
                                 numericSummaryByItem.TryGetValue(Convert.ToInt32(r["IDItem"]), out numericSummary))
                             {
                                 itemRow["NumericVariance"] = Convert.ToDecimal(numericSummary["NumericVariance"]);
                                 itemRow["NumericMTD"] = Convert.ToDecimal(numericSummary["NumericMTD"]);
-                            }
                             }
                             if (itemType == "GROUP")
                             {
