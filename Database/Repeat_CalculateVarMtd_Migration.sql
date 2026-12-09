@@ -7,3 +7,9 @@ BEGIN
             CONSTRAINT DF_PIP_M_CheckListWOPM_ItemRepeat_IsCalculateVarMtd DEFAULT (0) WITH VALUES;
 END;
 GO
+
+/* All configured REPEAT child fields are mandatory; Unit remains optional. */
+UPDATE dbo.PIP_M_CheckListWOPM_ItemRepeatField
+SET IsRequired=1
+WHERE IsRequired=0;
+GO
