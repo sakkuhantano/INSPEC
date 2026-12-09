@@ -408,6 +408,32 @@
     }
     #selInspectionPreviewProfitCenter { width: 100%; min-width: 0; }
 
+    /* Keep the focused native select above neighboring filter columns. */
+    #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control,
+    #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control {
+        position: relative;
+        min-width: 0;
+    }
+    #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control:focus-within,
+    #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control:focus-within {
+        z-index: 1090;
+    }
+    #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        border: 1px solid var(--bs-border-color) !important;
+        border-radius: var(--bs-border-radius-sm) !important;
+        background-clip: padding-box;
+        box-shadow: none !important;
+    }
+    #inspectionApprovalListView .inspection-approval-toolbar select.form-select:focus {
+        border-color: var(--bs-primary) !important;
+        outline: 0;
+        box-shadow: 0 0 0 .15rem rgba(var(--bs-primary-rgb), .15) !important;
+    }
+
     /* Keep the SPV filter area to two compact rows on desktop. */
     @media (min-width: 768px) {
         #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
@@ -435,27 +461,12 @@
         #inspectionApprovalDateFilters:not(.d-none) {
             display: contents !important;
         }
-        #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
-            display: block;
-            width: 100%;
-            min-width: 0;
-            min-height: calc(1.5em + .5rem + 2px);
-            border: 1px solid var(--bs-border-color) !important;
-            border-radius: var(--bs-border-radius-sm);
-            box-shadow: none !important;
-            background-clip: padding-box;
-        }
         #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control,
         #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control {
             box-sizing: border-box;
         }
     }
     @media (max-width: 767.98px) {
-        #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
-            border: 1px solid var(--bs-border-color) !important;
-            border-radius: var(--bs-border-radius-sm);
-            box-shadow: none !important;
-        }
     }
     @media (max-width: 575.98px) {
         #inspectionPreviewProfitCenterControl {
