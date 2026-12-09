@@ -112,9 +112,9 @@ BEGIN RAISERROR('Every REPEAT item requires a REPEAT configuration.',16,1); RETU
 IF EXISTS
 (
     SELECT 1 FROM @tbl_RepeatConfig C
-    WHERE NOT EXISTS (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)
+    WHERE (SELECT COUNT(*) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID) NOT BETWEEN 2 AND 3
 )
-BEGIN RAISERROR('Every REPEAT item requires at least one child field.',16,1); RETURN; END;
+BEGIN RAISERROR('Every REPEAT item must contain 2 or 3 child fields.',16,1); RETURN; END;
 
 IF EXISTS
 (
