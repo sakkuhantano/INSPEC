@@ -479,111 +479,111 @@ BEGIN TRY
     EXEC sp_rename 'dbo.PIP_T_InspectionApprovalHistory.SeqNo_New','SeqNo','COLUMN';
     EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.ApprovalSeqNo_New','ApprovalSeqNo','COLUMN';
 
-    ALTER TABLE dbo.PIP_T_InspectionPoint ALTER COLUMN SeqNo INT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionResult ALTER COLUMN SeqNo INT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionID BIGINT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionResultSeqNo INT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionPhoto ALTER COLUMN SeqNo INT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN InspectionID BIGINT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN SeqNo INT NOT NULL;
-    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ALTER COLUMN ApprovalSeqNo INT NULL;
+    /* The columns below have just been renamed from *_New. Execute all
+       references in a later dynamic batch so SQL Server compiles them only
+       after sp_rename has completed (avoids Invalid column name errors). */
+    SET @CurrentStep=N'ALTER new key columns and create primary/foreign keys';
+    SET @SQL=N'
+        ALTER TABLE dbo.PIP_T_InspectionPoint ALTER COLUMN SeqNo INT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionResult ALTER COLUMN SeqNo INT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionID BIGINT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionResultSeqNo INT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionPhoto ALTER COLUMN SeqNo INT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN InspectionID BIGINT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN SeqNo INT NOT NULL;
+        ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ALTER COLUMN ApprovalSeqNo INT NULL;
 
-    /* New per-inspection primary keys. */
-    ALTER TABLE dbo.PIP_T_InspectionPoint
-        ADD CONSTRAINT PK_PIP_T_InspectionPoint PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
-    ALTER TABLE dbo.PIP_T_InspectionResult
-        ADD CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
-    ALTER TABLE dbo.PIP_T_InspectionResultValue
-        ADD CONSTRAINT PK_PIP_T_InspectionResultValue
-        PRIMARY KEY CLUSTERED (InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName);
-    ALTER TABLE dbo.PIP_T_InspectionPhoto
-        ADD CONSTRAINT PK_PIP_T_InspectionPhoto PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
-    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory
-        ADD CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionPoint
+            ADD CONSTRAINT PK_PIP_T_InspectionPoint PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionResult
+            ADD CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionResultValue
+            ADD CONSTRAINT PK_PIP_T_InspectionResultValue
+            PRIMARY KEY CLUSTERED (InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName);
+        ALTER TABLE dbo.PIP_T_InspectionPhoto
+            ADD CONSTRAINT PK_PIP_T_InspectionPhoto PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory
+            ADD CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
 
-    /* Composite parent links. A NULL InspectionPointSeqNo is valid for STANDARD rows. */
-    ALTER TABLE dbo.PIP_T_InspectionResult WITH CHECK
-        ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
-        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
-        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionResult WITH CHECK
+            ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
+            FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+            REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
 
-    ALTER TABLE dbo.PIP_T_InspectionResultValue WITH CHECK
-        ADD CONSTRAINT FK_PIP_T_InspectionResultValue_Result
-        FOREIGN KEY (InspectionID,InspectionResultSeqNo)
-        REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionResultValue WITH CHECK
+            ADD CONSTRAINT FK_PIP_T_InspectionResultValue_Result
+            FOREIGN KEY (InspectionID,InspectionResultSeqNo)
+            REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo);
 
-    ALTER TABLE dbo.PIP_T_InspectionPhoto WITH CHECK
-        ADD CONSTRAINT FK_PIP_T_InspectionPhoto_Point
-        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
-        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+        ALTER TABLE dbo.PIP_T_InspectionPhoto WITH CHECK
+            ADD CONSTRAINT FK_PIP_T_InspectionPhoto_Point
+            FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+            REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
 
-    /* Deliberately no FK from ApprovalHistory to Inspection.
-       Legacy/test imports may retain historical approval rows whose inspection
-       header is absent. Preserve those audit rows; Outbox still has its composite
-       FK to the matching ApprovalHistory row. */
+        ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
+            ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
+            FOREIGN KEY (InspectionID,ApprovalSeqNo)
+            REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);';
+    EXEC sp_executesql @SQL;
 
-    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
-        ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
-        FOREIGN KEY (InspectionID,ApprovalSeqNo)
-        REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);
+    SET @CurrentStep=N'Create new indexes and validate converted result uniqueness';
+    SET @SQL=N'
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPoint_Inspection_ClientPoint
+            ON dbo.PIP_T_InspectionPoint (InspectionID,ClientPointID)
+            INCLUDE (SeqNo);
 
-    /* Indexes used by the sync, approval-detail, photo, and history paths. */
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPoint_Inspection_ClientPoint
-        ON dbo.PIP_T_InspectionPoint (InspectionID,ClientPointID)
-        INCLUDE (SeqNo);
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResult_Point
+            ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
+            INCLUDE (SeqNo,IDItem);
 
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResult_Point
-        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
-        INCLUDE (SeqNo,IDItem);
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.PIP_T_InspectionResult
+            WHERE InspectionPointSeqNo IS NULL
+            GROUP BY InspectionID,IDItem
+            HAVING COUNT(*)>1
+        )
+            RAISERROR(''Duplicate inspection-level result keys exist for (InspectionID,IDItem).'',
+                      16,1);
 
-    /* Preserve the legacy uniqueness rules after replacing the global point ID.
-       Inspection-level rows: one IDItem per InspectionID when no point is linked.
-       Point-level rows: one IDItem per (InspectionID, InspectionPointSeqNo). */
-    IF EXISTS
-    (
-        SELECT 1
-        FROM dbo.PIP_T_InspectionResult
-        WHERE InspectionPointSeqNo IS NULL
-        GROUP BY InspectionID,IDItem
-        HAVING COUNT(*)>1
-    )
-        RAISERROR('Duplicate inspection-level result keys exist for (InspectionID,IDItem).',16,1);
+        IF EXISTS
+        (
+            SELECT 1
+            FROM dbo.PIP_T_InspectionResult
+            WHERE InspectionPointSeqNo IS NOT NULL
+            GROUP BY InspectionID,InspectionPointSeqNo,IDItem
+            HAVING COUNT(*)>1
+        )
+            RAISERROR(''Duplicate point-level result keys exist for (InspectionID,InspectionPointSeqNo,IDItem).'',
+                      16,1);
 
-    IF EXISTS
-    (
-        SELECT 1
-        FROM dbo.PIP_T_InspectionResult
-        WHERE InspectionPointSeqNo IS NOT NULL
-        GROUP BY InspectionID,InspectionPointSeqNo,IDItem
-        HAVING COUNT(*)>1
-    )
-        RAISERROR('Duplicate point-level result keys exist for (InspectionID,InspectionPointSeqNo,IDItem).',16,1);
+        CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_Legacy
+            ON dbo.PIP_T_InspectionResult (InspectionID,IDItem)
+            WHERE InspectionPointSeqNo IS NULL;
 
-    CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_Legacy
-        ON dbo.PIP_T_InspectionResult (InspectionID,IDItem)
-        WHERE InspectionPointSeqNo IS NULL;
+        CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_PointItem
+            ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,IDItem)
+            WHERE InspectionPointSeqNo IS NOT NULL;
 
-    CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_PointItem
-        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,IDItem)
-        WHERE InspectionPointSeqNo IS NOT NULL;
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResultValue_Parent
+            ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);
 
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResultValue_Parent
-        ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPhoto_Point
+            ON dbo.PIP_T_InspectionPhoto (InspectionID,InspectionPointSeqNo,SeqNo)
+            INCLUDE (PhotoType);
 
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPhoto_Point
-        ON dbo.PIP_T_InspectionPhoto (InspectionID,InspectionPointSeqNo,SeqNo)
-        INCLUDE (PhotoType);
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_Entity
+            ON dbo.PIP_T_InspectionApprovalHistory (EntityType,InspectionID,SeqNo);
 
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_Entity
-        ON dbo.PIP_T_InspectionApprovalHistory (EntityType,InspectionID,SeqNo);
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_QueueHistory
+            ON dbo.PIP_T_InspectionApprovalHistory
+               (EntityType,InspectionID,StageCode,ActionCode,ActionDate)
+            INCLUDE (SeqNo);
 
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_QueueHistory
-        ON dbo.PIP_T_InspectionApprovalHistory
-           (EntityType,InspectionID,StageCode,ActionCode,ActionDate)
-        INCLUDE (SeqNo);
-
-    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
-        ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);
+        CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
+            ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);';
+    EXEC sp_executesql @SQL;
 
     COMMIT TRANSACTION;
 
