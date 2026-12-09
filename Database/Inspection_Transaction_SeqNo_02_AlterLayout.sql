@@ -1,0 +1,392 @@
+/*
+    INSPEC transaction key conversion - phase 2: physical layout change.
+    SQL Server 2008 compatible.
+
+    Execute only after Inspection_Transaction_SeqNo_01_DataConversion.sql returns
+    DATA_CONVERSION_OK and after the new stored procedures/application package has
+    been prepared for the target layout. Keep INSPEC traffic stopped.
+
+    The script preserves all business columns, replaces only the listed legacy keys,
+    rebuilds the relational keys, and aborts on unexpected foreign-key dependencies.
+*/
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+IF OBJECT_ID('dbo.PIP_T_Inspection','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionPoint','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionResult','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionResultValue','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionPhoto','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory','U') IS NULL
+   OR OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox','U') IS NULL
+BEGIN
+    RAISERROR('One or more required INSPEC transaction tables are missing.',16,1);
+    RETURN;
+END;
+
+IF COL_LENGTH('dbo.PIP_T_InspectionPoint','SeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionResult','SeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionResult','InspectionPointSeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionResultValue','InspectionID_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionResultValue','InspectionResultSeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionPhoto','SeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionPhoto','InspectionPointSeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionApprovalHistory','InspectionID_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionApprovalHistory','SeqNo_New') IS NULL
+   OR COL_LENGTH('dbo.PIP_T_InspectionEmailOutbox','ApprovalSeqNo_New') IS NULL
+BEGIN
+    RAISERROR('Phase 1 staging columns are missing. Run the data-conversion script first.',16,1);
+    RETURN;
+END;
+
+IF EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionPoint WHERE SeqNo_New IS NULL)
+   OR EXISTS (SELECT 1 FROM dbo.PIP_T_InspectionResult WHERE SeqNo_New IS NULL)
+   OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_InspectionResult
+       WHERE InspectionPointTransactionID IS NOT NULL AND InspectionPointSeqNo_New IS NULL)
+   OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_InspectionResultValue
+       WHERE InspectionID_New IS NULL OR InspectionResultSeqNo_New IS NULL)
+   OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_InspectionPhoto
+       WHERE SeqNo_New IS NULL
+          OR (InspectionPointTransactionID IS NOT NULL AND InspectionPointSeqNo_New IS NULL))
+   OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_InspectionApprovalHistory
+       WHERE InspectionID_New IS NULL OR SeqNo_New IS NULL)
+   OR EXISTS
+      (SELECT 1 FROM dbo.PIP_T_InspectionEmailOutbox
+       WHERE ApprovalEventID IS NOT NULL AND ApprovalSeqNo_New IS NULL)
+BEGIN
+    RAISERROR('Staging data contains NULL/unmapped key values. Re-run phase 1 or inspect the conversion before altering the layout.',16,1);
+    RETURN;
+END;
+
+/* The only supported legacy FKs to the removed surrogate keys are these four.
+   Stop instead of silently breaking an external dependency. */
+IF EXISTS
+(
+    SELECT 1
+    FROM sys.foreign_key_columns FKC
+    JOIN sys.foreign_keys FK ON FK.object_id=FKC.constraint_object_id
+    JOIN sys.columns PC ON PC.object_id=FKC.parent_object_id AND PC.column_id=FKC.parent_column_id
+    JOIN sys.columns RC ON RC.object_id=FKC.referenced_object_id AND RC.column_id=FKC.referenced_column_id
+    WHERE
+       (
+          (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionPoint') AND RC.name='InspectionPointTransactionID')
+          OR (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult') AND RC.name='InspectionResultID')
+          OR (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory') AND RC.name='ApprovalEventID')
+       )
+       AND NOT
+       (
+          (FKC.parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult')
+             AND PC.name='InspectionPointTransactionID'
+             AND FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionPoint')
+             AND RC.name='InspectionPointTransactionID')
+          OR
+          (FKC.parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionPhoto')
+             AND PC.name='InspectionPointTransactionID'
+             AND FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionPoint')
+             AND RC.name='InspectionPointTransactionID')
+          OR
+          (FKC.parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResultValue')
+             AND PC.name='InspectionResultID'
+             AND FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult')
+             AND RC.name='InspectionResultID')
+          OR
+          (FKC.parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+             AND PC.name='ApprovalEventID'
+             AND FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory')
+             AND RC.name='ApprovalEventID')
+       )
+)
+BEGIN
+    RAISERROR('An unexpected foreign key references a legacy transaction ID. Review sys.foreign_key_columns before continuing.',16,1);
+    RETURN;
+END;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    DECLARE @SQL NVARCHAR(MAX);
+
+    /* Drop only FKs that target the legacy surrogate keys. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'ALTER TABLE '+QUOTENAME(OBJECT_SCHEMA_NAME(FK.parent_object_id))+N'.'+QUOTENAME(OBJECT_NAME(FK.parent_object_id))
+        + N' DROP CONSTRAINT '+QUOTENAME(FK.name)+N';'
+    FROM sys.foreign_keys FK
+    WHERE FK.object_id IN
+    (
+        SELECT DISTINCT FKC.constraint_object_id
+        FROM sys.foreign_key_columns FKC
+        JOIN sys.columns RC
+          ON RC.object_id=FKC.referenced_object_id
+         AND RC.column_id=FKC.referenced_column_id
+        WHERE
+            (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionPoint') AND RC.name='InspectionPointTransactionID')
+            OR (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult') AND RC.name='InspectionResultID')
+            OR (FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory') AND RC.name='ApprovalEventID')
+    );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Drop primary keys on the five tables whose key layout changes. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'ALTER TABLE dbo.'+QUOTENAME(OBJECT_NAME(KC.parent_object_id))
+        + N' DROP CONSTRAINT '+QUOTENAME(KC.name)+N';'
+    FROM sys.key_constraints KC
+    WHERE KC.type='PK'
+      AND KC.parent_object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory')
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Drop unique constraints only when they contain a column that is being removed. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'ALTER TABLE dbo.'+QUOTENAME(OBJECT_NAME(KC.parent_object_id))
+        + N' DROP CONSTRAINT '+QUOTENAME(KC.name)+N';'
+    FROM sys.key_constraints KC
+    WHERE KC.type='UQ'
+      AND KC.parent_object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+        OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      )
+      AND EXISTS
+      (
+          SELECT 1
+          FROM sys.index_columns IC
+          JOIN sys.columns C
+            ON C.object_id=IC.object_id AND C.column_id=IC.column_id
+          WHERE IC.object_id=KC.parent_object_id
+            AND IC.index_id=KC.unique_index_id
+            AND C.name IN
+            (
+              'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+              'ApprovalEventID','EntityID','SeqNo'
+            )
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Drop non-constraint indexes that include legacy key columns or the old photo SeqNo. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'DROP INDEX '+QUOTENAME(I.name)+N' ON '
+        + QUOTENAME(OBJECT_SCHEMA_NAME(I.object_id))+N'.'+QUOTENAME(OBJECT_NAME(I.object_id))+N';'
+    FROM sys.indexes I
+    WHERE I.index_id>0
+      AND I.is_primary_key=0
+      AND I.is_unique_constraint=0
+      AND I.is_hypothetical=0
+      AND I.object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+        OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      )
+      AND EXISTS
+      (
+          SELECT 1
+          FROM sys.index_columns IC
+          JOIN sys.columns C
+            ON C.object_id=IC.object_id AND C.column_id=IC.column_id
+          WHERE IC.object_id=I.object_id
+            AND IC.index_id=I.index_id
+            AND C.name IN
+            (
+              'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+              'ApprovalEventID','EntityID','SeqNo'
+            )
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Remove defaults bound to legacy key columns, if any. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'ALTER TABLE dbo.'+QUOTENAME(OBJECT_NAME(DC.parent_object_id))
+        + N' DROP CONSTRAINT '+QUOTENAME(DC.name)+N';'
+    FROM sys.default_constraints DC
+    JOIN sys.columns C ON C.object_id=DC.parent_object_id AND C.column_id=DC.parent_column_id
+    WHERE DC.parent_object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+        OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      )
+      AND C.name IN
+      (
+        'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+        'ApprovalEventID','EntityID','SeqNo'
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Remove check constraints only when their definition references a removed key column. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'ALTER TABLE dbo.'+QUOTENAME(OBJECT_NAME(CC.parent_object_id))
+        + N' DROP CONSTRAINT '+QUOTENAME(CC.name)+N';'
+    FROM sys.check_constraints CC
+    WHERE CC.parent_object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+        OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      )
+      AND
+      (
+        CC.definition LIKE '%InspectionPointTransactionID%'
+        OR CC.definition LIKE '%InspectionResultID%'
+        OR CC.definition LIKE '%InspectionPhotoID%'
+        OR CC.definition LIKE '%ApprovalEventID%'
+        OR CC.definition LIKE '%EntityID%'
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Fail safely if an unrelated clustered index would prevent the new clustered keys. */
+    IF EXISTS
+    (
+        SELECT 1 FROM sys.indexes
+        WHERE object_id IN
+        (
+          OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+          OBJECT_ID('dbo.PIP_T_InspectionResult'),
+          OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+          OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+          OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory')
+        )
+          AND index_id>0 AND type=1
+    )
+        RAISERROR('An unexpected clustered index remains on an affected table. Inspect it before replacing the primary keys.',16,1);
+
+    /* Drop legacy columns only after all known dependencies are removed. */
+    ALTER TABLE dbo.PIP_T_InspectionPoint DROP COLUMN InspectionPointTransactionID;
+    ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionResultID,InspectionPointTransactionID;
+    ALTER TABLE dbo.PIP_T_InspectionResultValue DROP COLUMN InspectionResultID;
+    ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID,InspectionPointTransactionID,SeqNo;
+    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;
+    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;
+
+    /* Promote the already-converted values to the production column names. */
+    EXEC sp_rename 'dbo.PIP_T_InspectionPoint.SeqNo_New','SeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionResult.SeqNo_New','SeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionResult.InspectionPointSeqNo_New','InspectionPointSeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionResultValue.InspectionID_New','InspectionID','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionResultValue.InspectionResultSeqNo_New','InspectionResultSeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionPhoto.SeqNo_New','SeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionPhoto.InspectionPointSeqNo_New','InspectionPointSeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionApprovalHistory.InspectionID_New','InspectionID','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionApprovalHistory.SeqNo_New','SeqNo','COLUMN';
+    EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.ApprovalSeqNo_New','ApprovalSeqNo','COLUMN';
+
+    ALTER TABLE dbo.PIP_T_InspectionPoint ALTER COLUMN SeqNo INT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionResult ALTER COLUMN SeqNo INT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionID BIGINT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionResultSeqNo INT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionPhoto ALTER COLUMN SeqNo INT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN InspectionID BIGINT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN SeqNo INT NOT NULL;
+    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ALTER COLUMN ApprovalSeqNo INT NULL;
+
+    /* New per-inspection primary keys. */
+    ALTER TABLE dbo.PIP_T_InspectionPoint
+        ADD CONSTRAINT PK_PIP_T_InspectionPoint PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+    ALTER TABLE dbo.PIP_T_InspectionResult
+        ADD CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+    ALTER TABLE dbo.PIP_T_InspectionResultValue
+        ADD CONSTRAINT PK_PIP_T_InspectionResultValue
+        PRIMARY KEY CLUSTERED (InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName);
+    ALTER TABLE dbo.PIP_T_InspectionPhoto
+        ADD CONSTRAINT PK_PIP_T_InspectionPhoto PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory
+        ADD CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+
+    /* Composite parent links. A NULL InspectionPointSeqNo is valid for STANDARD rows. */
+    ALTER TABLE dbo.PIP_T_InspectionResult WITH CHECK
+        ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
+        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+
+    ALTER TABLE dbo.PIP_T_InspectionResultValue WITH CHECK
+        ADD CONSTRAINT FK_PIP_T_InspectionResultValue_Result
+        FOREIGN KEY (InspectionID,InspectionResultSeqNo)
+        REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo);
+
+    ALTER TABLE dbo.PIP_T_InspectionPhoto WITH CHECK
+        ADD CONSTRAINT FK_PIP_T_InspectionPhoto_Point
+        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+
+    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory WITH CHECK
+        ADD CONSTRAINT FK_PIP_T_InspectionApprovalHistory_Inspection
+        FOREIGN KEY (InspectionID)
+        REFERENCES dbo.PIP_T_Inspection (InspectionID);
+
+    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
+        ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
+        FOREIGN KEY (EntityID,ApprovalSeqNo)
+        REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);
+
+    /* Indexes used by the sync, approval-detail, photo, and history paths. */
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPoint_Inspection_ClientPoint
+        ON dbo.PIP_T_InspectionPoint (InspectionID,ClientPointID)
+        INCLUDE (SeqNo);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResult_Point
+        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
+        INCLUDE (SeqNo,IDItem);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResultValue_Parent
+        ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPhoto_Point
+        ON dbo.PIP_T_InspectionPhoto (InspectionID,InspectionPointSeqNo,SeqNo)
+        INCLUDE (PhotoType);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_Entity
+        ON dbo.PIP_T_InspectionApprovalHistory (EntityType,InspectionID,SeqNo);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_QueueHistory
+        ON dbo.PIP_T_InspectionApprovalHistory
+           (EntityType,InspectionID,StageCode,ActionCode,ActionDate)
+        INCLUDE (SeqNo);
+
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
+        ON dbo.PIP_T_InspectionEmailOutbox (EntityID,ApprovalSeqNo);
+
+    COMMIT TRANSACTION;
+
+    SELECT 'LAYOUT_ALTERED' AS MigrationStatus,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionPoint) AS PointRows,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionResult) AS ResultRows,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionResultValue) AS ResultValueRows,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionPhoto) AS PhotoRows,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionApprovalHistory) AS ApprovalHistoryRows,
+           (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionEmailOutbox) AS EmailOutboxRows;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+    DECLARE @Err NVARCHAR(4000),@Sev INT,@State INT;
+    SELECT @Err=ERROR_MESSAGE(),@Sev=ERROR_SEVERITY(),@State=ERROR_STATE();
+    RAISERROR(@Err,@Sev,@State);
+    RETURN;
+END CATCH;
