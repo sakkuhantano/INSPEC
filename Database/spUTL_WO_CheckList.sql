@@ -126,6 +126,7 @@ BEGIN
         WHERE R.IsCalculateVarMtd=1
         GROUP BY R.IDItem
         HAVING COUNT(*)<>2 OR COUNT(DISTINCT F.FieldType)<>1
+            OR COUNT(DISTINCT F.DisplayOrder)<>2
             OR SUM(CASE WHEN F.FieldType NOT IN ('NUMBER','TIME') THEN 1 ELSE 0 END)>0
     )
     BEGIN RAISERROR('Work Order REPEAT calculation master must contain exactly two matching NUMBER or TIME child fields.',16,1); RETURN; END;
