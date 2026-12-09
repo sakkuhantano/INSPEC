@@ -8993,6 +8993,10 @@ function syncSectionOrder()
             orderedSections.push(sec);
     });
 
+    // Keep both array order (for rendering) and persisted DisplayOrder in sync.
+    orderedSections.forEach(function(section, index) {
+        section.DisplayOrder = index + 1;
+    });
     currentVersionData.Sections = orderedSections;
     return true;
 }
