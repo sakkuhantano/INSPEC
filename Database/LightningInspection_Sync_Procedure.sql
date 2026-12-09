@@ -366,10 +366,8 @@ BEGIN
            redundant per-header schedule table is maintained. */
 
         /* Remove old child results/photos before rebuilding the submitted local snapshot. */
-        DELETE V
-        FROM dbo.PIP_T_InspectionResultValue V
-        JOIN dbo.PIP_T_InspectionResult R ON R.InspectionResultID=V.InspectionResultID
-        WHERE R.InspectionID=@V_InspectionID;
+        DELETE FROM dbo.PIP_T_InspectionResultValue
+        WHERE InspectionID=@V_InspectionID;
 
         DELETE FROM dbo.PIP_T_InspectionResult WHERE InspectionID=@V_InspectionID;
         DELETE FROM dbo.PIP_T_InspectionPhoto WHERE InspectionID=@V_InspectionID;
@@ -377,8 +375,13 @@ BEGIN
         DECLARE @V_PointMap TABLE
         (
             ClientPointID VARCHAR(36) NOT NULL PRIMARY KEY,
-            InspectionPointTransactionID BIGINT NOT NULL
+            InspectionPointSeqNo INT NOT NULL
         );
+
+        DELETE T
+        FROM dbo.PIP_T_InspectionPoint T
+        WHERE T.InspectionID=@V_InspectionID
+          AND NOT EXISTS (SELECT 1 FROM @p_Points P WHERE P.C1=T.ClientPointID);
 
         UPDATE T
         SET T.InspectionPointID=CAST(P.C2 AS BIGINT),
@@ -392,18 +395,22 @@ BEGIN
         JOIN @p_Points P ON P.C1=T.ClientPointID
         WHERE T.InspectionID=@V_InspectionID;
 
-        DECLARE @V_NextPointID BIGINT;
-        SELECT @V_NextPointID=ISNULL(MAX(InspectionPointTransactionID),0)
-        FROM dbo.PIP_T_InspectionPoint WITH (UPDLOCK,HOLDLOCK);
+        DECLARE @V_NextPointSeqNo INT;
+        SELECT @V_NextPointSeqNo=ISNULL(MAX(SeqNo),0)
+        FROM dbo.PIP_T_InspectionPoint WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@V_InspectionID;
 
         ;WITH NewPoints AS
         (
-            SELECT P.C1 ClientPointID, CAST(P.C2 AS BIGINT) InspectionPointID,
+            SELECT P.C1 ClientPointID,
+                   CAST(P.C2 AS BIGINT) InspectionPointID,
+                   CAST(NULL AS VARCHAR(20)) PointCode,
+                   CAST(NULL AS VARCHAR(200)) PointName,
                    ISNULL(CONVERT(DATETIME,NULLIF(P.C3,''),126),GETDATE()) InspectionDateTime,
                    P.C4 Status,
                    NULLIF(LTRIM(RTRIM(ISNULL(P.C5,''))),'') AbnormalRemark,
                    P.C7 ScheduleTime,
-                   @V_NextPointID+ROW_NUMBER() OVER (ORDER BY P.C1) NewID
+                   @V_NextPointSeqNo+ROW_NUMBER() OVER (ORDER BY P.C1) NewSeqNo
             FROM @p_Points P
             WHERE NOT EXISTS
             (
@@ -413,102 +420,96 @@ BEGIN
         )
         INSERT dbo.PIP_T_InspectionPoint
         (
-            InspectionPointTransactionID,InspectionID,ClientPointID,InspectionPointID,
-            InspectionDateTime,Status,AbnormalRemark,ScheduleTime,EntryUser,EntryDate,UpdateUser,UpdateDate
+            InspectionID,SeqNo,ClientPointID,InspectionPointID,
+            InspectionDateTime,Status,AbnormalRemark,ScheduleTime,
+            EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        OUTPUT inserted.ClientPointID, inserted.InspectionPointTransactionID
-            INTO @V_PointMap(ClientPointID,InspectionPointTransactionID)
-        SELECT N.NewID,@V_InspectionID,N.ClientPointID,N.InspectionPointID,
-               N.InspectionDateTime,N.Status,N.AbnormalRemark,N.ScheduleTime,@p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
+        OUTPUT inserted.ClientPointID,inserted.SeqNo
+            INTO @V_PointMap(ClientPointID,InspectionPointSeqNo)
+        SELECT @V_InspectionID,CONVERT(INT,N.NewSeqNo),N.ClientPointID,N.InspectionPointID,
+               N.InspectionDateTime,N.Status,N.AbnormalRemark,N.ScheduleTime,
+               @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
         FROM NewPoints N;
 
-        INSERT @V_PointMap(ClientPointID,InspectionPointTransactionID)
-        SELECT T.ClientPointID,T.InspectionPointTransactionID
+        INSERT @V_PointMap(ClientPointID,InspectionPointSeqNo)
+        SELECT T.ClientPointID,T.SeqNo
         FROM dbo.PIP_T_InspectionPoint T
         JOIN @p_Points P ON P.C1=T.ClientPointID
         WHERE T.InspectionID=@V_InspectionID
           AND NOT EXISTS (SELECT 1 FROM @V_PointMap M WHERE M.ClientPointID=T.ClientPointID);
 
-        DELETE T
-        FROM dbo.PIP_T_InspectionPoint T
-        WHERE T.InspectionID=@V_InspectionID
-          AND NOT EXISTS (SELECT 1 FROM @p_Points P WHERE P.C1=T.ClientPointID);
-
         DECLARE @V_ResultMap TABLE
         (
-            InspectionPointTransactionID BIGINT NOT NULL,
+            InspectionPointSeqNo INT NOT NULL,
             IDItem INT NOT NULL,
-            InspectionResultID BIGINT NOT NULL,
-            PRIMARY KEY(InspectionPointTransactionID,IDItem)
+            InspectionResultSeqNo INT NOT NULL,
+            PRIMARY KEY(InspectionPointSeqNo,IDItem)
         );
-
-        /* Legacy schema: InspectionResultID is not IDENTITY and has no default.
-           Allocate explicit IDs under an exclusive table lock for every inspection mode. */
-        DECLARE @V_NextInspectionResultID BIGINT;
-        SELECT @V_NextInspectionResultID=ISNULL(MAX(InspectionResultID),0)
-        FROM dbo.PIP_T_InspectionResult WITH (TABLOCKX);
 
         ;WITH ResultRows AS
         (
-            SELECT I.C1 ClientPointID, CAST(I.C2 AS INT) IDItem,
-                   I.C3 ItemLabel, I.C4 ItemType, ISNULL(I.C5,'') Value,
+            SELECT I.C1 ClientPointID,CAST(I.C2 AS INT) IDItem,
+                   I.C3 ItemLabel,I.C4 ItemType,ISNULL(I.C5,'') Value,
                    ISNULL(I.C6,'') Remark1,
                    CASE WHEN ISNULL(I.C7,'0') IN ('1','True','true') THEN 1 ELSE 0 END IsAnomali,
                    ISNULL(CAST(NULLIF(I.C8,'') AS INT),0) DisplayOrder,
                    ISNULL(I.C9,'') Remark2
             FROM @p_Items I
         ),
+        ResolvedResultRows AS
+        (
+            SELECT R.*,PM.InspectionPointSeqNo
+            FROM ResultRows R
+            JOIN @V_PointMap PM ON PM.ClientPointID=R.ClientPointID
+        ),
         NumberedResultRows AS
         (
             SELECT R.*,
-                   @V_NextInspectionResultID + ROW_NUMBER() OVER
-                   (ORDER BY R.ClientPointID,R.IDItem) AS NewInspectionResultID
-            FROM ResultRows R
+                   ROW_NUMBER() OVER
+                       (ORDER BY R.InspectionPointSeqNo,R.DisplayOrder,R.IDItem) AS NewSeqNo
+            FROM ResolvedResultRows R
         )
         INSERT dbo.PIP_T_InspectionResult
         (
-            InspectionResultID,InspectionID,InspectionPointTransactionID,IDItem,ItemLabel,ItemType,
+            InspectionID,SeqNo,InspectionPointSeqNo,IDItem,ItemLabel,ItemType,
             Value,Remark1,Remark2,IsAnomali,DisplayOrder,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        OUTPUT inserted.InspectionPointTransactionID, inserted.IDItem, inserted.InspectionResultID
-            INTO @V_ResultMap(InspectionPointTransactionID,IDItem,InspectionResultID)
-        SELECT R.NewInspectionResultID,@V_InspectionID,PM.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,
+        OUTPUT inserted.InspectionPointSeqNo,inserted.IDItem,inserted.SeqNo
+            INTO @V_ResultMap(InspectionPointSeqNo,IDItem,InspectionResultSeqNo)
+        SELECT @V_InspectionID,CONVERT(INT,R.NewSeqNo),R.InspectionPointSeqNo,R.IDItem,R.ItemLabel,R.ItemType,
                R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,
                @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
-        FROM NumberedResultRows R
-        JOIN @V_PointMap PM ON PM.ClientPointID=R.ClientPointID;
+        FROM NumberedResultRows R;
 
         INSERT dbo.PIP_T_InspectionResultValue
         (
-            InspectionResultID,ObjectIndex,FieldName,Value,EntryUser,EntryDate,UpdateUser,UpdateDate
+            InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName,Value,EntryUser,EntryDate,UpdateUser,UpdateDate
         )
-        SELECT RM.InspectionResultID,CAST(ISNULL(NULLIF(V.C5,''),'0') AS INT),V.C3,ISNULL(V.C4,''),
-               @p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
+        SELECT @V_InspectionID,RM.InspectionResultSeqNo,CAST(ISNULL(NULLIF(V.C5,''),'0') AS INT),
+               V.C3,ISNULL(V.C4,''),@p_UpdateUser,GETDATE(),@p_UpdateUser,GETDATE()
         FROM @p_ItemValues V
         JOIN @V_PointMap PM ON PM.ClientPointID=V.C1
-        JOIN @V_ResultMap RM ON RM.InspectionPointTransactionID=PM.InspectionPointTransactionID
+        JOIN @V_ResultMap RM ON RM.InspectionPointSeqNo=PM.InspectionPointSeqNo
                             AND RM.IDItem=CAST(V.C2 AS INT);
-
-        DECLARE @V_NextPhotoID BIGINT;
-        SELECT @V_NextPhotoID=ISNULL(MAX(InspectionPhotoID),0)
-        FROM dbo.PIP_T_InspectionPhoto WITH (UPDLOCK,HOLDLOCK);
 
         ;WITH PhotoRows AS
         (
-            SELECT P.C1 ClientPointID,P.C2 PhotoType,P.C3 FileName,P.C4 FileType,
-                   CAST(ISNULL(NULLIF(P.C5,''),'0') AS INT) SeqNo,
-                   @V_NextPhotoID+ROW_NUMBER() OVER (ORDER BY P.C1,CAST(ISNULL(NULLIF(P.C5,''),'0') AS INT),P.C3) NewID
+            SELECT PM.InspectionPointSeqNo,P.C2 PhotoType,P.C3 FileName,P.C4 FileType,
+                   ROW_NUMBER() OVER
+                   (
+                       ORDER BY PM.InspectionPointSeqNo,
+                                CAST(ISNULL(NULLIF(P.C5,''),'0') AS INT),P.C3
+                   ) AS NewSeqNo
             FROM @p_Photos P
+            JOIN @V_PointMap PM ON PM.ClientPointID=P.C1
         )
         INSERT dbo.PIP_T_InspectionPhoto
         (
-            InspectionPhotoID,InspectionID,InspectionPointTransactionID,PhotoType,
-            FileName,FileType,SeqNo,EntryUser,EntryDate
+            InspectionID,InspectionPointSeqNo,SeqNo,PhotoType,FileName,FileType,EntryUser,EntryDate
         )
-        SELECT P.NewID,@V_InspectionID,PM.InspectionPointTransactionID,
-               P.PhotoType,P.FileName,P.FileType,P.SeqNo,@p_UpdateUser,GETDATE()
-        FROM PhotoRows P
-        JOIN @V_PointMap PM ON PM.ClientPointID=P.ClientPointID;
+        SELECT @V_InspectionID,P.InspectionPointSeqNo,CONVERT(INT,P.NewSeqNo),
+               P.PhotoType,P.FileName,P.FileType,@p_UpdateUser,GETDATE()
+        FROM PhotoRows P;
 
         EXEC dbo.spUTL_PIP_T_Inspection_Lightning_SubmitWorkflow
             @p_InspectionID=@V_InspectionID,
