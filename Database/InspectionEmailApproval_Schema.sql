@@ -147,6 +147,19 @@ END;
 GO
 
 /* Per-recipient approval links. Tokens are unique and bound to one outbox recipient. */
+/* Fast lookup from an approval event to its recipient-specific outbox rows. */
+IF NOT EXISTS
+(
+    SELECT 1 FROM sys.indexes
+    WHERE object_id=OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      AND name='IX_PIP_T_InspectionEmailOutbox_ApprovalKey'
+)
+BEGIN
+    CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
+        ON dbo.PIP_T_InspectionEmailOutbox (EntityID,ApprovalSeqNo);
+END;
+GO
+
 IF COL_LENGTH('dbo.PIP_T_InspectionEmailOutbox','ApprovalToken') IS NULL
     ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ADD ApprovalToken UNIQUEIDENTIFIER NULL;
 GO
