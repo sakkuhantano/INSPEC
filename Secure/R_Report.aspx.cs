@@ -186,16 +186,16 @@ namespace INSPEC.Secure
             var index = new Dictionary<string, Dictionary<string, string>>(comparer);
             foreach (DataRow row in values.Rows)
             {
-                string id = MText(row, "InspectionResultID");
+                string resultKey = MResultKey(row);
                 string field = MText(row, "FieldName");
                 Dictionary<string, string> byField;
-                if (!index.TryGetValue(id, out byField))
+                if (!index.TryGetValue(resultKey, out byField))
                 {
                     byField = new Dictionary<string, string>(comparer);
-                    index.Add(id, byField);
+                    index.Add(resultKey, byField);
                 }
-                if (id.Length == 0 || field.Length == 0 || byField.ContainsKey(field))
-                    throw new InvalidOperationException("H STANDARD AUTO: FieldName kosong/duplikat InspectionResultID " + id);
+                if (resultKey.Length == 0 || field.Length == 0 || byField.ContainsKey(field))
+                    throw new InvalidOperationException("H STANDARD AUTO: FieldName kosong/duplikat composite result key " + resultKey);
                 byField.Add(field, Rpt.GetValue(row, "Value"));
             }
             return index;
@@ -207,7 +207,7 @@ namespace INSPEC.Secure
         {
             Dictionary<string, string> byField;
             string value;
-            if (index.TryGetValue(MText(result, "InspectionResultID"), out byField) &&
+            if (index.TryGetValue(MResultKey(result), out byField) &&
                 byField.TryGetValue(MText(column.ChildField, "IDRepeat"), out value))
                 PutResultValue(ws.Cells[row, col], value);
         }
@@ -249,12 +249,12 @@ namespace INSPEC.Secure
             {
                 DataRow result;
                 if (!results.TryGetValue(item.Key, out result)) continue;
-                string id = MText(result, "InspectionResultID");
+                string resultKey = MResultKey(result);
                 Dictionary<string, string> byField;
-                if (!index.TryGetValue(id, out byField)) continue;
+                if (!index.TryGetValue(resultKey, out byField)) continue;
                 var allowed = new HashSet<string>(item.Select(c => MText(c.ChildField, "IDRepeat")), comparer);
                 if (byField.Keys.Any(k => !allowed.Contains(k)))
-                    throw new InvalidOperationException("H STANDARD AUTO: FieldName tidak cocok dengan IDRepeat untuk InspectionResultID " + id);
+                    throw new InvalidOperationException("H STANDARD AUTO: FieldName tidak cocok dengan IDRepeat untuk composite result key " + resultKey);
             }
         }
 
@@ -864,6 +864,24 @@ namespace INSPEC.Secure
             return Rpt.GetValue(row, col).Trim();
         }
 
+        // The report SP keeps the legacy column name but returns InspectionID:SeqNo.
+        // Treat it as an opaque composite key so different inspections cannot collide.
+        private static string MResultKey(DataRow row)
+        {
+            string key = MText(row, "InspectionResultID");
+            int separator = key.IndexOf(':');
+            long inspectionId;
+            int seqNo;
+            if (separator <= 0 || separator != key.LastIndexOf(':') ||
+                !Int64.TryParse(key.Substring(0, separator), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out inspectionId) || inspectionId <= 0 ||
+                !Int32.TryParse(key.Substring(separator + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out seqNo) || seqNo <= 0)
+                throw new InvalidOperationException(
+                    "usp_PIP_InspectionReportPreview harus mengembalikan key InspectionID:SeqNo pada kolom InspectionResultID.");
+            return key;
+        }
+
         private static long MOrder(DataRow row, string col)
         {
             long result;
@@ -1029,7 +1047,7 @@ namespace INSPEC.Secure
                             byItem.Add(id, r);
                             if (item.Fields.Count > 0)
                             {
-                                string resultId = MText(r, "InspectionResultID");
+                                string resultId = MResultKey(r);
                                 string prefix = resultId + "\u001f";
                                 var allowed = new HashSet<string>(item.Fields.Select(f =>
                                     MFieldKey(resultId, MText(f, "IDRepeat"))), comparer);
@@ -1077,7 +1095,7 @@ namespace INSPEC.Secure
             var repeatValues = new Dictionary<string, string>(comparer);
             foreach (DataRow r in report.MatrixRepeatValues.Rows)
             {
-                string resultId = MText(r, "InspectionResultID");
+                string resultId = MResultKey(r);
                 string field = MText(r, "FieldName");
                 string key = MFieldKey(resultId, field);
                 if (resultId.Length == 0 || field.Length == 0 || repeatValues.ContainsKey(key))
@@ -1157,7 +1175,7 @@ namespace INSPEC.Secure
                                     for (int j = 0; j < item.Fields.Count; j++)
                                     {
                                         string val;
-                                        if (repeatValues.TryGetValue(MFieldKey(MText(result, "InspectionResultID"),
+                                        if (repeatValues.TryGetValue(MFieldKey(MResultKey(result),
                                             MText(item.Fields[j], "IDRepeat")), out val))
                                             PutResultValue(ws.Cells[row, col + j], val);
                                     }
