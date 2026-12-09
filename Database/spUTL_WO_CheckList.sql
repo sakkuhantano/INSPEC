@@ -120,6 +120,19 @@ BEGIN
     IF EXISTS
     (
         SELECT 1
+        FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
+        JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType='REPEAT'
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=R.IDItem
+        WHERE R.IsCalculateVarMtd=1
+        GROUP BY R.IDItem
+        HAVING COUNT(*)<>2 OR COUNT(DISTINCT F.FieldType)<>1
+            OR SUM(CASE WHEN F.FieldType NOT IN ('NUMBER','TIME') THEN 1 ELSE 0 END)>0
+    )
+    BEGIN RAISERROR('Work Order REPEAT calculation master must contain exactly two matching NUMBER or TIME child fields.',16,1); RETURN; END;
+
+    IF EXISTS
+    (
+        SELECT 1
         FROM @p_DtRepeat R
         JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
           ON F.IDItem=CAST(R.C2 AS INT)
