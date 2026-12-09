@@ -4312,7 +4312,10 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
 
         [WebMethod]
         public static object GetInspectionApprovalCounts(string employeeId, string companyId, string locationId,
-            string dateFrom, string dateThru, string profitCenterNo = "")
+            string dateFrom, string dateThru, string profitCenterNo = "",
+            string inspectionTypeCode = "", string inspectionTypeDetailCode = "", string templateId = "",
+            string scheduleTime = "", string inspectionDateFrom = "", string inspectionDateThru = "",
+            string sectionId = "", string batchStatus = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -4327,7 +4330,9 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             {
                 object result = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, tab, from, thru,
-                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC", profitCenterNo);
+                    inspectionTypeCode, inspectionTypeDetailCode, templateId, scheduleTime,
+                    inspectionDateFrom, inspectionDateThru, sectionId, batchStatus,
+                    1, 0, "InspectionDate", "DESC", profitCenterNo);
                 System.Reflection.PropertyInfo countProperty = result == null
                     ? null : result.GetType().GetProperty("totalCount");
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
