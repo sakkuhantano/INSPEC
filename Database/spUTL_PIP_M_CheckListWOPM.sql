@@ -125,6 +125,7 @@ IF EXISTS
       (
           (SELECT COUNT(*) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)<>2
           OR (SELECT COUNT(DISTINCT F.FieldType) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)<>1
+          OR (SELECT COUNT(DISTINCT F.DisplayOrder) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)<>2
           OR EXISTS (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID AND F.FieldType NOT IN ('NUMBER','TIME'))
       )
 )
