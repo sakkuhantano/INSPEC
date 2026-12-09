@@ -181,11 +181,6 @@ BEGIN
         DECLARE @V_ApprovedDate DATETIME;
         DECLARE @V_ApprovalRemark VARCHAR(500);
         DECLARE @V_ReasonVoid VARCHAR(500);
-        DECLARE @V_FollowUp VARCHAR(30);
-        DECLARE @V_FollowUpSection VARCHAR(10);
-        DECLARE @V_FollowUpRemark VARCHAR(300);
-        DECLARE @V_FollowUpWONo VARCHAR(10);
-        DECLARE @V_InspectionNo VARCHAR(10);
         DECLARE @V_OwnerEmployeeID VARCHAR(50);
         DECLARE @V_IDTemplate INT;
         DECLARE @V_InspectionMode VARCHAR(10), @V_ScheduleSelectionMode VARCHAR(10),
@@ -198,11 +193,6 @@ BEGIN
                @V_ScheduleSelectionMode=ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
                @V_ApprovedBy=ApprovedBy, @V_ApprovedDate=ApprovedDate,
                @V_ApprovalRemark=ApprovalRemark, @V_ReasonVoid=ReasonVoid,
-               @V_FollowUp=ISNULL(FollowUp,'No Follow Up'),
-               @V_FollowUpSection=ISNULL(FollowUpSection,''),
-               @V_FollowUpRemark=ISNULL(FollowUpRemark,''),
-               @V_FollowUpWONo=ISNULL(FollowUpWONo,''),
-               @V_InspectionNo=ISNULL(InspectionNo,''),
                @V_OwnerEmployeeID=OwnerEmployeeID
         FROM dbo.PIP_T_Inspection I WITH (UPDLOCK, HOLDLOCK)
         LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
