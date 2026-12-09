@@ -536,14 +536,15 @@
     .popover { z-index: 1120 !important; }
     .inspection-form-header { padding-left: .55rem; }
 
+    /* Keep the approval header in normal flow: the workflow cards must render below it,
+       not underneath a fixed layer. Sticky keeps it visible while scrolling. */
     .inspection-approval-sticky { position: -webkit-sticky; position: sticky; top: 64px; z-index: 1025; background: var(--bs-body-bg); padding: .35rem 0 .4rem; border-bottom: 1px solid var(--bs-border-color); }
-    /* Approval detail header stays fixed below the compact master header.
-       The spacer is applied to the detail tab-content so mobile layout is preserved. */
     #inspectionApprovalStickyHeader {
-        position: fixed !important;
+        position: -webkit-sticky !important;
+        position: sticky !important;
         top: 48px !important;
-        left: 1.5rem !important;
-        right: 1.5rem !important;
+        left: auto !important;
+        right: auto !important;
         z-index: 1080 !important;
         background: var(--bs-body-bg);
         padding: .35rem 0 .4rem;
@@ -551,7 +552,8 @@
         margin-bottom: 0 !important;
     }
     #inspectionApprovalDetailPanel { border-top: 0 !important; padding-top: 0 !important; }
-    #inspectionApprovalDetailPanel > .tab-content { padding-top: var(--inspection-approval-header-space, 128px); }
+    #inspectionApprovalDetailPanel > .tab-content { padding-top: 0 !important; }
+    #inspectionApprovalWorkflowPanelDetail { margin-bottom: .5rem !important; }
     .inspection-section-nav-host { width: 100%; }
     /* Bootstrap modal defaults sit below the sticky inspection header (z-index 1080). Keep dialogs and their backdrop above it. */
     .modal-backdrop { z-index: 1090 !important; }
@@ -724,33 +726,16 @@
     .inspection-section-tab:hover { background: var(--bs-tertiary-bg); color: var(--bs-primary); }
     .inspection-section-tab.active { color: var(--bs-primary); background: var(--bs-primary-bg-subtle); border-color: var(--bs-primary-border-subtle); }
     .inspection-section-dropdown-item.active { color: var(--bs-primary); background: var(--bs-primary-bg-subtle); font-weight: 600; }
-    @media (min-width: 768px) {
-        #inspectionApprovalStickyHeader {
-            left: 2rem !important;
-            right: 2rem !important;
-        }
-    }
-
-    /* Desktop sidebar pushes #content to the right. The approval header is fixed
-       to the viewport, so mirror that same offset only while the sidebar is open.
-       On tablet/mobile the sidebar overlays the page and must not shift this header. */
-    @media (min-width: 992px) {
-        #content:not(.expanded) #inspectionApprovalStickyHeader {
-            left: calc(var(--sidebar-width) + 1.5rem) !important;
-            right: 1.5rem !important;
-        }
-    }
-
     @media (max-width: 575.98px) {
         .inspection-editor-sticky { top: 58px; }
         .inspection-approval-sticky { top: 58px; }
         #inspectionEditorStickyHeader { top: 58px !important; }
         #inspectionApprovalStickyHeader {
             top: 44px !important;
-            left: 1.5rem !important;
-            right: 1.5rem !important;
+            left: auto !important;
+            right: auto !important;
         }
-        #inspectionApprovalDetailPanel > .tab-content { padding-top: var(--inspection-approval-header-space, 126px); }
+        #inspectionApprovalDetailPanel > .tab-content { padding-top: 0 !important; }
         .inspection-form-heading { width: 100%; }
         .inspection-section-nav-host { width: 100%; max-width: 100%; }
         .inspection-section-nav-host .inspection-section-nav { width: 100%; }
