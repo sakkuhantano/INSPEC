@@ -3200,6 +3200,10 @@ function updateInspectionSectionNavActive() {
     });
 }
 
+function isValidInspectionTime(value) {
+    return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value == null ? "" : value).trim());
+}
+
 function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemarkRequiredOptions) {
     if (!document.documentElement.dataset.inspectionRepeatActionsWired) {
         document.documentElement.dataset.inspectionRepeatActionsWired = "1";
@@ -3298,14 +3302,18 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                     const options=Array.isArray(rawOptions)?rawOptions:String(rawOptions||"").split(";");
                     input='<select class="form-select form-select-sm" data-role="repeat-value" data-repeat-id="'+escInspection(key)+'"'+fieldRequired+disabled+'><option value="">-- Select --</option>'+options.map(option=>'<option value="'+escInspection(option)+'" '+(String(fieldValue)===String(option)?"selected":"")+'>'+escInspection(option)+'</option>').join("")+'</select>';
                 }else{
-                    const textType=String(field.fieldType||field.FieldType||"").toUpperCase()==="TEXT";
+                    const fieldType=String(field.fieldType||field.FieldType||"").toUpperCase();
+                    const timeType=fieldType==="TIME";
+                    const textType=fieldType==="TEXT";
                     const minValue=field.min!=null?field.min:field.MinValue;
                     const maxValue=field.max!=null?field.max:field.MaxValue;
                     const minInclusive=field.minInclusive!==undefined?field.minInclusive!==false:field.MinInclusive!==false;
                     const maxInclusive=field.maxInclusive!==undefined?field.maxInclusive!==false:field.MaxInclusive!==false;
                     const constraints=(minValue!=null?' data-min-value="'+escInspection(minValue)+'" data-min-inclusive="'+(minInclusive?'1':'0')+'"':'')+
                         (maxValue!=null?' data-max-value="'+escInspection(maxValue)+'" data-max-inclusive="'+(maxInclusive?'1':'0')+'"':'');
-                    input='<input type="'+(textType?"text":"number")+'" '+(textType?'maxlength="500"':'step="any"'+constraints)+' class="form-control form-control-sm" data-role="repeat-value" data-repeat-id="'+escInspection(key)+'" value="'+escInspection(fieldValue)+'"'+fieldRequired+disabled+'>';
+                    const inputType=timeType?"time":(textType?"text":"number");
+                    const inputAttrs=timeType?'step="60"':(textType?'maxlength="500"':'step="any"'+constraints);
+                    input='<input type="'+inputType+'" '+inputAttrs+' class="form-control form-control-sm" data-role="repeat-value" data-repeat-id="'+escInspection(key)+'" value="'+escInspection(fieldValue)+'"'+fieldRequired+disabled+'>';
                 }
                 return heading+'<div class="'+(mode==="FIELDS"?'col':'col-12 col-md-6')+'"><label class="inspection-muted">'+escInspection(label+((field.unit||field.Unit)?" ("+(field.unit||field.Unit)+")":""))+'</label>'+input+'</div>';
             }).join("");
@@ -3333,6 +3341,9 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
         }).join("");
     } else if (type === "TEXT") {
         control = '<input type="text" maxlength="50" data-role="value" class="form-control form-control-sm" value="' +
+            escInspection(saved.Value == null ? "" : saved.Value) + '"' + disabled + required + '>';
+    } else if (type === "TIME") {
+        control = '<input type="time" step="60" data-role="value" class="form-control form-control-sm" value="' +
             escInspection(saved.Value == null ? "" : saved.Value) + '"' + disabled + required + '>';
     } else if (type === "RANGE") {
         const hint = item.min != null || item.max != null
@@ -3534,6 +3545,11 @@ function validateInspectionItemsAll(items, templateSnapshot) {
         const itemType = String(templateItem.type || answer.Type || "").toUpperCase();
         const label = answer.ItemLabel || templateItem.label || ("Item " + itemId);
         const invalid = (message, role) => errors.push({ message, itemId, role: role || "value" });
+        if (itemType === "TIME") {
+            const rawTime = answer.Value == null ? "" : String(answer.Value).trim();
+            if (rawTime && !isValidInspectionTime(rawTime))
+                invalid("Waktu " + label + " harus menggunakan format HH:mm.", "value");
+        }
         if (itemType === "INPUT" || itemType === "RANGE") {
             const rawValue = answer.Value == null ? "" : String(answer.Value).trim();
             if (rawValue !== "") {
@@ -3576,8 +3592,11 @@ function validateInspectionItemsAll(items, templateSnapshot) {
                 fields.forEach(field=>{
                     const key=String(field.idRepeat||field.IDRepeat||"");
                     const raw=values[key]==null?"":String(values[key]).trim();
+                    const fieldType=String(field.fieldType||field.FieldType||"").toUpperCase();
                     if((field.isRequired||field.IsRequired) && !raw) invalid((field.fieldLabel||field.FieldLabel||key)+" wajib diisi pada "+label,"repeat-value");
-                    if(raw && ["NUMBER","RANGE"].includes(String(field.fieldType||field.FieldType||"").toUpperCase())){
+                    if(raw && fieldType==="TIME" && !isValidInspectionTime(raw))
+                        invalid((field.fieldLabel||field.FieldLabel||key)+" harus menggunakan format HH:mm","repeat-value");
+                    if(raw && ["NUMBER","RANGE"].includes(fieldType)){
                         const number=Number(raw);
                         if(!Number.isFinite(number)) invalid((field.fieldLabel||key)+" harus berupa angka","repeat-value");
                         const minValue=field.min!=null?field.min:field.MinValue;
