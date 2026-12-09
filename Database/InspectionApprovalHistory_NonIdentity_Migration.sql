@@ -17,6 +17,20 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 GO
 
+/* SUPERSEDED:
+   The ApprovalEventID surrogate key is replaced by (InspectionID,SeqNo)
+   through Inspection_Transaction_SeqNo_01_DataConversion.sql and
+   Inspection_Transaction_SeqNo_02_AlterLayout.sql.
+   Do not run this legacy non-IDENTITY migration as part of the SeqNo rollout.
+*/
+IF COL_LENGTH('dbo.PIP_T_InspectionApprovalHistory','ApprovalEventID') IS NULL
+   AND COL_LENGTH('dbo.PIP_T_InspectionApprovalHistory','SeqNo') IS NOT NULL
+BEGIN
+    PRINT 'SKIPPED: ApprovalHistory already uses (InspectionID,SeqNo).';
+    RETURN;
+END;
+GO
+
 IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory','U') IS NULL
 BEGIN
     RAISERROR('dbo.PIP_T_InspectionApprovalHistory does not exist. Run InspectionEmailApproval_Schema.sql first.',16,1);
