@@ -479,63 +479,106 @@ BEGIN TRY
     EXEC sp_rename 'dbo.PIP_T_InspectionApprovalHistory.SeqNo_New','SeqNo','COLUMN';
     EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.ApprovalSeqNo_New','ApprovalSeqNo','COLUMN';
 
-    /* The columns below have just been renamed from *_New. Execute all
-       references in a later dynamic batch so SQL Server compiles them only
-       after sp_rename has completed (avoids Invalid column name errors). */
-    SET @CurrentStep=N'ALTER new key columns and create primary/foreign keys';
-    SET @SQL=N'
-        ALTER TABLE dbo.PIP_T_InspectionPoint ALTER COLUMN SeqNo INT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionResult ALTER COLUMN SeqNo INT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionID BIGINT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionResultSeqNo INT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionPhoto ALTER COLUMN SeqNo INT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN InspectionID BIGINT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN SeqNo INT NOT NULL;
-        ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ALTER COLUMN ApprovalSeqNo INT NULL;
+    /* Promote the renamed columns using individually labelled dynamic batches.
+       This reports the exact ALTER/constraint that fails instead of masking it
+       behind a generic multi-statement "Could not create constraint" error. */
 
+    SET @CurrentStep=N'ALTER PIP_T_InspectionPoint.SeqNo NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPoint ALTER COLUMN SeqNo INT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionResult.SeqNo NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResult ALTER COLUMN SeqNo INT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionResultValue.InspectionID NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionID BIGINT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionResultValue.InspectionResultSeqNo NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionResultValue ALTER COLUMN InspectionResultSeqNo INT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionPhoto.SeqNo NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionPhoto ALTER COLUMN SeqNo INT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionApprovalHistory.InspectionID NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN InspectionID BIGINT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionApprovalHistory.SeqNo NOT NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionApprovalHistory ALTER COLUMN SeqNo INT NOT NULL;';
+
+    SET @CurrentStep=N'ALTER PIP_T_InspectionEmailOutbox.ApprovalSeqNo NULL';
+    EXEC sp_executesql N'ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ALTER COLUMN ApprovalSeqNo INT NULL;';
+
+    SET @CurrentStep=N'CREATE PK_PIP_T_InspectionPoint';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionPoint
-            ADD CONSTRAINT PK_PIP_T_InspectionPoint PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ADD CONSTRAINT PK_PIP_T_InspectionPoint
+        PRIMARY KEY CLUSTERED (InspectionID,SeqNo);';
+
+    SET @CurrentStep=N'CREATE PK_PIP_T_InspectionResult';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionResult
-            ADD CONSTRAINT PK_PIP_T_InspectionResult PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ADD CONSTRAINT PK_PIP_T_InspectionResult
+        PRIMARY KEY CLUSTERED (InspectionID,SeqNo);';
+
+    SET @CurrentStep=N'CREATE PK_PIP_T_InspectionResultValue';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionResultValue
-            ADD CONSTRAINT PK_PIP_T_InspectionResultValue
-            PRIMARY KEY CLUSTERED (InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName);
+        ADD CONSTRAINT PK_PIP_T_InspectionResultValue
+        PRIMARY KEY CLUSTERED (InspectionID,InspectionResultSeqNo,ObjectIndex,FieldName);';
+
+    SET @CurrentStep=N'CREATE PK_PIP_T_InspectionPhoto';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionPhoto
-            ADD CONSTRAINT PK_PIP_T_InspectionPhoto PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ADD CONSTRAINT PK_PIP_T_InspectionPhoto
+        PRIMARY KEY CLUSTERED (InspectionID,SeqNo);';
+
+    SET @CurrentStep=N'CREATE PK_PIP_T_InspectionApprovalHistory';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionApprovalHistory
-            ADD CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (InspectionID,SeqNo);
+        ADD CONSTRAINT PK_PIP_T_InspectionApprovalHistory
+        PRIMARY KEY CLUSTERED (InspectionID,SeqNo);';
 
+    SET @CurrentStep=N'CREATE FK_PIP_T_InspectionResult_Point';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionResult WITH CHECK
-            ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
-            FOREIGN KEY (InspectionID,InspectionPointSeqNo)
-            REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+        ADD CONSTRAINT FK_PIP_T_InspectionResult_Point
+        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);';
 
+    SET @CurrentStep=N'CREATE FK_PIP_T_InspectionResultValue_Result';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionResultValue WITH CHECK
-            ADD CONSTRAINT FK_PIP_T_InspectionResultValue_Result
-            FOREIGN KEY (InspectionID,InspectionResultSeqNo)
-            REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo);
+        ADD CONSTRAINT FK_PIP_T_InspectionResultValue_Result
+        FOREIGN KEY (InspectionID,InspectionResultSeqNo)
+        REFERENCES dbo.PIP_T_InspectionResult (InspectionID,SeqNo);';
 
+    SET @CurrentStep=N'CREATE FK_PIP_T_InspectionPhoto_Point';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionPhoto WITH CHECK
-            ADD CONSTRAINT FK_PIP_T_InspectionPhoto_Point
-            FOREIGN KEY (InspectionID,InspectionPointSeqNo)
-            REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
+        ADD CONSTRAINT FK_PIP_T_InspectionPhoto_Point
+        FOREIGN KEY (InspectionID,InspectionPointSeqNo)
+        REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);';
 
+    SET @CurrentStep=N'CREATE FK_PIP_T_InspectionEmailOutbox_ApprovalHistory';
+    EXEC sp_executesql N'
         ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
-            ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
-            FOREIGN KEY (InspectionID,ApprovalSeqNo)
-            REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);';
-    EXEC sp_executesql @SQL;
+        ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
+        FOREIGN KEY (InspectionID,ApprovalSeqNo)
+        REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);';
 
-    SET @CurrentStep=N'Create new indexes and validate converted result uniqueness';
-    SET @SQL=N'
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionPoint_Inspection_ClientPoint';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPoint_Inspection_ClientPoint
-            ON dbo.PIP_T_InspectionPoint (InspectionID,ClientPointID)
-            INCLUDE (SeqNo);
+        ON dbo.PIP_T_InspectionPoint (InspectionID,ClientPointID)
+        INCLUDE (SeqNo);';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionResult_Point';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResult_Point
-            ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
-            INCLUDE (SeqNo,IDItem);
+        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
+        INCLUDE (SeqNo,IDItem);';
 
+    SET @CurrentStep=N'VALIDATE inspection-level result uniqueness';
+    EXEC sp_executesql N'
         IF EXISTS
         (
             SELECT 1
@@ -545,8 +588,10 @@ BEGIN TRY
             HAVING COUNT(*)>1
         )
             RAISERROR(''Duplicate inspection-level result keys exist for (InspectionID,IDItem).'',
-                      16,1);
+                      16,1);';
 
+    SET @CurrentStep=N'VALIDATE point-level result uniqueness';
+    EXEC sp_executesql N'
         IF EXISTS
         (
             SELECT 1
@@ -556,34 +601,49 @@ BEGIN TRY
             HAVING COUNT(*)>1
         )
             RAISERROR(''Duplicate point-level result keys exist for (InspectionID,InspectionPointSeqNo,IDItem).'',
-                      16,1);
+                      16,1);';
 
+    SET @CurrentStep=N'CREATE UX_PIP_T_InspectionResult_Legacy';
+    EXEC sp_executesql N'
         CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_Legacy
-            ON dbo.PIP_T_InspectionResult (InspectionID,IDItem)
-            WHERE InspectionPointSeqNo IS NULL;
+        ON dbo.PIP_T_InspectionResult (InspectionID,IDItem)
+        WHERE InspectionPointSeqNo IS NULL;';
 
+    SET @CurrentStep=N'CREATE UX_PIP_T_InspectionResult_PointItem';
+    EXEC sp_executesql N'
         CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_PointItem
-            ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,IDItem)
-            WHERE InspectionPointSeqNo IS NOT NULL;
+        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,IDItem)
+        WHERE InspectionPointSeqNo IS NOT NULL;';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionResultValue_Parent';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResultValue_Parent
-            ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);
+        ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionPhoto_Point';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionPhoto_Point
-            ON dbo.PIP_T_InspectionPhoto (InspectionID,InspectionPointSeqNo,SeqNo)
-            INCLUDE (PhotoType);
+        ON dbo.PIP_T_InspectionPhoto (InspectionID,InspectionPointSeqNo,SeqNo)
+        INCLUDE (PhotoType);';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionApprovalHistory_Entity';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_Entity
-            ON dbo.PIP_T_InspectionApprovalHistory (EntityType,InspectionID,SeqNo);
+        ON dbo.PIP_T_InspectionApprovalHistory (EntityType,InspectionID,SeqNo);';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionApprovalHistory_QueueHistory';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_QueueHistory
-            ON dbo.PIP_T_InspectionApprovalHistory
-               (EntityType,InspectionID,StageCode,ActionCode,ActionDate)
-            INCLUDE (SeqNo);
+        ON dbo.PIP_T_InspectionApprovalHistory
+           (EntityType,InspectionID,StageCode,ActionCode,ActionDate)
+        INCLUDE (SeqNo);';
 
+    SET @CurrentStep=N'CREATE IX_PIP_T_InspectionEmailOutbox_ApprovalKey';
+    EXEC sp_executesql N'
         CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
-            ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);';
-    EXEC sp_executesql @SQL;
+        ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);';
+
+    SET @CurrentStep=NULL;
 
     COMMIT TRANSACTION;
 
