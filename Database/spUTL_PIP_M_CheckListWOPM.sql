@@ -50,12 +50,13 @@ INSERT @tbl_Group SELECT C1, C2, C3, C4, C5, C6, ROW_NUMBER() OVER ( PARTITION B
 
 DECLARE @tbl_RepeatConfig TABLE
 (IDItem INT, RuntimeItemID INT, RepeatMode VARCHAR(10), ColumnCount INT, ObjectLabel NVARCHAR(100),
- CountMode VARCHAR(10), FixedCount INT NULL, MinCount INT NULL, MaxCount INT NULL)
+ CountMode VARCHAR(10), FixedCount INT NULL, MinCount INT NULL, MaxCount INT NULL, IsCalculateVarMtd BIT NOT NULL)
 INSERT @tbl_RepeatConfig
 SELECT CAST(C1 AS INT), CAST(C2 AS INT), UPPER(C3),
        ISNULL(NULLIF(C4,''), '3'), NULLIF(C5,''),
        UPPER(ISNULL(NULLIF(C6,''),'FLEX')),
-       NULLIF(C7,''), NULLIF(C8,''), NULLIF(C9,'')
+       NULLIF(C7,''), NULLIF(C8,''), NULLIF(C9,''),
+       CAST(ISNULL(NULLIF(C10,''),'0') AS BIT)
 FROM @p_dt_RepeatConfig;
 
 DECLARE @tbl_RepeatField TABLE
@@ -114,6 +115,20 @@ IF EXISTS
     WHERE NOT EXISTS (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)
 )
 BEGIN RAISERROR('Every REPEAT item requires at least one child field.',16,1); RETURN; END;
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @tbl_RepeatConfig C
+    WHERE C.IsCalculateVarMtd=1
+      AND
+      (
+          (SELECT COUNT(*) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)<>2
+          OR (SELECT COUNT(DISTINCT F.FieldType) FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID)<>1
+          OR EXISTS (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID AND F.FieldType NOT IN ('NUMBER','TIME'))
+      )
+)
+BEGIN RAISERROR('REPEAT calculation requires exactly two child fields of the same type: NUMBER/NUMBER or TIME/TIME. Field 1 is Start and field 2 is Stop.',16,1); RETURN; END;
 
 IF EXISTS
 (
@@ -668,11 +683,12 @@ DECLARE @tbl_ResolvedRepeat TABLE
     CountMode VARCHAR(10) NOT NULL,
     FixedCount INT NULL,
     MinCount INT NULL,
-    MaxCount INT NULL
+    MaxCount INT NULL,
+    IsCalculateVarMtd BIT NOT NULL
 );
 INSERT INTO @tbl_ResolvedRepeat
 SELECT COALESCE(ItemIdentity.ID, ExistingItem.IDItem), C.RuntimeItemID, C.RepeatMode,
-       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount
+       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount, C.IsCalculateVarMtd
 FROM @tbl_RepeatConfig C
 LEFT JOIN @tbl_Identity ItemIdentity ON ItemIdentity.Entity='Item' AND ItemIdentity.RuntimeID=C.RuntimeItemID
 LEFT JOIN @tbl_Item ExistingItem ON ExistingItem.RuntimeItemID=C.RuntimeItemID AND ExistingItem.IDItem>0;
@@ -682,13 +698,14 @@ BEGIN RAISERROR('A REPEAT item could not be resolved to a database Item ID.',16,
 
 UPDATE R
 SET RepeatMode=S.RepeatMode, ColumnCount=S.ColumnCount, ObjectLabel=S.ObjectLabel,
-    CountMode=S.CountMode, FixedCount=S.FixedCount, MinCount=S.MinCount, MaxCount=S.MaxCount
+    CountMode=S.CountMode, FixedCount=S.FixedCount, MinCount=S.MinCount, MaxCount=S.MaxCount,
+    IsCalculateVarMtd=S.IsCalculateVarMtd
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN @tbl_ResolvedRepeat S ON S.IDItem=R.IDItem;
 
 INSERT dbo.PIP_M_CheckListWOPM_ItemRepeat
-    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount)
-SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount
+    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount,IsCalculateVarMtd)
+SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount,S.IsCalculateVarMtd
 FROM @tbl_ResolvedRepeat S
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=S.IDItem);
 
