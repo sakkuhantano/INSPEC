@@ -1236,6 +1236,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                     sRow["C2"] = section["RuntimeSectionID"];
                                     sRow["C3"] = runtimeVersionID;
                                     sRow["C4"] = section["SectionName"];
+                                    sRow["C5"] = section.ContainsKey("DisplayOrder") ? section["DisplayOrder"] : dtSection.Rows.Count + 1;
                                     dtSection.Rows.Add(sRow);
 
                                     if (section.ContainsKey("SubSections") && section["SubSections"] is ArrayList)
