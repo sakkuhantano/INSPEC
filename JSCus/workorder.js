@@ -817,6 +817,15 @@ function isValidWOTime(value) {
     return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value == null ? "" : value).trim());
 }
 
+function formatWorkOrderDurationMinutes(value) {
+    const minutes=Number(value);
+    if(!Number.isFinite(minutes)||minutes<0)return "";
+    const total=Math.floor(minutes);
+    const hours=Math.floor(total/60);
+    const remainder=total%60;
+    return String(hours)+":"+(remainder<10?"0":"")+String(remainder);
+}
+
 function renderWORepeatItem(item, saved, isEntryMode) {
     const cfg=item.repeat||{};
     const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
@@ -861,7 +870,12 @@ function renderWORepeatItem(item, saved, isEntryMode) {
     }
     const actions=mode==="OBJECTS"&&String(cfg.countMode||"FLEX").toUpperCase()==="FLEX"&&isEntryMode
         ?'<div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-repeat-action="add" data-item-id="'+item.idItem+'">+ Add '+escapeHtmlAttribute(cfg.objectLabel||"Object")+'</button>'+(count>Number(cfg.minCount||0)?'<button type="button" class="btn btn-sm btn-outline-secondary" data-repeat-action="remove" data-item-id="'+item.idItem+'">Remove last</button>':"")+'</div>':"";
-    return objects.join("")+actions;
+    const variance=formatWorkOrderDurationMinutes(saved.TimeVarianceMinutes);
+    const mtd=formatWorkOrderDurationMinutes(saved.TimeMTDMinutes);
+    const summary=!isEntryMode && variance!=="" && mtd!==""
+        ? '<div class="small text-primary mt-2">Variance: '+variance+' | MTD: '+mtd+'</div>'
+        : "";
+    return objects.join("")+summary+actions;
 }
 async function renderChecklist(template, isEntryMode) {
     
