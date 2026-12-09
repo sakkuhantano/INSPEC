@@ -6832,10 +6832,16 @@ function duplicateSection(sectionId)
         const oldDatabaseID = Number(sub.IDSubSection || 0);
         const newRuntimeSubID = generateRuntimeID();
 
-        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0)
+        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0) {
+            if (oldRuntimeToNew.has(oldRuntimeID))
+                throw new Error("Cannot duplicate Section: duplicate RuntimeSubSectionID in the source Section.");
             oldRuntimeToNew.set(oldRuntimeID, newRuntimeSubID);
-        if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0)
+        }
+        if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0) {
+            if (oldDatabaseToNew.has(oldDatabaseID))
+                throw new Error("Cannot duplicate Section: duplicate IDSubSection in the source Section.");
             oldDatabaseToNew.set(oldDatabaseID, newRuntimeSubID);
+        }
 
         sub.IDSubSection = 0;
         sub.RuntimeSubSectionID = newRuntimeSubID;
@@ -7208,6 +7214,10 @@ function duplicateSubSection(sectionId, subSectionId)
     const copy = JSON.parse(JSON.stringify(source));
     const sourceRuntimeID = Number(source.RuntimeSubSectionID || 0);
     const sourceDatabaseID = Number(source.IDSubSection || 0);
+    if (sourceRuntimeID > 0 && (section.SubSections || []).filter(x => Number(x.RuntimeSubSectionID || 0) === sourceRuntimeID).length !== 1)
+        throw new Error("Cannot duplicate Sub-section: source RuntimeSubSectionID is ambiguous.");
+    if (sourceDatabaseID > 0 && (section.SubSections || []).filter(x => Number(x.IDSubSection || 0) === sourceDatabaseID).length !== 1)
+        throw new Error("Cannot duplicate Sub-section: source IDSubSection is ambiguous.");
     copy.IDSubSection = 0;
     copy.RuntimeSubSectionID = generateRuntimeID();
     copy.IDSection = Number(section.IDSection || 0);
