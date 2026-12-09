@@ -8835,14 +8835,12 @@ SET CompletedDate=GETDATE(),RunStatus=@RunStatus,SectionsProcessed=@SectionsProc
             using (var br = new WAL.BR.CF())
             {
                 rows = br.EQueryP(@"
-SELECT DISTINCT LTRIM(RTRIM(ProfitCenterNo)) AS ProfitCenterNo
-FROM dbo.M_HRD_Employee
-WHERE CompanyID=@CompanyID
-  AND LocationID=@LocationID
-  AND TerminationDate=''
-  AND NULLIF(LTRIM(RTRIM(ProfitCenterNo)), '') IS NOT NULL
-  AND UPPER(LTRIM(RTRIM(ProfitCenterNo)))<>'ALL'
-ORDER BY LTRIM(RTRIM(ProfitCenterNo))",
+SELECT DISTINCT LTRIM(RTRIM(S.ProfitCenterNo)) AS ProfitCenterNo
+FROM dbo.PIP_T_Inspection I
+INNER JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+WHERE NULLIF(LTRIM(RTRIM(S.ProfitCenterNo)), '') IS NOT NULL
+  AND UPPER(LTRIM(RTRIM(S.ProfitCenterNo)))<>'ALL'
+ORDER BY LTRIM(RTRIM(S.ProfitCenterNo))",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
