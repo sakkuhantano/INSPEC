@@ -1283,7 +1283,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 .Replace("\u2264", "\u001E")
                                                 .Replace("\u2265", "\u001F");
                                             iRow["C5"] = item["ItemType"];
-                                            iRow["C6"] = itemType == "TEXT" ? "" : item["Unit"];
+                                            iRow["C6"] = (itemType == "TEXT" || itemType == "TIME") ? "" : item["Unit"];
                                             iRow["C7"] = item.ContainsKey("IsRemark1Required") ? (item["IsRemark1Required"] ?? false) : (item.ContainsKey("IsRemarkRequired") ? (item["IsRemarkRequired"] ?? false) : false);
                                             iRow["C18"] = item.ContainsKey("IsRemark2Required") ? item["IsRemark2Required"] : false;
                                             iRow["C19"] = item.ContainsKey("Remark1Text") ? item["Remark1Text"] : "Remark";
@@ -1390,8 +1390,8 @@ WHERE T.IDTemplate=@IDTemplate",
                                                         throw new Exception("Duplicate IDRepeat " + repeatIdentity.ToString(CultureInfo.InvariantCulture) + " in one REPEAT item.");
                                                     if (fieldLabel.Length == 0 || fieldLabel.Length > 100) throw new Exception("REPEAT child field label is required and limited to 100 characters.");
                                                     if (fieldUnit.Length > 30 || fieldGroup.Length > 100) throw new Exception("REPEAT unit is limited to 30 characters and group heading to 100 characters.");
-                                                    if (fieldType != "NUMBER" && fieldType != "RANGE" && fieldType != "OPTION" && fieldType != "TEXT")
-                                                        throw new Exception("REPEAT child fields support NUMBER, RANGE, OPTION, and TEXT only.");
+                                                    if (fieldType != "NUMBER" && fieldType != "RANGE" && fieldType != "OPTION" && fieldType != "TEXT" && fieldType != "TIME")
+                                                        throw new Exception("REPEAT child fields support NUMBER, RANGE, OPTION, TEXT, and TIME only.");
 
                                                     ArrayList childOptions = repeatField.ContainsKey("OptionList") ? repeatField["OptionList"] as ArrayList : null;
                                                     string childOptionList = childOptions == null ? Convert.ToString(repeatField.ContainsKey("OptionList") ? repeatField["OptionList"] : "") : String.Join(";", childOptions.ToArray());
