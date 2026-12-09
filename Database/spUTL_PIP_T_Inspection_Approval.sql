@@ -10,6 +10,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT OFF;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
 
     DECLARE @V_TransactionStarted BIT=0,@V_SavepointCreated BIT=0;
     BEGIN TRY
