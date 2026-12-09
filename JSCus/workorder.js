@@ -846,7 +846,7 @@ function renderWORepeatItem(item, saved, isEntryMode) {
             const heading=group&&group!==lastGroup?'<div class="col-12 mt-2 small fw-bold text-secondary" style="flex:0 0 100%;width:100%;max-width:100%">'+escapeHtmlAttribute(group)+'</div>':"";
             lastGroup=group;
             const value=values[key]==null?"":values[key];
-            const required=f.isRequired?' required aria-required="true"':"";
+            const required=' required aria-required="true"';
             const fieldType=String(f.fieldType||f.FieldType||"").toUpperCase();
             const minValue=f.min!=null?f.min:f.MinValue;
             const maxValue=f.max!=null?f.max:f.MaxValue;
@@ -3183,7 +3183,7 @@ function validateItem(item, container) {
                 const inputs=Array.from(objectEl.querySelectorAll("[data-role='repeat-value']"));
                 for(const input of inputs){
                     const raw=String(input.value||"").trim();
-                    if(input.required && raw===""){error="Required: "+(input.dataset.repeatId||"REPEAT field");break;}
+                    if(input.required && raw==="" && isSaveDone){error="Required: "+(input.dataset.repeatId||"REPEAT field");break;}
                     if(raw!=="" && input.type==="time" && !isValidWOTime(raw)){error="Invalid time (HH:mm): "+input.dataset.repeatId;break;}
                     if(raw!=="" && input.type==="number" && !Number.isFinite(Number(raw))){error="Invalid number: "+input.dataset.repeatId;break;}
                     if(raw!=="" && input.type==="number" && input.dataset.minValue!==undefined &&
