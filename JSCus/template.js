@@ -6840,8 +6840,9 @@ function duplicateSection(sectionId)
         sub.RuntimeSectionID = copy.RuntimeSectionID;
     });
 
+    const duplicatedSectionRepeatRuntimeIDs = new Set();
     copy.Items.forEach(item => {
-        resetRepeatFieldIdentities(item);
+        resetRepeatFieldIdentities(item, duplicatedSectionRepeatRuntimeIDs);
         const oldRuntimeID = Number(item.RuntimeSubSectionID || 0);
         const oldDatabaseID = Number(item.IDSubSection || 0);
         let newSubID = 0;
@@ -7195,6 +7196,7 @@ function duplicateSubSection(sectionId, subSectionId)
         sourceIDs.includes(Number(item.IDSubSection || 0))
     ).sort((a,b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
 
+    const duplicatedSubSectionRepeatRuntimeIDs = new Set();
     children.forEach((sourceItem, index) => {
         const item = JSON.parse(JSON.stringify(sourceItem));
         item.IDItem = 0;
@@ -7202,7 +7204,7 @@ function duplicateSubSection(sectionId, subSectionId)
         item.IDSubSection = 0;
         item.RuntimeSubSectionID = copy.RuntimeSubSectionID;
         item.DisplayOrder = index + 1;
-        resetRepeatFieldIdentities(item);
+        resetRepeatFieldIdentities(item, duplicatedSubSectionRepeatRuntimeIDs);
         if (Array.isArray(item.Groups)) {
             item.Groups.forEach(group => {
                 group.IDGroup = 0;
