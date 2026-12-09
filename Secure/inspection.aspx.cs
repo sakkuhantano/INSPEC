@@ -4050,7 +4050,7 @@ FROM ApprovalEvents;",
                 // One unified queue count covers STANDARD and Lightning in a single history aggregation.
                 object pendingQueue = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, "OUTSTANDING", "", "",
-                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC", profitCenterNo);
+                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
                 System.Reflection.PropertyInfo pendingCountProperty = pendingQueue == null
                     ? null : pendingQueue.GetType().GetProperty("totalCount");
                 int pendingApprovalCount = pendingCountProperty == null
@@ -4327,7 +4327,7 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             {
                 object result = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, tab, from, thru,
-                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
+                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC", profitCenterNo);
                 System.Reflection.PropertyInfo countProperty = result == null
                     ? null : result.GetType().GetProperty("totalCount");
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
