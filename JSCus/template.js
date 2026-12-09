@@ -9773,6 +9773,13 @@ function renderRepeatEditor(item) {
     item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false };
     item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
+    if (item.Repeat.IsCalculateVarMtd) {
+        // Calculation mode has a fixed Start/Stop pair. Keep the first two
+        // configured fields and create missing fields automatically.
+        item.RepeatFields = item.RepeatFields.slice(0, 2);
+        while (item.RepeatFields.length < 2)
+            item.RepeatFields.push(createRepeatField());
+    }
     item.RepeatFields.forEach((field,index)=>{ field.IsRequired=true; if(field.IDRepeat==null)field.IDRepeat=0; if(!Number(field.IDRepeat) && !Number(field.RuntimeRepeatID))field.RuntimeRepeatID=-Math.abs(generateRuntimeID()); field.DisplayOrder=index+1; if(field.MinInclusive==null)field.MinInclusive=true; if(field.MaxInclusive==null)field.MaxInclusive=true; });
     const cfg=item.Repeat, get=id=>document.getElementById(id), put=(id,v)=>{if(get(id))get(id).value=v==null?'':v;};
     item.IsValueRequired=false;
@@ -9797,7 +9804,7 @@ function renderRepeatEditor(item) {
     host.innerHTML=item.RepeatFields.map((f,i)=>{
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
         const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
-        const title=isObjects?'Object field '+(i+1):'Field '+(i+1);
+        const title=cfg.IsCalculateVarMtd ? (i===0?'Start field':'Stop field') : (isObjects?'Object field '+(i+1):'Field '+(i+1));
         const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TIME'?'Time (HH:mm)':type==='TEXT'?'Text':'Number';
         let html='<section class="repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
         html+='<div class="repeat-field-card-header">';
@@ -9836,7 +9843,7 @@ function renderRepeatEditor(item) {
     host.querySelectorAll('.repeat-remove-field').forEach(el=>el.addEventListener('click',()=>{if(isReadonlyMode)return;if(item.RepeatFields.length<=2){showToast("REPEAT minimal 2 child fields.","warning");return;}item.RepeatFields.splice(Number(el.dataset.index),1);renderRepeatEditor(item);markCurrentVersionDirty();}));
     const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;
     ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode;});
-    if(get('addRepeatFieldBtn')) get('addRepeatFieldBtn').disabled=isReadonlyMode||item.RepeatFields.length>=3||(!!cfg.IsCalculateVarMtd&&item.RepeatFields.length>=2);
+    if(get('addRepeatFieldBtn')) { get('addRepeatFieldBtn').style.display=cfg.IsCalculateVarMtd?'none':''; get('addRepeatFieldBtn').disabled=isReadonlyMode||item.RepeatFields.length>=3||!!cfg.IsCalculateVarMtd; }
     get('repeatObjectConfig').style.display=mode==='OBJECTS'?'':'none';
 }
 function addGroup()
