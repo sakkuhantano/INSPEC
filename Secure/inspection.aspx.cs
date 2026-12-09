@@ -7682,6 +7682,37 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
             if (ids.Length != inspectionIds.Length)
                 throw new HttpException(400, "Daftar inspeksi tidak valid atau mengandung duplikasi.");
 
+            // Existing CHIEF-batch records may be selected for report preview,
+            // but must never be submitted to CHIEF a second time.
+            using (var validationBr = new WAL.BR.CF())
+            {
+                DataTable alreadyBatched = validationBr.EQueryP(@"
+SELECT I.InspectionID, I.InspectionNo, I.ApprovalBatchID
+FROM dbo.PIP_T_Inspection I
+WHERE I.InspectionID IN
+(
+    SELECT CONVERT(BIGINT, LTRIM(RTRIM(X.val)))
+    FROM dbo.SplitStringConvertToTable(@InspectionIDs, ',') X
+    WHERE ISNULL(LTRIM(RTRIM(X.val)), '') <> ''
+)
+AND ISNULL(I.ApprovalBatchID, 0) > 0",
+                    new SqlParameter[] {
+                        new SqlParameter("@InspectionIDs", String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray()))
+                    }, true, true);
+                if (alreadyBatched != null && alreadyBatched.Rows.Count > 0)
+                {
+                    string batchInspectionList = String.Join(", ", alreadyBatched.AsEnumerable()
+                        .Select(row => Convert.ToString(row["InspectionNo"]))
+                        .Where(value => !String.IsNullOrWhiteSpace(value)).Take(5).ToArray());
+                    throw new InvalidOperationException(
+                        "Pengiriman ke CHIEF dibatalkan. Terdapat " +
+                        alreadyBatched.Rows.Count.ToString(CultureInfo.InvariantCulture) +
+                        " inspeksi yang sudah masuk CHIEF batch" +
+                        (String.IsNullOrWhiteSpace(batchInspectionList) ? "." : ": " + batchInspectionList + ".") +
+                        " Hapus inspeksi tersebut dari pilihan, lalu coba kembali.");
+                }
+            }
+
             DataTable created;
             using (var br = new WAL.BR.CF())
             {
