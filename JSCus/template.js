@@ -560,13 +560,105 @@ function generateRuntimeID()
     return ++nextRuntimeId;
 }
 
-// REPEAT child-field identities are database IDs. Clones get temporary negative IDs.
+// New REPEAT fields use negative RuntimeRepeatID values. Save All requires these
+// temporary IDs to be unique across its complete payload, not only per REPEAT item.
+// Scan cached/recovered drafts so a page reload cannot reuse an earlier ID.
+let nextRepeatRuntimeId = 100000;
+
+function collectUsedRepeatRuntimeIDs(reserved)
+{
+    const used = new Set();
+    const visited = new Set();
+
+    function visitStructure(structure)
+    {
+        if (!structure || visited.has(structure)) return;
+        visited.add(structure);
+        (structure.Sections || []).forEach(function(section) {
+            (section.Items || []).forEach(function(item) {
+                (Array.isArray(item.RepeatFields) ? item.RepeatFields : []).forEach(function(field) {
+                    const idRepeat = Number(field.IDRepeat || 0);
+                    const runtimeId = Number(field.RuntimeRepeatID || 0);
+                    if (idRepeat <= 0 && runtimeId < 0) used.add(runtimeId);
+                });
+            });
+        });
+    }
+
+    Object.values(templateCache.sections || {}).forEach(function(section) {
+        Object.values(section && section.Templates || {}).forEach(function(templateNode) {
+            Object.values(templateNode && templateNode.Versions || {}).forEach(function(versionNode) {
+                visitStructure(versionNode && versionNode.Structure);
+            });
+        });
+    });
+    visitStructure(currentVersionData);
+    if (reserved && typeof reserved.forEach === "function")
+        reserved.forEach(function(value) { used.add(Number(value)); });
+    return used;
+}
+
+function generateRepeatRuntimeID(reserved)
+{
+    const used = collectUsedRepeatRuntimeIDs(reserved);
+    let candidate = 0;
+    let attempts = 0;
+    do {
+        nextRepeatRuntimeId++;
+        if (nextRepeatRuntimeId > 2147483646) nextRepeatRuntimeId = 100001;
+        candidate = -nextRepeatRuntimeId;
+        attempts++;
+        if (attempts > 2147483646)
+            throw new Error("Unable to allocate a unique REPEAT RuntimeRepeatID.");
+    } while (used.has(candidate));
+    if (reserved && typeof reserved.add === "function") reserved.add(candidate);
+    return candidate;
+}
+
+// Repair duplicate temporary IDs in recovered drafts before Save/Save All.
+// Persisted IDRepeat values are left untouched.
+function ensureUniqueRepeatRuntimeIDsInCache()
+{
+    const visited = new Set();
+    const seen = new Set();
+
+    function visitStructure(structure)
+    {
+        if (!structure || visited.has(structure)) return;
+        visited.add(structure);
+        (structure.Sections || []).forEach(function(section) {
+            (section.Items || []).forEach(function(item) {
+                (Array.isArray(item.RepeatFields) ? item.RepeatFields : []).forEach(function(field) {
+                    if (Number(field.IDRepeat || 0) > 0) return;
+                    const runtimeId = Number(field.RuntimeRepeatID || 0);
+                    if (!Number.isInteger(runtimeId) || runtimeId >= 0 || seen.has(runtimeId)) {
+                        field.IDRepeat = 0;
+                        field.RuntimeRepeatID = generateRepeatRuntimeID(seen);
+                    } else {
+                        seen.add(runtimeId);
+                    }
+                });
+            });
+        });
+    }
+
+    Object.values(templateCache.sections || {}).forEach(function(section) {
+        Object.values(section && section.Templates || {}).forEach(function(templateNode) {
+            Object.values(templateNode && templateNode.Versions || {}).forEach(function(versionNode) {
+                visitStructure(versionNode && versionNode.Structure);
+            });
+        });
+    });
+    visitStructure(currentVersionData);
+}
+
+// REPEAT child-field identities are database IDs. Clones get fresh temporary IDs.
 function resetRepeatFieldIdentities(item)
 {
     if (!item || !Array.isArray(item.RepeatFields)) return;
     item.RepeatFields.forEach(function(field) {
         field.IDRepeat = 0;
-        field.RuntimeRepeatID = -Math.abs(generateRuntimeID());
+        field.RuntimeRepeatID = generateRepeatRuntimeID();
     });
 }
 // ========================================================
@@ -5304,7 +5396,7 @@ function showItemProperties(itemData)
 
     // OPTION stores its selected label in Value. It supports mandatory selection;
     // only a measurement unit is not applicable.
-    if (itemType === 'OPTION') {
+    if (itemType === 'OPTION' || itemType === 'TIME') {
         itemData.Unit = '';
     }
 
@@ -5369,11 +5461,14 @@ function showItemProperties(itemData)
                             <option value="TEXT">
                                 TEXT
                             </option>
+                            <option value="TIME">
+                                TIME (HH:mm)
+                            </option>
                         </select>
 
                     </div>
 
-                    <div class="col-5" id="rowUnit" style="${itemType === 'TEXT' || itemType === 'GROUP' || itemType === 'REPEAT' ? 'display:none;' : ''}">
+                    <div class="col-5" id="rowUnit" style="${itemType === 'TEXT' || itemType === 'TIME' || itemType === 'GROUP' || itemType === 'REPEAT' ? 'display:none;' : ''}">
 
                         <label class="form-label text-xs fw-bold mb-1">
                             Unit <span class="text-muted fw-normal">(optional)</span>
@@ -5664,7 +5759,7 @@ function showItemProperties(itemData)
                     <button type="button" id="addRepeatFieldBtn" class="btn btn-sm btn-outline-primary" ${isReadonlyMode ? 'disabled' : ''}><i class="bi bi-plus-lg me-1"></i>Add field</button>
                 </div>
                 <div id="repeatFieldsHost"></div>
-                <div class="form-text">Supported child types: NUMBER, RANGE, OPTION, TEXT. Each field has a stable Field Key. Nested REPEAT is not allowed.</div>
+                <div class="form-text">Supported child types: NUMBER, RANGE, OPTION, TEXT, TIME (HH:mm). Each field has a stable Field Key. Nested REPEAT is not allowed.</div>
             </div>
         </div>
 
@@ -5844,14 +5939,15 @@ function showItemProperties(itemData)
                     itemData.MaxTolerance = "";
                 }
 
-                if(this.value == "GROUP" || this.value == "REPEAT" || this.value == "TEXT" || this.value == "OPTION")
+                if(this.value == "GROUP" || this.value == "REPEAT" || this.value == "TEXT" || this.value == "OPTION" || this.value == "TIME")
                 {
                     itemData.Unit = "";
                 }
                  $("#rowUnit").toggle(
                     this.value !== "GROUP" &&
                     this.value !== "REPEAT" &&
-                    this.value !== "TEXT"
+                    this.value !== "TEXT" &&
+                    this.value !== "TIME"
                 );
                 $("#propUnit").prop("disabled", isReadonlyMode || this.value === "OPTION").val(itemData.Unit || "");
                 $("#rowShowUnitInRange").toggle(this.value === "RANGE");
@@ -9670,7 +9766,7 @@ function initItemOptionTagManager(optionList, itemData) {
 
 // --- Group Configuration Manager ---
 function createRepeatField() {
-    const id = -Math.abs(generateRuntimeID());
+    const id = generateRepeatRuntimeID();
     return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:false, GroupName:'', DisplayOrder:1 };
 }
 function renderRepeatEditor(item) {
@@ -9687,7 +9783,7 @@ function renderRepeatEditor(item) {
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
         const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
         const title=isObjects?'Object field '+(i+1):'Field '+(i+1);
-        const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TEXT'?'Text':'Number';
+        const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TIME'?'Time (HH:mm)':type==='TEXT'?'Text':'Number';
         let html='<section class="repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
         html+='<div class="repeat-field-card-header">';
         html+='<div class="d-flex align-items-center gap-2 min-w-0">';
@@ -9703,7 +9799,7 @@ function renderRepeatEditor(item) {
         html+='<div class="col-12 col-md-7"><label class="form-label repeat-field-label">Field label <span class="text-danger">*</span></label>';
         html+='<input class="form-control" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" placeholder="e.g. Motor temperature" '+dis+'></div>';
         html+='<div class="col-12 col-md-5"><label class="form-label repeat-field-label">Input type</label>';
-        html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option></select></div>';
+        html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option><option value="TIME">Time (HH:mm)</option></select></div>';
         if(isOption) html+='<div class="col-12"><label class="form-label repeat-field-label">Available options <span class="text-danger">*</span></label><input class="form-control" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Normal; Warning; Critical" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
         if(type==='NUMBER'||isRange) html+='<div class="col-12 col-md-6"><label class="form-label repeat-field-label">Unit <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" placeholder="e.g. °C, bar, mm" '+dis+'></div>';
         if(isRange){
@@ -11212,7 +11308,7 @@ async function validateCurrentTemplate() {
                     identities.add(String(identity));
                     if (!String(field.FieldLabel || "").trim())
                         addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"FieldLabel","REPEAT field label is required.");
-                    if (!["NUMBER","RANGE","OPTION","TEXT"].includes(fieldType))
+                    if (!["NUMBER","RANGE","OPTION","TEXT","TIME"].includes(fieldType))
                         addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"FieldType","Unsupported REPEAT child field type.");
                     const options=Array.isArray(field.OptionList)?field.OptionList:String(field.OptionList||"").split(";");
                     if (fieldType==="OPTION" && !options.some(x=>String(x).trim()))
@@ -11675,6 +11771,7 @@ async function saveTemplate(runtimeTemplateID, isPublish)
     //---------------------------------
     // VALIDATE UI
     //---------------------------------
+    ensureUniqueRepeatRuntimeIDsInCache();
     normalizeVersionStructure(
         draft.Structure
     );
@@ -12116,6 +12213,7 @@ async function saveAllTemplate()
     //-----------------------------------
     // Build Payload
     //-----------------------------------
+    ensureUniqueRepeatRuntimeIDsInCache();
     const payload =
     {
         Templates:[],
@@ -12730,7 +12828,7 @@ function normalizeVersionStructure(structure)
                 (item.ModelCode || "").trim();
 
             item.Unit =
-                item.ItemType === "OPTION" ? "" : (item.Unit || "").trim();
+                (item.ItemType === "OPTION" || item.ItemType === "TIME") ? "" : (item.Unit || "").trim();
  
             item.ItemName =
                 (item.ItemName || "").trim();
