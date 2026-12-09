@@ -152,7 +152,7 @@ BEGIN TRY
                ROW_NUMBER() OVER
                (
                    PARTITION BY InspectionID
-                   ORDER BY ISNULL(InspectionPointTransactionID,0),ISNULL(SeqNo,0),InspectionPhotoID
+                   ORDER BY InspectionPhotoID
                ) AS NewSeqNo
         FROM dbo.PIP_T_InspectionPhoto
     )
@@ -183,7 +183,8 @@ BEGIN TRY
        SET ApprovalSeqNo_New=H.SeqNo_New
     FROM dbo.PIP_T_InspectionEmailOutbox O
     JOIN dbo.PIP_T_InspectionApprovalHistory H
-      ON H.ApprovalEventID=O.ApprovalEventID
+      ON H.EntityID=O.EntityID
+     AND H.ApprovalEventID=O.ApprovalEventID
     WHERE O.ApprovalEventID IS NOT NULL;
 
     /* Fail closed before any old key is removed. */
