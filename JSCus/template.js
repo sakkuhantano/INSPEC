@@ -653,12 +653,16 @@ function ensureUniqueRepeatRuntimeIDsInCache()
 }
 
 // REPEAT child-field identities are database IDs. Clones get fresh temporary IDs.
-function resetRepeatFieldIdentities(item)
+function resetRepeatFieldIdentities(item, reservedRuntimeIDs)
 {
     if (!item || !Array.isArray(item.RepeatFields)) return;
+    // The clone is not in templateCache yet. Reserve each generated ID locally
+    // so sibling fields (and, for Version clones, fields in other Items) cannot
+    // receive the same temporary RuntimeRepeatID.
+    const reserved = reservedRuntimeIDs || new Set();
     item.RepeatFields.forEach(function(field) {
         field.IDRepeat = 0;
-        field.RuntimeRepeatID = generateRepeatRuntimeID();
+        field.RuntimeRepeatID = generateRepeatRuntimeID(reserved);
     });
 }
 // ========================================================
@@ -3426,6 +3430,7 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
         Dirty: true
     });
 
+    const clonedRepeatRuntimeIDs = new Set();
     clone.Sections = clone.Sections.map(function(sec) {
         const oldRuntimeToNew = new Map();
         const oldDatabaseToNew = new Map();
@@ -3499,7 +3504,7 @@ function cloneVersionStructureForTemplate(sourceStructure, sourceVersionInfo)
                     });
                 })
             });
-            resetRepeatFieldIdentities(clonedItem);
+            resetRepeatFieldIdentities(clonedItem, clonedRepeatRuntimeIDs);
             return clonedItem;
         });
 
@@ -6872,27 +6877,24 @@ function duplicateSection(sectionId)
     renderVersionStructure(currentVersionData);
 }
 
-function duplicateItem()
+function duplicateItem(sender)
 {
     removeExistingContextMenu();
 
-    if(!currentItem)
-        return;
+    // The context menu can be opened on an Item other than the current selection.
+    // Resolve the source from the row that opened this menu, not stale currentItem.
+    const menu = sender && sender.closest ? sender.closest('.custom-context-menu') : null;
+    const sourceRow = (menu && menu._itemRow) ||
+        (sender && sender.closest ? sender.closest('.item-row') : null) ||
+        currentSelectedItem;
+    const sourceRuntimeID = Number(sourceRow && sourceRow.dataset.id || 0);
+    const sourceItem = sourceRuntimeID ? findItemById(sourceRuntimeID) : currentItem;
+    if (!sourceItem) return;
 
-    const parentSection =
-        findParentSectionOfItem(
-            currentItem.RuntimeItemID
-        );
+    const parentSection = findParentSectionOfItem(sourceItem.RuntimeItemID);
+    if (!parentSection) return;
 
-    if(!parentSection)
-        return;
-
-    const copy =
-        JSON.parse(
-            JSON.stringify(
-                currentItem
-            )
-        );
+    const copy = JSON.parse(JSON.stringify(sourceItem));
 
         copy.IDItem = 0;
         copy.RuntimeItemID = generateRuntimeID();
@@ -9774,9 +9776,9 @@ function renderRepeatEditor(item) {
     item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
     if (item.Repeat.IsCalculateVarMtd) {
-        // Calculation mode has a fixed Start/Stop pair. Keep the first two
-        // configured fields and create missing fields automatically.
-        item.RepeatFields = item.RepeatFields.slice(0, 2);
+        // Calculation mode requires exactly Start + Stop. Do not silently
+        // discard a third field: preserve it so the user can explicitly remove
+        // the extra field and validation can explain the configuration error.
         while (item.RepeatFields.length < 2)
             item.RepeatFields.push(createRepeatField());
     }
@@ -9836,7 +9838,7 @@ function renderRepeatEditor(item) {
         return html;
     }).join('');
     host.querySelectorAll('[data-rfield="FieldType"]').forEach(el=>{el.value=item.RepeatFields[Number(el.dataset.index)].FieldType||'NUMBER';});
-    host.querySelectorAll('.repeat-remove-field').forEach(el=>{el.style.display=cfg.IsCalculateVarMtd?'none':'';});
+    host.querySelectorAll('.repeat-remove-field').forEach(el=>{el.style.display=(cfg.IsCalculateVarMtd && item.RepeatFields.length<=2)?'none':'';});
     const syncConfig=()=>{cfg.RepeatMode=get('repeatMode').value;cfg.ColumnCount=Math.max(1,Math.min(6,Number(get('repeatColumnCount').value||3)));cfg.ObjectLabel=get('repeatObjectLabel').value||'Object';cfg.CountMode=get('repeatCountMode').value;cfg.FixedCount=cfg.CountMode==='FIXED'?Math.max(1,Number(get('repeatFixedCount').value||1)):null;cfg.MinCount=cfg.CountMode==='FLEX'?(get('repeatMinCount').value===''?null:Number(get('repeatMinCount').value)):null;cfg.MaxCount=cfg.CountMode==='FLEX'?(get('repeatMaxCount').value===''?null:Number(get('repeatMaxCount').value)):null;get('repeatObjectConfig').style.display=cfg.RepeatMode==='OBJECTS'?'':'none';const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;renderRepeatEditor(item);markCurrentVersionDirty();};
     ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode','repeatFixedCount','repeatMinCount','repeatMaxCount'].forEach(id=>get(id).onchange=syncConfig);
     host.querySelectorAll('[data-rfield]').forEach(el=>el.addEventListener('change',()=>{const card=el.closest('.repeat-field-card');const identity=card&&Number(card.dataset.fieldId);const f=item.RepeatFields.find(x=>Number(x.IDRepeat)===identity || Number(x.RuntimeRepeatID)===identity);if(!f)return;const k=el.dataset.rfield;let v=el.type==='checkbox'?el.checked:el.value;if(k==='OptionList')v=v.split(';').map(x=>x.trim()).filter(Boolean);if(k==='MinValue'||k==='MaxValue')v=v===''?null:Number(v);f[k]=k==='IsRequired'?true:v;f.IsRequired=true;f.DisplayOrder=item.RepeatFields.indexOf(f)+1;if(k==='FieldType'){if(v!=='RANGE'){f.MinValue=null;f.MaxValue=null;f.MinInclusive=true;f.MaxInclusive=true;}if(v!=='OPTION')f.OptionList=[];if(v==='TIME')f.Unit='';renderRepeatEditor(item);}else if(k==='FieldLabel'){const summary=card.querySelector('.repeat-field-summary');if(summary)summary.textContent=v||'New Field';}markCurrentVersionDirty();}));
@@ -11318,8 +11320,8 @@ async function validateCurrentTemplate() {
                     addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatMode","REPEAT mode must be FIELDS or OBJECTS.");
                 if (Number(cfg.ColumnCount || 0) < 1 || Number(cfg.ColumnCount || 0) > 6)
                     addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"ColumnCount","REPEAT columns must be between 1 and 6.");
-                if (!fields.length)
-                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","At least one REPEAT child field is required.");
+                if (fields.length < 2 || fields.length > 3)
+                    addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","REPEAT must contain 2 or 3 child fields.");
                 if (cfg.IsCalculateVarMtd === true || cfg.IsCalculateVarMtd === 1 || cfg.IsCalculateVarMtd === "1") {
                     if (fields.length !== 2)
                         addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"RepeatFields","Variance/MTD calculation requires exactly 2 child fields: Start then Stop.");
