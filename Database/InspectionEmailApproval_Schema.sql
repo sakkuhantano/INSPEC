@@ -109,7 +109,7 @@ GO
 
 /* EmailOutboxID remains the queue-row key: one approval-history row can
    fan out to multiple recipient rows, each with independent retry/status state.
-   ApprovalSeqNo is the composite FK component paired with EntityID=InspectionID. */
+   ApprovalSeqNo is the composite FK component paired with InspectionID. */
 IF OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PIP_T_InspectionEmailOutbox
