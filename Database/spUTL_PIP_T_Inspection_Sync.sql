@@ -37,6 +37,12 @@ AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    IF ISNULL(dbo.fnINSPEC_InspectionWritesEnabled(),0)<>1
+    BEGIN
+        RAISERROR('INSPEC is in maintenance. Set COMVAL INSPECTION_SYNC_UPLOAD_ENABLED to TRUE before resuming inspection writes.',16,1);
+        RETURN;
+    END;
+
 
     SET @p_InspectionMode=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionMode,''),'STANDARD'))));
     IF @p_InspectionMode NOT IN ('STANDARD','BATCH','LIGHTNING')
