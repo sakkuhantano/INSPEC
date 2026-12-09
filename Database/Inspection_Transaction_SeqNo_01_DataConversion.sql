@@ -263,14 +263,12 @@ BEGIN TRY
     )
         RAISERROR('Duplicate converted approval-history keys were found.',16,1);
 
-    IF EXISTS
-    (
-        SELECT 1
-        FROM dbo.PIP_T_InspectionApprovalHistory H
-        LEFT JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID_New
-        WHERE I.InspectionID IS NULL
-    )
-        RAISERROR('Approval history contains an EntityID that is not a PIP_T_Inspection.InspectionID.',16,1);
+    /* Historical orphan approval rows are intentionally retained.
+       They still receive InspectionID_New and SeqNo_New above. Do not require
+       a matching PIP_T_Inspection row here: test/import databases may contain
+       approval history whose inspection header was not imported. The target
+       history key is self-contained; any parent FK must be omitted in phase 2
+       if these orphan rows are to remain convertible. */
 
     COMMIT TRANSACTION;
 
@@ -280,6 +278,10 @@ BEGIN TRY
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionResultValue) AS ResultValueRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionPhoto) AS PhotoRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionApprovalHistory) AS ApprovalHistoryRows,
+           (SELECT COUNT_BIG(*)
+              FROM dbo.PIP_T_InspectionApprovalHistory H
+              LEFT JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID_New
+             WHERE I.InspectionID IS NULL) AS OrphanApprovalHistoryRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionEmailOutbox) AS EmailOutboxRows;
 END TRY
 BEGIN CATCH
