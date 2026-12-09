@@ -9136,8 +9136,7 @@ function updateInspectionApprovalSelectAll() {
                 (String(row.InspectionMode || "STANDARD").toUpperCase() === "BATCH" &&
                  String(row.ScheduleSelectionMode || "PARAM").toUpperCase() === "PARAM" ? "BATCH;PARAM" : "UNSUPPORTED"))));
         const canCreate = currentInspectionApprovalTab === "APPROVED" && selectedRows.length > 0 &&
-            selectedWorkflowModes.length > 0 && selectedWorkflowModes.every(mode => mode !== "UNSUPPORTED") &&
-            selectedRows.every(row => Number(row.ApprovalBatchID || 0) <= 0);
+            selectedWorkflowModes.length > 0 && selectedWorkflowModes.every(mode => mode !== "UNSUPPORTED");
         createBatch.classList.toggle("d-none", currentInspectionApprovalTab !== "APPROVED");
         createBatch.disabled = !canCreate;
     }
@@ -10679,10 +10678,21 @@ async function createStandardApprovalBatch() {
         showToast("Pilih inspeksi yang sudah di-approve SPV terlebih dahulu.", "warning");
         return;
     }
+    const alreadyBatchedRows = rows.filter(row => Number(row.ApprovalBatchID || 0) > 0);
+    if (alreadyBatchedRows.length) {
+        const batchNumbers = Array.from(new Set(alreadyBatchedRows
+            .map(row => String(row.ApprovalBatchNo || row.BatchNo || row.ApprovalBatchID || "").trim())
+            .filter(Boolean))).slice(0, 5);
+        showToast("Pengiriman ke CHIEF ditolak: " + alreadyBatchedRows.length +
+            " inspeksi sudah masuk CHIEF batch" +
+            (batchNumbers.length ? " (" + batchNumbers.join(", ") + ")." : ".") +
+            " Hapus transaksi tersebut dari pilihan. Preview report tetap diperbolehkan.", "warning");
+        return;
+    }
     if (rows.some(row => {
         const mode = String(row.InspectionMode || "STANDARD").toUpperCase();
         const scheduleMode = String(row.ScheduleSelectionMode || "PARAM").toUpperCase();
-        return !((mode === "STANDARD") || (mode === "BATCH" && scheduleMode === "PARAM")) || !!row.ApprovalBatchID;
+        return !((mode === "STANDARD") || (mode === "BATCH" && scheduleMode === "PARAM"));
     })) {
         showToast("Chief batch hanya mendukung STANDARD dan BATCH/PARAM. BATCH/INSPECT (Lightning) tetap memakai workflow tersendiri.", "warning");
         return;
