@@ -225,19 +225,28 @@ BEGIN TRY
         OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
         OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
       )
-      AND EXISTS
+      AND
       (
-          SELECT 1
-          FROM sys.index_columns IC
-          JOIN sys.columns C
-            ON C.object_id=IC.object_id AND C.column_id=IC.column_id
-          WHERE IC.object_id=I.object_id
-            AND IC.index_id=I.index_id
-            AND C.name IN
-            (
-              'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
-              'ApprovalEventID','EntityID','SeqNo'
-            )
+        EXISTS
+        (
+            SELECT 1
+            FROM sys.index_columns IC
+            JOIN sys.columns C
+              ON C.object_id=IC.object_id AND C.column_id=IC.column_id
+            WHERE IC.object_id=I.object_id
+              AND IC.index_id=I.index_id
+              AND C.name IN
+              (
+                'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+                'ApprovalEventID','EntityID','SeqNo'
+              )
+        )
+        OR I.filter_definition LIKE '%InspectionPointTransactionID%'
+        OR I.filter_definition LIKE '%InspectionResultID%'
+        OR I.filter_definition LIKE '%InspectionPhotoID%'
+        OR I.filter_definition LIKE '%ApprovalEventID%'
+        OR I.filter_definition LIKE '%EntityID%'
+        OR I.filter_definition LIKE '%SeqNo%'
       );
     IF @SQL<>N'' EXEC sp_executesql @SQL;
 
@@ -320,6 +329,30 @@ BEGIN TRY
       (
         'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
         'ApprovalEventID','EntityID','SeqNo'
+      )
+      AND
+      (
+        EXISTS
+        (
+          SELECT 1
+          FROM sys.stats_columns SC2
+          JOIN sys.columns C2
+            ON C2.object_id=SC2.object_id
+           AND C2.column_id=SC2.column_id
+          WHERE SC2.object_id=S.object_id
+            AND SC2.stats_id=S.stats_id
+            AND C2.name IN
+            (
+              'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+              'ApprovalEventID','EntityID','SeqNo'
+            )
+        )
+        OR S.filter_definition LIKE '%InspectionPointTransactionID%'
+        OR S.filter_definition LIKE '%InspectionResultID%'
+        OR S.filter_definition LIKE '%InspectionPhotoID%'
+        OR S.filter_definition LIKE '%ApprovalEventID%'
+        OR S.filter_definition LIKE '%EntityID%'
+        OR S.filter_definition LIKE '%SeqNo%'
       )
       AND NOT EXISTS
       (
