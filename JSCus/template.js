@@ -9833,7 +9833,7 @@ function renderRepeatEditor(item) {
     host.querySelectorAll('.repeat-remove-field').forEach(el=>el.addEventListener('click',()=>{if(isReadonlyMode)return;if(item.RepeatFields.length<=2){showToast("REPEAT minimal 2 child fields.","warning");return;}item.RepeatFields.splice(Number(el.dataset.index),1);renderRepeatEditor(item);markCurrentVersionDirty();}));
     const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;
     ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode;});
-    if(get('addRepeatFieldBtn')) get('addRepeatFieldBtn').disabled=isReadonlyMode||item.RepeatFields.length>=3;
+    if(get('addRepeatFieldBtn')) get('addRepeatFieldBtn').disabled=isReadonlyMode||item.RepeatFields.length>=3||!!cfg.IsCalculateVarMtd;
     get('repeatObjectConfig').style.display=mode==='OBJECTS'?'':'none';
 }
 function addGroup()
