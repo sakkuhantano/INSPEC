@@ -151,7 +151,9 @@ GO
 
 /* Per-recipient approval links. Tokens are unique and bound to one outbox recipient. */
 /* Fast lookup from an approval event to its recipient-specific outbox rows. */
-IF NOT EXISTS
+IF COL_LENGTH('dbo.PIP_T_InspectionEmailOutbox','InspectionID') IS NOT NULL
+AND COL_LENGTH('dbo.PIP_T_InspectionEmailOutbox','ApprovalSeqNo') IS NOT NULL
+AND NOT EXISTS
 (
     SELECT 1 FROM sys.indexes
     WHERE object_id=OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
