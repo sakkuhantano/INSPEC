@@ -8656,11 +8656,30 @@ async function loadInspectionApprovalQueue() {
             locationId: inspectionLocationID,
             dateFrom: dateFrom ? (parseInspectionDateFilter(dateFrom.value) || "") : "",
             dateThru: dateThru ? (parseInspectionDateFilter(dateThru.value) || "") : "",
-            profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL"
+            profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL",
+            inspectionTypeCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalType") || {}).value || "") : "",
+            inspectionTypeDetailCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalDetail") || {}).value || "") : "",
+            templateId: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalTemplate") || {}).value || "") : "",
+            scheduleTime: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
+                ? ((document.getElementById("selApprovalScheduleTime") || {}).value || "") : "",
+            inspectionDateFrom: ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab)
+                ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateFrom") || {}).value) || "") : "",
+            inspectionDateThru: ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab)
+                ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateThru") || {}).value) || "") : "",
+            sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
+            batchStatus: currentInspectionApprovalTab === "APPROVED"
+                ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : ""
         };
         const countKey = [countParameters.employeeId, countParameters.companyId,
             countParameters.locationId, countParameters.dateFrom, countParameters.dateThru,
-            countParameters.profitCenterNo].join("|");
+            countParameters.profitCenterNo, countParameters.inspectionTypeCode,
+            countParameters.inspectionTypeDetailCode, countParameters.templateId,
+            countParameters.scheduleTime, countParameters.inspectionDateFrom,
+            countParameters.inspectionDateThru, countParameters.sectionId,
+            countParameters.batchStatus].join("|");
         const cachedCountResult =
             inspectionApprovalCountsCache.value &&
             inspectionApprovalCountsCache.key === countKey &&
