@@ -691,14 +691,16 @@ BEGIN
             CLOSE ChiefFollowUpWOCursor;
             DEALLOCATE ChiefFollowUpWOCursor;
 
-            DECLARE @HistoryFirstID BIGINT;
-            SELECT @HistoryFirstID=ISNULL(MAX(ApprovalEventID),0)+1
-            FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
-
             ;WITH ApprovalHistoryRows AS
             (
                 SELECT I.InspectionID,
-                       ROW_NUMBER() OVER (ORDER BY I.InspectionID) AS RowNumber
+                       ISNULL
+                       (
+                           (SELECT MAX(Hist.SeqNo)
+                            FROM dbo.PIP_T_InspectionApprovalHistory Hist WITH (UPDLOCK,HOLDLOCK)
+                            WHERE Hist.InspectionID=I.InspectionID),
+                           0
+                       )+1 AS SeqNo
                 FROM dbo.PIP_T_Inspection I
                 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
                 WHERE I.ApprovalBatchID=@p_ApprovalBatchID
@@ -708,8 +710,8 @@ BEGIN
                   AND ISNULL(I.IsApproved1,0)=0
             )
             INSERT dbo.PIP_T_InspectionApprovalHistory
-                (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-            SELECT @HistoryFirstID+H.RowNumber-1,
+                (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+            SELECT H.SeqNo,
                    'INSPECTION',H.InspectionID,@C,@L,@S,@ChiefRole,'APPROVED',@p_EmployeeID,GETDATE(),N'Chief batch approval'
             FROM ApprovalHistoryRows H;
 
