@@ -285,6 +285,7 @@ BEGIN TRY
     ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID,InspectionPointTransactionID,SeqNo;
     ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;
     ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;
+    EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.EntityID','InspectionID','COLUMN';
 
     /* Promote the already-converted values to the production column names. */
     EXEC sp_rename 'dbo.PIP_T_InspectionPoint.SeqNo_New','SeqNo','COLUMN';
@@ -343,7 +344,7 @@ BEGIN TRY
 
     ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
         ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
-        FOREIGN KEY (EntityID,ApprovalSeqNo)
+        FOREIGN KEY (InspectionID,ApprovalSeqNo)
         REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo);
 
     /* Indexes used by the sync, approval-detail, photo, and history paths. */
@@ -371,7 +372,7 @@ BEGIN TRY
         INCLUDE (SeqNo);
 
     CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionEmailOutbox_ApprovalKey
-        ON dbo.PIP_T_InspectionEmailOutbox (EntityID,ApprovalSeqNo);
+        ON dbo.PIP_T_InspectionEmailOutbox (InspectionID,ApprovalSeqNo);
 
     COMMIT TRANSACTION;
 
