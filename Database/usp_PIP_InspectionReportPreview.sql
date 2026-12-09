@@ -518,6 +518,8 @@ BEGIN
           AND ISNULL(H.IsActive,1)=1
           AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,N''))))=N'DONE'
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),N'')=N''
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),N'')=N''
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),N'')=N''
           AND H.InspectionDate >= DATEADD(MONTH,DATEDIFF(MONTH,0,(SELECT MIN(InspectionDate) FROM #Headers)),0)
           AND H.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
                 CONVERT(VARCHAR(10),(SELECT MAX(InspectionDate) FROM #Headers),120),120))
