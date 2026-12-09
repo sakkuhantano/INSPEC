@@ -262,6 +262,97 @@ BEGIN TRY
       );
     IF @SQL<>N'' EXEC sp_executesql @SQL;
 
+    /* Drop standalone statistics on legacy columns.
+       Index-backed statistics have already disappeared with their indexes above.
+       User-created/auto-created standalone statistics can otherwise block DROP COLUMN. */
+    SET @SQL=N'';
+    SELECT @SQL=@SQL
+        + N'DROP STATISTICS '
+        + QUOTENAME(OBJECT_SCHEMA_NAME(S.object_id))+N'.'
+        + QUOTENAME(OBJECT_NAME(S.object_id))+N'.'
+        + QUOTENAME(S.name)+N';'
+    FROM sys.stats S
+    JOIN sys.stats_columns SC
+      ON SC.object_id=S.object_id
+     AND SC.stats_id=S.stats_id
+    JOIN sys.columns C
+      ON C.object_id=SC.object_id
+     AND C.column_id=SC.column_id
+    WHERE S.object_id IN
+      (
+        OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+        OBJECT_ID('dbo.PIP_T_InspectionResult'),
+        OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+        OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+        OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+        OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+      )
+      AND C.name IN
+      (
+        'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+        'ApprovalEventID','EntityID','SeqNo'
+      )
+      AND NOT EXISTS
+      (
+        SELECT 1
+        FROM sys.indexes IX
+        WHERE IX.object_id=S.object_id
+          AND IX.index_id=S.stats_id
+      );
+    IF @SQL<>N'' EXEC sp_executesql @SQL;
+
+    /* Refuse to remove a column that is still used by a schema-bound SQL object
+       or a computed column. These dependencies need a deliberate application-
+       specific change; silently dropping them would be unsafe. */
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.sql_expression_dependencies D
+        JOIN sys.columns C
+          ON C.object_id=D.referenced_id
+         AND C.column_id=D.referenced_minor_id
+        WHERE D.referenced_id IN
+        (
+          OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+          OBJECT_ID('dbo.PIP_T_InspectionResult'),
+          OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+          OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+          OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory')
+        )
+          AND D.is_schema_bound_reference=1
+          AND C.name IN
+          (
+            'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
+            'ApprovalEventID','EntityID','SeqNo'
+          )
+    )
+        RAISERROR('A schema-bound SQL object still references a legacy key column. Inspect sys.sql_expression_dependencies before retrying phase 2.',16,1);
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.computed_columns CC
+        WHERE CC.object_id IN
+        (
+          OBJECT_ID('dbo.PIP_T_InspectionPoint'),
+          OBJECT_ID('dbo.PIP_T_InspectionResult'),
+          OBJECT_ID('dbo.PIP_T_InspectionResultValue'),
+          OBJECT_ID('dbo.PIP_T_InspectionPhoto'),
+          OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
+          OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
+        )
+          AND
+          (
+            CC.definition LIKE '%InspectionPointTransactionID%'
+            OR CC.definition LIKE '%InspectionResultID%'
+            OR CC.definition LIKE '%InspectionPhotoID%'
+            OR CC.definition LIKE '%ApprovalEventID%'
+            OR CC.definition LIKE '%EntityID%'
+            OR (CC.object_id=OBJECT_ID('dbo.PIP_T_InspectionPhoto') AND CC.definition LIKE '%SeqNo%')
+          )
+    )
+        RAISERROR('A computed column still references a legacy key column. Inspect sys.computed_columns before retrying phase 2.',16,1);
+
     /* Fail safely if an unrelated clustered index would prevent the new clustered keys. */
     IF EXISTS
     (
@@ -337,10 +428,10 @@ BEGIN TRY
         FOREIGN KEY (InspectionID,InspectionPointSeqNo)
         REFERENCES dbo.PIP_T_InspectionPoint (InspectionID,SeqNo);
 
-    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory WITH CHECK
-        ADD CONSTRAINT FK_PIP_T_InspectionApprovalHistory_Inspection
-        FOREIGN KEY (InspectionID)
-        REFERENCES dbo.PIP_T_Inspection (InspectionID);
+    /* Deliberately no FK from ApprovalHistory to Inspection.
+       Legacy/test imports may retain historical approval rows whose inspection
+       header is absent. Preserve those audit rows; Outbox still has its composite
+       FK to the matching ApprovalHistory row. */
 
     ALTER TABLE dbo.PIP_T_InspectionEmailOutbox WITH CHECK
         ADD CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
@@ -382,6 +473,10 @@ BEGIN TRY
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionResultValue) AS ResultValueRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionPhoto) AS PhotoRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionApprovalHistory) AS ApprovalHistoryRows,
+           (SELECT COUNT_BIG(*)
+              FROM dbo.PIP_T_InspectionApprovalHistory H
+              LEFT JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
+             WHERE I.InspectionID IS NULL) AS OrphanApprovalHistoryRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionEmailOutbox) AS EmailOutboxRows;
 END TRY
 BEGIN CATCH
