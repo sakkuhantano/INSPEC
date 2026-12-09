@@ -265,7 +265,7 @@ BEGIN
   IF @EmailSPV=1 AND @IsActorSPV=0
   BEGIN
    INSERT dbo.PIP_T_InspectionEmailOutbox
-   (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+   (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
     EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
    SELECT 'INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':SPV:'+X.EmployeeID,
     @EventID,'INSPECTION',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,
@@ -280,7 +280,7 @@ BEGIN
          WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
            AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'') X;
    INSERT dbo.PIP_T_InspectionEmailOutbox
-   (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+   (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
     EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
    VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
     @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -420,7 +420,7 @@ BEGIN
 
    IF @EmailStage=1
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
      @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -466,7 +466,7 @@ BEGIN
 
    IF @EmailStage=1
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
      @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -478,7 +478,7 @@ BEGIN
    IF @IsChiefStage=0 AND @EmailNext=1 AND ISNULL(@Chief,'')<>''
    BEGIN
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     SELECT 'INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':CHIEF:'+X.EmployeeID,
      @EventID,'INSPECTION',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,
