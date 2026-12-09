@@ -225,7 +225,7 @@ BEGIN
  IF @OldStatus='SUBMITTED' RETURN;
  IF @OldStatus='APPROVED' BEGIN RAISERROR('Inspection has already been finally approved.',16,1); RETURN; END;
  SELECT TOP 1 @LastActionCode=ActionCode FROM dbo.PIP_T_InspectionApprovalHistory
- WHERE EntityType='INSPECTION' AND EntityID=@p_InspectionID ORDER BY ApprovalEventID DESC;
+ WHERE EntityType='INSPECTION' AND InspectionID=@p_InspectionID ORDER BY SeqNo DESC;
  SET @Action=CASE WHEN @LastActionCode='VOIDED' THEN 'RESUBMITTED' ELSE 'SUBMITTED' END;
 
  BEGIN TRY
@@ -241,20 +241,22 @@ BEGIN
   WHERE InspectionID=@p_InspectionID;
 
   BEGIN TRANSACTION;
-  SELECT @EventID=ISNULL(MAX(ApprovalEventID),0)+1
-  FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+  SELECT @EventID=ISNULL(MAX(SeqNo),0)+1
+  FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+  WHERE InspectionID=@p_InspectionID;
   INSERT dbo.PIP_T_InspectionApprovalHistory
-   (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+   (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'TECHNICIAN',@Action,@p_ActorEmployeeID,GETDATE(),NULL);
   COMMIT TRANSACTION;
 
   IF @IsActorSPV=1
   BEGIN
    BEGIN TRANSACTION;
-   SELECT @EventID=ISNULL(MAX(ApprovalEventID),0)+1
-   FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+   SELECT @EventID=ISNULL(MAX(SeqNo),0)+1
+  FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+  WHERE InspectionID=@p_InspectionID;
    INSERT dbo.PIP_T_InspectionApprovalHistory
-    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+    (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
    VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'SPV','APPROVED',@p_ActorEmployeeID,GETDATE(),
           N'Auto-approved: inspection owner is a configured SPV.');
    COMMIT TRANSACTION;
@@ -263,7 +265,7 @@ BEGIN
   IF @EmailSPV=1 AND @IsActorSPV=0
   BEGIN
    INSERT dbo.PIP_T_InspectionEmailOutbox
-   (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+   (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
     EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
    SELECT 'INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':SPV:'+X.EmployeeID,
     @EventID,'INSPECTION',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,
@@ -278,7 +280,7 @@ BEGIN
          WHERE E.CompanyID=@C AND ISNULL(E.TerminationDate,'')=''
            AND ISNULL(LTRIM(RTRIM(E.emailaddress)),'')<>'') X;
    INSERT dbo.PIP_T_InspectionEmailOutbox
-   (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+   (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
     EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
    VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
     @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -393,10 +395,11 @@ BEGIN
 
  BEGIN TRY
   BEGIN TRANSACTION;
-  SELECT @EventID=ISNULL(MAX(ApprovalEventID),0)+1
-  FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+  SELECT @EventID=ISNULL(MAX(SeqNo),0)+1
+  FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+  WHERE InspectionID=@p_InspectionID;
   INSERT dbo.PIP_T_InspectionApprovalHistory
-   (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+   (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,@StageCode,
          CASE WHEN @p_Action='APPROVE' THEN 'APPROVED' ELSE 'VOIDED' END,
          @p_ActorEmployeeID,GETDATE(),NULLIF(@p_Remark,N''));
@@ -417,7 +420,7 @@ BEGIN
 
    IF @EmailStage=1
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
      @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -450,10 +453,11 @@ BEGIN
     IF @IsChiefWorkflow=1 AND ISNULL(@Chief,'')=''
     BEGIN
      BEGIN TRANSACTION;
-     SELECT @SkipEventID=ISNULL(MAX(ApprovalEventID),0)+1
-     FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+     SELECT @SkipEventID=ISNULL(MAX(SeqNo),0)+1
+      FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+      WHERE InspectionID=@p_InspectionID;
      INSERT dbo.PIP_T_InspectionApprovalHistory
-      (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+      (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
      VALUES(@SkipEventID,'INSPECTION',@p_InspectionID,@C,@L,@S,@ChiefRole,'SKIPPED',@p_ActorEmployeeID,GETDATE(),
             N'Auto-skipped: no '+@ChiefRole+' mapping; Approved1By is stamped with the actual SPV approver.');
      COMMIT TRANSACTION;
@@ -462,7 +466,7 @@ BEGIN
 
    IF @EmailStage=1
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     VALUES('INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':TECHNICIAN',
      @EventID,'INSPECTION',@p_InspectionID,'TECHNICIAN',@Owner,@TechEmail,
@@ -474,7 +478,7 @@ BEGIN
    IF @IsChiefStage=0 AND @EmailNext=1 AND ISNULL(@Chief,'')<>''
    BEGIN
     INSERT dbo.PIP_T_InspectionEmailOutbox
-    (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+    (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
      EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
     SELECT 'INSPECTION:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@EventID)+':CHIEF:'+X.EmployeeID,
      @EventID,'INSPECTION',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,
