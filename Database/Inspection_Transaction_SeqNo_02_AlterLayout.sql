@@ -536,6 +536,37 @@ BEGIN TRY
         ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,DisplayOrder)
         INCLUDE (SeqNo,IDItem);
 
+    /* Preserve the legacy uniqueness rules after replacing the global point ID.
+       Inspection-level rows: one IDItem per InspectionID when no point is linked.
+       Point-level rows: one IDItem per (InspectionID, InspectionPointSeqNo). */
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.PIP_T_InspectionResult
+        WHERE InspectionPointSeqNo IS NULL
+        GROUP BY InspectionID,IDItem
+        HAVING COUNT(*)>1
+    )
+        RAISERROR('Duplicate inspection-level result keys exist for (InspectionID,IDItem).',16,1);
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM dbo.PIP_T_InspectionResult
+        WHERE InspectionPointSeqNo IS NOT NULL
+        GROUP BY InspectionID,InspectionPointSeqNo,IDItem
+        HAVING COUNT(*)>1
+    )
+        RAISERROR('Duplicate point-level result keys exist for (InspectionID,InspectionPointSeqNo,IDItem).',16,1);
+
+    CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_Legacy
+        ON dbo.PIP_T_InspectionResult (InspectionID,IDItem)
+        WHERE InspectionPointSeqNo IS NULL;
+
+    CREATE UNIQUE NONCLUSTERED INDEX UX_PIP_T_InspectionResult_PointItem
+        ON dbo.PIP_T_InspectionResult (InspectionID,InspectionPointSeqNo,IDItem)
+        WHERE InspectionPointSeqNo IS NOT NULL;
+
     CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionResultValue_Parent
         ON dbo.PIP_T_InspectionResultValue (InspectionID,InspectionResultSeqNo,ObjectIndex);
 
