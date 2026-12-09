@@ -314,6 +314,23 @@ BEGIN
     )
     BEGIN RAISERROR('A BATCH Inspection OPTION value is not in the configured option list.',16,1); RETURN; END;
 
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @p_Items V
+        JOIN dbo.PIP_M_CheckListWOPM_Item I
+          ON I.IDItem=CAST(V.C2 AS INT) AND I.ItemType='TIME'
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(V.C5,''))) TimeValue) T
+        WHERE T.TimeValue<>''
+          AND
+          (
+              LEN(T.TimeValue)<>5
+              OR T.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(T.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('A BATCH Inspection TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
+
     /* Validate native REPEAT values per submitted inspection point. */
     IF EXISTS
     (
@@ -404,6 +421,25 @@ BEGIN
           )
     )
     BEGIN RAISERROR('A BATCH REPEAT OPTION value is not in the configured option list.',16,1); RETURN; END;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @p_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=CAST(V.C2 AS INT)
+         AND CONVERT(VARCHAR(11),F.IDRepeat)=V.C3
+         AND F.FieldType='TIME'
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(V.C4,''))) TimeValue) T
+        WHERE T.TimeValue<>''
+          AND
+          (
+              LEN(T.TimeValue)<>5
+              OR T.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(T.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('A BATCH REPEAT TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
 
     IF EXISTS
     (
