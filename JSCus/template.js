@@ -6913,12 +6913,20 @@ function duplicateItem(sender)
             );
         }
 
-    copy.ItemName +=
-        " Copy";
+    copy.ItemName = (copy.ItemName || "Item") + " Copy";
 
-    parentSection.Items.push(
-        copy
-    );
+    // Give the duplicate a deterministic order within the same root/Sub-section
+    // sibling list. Reusing the source DisplayOrder creates ties that SQL
+    // ORDER BY DisplayOrder cannot resolve consistently after reload.
+    const parentSubSectionID = Number(copy.RuntimeSubSectionID || copy.IDSubSection || 0);
+    const siblingItems = (parentSection.Items || []).filter(function(candidate) {
+        return Number(candidate.RuntimeSubSectionID || candidate.IDSubSection || 0) === parentSubSectionID;
+    });
+    copy.DisplayOrder = Math.max(0, ...siblingItems.map(function(candidate) {
+        return Number(candidate.DisplayOrder || 0);
+    })) + 1;
+
+    parentSection.Items.push(copy);
 
     // templateCache.Dirty =
     //     true;
