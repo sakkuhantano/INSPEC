@@ -1,4 +1,7 @@
-CREATE PROCEDURE [dbo].[usp_PIP_InspectionReportPreview]  
+IF OBJECT_ID('dbo.usp_PIP_InspectionReportPreview','P') IS NULL
+    EXEC('CREATE PROCEDURE dbo.usp_PIP_InspectionReportPreview AS RETURN 0;');
+GO
+ALTER PROCEDURE [dbo].[usp_PIP_InspectionReportPreview]  
     @InspectionIDs NVARCHAR(MAX),  
     @CompanyID NVARCHAR(100),  
     @LocationID NVARCHAR(100)  
