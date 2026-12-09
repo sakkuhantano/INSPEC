@@ -377,7 +377,7 @@ RepeatObjectDuration AS
                  THEN CONVERT(INT,LEFT(LTRIM(RTRIM(SV.Value)),2))*60
                       +CONVERT(INT,RIGHT(LTRIM(RTRIM(SV.Value)),2))
             END AS StartMinutes,
-            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(EV.Value,'')))=5
+            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(EV.Value,''))))=5
                    AND LTRIM(RTRIM(ISNULL(EV.Value,''))) LIKE '[0-2][0-9]:[0-5][0-9]'
                    AND LEFT(LTRIM(RTRIM(ISNULL(EV.Value,''))),2) BETWEEN '00' AND '23'
                  THEN CONVERT(INT,LEFT(LTRIM(RTRIM(EV.Value)),2))*60
