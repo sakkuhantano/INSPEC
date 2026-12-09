@@ -8871,8 +8871,8 @@ async function selectAllInspectionApprovalRows(checked) {
         if (allRows.length !== totalCount)
             throw new Error("Tidak semua halaman antrean berhasil diambil. Tidak ada transaksi yang dipilih.");
 
-        const selectableRows = allRows.filter(row =>
-            Number(row.InspectionID) > 0 && Number(row.ApprovalBatchID || 0) <= 0);
+        // Select All is for report review as well; batch membership is checked only on Send to CHIEF.
+        const selectableRows = allRows.filter(row => Number(row.InspectionID) > 0);
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         selectableRows.forEach(row => {
@@ -9057,7 +9057,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const range = (start && start !== "-" ? start : "-") + " – " + (end && end !== "-" ? end : "-");
         const isAlreadyBatched = Number(row.ApprovalBatchID || 0) > 0;
         const selectCell = hasSelectionColumn
-            ? '<td class="approval-select-cell"><input type="checkbox" class="form-check-input" data-approval-select value="' + id + '" ' + (isAlreadyBatched ? 'disabled title="Already assigned to CHIEF batch"' : (selectedInspectionApprovalIds.has(id) ? 'checked' : '')) + ' aria-label="Select inspection ' + escInspection(row.InspectionNo || id) + '"></td>'
+            ? '<td class="approval-select-cell"><input type="checkbox" class="form-check-input" data-approval-select value="' + id + '" ' + (selectedInspectionApprovalIds.has(id) ? 'checked' : '') + (isAlreadyBatched ? ' title="Already assigned to CHIEF batch; report preview is allowed"' : '') + ' aria-label="Select inspection ' + escInspection(row.InspectionNo || id) + '"></td>'
             : '<td class="approval-select-cell d-none"></td>';
         const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
@@ -9115,7 +9115,7 @@ function validateSelectedInspectionApprovalType(rows) {
 
 function updateInspectionApprovalSelectAll() {
     const selectableRows = getFilteredInspectionApprovalRows()
-        .filter(row => Number(row.ApprovalBatchID || 0) <= 0);
+        .filter(row => Number(row.InspectionID) > 0);
     const selectedCount = selectableRows.filter(row =>
         selectedInspectionApprovalIds.has(Number(row.InspectionID))).length;
     const all = document.getElementById("chkAllInspectionApproval");
@@ -9137,7 +9137,7 @@ function updateInspectionApprovalSelectAll() {
                  String(row.ScheduleSelectionMode || "PARAM").toUpperCase() === "PARAM" ? "BATCH;PARAM" : "UNSUPPORTED"))));
         const canCreate = currentInspectionApprovalTab === "APPROVED" && selectedRows.length > 0 &&
             selectedWorkflowModes.length > 0 && selectedWorkflowModes.every(mode => mode !== "UNSUPPORTED") &&
-            selectedRows.every(row => !row.ApprovalBatchID);
+            selectedRows.every(row => Number(row.ApprovalBatchID || 0) <= 0);
         createBatch.classList.toggle("d-none", currentInspectionApprovalTab !== "APPROVED");
         createBatch.disabled = !canCreate;
     }
