@@ -359,7 +359,7 @@ FROM PIP_M_CheckListWOPM_SubSection SS
 JOIN PIP_M_CheckListWOPM_Section SEC ON SEC.IDSection=SS.IDSection
 WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;
 
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -503,7 +503,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat;",
                                                     CountMode = rRow["CountMode"].ToString(),
                                                     FixedCount = rRow["FixedCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["FixedCount"]),
                                                     MinCount = rRow["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MinCount"]),
-                                                    MaxCount = rRow["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MaxCount"])
+                                                    MaxCount = rRow["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MaxCount"]),
+                                                    IsCalculateVarMtd = Convert.ToBoolean(rRow["IsCalculateVarMtd"])
                                                 }).FirstOrDefault()
                                             : null,
                                         RepeatFields = itemType == "REPEAT"
@@ -1348,8 +1349,21 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 ArrayList repeatFields = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
                                                 if (repeat == null || repeatFields == null)
                                                     throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have configuration and child fields.");
+                                                bool isCalculateVarMtd = repeat.ContainsKey("IsCalculateVarMtd") && repeat["IsCalculateVarMtd"] != null && Convert.ToBoolean(repeat["IsCalculateVarMtd"]);
                                                 if (repeatFields.Count < 2 || repeatFields.Count > 3)
                                                     throw new Exception("REPEAT item '" + Convert.ToString(item["ItemName"]) + "' must have between 2 and 3 child fields.");
+                                                if (isCalculateVarMtd)
+                                                {
+                                                    if (repeatFields.Count != 2)
+                                                        throw new Exception("REPEAT calculation requires exactly 2 child fields: Start (field 1) and Stop (field 2).");
+                                                    var calculationTypes = repeatFields.Cast<object>()
+                                                        .Select(x => x as Dictionary<string, object>)
+                                                        .Select(x => x == null ? "" : Convert.ToString(x.ContainsKey("FieldType") ? x["FieldType"] : "").Trim().ToUpperInvariant())
+                                                        .ToArray();
+                                                    if (calculationTypes[0] != calculationTypes[1] ||
+                                                        (calculationTypes[0] != "TIME" && calculationTypes[0] != "NUMBER"))
+                                                        throw new Exception("REPEAT calculation only supports matching TIME/TIME or NUMBER/NUMBER fields. Field 1 is Start and field 2 is Stop.");
+                                                }
 
                                                 string repeatMode = Convert.ToString(repeat.ContainsKey("RepeatMode") ? repeat["RepeatMode"] : "FIELDS").ToUpperInvariant();
                                                 string countMode = Convert.ToString(repeat.ContainsKey("CountMode") ? repeat["CountMode"] : "FLEX").ToUpperInvariant();
@@ -1370,6 +1384,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 repeatRow["C7"] = repeat.ContainsKey("FixedCount") && repeat["FixedCount"] != null ? Convert.ToString(repeat["FixedCount"], CultureInfo.InvariantCulture) : "";
                                                 repeatRow["C8"] = repeat.ContainsKey("MinCount") && repeat["MinCount"] != null ? Convert.ToString(repeat["MinCount"], CultureInfo.InvariantCulture) : "";
                                                 repeatRow["C9"] = repeat.ContainsKey("MaxCount") && repeat["MaxCount"] != null ? Convert.ToString(repeat["MaxCount"], CultureInfo.InvariantCulture) : "";
+                                                repeatRow["C10"] = isCalculateVarMtd ? "1" : "0";
                                                 dtRepeatConfig.Rows.Add(repeatRow);
 
                                                 var repeatFieldIDs = new HashSet<int>();
