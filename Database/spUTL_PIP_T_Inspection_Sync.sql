@@ -109,6 +109,41 @@ BEGIN
     SELECT CAST(C1 AS INT), CAST(ISNULL(NULLIF(C4,''),'0') AS INT), ISNULL(C2,''), ISNULL(C3,'')
     FROM @p_ItemValues;
 
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @tbl_Items I
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(I.Value,''))) TimeValue) V
+        WHERE I.ItemType='TIME'
+          AND V.TimeValue<>''
+          AND
+          (
+              LEN(V.TimeValue)<>5
+              OR V.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(V.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('An Inspection TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @tbl_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=V.IDItem
+         AND CONVERT(VARCHAR(11),F.IDRepeat)=V.FieldName
+         AND F.FieldType='TIME'
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(V.Value,''))) TimeValue) T
+        WHERE T.TimeValue<>''
+          AND
+          (
+              LEN(T.TimeValue)<>5
+              OR T.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(T.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('An Inspection REPEAT TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
+
     /* Server-side REPEAT validation for STANDARD sync. BATCH validates each point in its
        canonical C# validation path and persists the same ObjectIndex shape below. */
     DECLARE
