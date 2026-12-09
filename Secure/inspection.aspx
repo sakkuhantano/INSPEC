@@ -407,6 +407,12 @@
         min-width: 170px;
     }
     #selInspectionPreviewProfitCenter { width: 100%; min-width: 0; }
+    @media (max-width: 575.98px) {
+        #inspectionPreviewProfitCenterControl {
+            flex: 1 1 calc(50% - .5rem);
+            min-width: 0;
+        }
+    }
     .inspection-filter-control { flex: 1 1 145px; min-width: 125px; }
     .inspection-date-control { flex: 0 1 135px; min-width: 120px; }
     .inspection-approval-tabs { flex: 0 0 auto; white-space: nowrap; }
