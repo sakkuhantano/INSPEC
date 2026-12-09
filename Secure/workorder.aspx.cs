@@ -564,11 +564,15 @@ WHERE h.CompanyID+';'+h.LocationID=@CompanyLocation AND h.WONo=@WONo",
                         <div class=""col-md-6"">
                             <input type=""time"" step=""60"" class=""form-control form-control-sm"" data-role=""value"" {2} />
                         </div>
+                        <div class=""col-md-6"">
+                            <input class=""form-control form-control-sm"" data-role=""remark"" placeholder=""Remark..."" type=""text"" {3} />
+                        </div>
                     </div>
                 </div>",
                                         item1["IDItem"].ToString(),
                                         System.Web.HttpUtility.HtmlEncode(item1["ItemLabel"].ToString()),
-                                        (isApprovalMode ? "value=\"" + System.Web.HttpUtility.HtmlAttributeEncode(item1["Value"] == DBNull.Value ? "" : item1["Value"].ToString()) + "\" disabled" : ""));
+                                        (isApprovalMode ? "value=\"" + System.Web.HttpUtility.HtmlAttributeEncode(item1["Value"] == DBNull.Value ? "" : item1["Value"].ToString()) + "\" disabled" : ""),
+                                        (isApprovalMode ? "value=\"" + System.Web.HttpUtility.HtmlAttributeEncode(item1["Remark"] == DBNull.Value ? "" : item1["Remark"].ToString()) + "\" disabled" : ""));
                                     break;
                                 case "INPUT":
                                     sCheckList += string.Format(@"
