@@ -9871,9 +9871,9 @@ IF OBJECT_ID('tempdb..#ClaimedOutbox') IS NOT NULL DROP TABLE #ClaimedOutbox;
 SELECT DISTINCT O.EmailOutboxID,I.CompanyID
 INTO #EligibleOutbox
 FROM dbo.PIP_T_InspectionEmailOutbox O
-JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
+JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.InspectionID
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.EntityID AND H.SeqNo=O.ApprovalSeqNo
+LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.InspectionID AND H.SeqNo=O.ApprovalSeqNo
 WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
   AND O.DeliveryStatus IN ('PENDING','FAILED')
   AND O.AttemptCount<5
@@ -9908,7 +9908,7 @@ SET @EmailConfigured=CASE WHEN EXISTS
 
 SELECT TOP 0
        CAST(N.EmailOutboxID AS BIGINT) EmailOutboxID,
-       N.EntityType,N.EntityID,N.RecipientEmail,N.EmailSubject,N.HtmlBody,N.PlainBody,
+       N.EntityType,N.InspectionID AS EntityID,N.RecipientEmail,N.EmailSubject,N.HtmlBody,N.PlainBody,
        CAST(0 AS INT) AttemptCount,
        CAST(NULL AS BIT) IsConfigured
 INTO #ClaimedOutbox
@@ -9942,7 +9942,7 @@ BEGIN
         LastError=N'SKIPPED: recipient employee is terminated or no longer exists; notification was not sent.',
         NextAttemptDate=GETDATE()
     FROM dbo.PIP_T_InspectionEmailOutbox O
-    JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
+    JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.InspectionID
     LEFT JOIN dbo.M_HRD_Employee E
       ON E.EmployeeID=O.RecipientEmployeeID AND E.CompanyID=I.CompanyID
     WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
@@ -9964,7 +9964,7 @@ BEGIN
     )
     UPDATE EmailQueue
     SET DeliveryStatus='SENDING',AttemptCount=AttemptCount+1,LastAttemptDate=GETDATE()
-    OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.EntityID,
+    OUTPUT inserted.EmailOutboxID,inserted.EntityType,inserted.InspectionID,
            inserted.RecipientEmail,inserted.EmailSubject,inserted.HtmlBody,inserted.PlainBody,inserted.AttemptCount
     INTO #ClaimedOutbox
     (
@@ -10065,8 +10065,8 @@ WHERE O.DeliveryStatus IN ('PENDING','FAILED','SENDING')
       SELECT 1
       FROM dbo.PIP_T_Inspection I
       LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-      LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.EntityID AND H.SeqNo=O.ApprovalSeqNo
-      WHERE I.InspectionID=O.EntityID
+      LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.InspectionID AND H.SeqNo=O.ApprovalSeqNo
+      WHERE I.InspectionID=O.InspectionID
         AND dbo.fnINSPEC_ApprovalEmailEnabled
         (
             I.CompanyID,I.LocationID,
