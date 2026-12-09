@@ -813,6 +813,10 @@ function normalizeWOPhotoRequirement(value) {
     return ["NONE", "BEFORE", "AFTER", "BOTH"].includes(requirement) ? requirement : "BOTH";
 }
 
+function isValidWOTime(value) {
+    return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value == null ? "" : value).trim());
+}
+
 function renderWORepeatItem(item, saved, isEntryMode) {
     const cfg=item.repeat||{};
     const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
@@ -844,10 +848,11 @@ function renderWORepeatItem(item, saved, isEntryMode) {
                 const opts=Array.isArray(f.optionList)?f.optionList:String(f.optionList||"").split(";");
                 input='<select class="form-select form-select-sm" data-role="repeat-value" data-repeat-id="'+escapeHtmlAttribute(key)+'"'+required+(!isEntryMode?' disabled':'')+'><option value="">-- Select --</option>'+opts.map(o=>'<option value="'+escapeHtmlAttribute(o)+'" '+(String(value)===String(o)?'selected':'')+'>'+escapeHtmlAttribute(o)+'</option>').join("")+'</select>';
             } else {
-                const type=fieldType==="TEXT"?"text":"number";
+                const type=fieldType==="TIME"?"time":(fieldType==="TEXT"?"text":"number");
                 const constraints=type==="number"?
                     (minValue!=null?' data-min-value="'+escapeHtmlAttribute(minValue)+'" data-min-inclusive="'+(minInclusive?'1':'0')+'"':'')+
-                    (maxValue!=null?' data-max-value="'+escapeHtmlAttribute(maxValue)+'" data-max-inclusive="'+(maxInclusive?'1':'0')+'"':''):'maxlength="500"';
+                    (maxValue!=null?' data-max-value="'+escapeHtmlAttribute(maxValue)+'" data-max-inclusive="'+(maxInclusive?'1':'0')+'"':'') :
+                    (type==="time"?'step="60"':'maxlength="500"');
                 input='<input class="form-control form-control-sm" type="'+type+'" '+(type==="number"?'step="any" '+constraints:constraints)+' data-role="repeat-value" data-repeat-id="'+escapeHtmlAttribute(key)+'" value="'+escapeHtmlAttribute(value)+'"'+required+(!isEntryMode?' disabled':'')+'>';
             }
             return heading+'<div class="'+(mode==="FIELDS"?'col':'col-12 col-md-6')+'"><label class="small text-muted">'+escapeHtmlAttribute(label)+(f.unit?' ('+escapeHtmlAttribute(f.unit)+')':'')+'</label>'+input+'</div>';
@@ -1105,6 +1110,30 @@ async function renderChecklist(template, isEntryMode) {
                     <div class="row g-2">
                         <div class="col-md-6">
                             <input type="text" maxlength="50" class="form-control form-control-sm" data-role="value"
+                            ${!isEntryMode ? "disabled" : ""} value="${V_Value}"/>
+                        </div>
+                        <div class="col-md-6" data-role="remark-panel">
+                            <input class="form-control form-control-sm" data-role="remark1"
+                                   placeholder="${item.remark1Text || item.Remark1Text || "Remark"}" type="text" maxlength="500"
+                                   value="${V_Remark1}" ${!isEntryMode ? "disabled" : ""}/>
+                            <input class="form-control form-control-sm mt-1" data-role="remark2"
+                                   placeholder="${item.remark2Text || item.Remark2Text || "Remark"}" type="text" maxlength="500"
+                                   value="${V_Remark2}" ${!isEntryMode ? "disabled" : ""}/>
+                        </div>
+                    </div>
+                </div>`;
+            }
+
+            // =========================
+            // TIME (HH:mm)
+            // =========================
+            else if (item.type === "TIME") {
+                html += `
+                <div class="col-12" data-item-id="${item.idItem}">
+                    <label class="compact-label">${item.label}</label>
+                    <div class="row g-2">
+                        <div class="col-md-6">
+                            <input type="time" step="60" class="form-control form-control-sm" data-role="value"
                             ${!isEntryMode ? "disabled" : ""} value="${V_Value}"/>
                         </div>
                         <div class="col-md-6" data-role="remark-panel">
@@ -2648,6 +2677,12 @@ function collectData(template, wo) {
                         checked ? checked.value : null;
                     break;
                 // =====================================
+                // TIME is stored as an HH:mm string, never parsed as a number.
+                case "TIME": {
+                    const timeValue=container.querySelector("[data-role='value']")?.value || "";
+                    obj.Value=timeValue.trim()!==""?timeValue.trim():null;
+                    break;
+                }
                 // RANGE / INPUT
                 // =====================================
                 case "RANGE":
@@ -3073,6 +3108,15 @@ function validateItem(item, container) {
             break;
 
 
+        case "TIME":
+            val = valueEl?.value?.trim();
+            if (val === "") {
+                if (isWOItemValueRequired(item) && isSaveDone) error = "Required";
+            } else if (!isValidWOTime(val)) {
+                error = "Invalid time. Use HH:mm.";
+            }
+            break;
+
         case "INPUT":
 
             val = valueEl?.value?.trim();
@@ -3122,6 +3166,7 @@ function validateItem(item, container) {
                 for(const input of inputs){
                     const raw=String(input.value||"").trim();
                     if(input.required && raw===""){error="Required: "+(input.dataset.repeatId||"REPEAT field");break;}
+                    if(raw!=="" && input.type==="time" && !isValidWOTime(raw)){error="Invalid time (HH:mm): "+input.dataset.repeatId;break;}
                     if(raw!=="" && input.type==="number" && !Number.isFinite(Number(raw))){error="Invalid number: "+input.dataset.repeatId;break;}
                     if(raw!=="" && input.type==="number" && input.dataset.minValue!==undefined &&
                         (Number(raw)<Number(input.dataset.minValue) ||
