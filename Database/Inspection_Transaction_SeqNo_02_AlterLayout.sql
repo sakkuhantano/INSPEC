@@ -322,7 +322,8 @@ BEGIN TRY
         JOIN sys.columns C
           ON C.object_id=D.referenced_id
          AND C.column_id=D.referenced_minor_id
-        WHERE D.referenced_id IN
+        WHERE D.referencing_id<>D.referenced_id
+          AND D.referenced_id IN
         (
           OBJECT_ID('dbo.PIP_T_InspectionPoint'),
           OBJECT_ID('dbo.PIP_T_InspectionResult'),
