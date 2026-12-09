@@ -872,8 +872,12 @@ function renderWORepeatItem(item, saved, isEntryMode) {
         ?'<div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-repeat-action="add" data-item-id="'+item.idItem+'">+ Add '+escapeHtmlAttribute(cfg.objectLabel||"Object")+'</button>'+(count>Number(cfg.minCount||0)?'<button type="button" class="btn btn-sm btn-outline-secondary" data-repeat-action="remove" data-item-id="'+item.idItem+'">Remove last</button>':"")+'</div>':"";
     const variance=formatWorkOrderDurationMinutes(saved.TimeVarianceMinutes);
     const mtd=formatWorkOrderDurationMinutes(saved.TimeMTDMinutes);
-    const summary=!isEntryMode && variance!=="" && mtd!==""
-        ? '<div class="small text-primary mt-2">Variance: '+variance+' | MTD: '+mtd+'</div>'
+    const numericVariance=saved.NumericVariance==null?"":String(Number(saved.NumericVariance));
+    const numericMtd=saved.NumericMTD==null?"":String(Number(saved.NumericMTD));
+    const summaryText=variance!==""&&mtd!==""?"Variance: "+variance+" | MTD: "+mtd:
+        (numericVariance!==""&&numericMtd!==""?"Variance: "+numericVariance+" | MTD: "+numericMtd:"");
+    const summary=!isEntryMode&&summaryText!==""
+        ? '<div class="small text-primary mt-2">'+escapeHtml(summaryText)+'</div>'
         : "";
     return objects.join("")+summary+actions;
 }
