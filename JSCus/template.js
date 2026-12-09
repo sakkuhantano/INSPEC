@@ -7026,14 +7026,19 @@ function buildSectionHtml(section)
     section.Items.forEach(item => {
         const runtimeID = Number(item.RuntimeSubSectionID || 0);
         const databaseID = Number(item.IDSubSection || 0);
-        const sub = (runtimeID !== 0 && subSectionByRuntimeId.get(runtimeID)) ||
-            (databaseID !== 0 && subSectionByDatabaseId.get(databaseID)) ||
-            (runtimeID !== 0 && subSectionByDatabaseId.get(runtimeID)) ||
-            (databaseID !== 0 && subSectionByRuntimeId.get(databaseID)) ||
-            null;
+        const runtimeMatch = runtimeID !== 0 ? subSectionByRuntimeId.get(runtimeID) : null;
+        const databaseMatch = databaseID !== 0 ? subSectionByDatabaseId.get(databaseID) : null;
+        const conflictingParent = runtimeMatch && databaseMatch && runtimeMatch !== databaseMatch;
+        const unresolvedParent = (runtimeID !== 0 && !runtimeMatch) || (databaseID !== 0 && !databaseMatch);
+        const sub = conflictingParent || unresolvedParent
+            ? null
+            : (runtimeID !== 0 ? runtimeMatch : databaseMatch);
 
         if (!sub) {
-            // Never hide an Item because its parent reference is stale.
+            // Never attach an Item through a cross-namespace ID collision. Keep it
+            // visible at root and let Save All's server validation reject bad parent IDs.
+            if (conflictingParent || unresolvedParent)
+                console.error("[Template Builder] Invalid Sub-section identity on Item:", item.RuntimeItemID, item.RuntimeSubSectionID, item.IDSubSection);
             sectionElements.push({ type: 'item', order: Number(item.DisplayOrder || 0), item: item });
             return;
         }
@@ -8867,8 +8872,9 @@ function syncItemOrder()
         const databaseID = Number(row.dataset.itemId || 0);
         const runtimeMatch = runtimeID !== 0 ? itemByRuntimeId.get(runtimeID) : null;
         const databaseMatch = databaseID !== 0 ? itemByDatabaseId.get(databaseID) : null;
+        if ((runtimeID !== 0 && !runtimeMatch) || (databaseID !== 0 && !databaseMatch)) return null;
         if (runtimeMatch && databaseMatch && runtimeMatch !== databaseMatch) return null;
-        return runtimeMatch || databaseMatch || null;
+        return runtimeID !== 0 ? runtimeMatch : databaseMatch;
     }
 
     function resolveSubSection(element) {
@@ -8876,8 +8882,9 @@ function syncItemOrder()
         const databaseID = Number(element.dataset.subsectionDbId || 0);
         const runtimeMatch = runtimeID !== 0 ? subByRuntimeId.get(runtimeID) : null;
         const databaseMatch = databaseID !== 0 ? subByDatabaseId.get(databaseID) : null;
+        if ((runtimeID !== 0 && !runtimeMatch) || (databaseID !== 0 && !databaseMatch)) return null;
         if (runtimeMatch && databaseMatch && runtimeMatch !== databaseMatch) return null;
-        return runtimeMatch || databaseMatch || null;
+        return runtimeID !== 0 ? runtimeMatch : databaseMatch;
     }
 
     sections.forEach(sec => {
