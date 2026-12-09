@@ -441,6 +441,35 @@ BEGIN
         )
             RAISERROR('ProfitCenter batch membership or SPV approval state is inconsistent. No approval was recorded.',16,1);
 
+        /*
+          The email-link route bypasses the individual approval executor.
+          Generate recommended internal Follow Up WOs here before stamping the
+          Chief approval, using the same idempotent generator as other approval paths.
+        */
+        DECLARE @FollowUpInspectionID BIGINT;
+        DECLARE EmailChiefFollowUpWOCursor CURSOR LOCAL FAST_FORWARD FOR
+            SELECT I.InspectionID
+            FROM dbo.PIP_T_Inspection I
+            WHERE I.ApprovalBatchID=@BatchID
+              AND ISNULL(I.IsApproved1,0)=0
+              AND ISNULL(I.FollowUp,'No Follow Up')<>'No Follow Up'
+            ORDER BY I.InspectionID;
+
+        OPEN EmailChiefFollowUpWOCursor;
+        FETCH NEXT FROM EmailChiefFollowUpWOCursor INTO @FollowUpInspectionID;
+        WHILE @@FETCH_STATUS=0
+        BEGIN
+            EXEC dbo.spUTL_PIP_T_Inspection_GenerateFollowUpWO
+                @p_InspectionID=@FollowUpInspectionID,
+                @p_EmployeeID=@ChiefEmployeeID,
+                @p_CompanyID=@C,
+                @p_LocationID=@L;
+
+            FETCH NEXT FROM EmailChiefFollowUpWOCursor INTO @FollowUpInspectionID;
+        END;
+        CLOSE EmailChiefFollowUpWOCursor;
+        DEALLOCATE EmailChiefFollowUpWOCursor;
+
         SET @ApprovalDate=GETDATE();
         SET @ApprovalDateUtc=GETUTCDATE();
 
