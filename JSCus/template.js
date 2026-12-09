@@ -6880,14 +6880,14 @@ function duplicateSection(sectionId)
 
 function duplicateItem(sender)
 {
-    removeExistingContextMenu();
-
-    // The context menu can be opened on an Item other than the current selection.
-    // Resolve the source from the row that opened this menu, not stale currentItem.
+    // Capture the source row before closing/removing the context menu.
+    // The menu can be opened on an Item other than the current selection.
     const menu = sender && sender.closest ? sender.closest('.custom-context-menu') : null;
     const sourceRow = (menu && menu._itemRow) ||
         (sender && sender.closest ? sender.closest('.item-row') : null) ||
         currentSelectedItem;
+    removeExistingContextMenu();
+
     const sourceRuntimeID = Number(sourceRow && sourceRow.dataset.id || 0);
     const sourceItem = sourceRuntimeID ? findItemById(sourceRuntimeID) : currentItem;
     if (!sourceItem) return;
