@@ -1011,7 +1011,7 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                                 string repeatFieldLabel = Convert.ToString(field["FieldLabel"]);
                                                 JToken childValue = childValues == null ? null : childValues[repeatId];
                                                 string childText = childValue == null || childValue.Type == JTokenType.Null ? "" : childValue.ToString().Trim();
-                                                if (Convert.ToBoolean(field["IsRequired"]) && childText.Length == 0)
+                                                if (childText.Length == 0)
                                                     throw new Exception(pointPrefix + repeatFieldLabel + " pada " + itemLabel + " wajib diisi.");
                                                 if (childText.Length == 0) continue;
                                                 string fieldType = Convert.ToString(field["FieldType"]).ToUpperInvariant();
