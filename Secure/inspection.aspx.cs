@@ -9004,6 +9004,7 @@ ORDER BY LTRIM(RTRIM(ProfitCenterNo))",
                                     String.Equals(dailyLogProfitCenter, profitCenterNo, StringComparison.OrdinalIgnoreCase);
 
                                 if (!dailyLog.Success ||
+                                    String.IsNullOrWhiteSpace(dailyLogProfitCenter) ||
                                     String.IsNullOrWhiteSpace(dailyLog.StoragePath) ||
                                     !File.Exists(dailyLog.StoragePath))
                                 {
