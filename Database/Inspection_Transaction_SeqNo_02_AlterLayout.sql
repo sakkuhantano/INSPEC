@@ -109,6 +109,15 @@ BEGIN TRY
     BEGIN TRANSACTION;
 
     DECLARE @SQL NVARCHAR(MAX);
+    DECLARE @OrphanApprovalHistoryRows BIGINT;
+
+    /* Capture this count before InspectionID_New is renamed to InspectionID.
+       SQL Server may compile the final reporting query against the old layout. */
+    SELECT @OrphanApprovalHistoryRows=COUNT_BIG(*)
+    FROM dbo.PIP_T_InspectionApprovalHistory H
+    LEFT JOIN dbo.PIP_T_Inspection I
+      ON I.InspectionID=H.InspectionID_New
+    WHERE I.InspectionID IS NULL;
 
     /* Drop only FKs that target the legacy surrogate keys. */
     SET @SQL=N'';
@@ -473,10 +482,7 @@ BEGIN TRY
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionResultValue) AS ResultValueRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionPhoto) AS PhotoRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionApprovalHistory) AS ApprovalHistoryRows,
-           (SELECT COUNT_BIG(*)
-              FROM dbo.PIP_T_InspectionApprovalHistory H
-              LEFT JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
-             WHERE I.InspectionID IS NULL) AS OrphanApprovalHistoryRows,
+           @OrphanApprovalHistoryRows AS OrphanApprovalHistoryRows,
            (SELECT COUNT_BIG(*) FROM dbo.PIP_T_InspectionEmailOutbox) AS EmailOutboxRows;
 END TRY
 BEGIN CATCH
