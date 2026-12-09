@@ -263,8 +263,8 @@ BEGIN
 
     SELECT TOP 1 @V_LastActionCode=ActionCode
     FROM dbo.PIP_T_InspectionApprovalHistory
-    WHERE EntityType='LIGHTNING' AND EntityID=@p_InspectionID
-    ORDER BY ApprovalEventID DESC;
+    WHERE EntityType='LIGHTNING' AND InspectionID=@p_InspectionID
+    ORDER BY SeqNo DESC;
     SET @V_Action=CASE WHEN @V_LastActionCode='VOIDED' THEN 'RESUBMITTED' ELSE 'SUBMITTED' END;
 
     BEGIN TRY
@@ -278,10 +278,11 @@ BEGIN
         WHERE InspectionID=@p_InspectionID;
 
         BEGIN TRANSACTION;
-        SELECT @V_EventID=ISNULL(MAX(ApprovalEventID),0)+1
-        FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+        SELECT @V_EventID=ISNULL(MAX(SeqNo),0)+1
+        FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID;
         INSERT dbo.PIP_T_InspectionApprovalHistory
-        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+        (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
         VALUES(@V_EventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
                'TECHNICIAN',@V_Action,@p_ActorEmployeeID,GETDATE(),NULL);
         COMMIT TRANSACTION;
@@ -289,7 +290,7 @@ BEGIN
         IF @V_EmailSPV=1
         BEGIN
             INSERT dbo.PIP_T_InspectionEmailOutbox
-            (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,ApprovalToken,
+            (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,ApprovalToken,
              EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
             SELECT 'LIGHTNING:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@V_EventID)+':SPV:'+X.EmployeeID,
                    @V_EventID,'LIGHTNING',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,T.ApprovalToken,
@@ -309,7 +310,7 @@ BEGIN
             CROSS APPLY (SELECT NEWID() ApprovalToken) T;
 
             INSERT dbo.PIP_T_InspectionEmailOutbox
-            (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+            (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
              EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
             VALUES('LIGHTNING:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@V_EventID)+':TECHNICIAN',
                    @V_EventID,'LIGHTNING',@p_InspectionID,'TECHNICIAN',@V_OwnerEmployeeID,@V_TechnicianEmail,
@@ -463,13 +464,13 @@ BEGIN
        (
            SELECT 1
            FROM dbo.PIP_T_InspectionEmailOutbox O
-           JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.ApprovalEventID=O.ApprovalEventID
+           JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.EntityID AND H.SeqNo=O.ApprovalSeqNo
            WHERE O.ApprovalToken=@p_ApprovalToken
              AND O.EntityType='LIGHTNING' AND O.EntityID=@p_InspectionID
              AND O.RecipientType='APPROVER' AND O.RecipientEmployeeID=@p_ActorEmployeeID
-             AND O.ApprovalEventID=(SELECT MAX(H2.ApprovalEventID)
+             AND O.ApprovalSeqNo=(SELECT MAX(H2.SeqNo)
                                     FROM dbo.PIP_T_InspectionApprovalHistory H2
-                                    WHERE H2.EntityType='LIGHTNING' AND H2.EntityID=@p_InspectionID)
+                                    WHERE H2.EntityType='LIGHTNING' AND H2.InspectionID=@p_InspectionID)
              AND H.StageCode=CASE WHEN @V_Stage='SPV' THEN 'TECHNICIAN'
                                   WHEN @V_Stage='CHIEF_SEC' THEN 'SPV' ELSE 'CHIEF_SEC' END
              AND H.ActionCode IN ('SUBMITTED','RESUBMITTED','APPROVED','SKIPPED')
@@ -518,10 +519,11 @@ BEGIN
 
     BEGIN TRY
         BEGIN TRANSACTION;
-        SELECT @V_EventID=ISNULL(MAX(ApprovalEventID),0)+1
-        FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+        SELECT @V_EventID=ISNULL(MAX(SeqNo),0)+1
+        FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID;
         INSERT dbo.PIP_T_InspectionApprovalHistory
-        (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+        (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
         VALUES(@V_EventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,
                @V_Stage,CASE WHEN @p_Action='APPROVE' THEN 'APPROVED' ELSE 'VOIDED' END,
                @p_ActorEmployeeID,GETDATE(),NULLIF(@p_Remark,N''));
@@ -554,7 +556,7 @@ BEGIN
             IF @V_EmailStage=1
             BEGIN
                 INSERT dbo.PIP_T_InspectionEmailOutbox
-                (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+                (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
                  EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
                 VALUES('LIGHTNING:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@V_EventID)+':TECHNICIAN',
                        @V_EventID,'LIGHTNING',@p_InspectionID,'TECHNICIAN',@V_OwnerEmployeeID,@V_TechnicianEmail,
@@ -585,10 +587,11 @@ BEGIN
                 IF ISNULL(@V_ChiefSecID,'')=''
                 BEGIN
                     BEGIN TRANSACTION;
-                    SELECT @V_NextEventID=ISNULL(MAX(ApprovalEventID),0)+1
-                    FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+                    SELECT @V_NextEventID=ISNULL(MAX(SeqNo),0)+1
+        FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
                     VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_SEC','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Security mapping; Approved1By stamped with preceding actual approver.');
                     COMMIT TRANSACTION;
@@ -596,10 +599,11 @@ BEGIN
                 IF ISNULL(@V_ChiefSecID,'')='' AND ISNULL(@V_ChiefEngID,'')=''
                 BEGIN
                     BEGIN TRANSACTION;
-                    SELECT @V_NextEventID=ISNULL(MAX(ApprovalEventID),0)+1
-                    FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+                    SELECT @V_NextEventID=ISNULL(MAX(SeqNo),0)+1
+        FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
                     VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Engineering mapping; Approved2By stamped with preceding actual approver.');
                     COMMIT TRANSACTION;
@@ -618,10 +622,11 @@ BEGIN
                 IF ISNULL(@V_ChiefEngID,'')=''
                 BEGIN
                     BEGIN TRANSACTION;
-                    SELECT @V_NextEventID=ISNULL(MAX(ApprovalEventID),0)+1
-                    FROM dbo.PIP_T_InspectionApprovalHistory WITH (TABLOCKX,HOLDLOCK);
+                    SELECT @V_NextEventID=ISNULL(MAX(SeqNo),0)+1
+        FROM dbo.PIP_T_InspectionApprovalHistory WITH (UPDLOCK,HOLDLOCK)
+        WHERE InspectionID=@p_InspectionID;
                     INSERT dbo.PIP_T_InspectionApprovalHistory
-                    (ApprovalEventID,EntityType,EntityID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
+                    (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
                     VALUES(@V_NextEventID,'LIGHTNING',@p_InspectionID,@V_CompanyID,@V_LocationID,@V_SectionID,'CHIEF_ENG','SKIPPED',
                            @p_ActorEmployeeID,GETDATE(),N'No Chief Engineering mapping; Approved2By stamped with preceding actual approver.');
                     COMMIT TRANSACTION;
@@ -639,7 +644,7 @@ BEGIN
             IF @V_EmailStage=1
             BEGIN
                 INSERT dbo.PIP_T_InspectionEmailOutbox
-                (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
+                (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,
                  EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
                 VALUES('LIGHTNING:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@V_EventID)+':TECHNICIAN',
                        @V_EventID,'LIGHTNING',@p_InspectionID,'TECHNICIAN',@V_OwnerEmployeeID,@V_TechnicianEmail,
@@ -652,7 +657,7 @@ BEGIN
             IF @V_EmailNext=1 AND ISNULL(@V_NextEmployeeID,'')<>''
             BEGIN
                 INSERT dbo.PIP_T_InspectionEmailOutbox
-                (NotificationKey,ApprovalEventID,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,ApprovalToken,
+                (NotificationKey,ApprovalSeqNo,EntityType,EntityID,RecipientType,RecipientEmployeeID,RecipientEmail,ApprovalToken,
                  EmailSubject,HtmlBody,PlainBody,DeliveryStatus,AttemptCount,NextAttemptDate)
                 SELECT 'LIGHTNING:'+CONVERT(VARCHAR(20),@p_InspectionID)+':'+CONVERT(VARCHAR(20),@V_NextEventID)+':'+@V_NextStage+':'+X.EmployeeID,
                        @V_NextEventID,'LIGHTNING',@p_InspectionID,'APPROVER',X.EmployeeID,X.EmailAddress,T.ApprovalToken,
