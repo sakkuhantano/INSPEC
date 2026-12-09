@@ -268,6 +268,8 @@ BEGIN TRY
         OR CC.definition LIKE '%InspectionPhotoID%'
         OR CC.definition LIKE '%ApprovalEventID%'
         OR CC.definition LIKE '%EntityID%'
+        OR (CC.parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionPhoto')
+            AND CC.definition LIKE '%SeqNo%')
       );
     IF @SQL<>N'' EXEC sp_executesql @SQL;
 
