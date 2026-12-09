@@ -99,6 +99,23 @@ BEGIN
           )
     )
     BEGIN RAISERROR('A Work Order OPTION value is not in the configured option list.',16,1); RETURN; END;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @p_Dt1 A
+        JOIN dbo.PIP_M_CheckListWOPM_Item I
+          ON I.IDItem=CAST(A.C2 AS INT) AND I.ItemType='TIME'
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(CONVERT(VARCHAR(50),A.C3),''))) TimeValue) V
+        WHERE V.TimeValue<>''
+          AND
+          (
+              LEN(V.TimeValue)<>5
+              OR V.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(V.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('A Work Order TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
 END;
 
 IF @V_IsApprovalSPV=0
@@ -169,6 +186,25 @@ BEGIN
            )
     )
     BEGIN RAISERROR('Invalid REPEAT values submitted for Work Order.',16,1); RETURN; END;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @p_DtRepeat R
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=CAST(R.C2 AS INT)
+         AND CONVERT(VARCHAR(11),F.IDRepeat)=R.C4
+         AND F.FieldType='TIME'
+        CROSS APPLY (SELECT LTRIM(RTRIM(ISNULL(CONVERT(VARCHAR(500),R.C5),''))) TimeValue) V
+        WHERE V.TimeValue<>''
+          AND
+          (
+              LEN(V.TimeValue)<>5
+              OR V.TimeValue NOT LIKE '[0-2][0-9]:[0-5][0-9]'
+              OR LEFT(V.TimeValue,2) NOT BETWEEN '00' AND '23'
+          )
+    )
+    BEGIN RAISERROR('A Work Order REPEAT TIME value must use HH:mm (00:00-23:59).',16,1); RETURN; END;
 
     IF EXISTS
     (
