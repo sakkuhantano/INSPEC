@@ -33,9 +33,9 @@ IF OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory', 'U') IS NULL
 BEGIN
     CREATE TABLE dbo.PIP_T_InspectionApprovalHistory
     (
-        ApprovalEventID BIGINT NOT NULL,
+        InspectionID BIGINT NOT NULL,
+        SeqNo INT NOT NULL,
         EntityType VARCHAR(20) NOT NULL,
-        EntityID BIGINT NOT NULL,
         CompanyID VARCHAR(10) NOT NULL,
         LocationID VARCHAR(3) NOT NULL,
         SectionID VARCHAR(10) NULL,
@@ -44,7 +44,9 @@ BEGIN
         ActorEmployeeID VARCHAR(50) NOT NULL,
         ActionDate DATETIME NOT NULL CONSTRAINT DF_PIP_T_InspectionApprovalHistory_ActionDate DEFAULT (GETDATE()),
         Remark NVARCHAR(1000) NULL,
-        CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (ApprovalEventID),
+        CONSTRAINT PK_PIP_T_InspectionApprovalHistory PRIMARY KEY CLUSTERED (InspectionID,SeqNo),
+        CONSTRAINT FK_PIP_T_InspectionApprovalHistory_Inspection FOREIGN KEY (InspectionID)
+            REFERENCES dbo.PIP_T_Inspection (InspectionID),
         CONSTRAINT CK_PIP_T_InspectionApprovalHistory_EntityType
             CHECK (EntityType IN ('INSPECTION', 'LIGHTNING')),
         CONSTRAINT CK_PIP_T_InspectionApprovalHistory_Stage
@@ -85,7 +87,7 @@ ALTER TABLE dbo.PIP_T_InspectionApprovalHistory WITH CHECK
 GO
 
 /* Remove the sequence/allocator objects from the earlier draft of this patch.
-   ApprovalEventID is now generated with MAX+1 under a table lock in the same transaction. */
+   History SeqNo is allocated per InspectionID while locking the parent inspection row. */
 IF OBJECT_ID('dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange','P') IS NOT NULL
     DROP PROCEDURE dbo.spUTL_PIP_T_InspectionApprovalHistory_AllocateRange;
 GO
@@ -101,7 +103,7 @@ IF NOT EXISTS
 )
 BEGIN
     CREATE NONCLUSTERED INDEX IX_PIP_T_InspectionApprovalHistory_Entity
-        ON dbo.PIP_T_InspectionApprovalHistory (EntityType, EntityID, ApprovalEventID);
+        ON dbo.PIP_T_InspectionApprovalHistory (EntityType, InspectionID, SeqNo);
 END;
 GO
 
@@ -111,7 +113,7 @@ BEGIN
     (
         EmailOutboxID BIGINT IDENTITY(1,1) NOT NULL,
         NotificationKey VARCHAR(150) NOT NULL,
-        ApprovalEventID BIGINT NULL,
+        ApprovalSeqNo INT NULL,
         EntityType VARCHAR(20) NOT NULL,
         EntityID BIGINT NOT NULL,
         RecipientType VARCHAR(20) NOT NULL,
@@ -132,8 +134,8 @@ BEGIN
         CONSTRAINT PK_PIP_T_InspectionEmailOutbox PRIMARY KEY CLUSTERED (EmailOutboxID),
         CONSTRAINT UQ_PIP_T_InspectionEmailOutbox_NotificationKey UNIQUE (NotificationKey),
         CONSTRAINT FK_PIP_T_InspectionEmailOutbox_ApprovalHistory
-            FOREIGN KEY (ApprovalEventID)
-            REFERENCES dbo.PIP_T_InspectionApprovalHistory (ApprovalEventID),
+            FOREIGN KEY (EntityID,ApprovalSeqNo)
+            REFERENCES dbo.PIP_T_InspectionApprovalHistory (InspectionID,SeqNo),
         CONSTRAINT CK_PIP_T_InspectionEmailOutbox_EntityType
             CHECK (EntityType IN ('INSPECTION', 'LIGHTNING')),
         CONSTRAINT CK_PIP_T_InspectionEmailOutbox_RecipientType
