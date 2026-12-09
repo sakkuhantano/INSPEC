@@ -907,8 +907,8 @@ namespace INSPEC.Secure
             if (variance.Length > 0 && mtd.Length > 0)
                 return "Variance: " + variance + " | MTD: " + mtd;
             decimal numericVariance, numericMtd;
-            string rawVariance = result != null && result.Table.Columns.Contains("NumericVariance") ? Rpt.GetValue(result, "NumericVariance").Trim() : String.Empty;
-            string rawMtd = result != null && result.Table.Columns.Contains("NumericMTD") ? Rpt.GetValue(result, "NumericMTD").Trim() : String.Empty;
+            string rawVariance = result != null && result.Table.Columns.Contains("NumericVariance") && result["NumericVariance"] != DBNull.Value ? Convert.ToString(result["NumericVariance"], CultureInfo.InvariantCulture) : String.Empty;
+            string rawMtd = result != null && result.Table.Columns.Contains("NumericMTD") && result["NumericMTD"] != DBNull.Value ? Convert.ToString(result["NumericMTD"], CultureInfo.InvariantCulture) : String.Empty;
             if (rawVariance.Length == 0 || rawMtd.Length == 0 ||
                 !Decimal.TryParse(rawVariance, NumberStyles.Number, CultureInfo.InvariantCulture, out numericVariance) ||
                 !Decimal.TryParse(rawMtd, NumberStyles.Number, CultureInfo.InvariantCulture, out numericMtd))
