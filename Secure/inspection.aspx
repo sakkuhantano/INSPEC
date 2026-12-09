@@ -389,6 +389,9 @@
     }
 
     .inspection-approval-toolbar { width: 100%; }
+    /* Keep the filter row above the queue panels so opened dropdown lists are not obscured. */
+    #inspectionApprovalListView .inspection-approval-toolbar { position: relative; z-index: 1060; overflow: visible; }
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child { position: relative; z-index: 1061; overflow: visible; }
     .inspection-filter-control { flex: 1 1 145px; min-width: 125px; }
     .inspection-date-control { flex: 0 1 135px; min-width: 120px; }
     .inspection-approval-tabs { flex: 0 0 auto; white-space: nowrap; }
@@ -541,10 +544,10 @@
         /* Column widths total 100%; Approved / Sent has a little extra room. */
         #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.2%; }
         #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 3%; }
-        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 12%; }
-        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 8.5%; }
-        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 12%; }
-        #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 9%; }
+        #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 11%; }
+        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 10.5%; }
+        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 11.5%; }
+        #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 8.5%; }
         #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 5.5%; }
         #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 11%; }
         #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 11%; }
@@ -563,7 +566,11 @@
         #inspectionApprovalTable td[data-label="Transaction No."] {
             white-space: nowrap !important;
             overflow-wrap: normal;
-            font-size: .73rem;
+            font-size: .75rem;
+        }
+        #inspectionApprovalTable td[data-label="Transaction No."] button {
+            font-size: inherit !important;
+            line-height: inherit;
         }
         #inspectionApprovalTable td[data-label="Date"],
         #inspectionApprovalTable td[data-label="Time"],
@@ -2798,6 +2805,10 @@
         </div>
             <div class="inspection-approval-toolbar mb-3">
                 <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+            <div id="inspectionPreviewProfitCenterControl" class="inspection-filter-control d-none">
+                <label for="selInspectionPreviewProfitCenter" class="form-label small mb-1">Profitcenter</label>
+                <select id="selInspectionPreviewProfitCenter" class="form-select form-select-sm"><option value="ALL" selected>ALL</option></select>
+            </div>
             <div class="inspection-filter-control">
                 <label for="selApprovalSection" class="form-label small mb-1">Section</label>
                 <select id="selApprovalSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
@@ -2830,10 +2841,6 @@
                 </div>
                 </div>
                 <div id="inspectionApprovalBatchActions" class="inspection-approval-actions mb-2">
-                    <div id="inspectionPreviewProfitCenterControl" class="inspection-filter-control d-none">
-                        <label for="selInspectionPreviewProfitCenter" class="form-label small mb-1">Daily Log Profit Center</label>
-                        <select id="selInspectionPreviewProfitCenter" class="form-select form-select-sm"><option value="ALL" selected>ALL</option></select>
-                    </div>
                     <span class="small text-muted align-self-center me-1">Selected: <strong id="inspectionApprovalSelectedCount">0</strong></span>
                     <button type="button" id="btnInspectionApprovalPreview" class="btn btn-sm btn-outline-primary" disabled title="Select inspections to enable Preview"><i class="bi bi-file-earmark-excel me-1"></i>Preview</button>
                     <button type="button" id="btnCreateStandardApprovalBatch" class="btn btn-sm btn-outline-success d-none" disabled title="Select SPV-approved STANDARD or BATCH/PARAM inspections in one workflow mode"><i class="bi bi-send me-1"></i>Send to CHIEF</button>
