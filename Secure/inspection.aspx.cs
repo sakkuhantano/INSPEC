@@ -3144,7 +3144,7 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
             string inspectionTypeDetailCode, string templateId, string scheduleTime,
             string inspectionDateFrom, string inspectionDateThru, string sectionId, string batchStatus,
-            int page, int pageSize, string sortColumn, string sortDirection)
+            int page, int pageSize, string sortColumn, string sortDirection, string profitCenterNo = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -3383,7 +3383,12 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
   AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
   AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
-  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
+  AND (@ProfitCenterFilter='' OR EXISTS (
+      SELECT 1 FROM dbo.PIP_M_Section PS
+      WHERE PS.SectionID=I.SectionID
+        AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=@ProfitCenterFilter
+  ));
 
 INSERT INTO #U
 (
@@ -3485,7 +3490,12 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND (@ScheduleTime='' OR I.ScheduledTime=@ScheduleTime)
   AND (@InspectionDateFrom IS NULL OR I.InspectionDate>=@InspectionDateFrom)
   AND (@InspectionDateThru IS NULL OR I.InspectionDate<DATEADD(DAY,1,@InspectionDateThru))
-  AND (@SectionFilter='' OR I.SectionID=@SectionFilter);
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
+  AND (@ProfitCenterFilter='' OR EXISTS (
+      SELECT 1 FROM dbo.PIP_M_Section PS
+      WHERE PS.SectionID=I.SectionID
+        AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=@ProfitCenterFilter
+  ));
 
 -- Count-only calls stop here: badges need only the count, not filter metadata,
 -- sorting, ROW_NUMBER, or a paged result set.
@@ -3606,6 +3616,7 @@ DROP TABLE #U;";
                     Value = inspectionDateThruValue.HasValue ? (object)inspectionDateThruValue.Value : DBNull.Value
                 },
                 new SqlParameter("@SectionFilter", sectionId ?? ""),
+                new SqlParameter("@ProfitCenterFilter", String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase) ? "" : (profitCenterNo ?? "")),
                 new SqlParameter("@BatchStatus", batchStatus ?? ""),
                 new SqlParameter("@Page", page),
                 new SqlParameter("@PageSize", pageSize),
@@ -4039,7 +4050,7 @@ FROM ApprovalEvents;",
                 // One unified queue count covers STANDARD and Lightning in a single history aggregation.
                 object pendingQueue = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, "OUTSTANDING", "", "",
-                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
+                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC", profitCenterNo);
                 System.Reflection.PropertyInfo pendingCountProperty = pendingQueue == null
                     ? null : pendingQueue.GetType().GetProperty("totalCount");
                 int pendingApprovalCount = pendingCountProperty == null
@@ -4301,7 +4312,7 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
 
         [WebMethod]
         public static object GetInspectionApprovalCounts(string employeeId, string companyId, string locationId,
-            string dateFrom, string dateThru)
+            string dateFrom, string dateThru, string profitCenterNo = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
