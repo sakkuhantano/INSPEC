@@ -201,6 +201,38 @@ let groupData = [];
 let itemOptionTagManager = null;
 let versionTagManager = null;
 let nextRuntimeId = 100000;
+
+// Runtime IDs are temporary client identities, but persisted rows may already
+// carry values in the same positive numeric range. Reconcile against every
+// cached Runtime*ID before allocating so a reload/Restore cannot reuse one.
+function collectUsedPositiveRuntimeIDs() {
+    const used = new Set();
+    const visited = new Set();
+    const runtimeIdNames = {
+        RuntimeTemplateID: true, RuntimeVersionID: true,
+        RuntimeSectionID: true, RuntimeSubSectionID: true,
+        RuntimeItemID: true, RuntimeGroupID: true
+    };
+    function visit(value) {
+        if (!value || typeof value !== "object" || visited.has(value)) return;
+        visited.add(value);
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+        }
+        Object.keys(value).forEach(function (key) {
+            const child = value[key];
+            if (runtimeIdNames[key]) {
+                const id = Number(child);
+                if (Number.isSafeInteger(id) && id > 0) used.add(id);
+            }
+            if (child && typeof child === "object") visit(child);
+        });
+    }
+    visit(templateCache);
+    visit(currentVersionData);
+    return used;
+}
 const dbLength =
 {
     TemplateNo:10,
@@ -219,13 +251,27 @@ let locationId = null;
 let templateSessionDraftTimer = null;
 let templateSessionSaveRecoveryArmed = false;
 
+function getTemplateSessionTabToken() {
+    const tokenKey = "INSPEC.TemplateBuilder.TabSession.v1";
+    let token = "";
+    try { token = sessionStorage.getItem(tokenKey) || ""; } catch (_) {}
+    if (!token) {
+        token = Date.now().toString(36) + "." + Math.random().toString(36).slice(2) +
+            "." + Math.random().toString(36).slice(2);
+        try { sessionStorage.setItem(tokenKey, token); }
+        catch (error) { console.warn("Template Builder tab token could not be persisted:", error); }
+    }
+    return token;
+}
+
 function getTemplateSessionDraftKey() {
     const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
-    return "INSPEC.TemplateBuilder.Draft.v1." + [
+    return "INSPEC.TemplateBuilder.Draft.v2." + [
         login.userid || login.employeeid || "unknown",
         login.employeeid || "",
         companyId || "",
-        locationId || ""
+        locationId || "",
+        getTemplateSessionTabToken()
     ].map(function (value) { return encodeURIComponent(String(value)); }).join(".");
 }
 
@@ -416,21 +462,13 @@ function bindTemplatePostbackContinuation() {
     }
 }
 
-function clearTemplateSessionDraft(removeAllTemplateDrafts) {
+function clearTemplateSessionDraft() {
+    // Never clear another tab/user/company's draft. The current tab has a
+    // dedicated key; continuation state is scoped to that same key.
     try {
         const key = getTemplateSessionDraftKey();
-        if (removeAllTemplateDrafts) {
-            const prefix = "INSPEC.TemplateBuilder.Draft.v1.";
-            [sessionStorage, localStorage].forEach(function (storage) {
-                for (let i = storage.length - 1; i >= 0; i--) {
-                    const storedKey = storage.key(i);
-                    if (storedKey && storedKey.indexOf(prefix) === 0) storage.removeItem(storedKey);
-                }
-            });
-        } else {
-            try { sessionStorage.removeItem(key); } catch (_) {}
-            try { localStorage.removeItem(key); } catch (_) {}
-        }
+        try { sessionStorage.removeItem(key); } catch (_) {}
+        try { localStorage.removeItem(key); } catch (_) {}
         clearTemplateSessionContinuation();
     } catch (error) {
         console.warn("Template Builder local session draft could not be cleared:", error);
@@ -446,19 +484,57 @@ async function restoreTemplateSessionDraft() {
         if (!continuation) return false;
 
         const draftKey = getTemplateSessionDraftKey();
-        raw = sessionStorage.getItem(draftKey) || localStorage.getItem(draftKey);
-        if (!raw) {
-            console.warn("Template Builder recovery marker exists but no local draft was found. Clearing the stale marker.");
+        const candidates = [];
+        [sessionStorage, localStorage].forEach(function (storage) {
+            try {
+                const value = storage.getItem(draftKey);
+                if (!value) return;
+                const parsed = JSON.parse(value);
+                if (parsed && (parsed.version === 1 || parsed.version === 2) &&
+                    parsed.cache && parsed.cache.sections &&
+                    !isNaN(Date.parse(parsed.savedAt || ""))) {
+                    candidates.push({ raw: value, snapshot: parsed, savedAt: Date.parse(parsed.savedAt) });
+                }
+            } catch (storageError) {
+                console.warn("An invalid Template Builder draft copy was ignored:", storageError);
+            }
+        });
+        // Backward-compatible recovery of the pre-tab-isolation draft. It is
+        // read-only fallback; new checkpoints are always written to the tab key.
+        if (!candidates.length) {
+            const login = typeof getLoginData === "function" ? (getLoginData() || {}) : {};
+            const legacyKey = "INSPEC.TemplateBuilder.Draft.v1." + [
+                login.userid || login.employeeid || "unknown", login.employeeid || "",
+                companyId || "", locationId || ""
+            ].map(function (value) { return encodeURIComponent(String(value)); }).join(".");
+            [sessionStorage, localStorage].some(function (storage) {
+                try {
+                    const value = storage.getItem(legacyKey);
+                    const parsed = value && JSON.parse(value);
+                    if (parsed && parsed.version === 1 && parsed.cache && parsed.cache.sections &&
+                        !isNaN(Date.parse(parsed.savedAt || ""))) {
+                        candidates.push({ raw: value, snapshot: parsed, savedAt: Date.parse(parsed.savedAt) });
+                        return true;
+                    }
+                } catch (_) {}
+                return false;
+            });
+        }
+        if (!candidates.length) {
+            console.warn("Template Builder recovery marker exists but no valid local draft was found. Clearing the stale marker.");
             clearTemplateSessionContinuation();
             return false;
         }
-        snapshot = JSON.parse(raw);
+        candidates.sort(function (a, b) { return b.savedAt - a.savedAt; });
+        raw = candidates[0].raw;
+        snapshot = candidates[0].snapshot;
     } catch (error) {
         console.warn("Template Builder local session draft could not be read:", error);
         showToast("Draft recovery ditemukan tetapi tidak dapat dibaca. Jangan hapus data browser.", "warning");
         return false;
     }
-    if (!snapshot || snapshot.version !== 1 || !snapshot.cache || !snapshot.cache.sections) return false;
+    if (!snapshot || (snapshot.version !== 1 && snapshot.version !== 2) ||
+        !snapshot.cache || !snapshot.cache.sections) return false;
 
     const restoreDraft = window.confirm(
         "Draft Template Builder dari sesi sebelumnya ditemukan (" +
@@ -484,6 +560,26 @@ async function restoreTemplateSessionDraft() {
 
             const liveSection = getSectionCache(sectionId);
             const savedSection = savedSections[sectionId] || { Templates: {}, Dirty: false };
+            // Do not apply a locally edited node over a newer server revision.
+            // Keep the browser draft and continuation marker intact for recovery.
+            const revisionConflicts = [];
+            Object.values(savedSection.Templates || {}).forEach(function (savedNode) {
+                const savedTemplate = savedNode && savedNode.Template;
+                const savedId = Number(savedTemplate && savedTemplate.IDTemplate || 0);
+                if (savedId <= 0) return;
+                const liveNode = Object.values(liveSection.Templates || {}).find(function (node) {
+                    return Number(node && node.Template && node.Template.IDTemplate || 0) === savedId;
+                });
+                const savedRevision = String(savedTemplate.Revision || "");
+                const liveRevision = String(liveNode && liveNode.Template && liveNode.Template.Revision || "");
+                if (savedRevision && liveRevision && savedRevision !== liveRevision)
+                    revisionConflicts.push(savedTemplate.TemplateNo || savedId);
+            });
+            if (revisionConflicts.length) {
+                showToast("Draft tidak dipulihkan karena Template berikut sudah berubah di server: " +
+                    revisionConflicts.join(", ") + ". Draft lokal tetap disimpan; salin/periksa perubahan sebelum melanjutkan.", "warning");
+                return false;
+            }
             Object.entries(savedSection.Templates || {}).forEach(function (entry) {
                 const key = entry[0], savedNode = entry[1];
                 const savedId = Number(savedNode && savedNode.Template && savedNode.Template.IDTemplate || 0);
@@ -557,7 +653,15 @@ function validatePageAccess() {
 
 function generateRuntimeID()
 {
-    return ++nextRuntimeId;
+    const used = collectUsedPositiveRuntimeIDs();
+    let candidate = Math.max(Number(nextRuntimeId) || 100000, 100000);
+    if (used.size) candidate = Math.max(candidate, Math.max.apply(null, Array.from(used)));
+    do {
+        candidate++;
+        if (candidate > 2147483646) candidate = 100001;
+    } while (used.has(candidate));
+    nextRuntimeId = candidate;
+    return candidate;
 }
 
 // New REPEAT fields use negative RuntimeRepeatID values. Save All requires these
@@ -798,12 +902,10 @@ function persistTemplateSessionDraftBeforePageLeave() {
 window.addEventListener("pagehide", persistTemplateSessionDraftBeforePageLeave);
 window.addEventListener("beforeunload", persistTemplateSessionDraftBeforePageLeave);
 window.addEventListener("pageshow", function (event) {
-    // A bfcache restore can resurrect the old dirty DOM after the user has
-    // navigated away. Treat that as an abandoned editor, never as a continuation.
-    if (event && event.persisted) {
-        clearTemplateSessionDraft(true);
+    // A bfcache restore can resurrect an old DOM. Reload from the server, but
+    // retain this tab's checkpoint so the user can explicitly recover it.
+    if (event && event.persisted)
         window.location.reload();
-    }
 });
 document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden")
@@ -5061,7 +5163,17 @@ async function loadVersionStructure(templateId, versionId, el)
         cache.Info = res.VersionInfo;
         cache.Structure = res;
 
-        versionNode.VersionInfo = res.VersionInfo;
+        // A recovered draft may contain unsaved Version metadata even when its
+        // checklist Structure was not cached. Keep those dirty fields while
+        // refreshing the persisted structure from the server.
+        const previousVersionInfo = versionNode.VersionInfo || {};
+        const hasDirtyVersionInfo = !!previousVersionInfo.Dirty;
+        const mergedVersionInfo = Object.assign({}, res.VersionInfo || {}, hasDirtyVersionInfo
+            ? previousVersionInfo : {});
+        if (previousVersionInfo.RuntimeVersionID != null)
+            mergedVersionInfo.RuntimeVersionID = previousVersionInfo.RuntimeVersionID;
+        versionNode.VersionInfo = mergedVersionInfo;
+        res.VersionInfo = mergedVersionInfo;
         versionNode.Structure = res;
 
         // Only the latest click may change the active editor state.
