@@ -6172,7 +6172,8 @@ WHERE AppID='pip'
         private static bool AddScheduledDailyLogSnapshot(
             IDictionary<string, ReportFileResult[]> dailyLogReportCache,
             long approvalBatchId, string employeeId, string companyId, string locationId,
-            DataRow batch, IList<ScheduledChiefFailure> failureCollector)
+            DataRow batch, IList<ScheduledChiefFailure> failureCollector,
+            string destinationFolder = null)
         {
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
             DateTime periodDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
@@ -6194,22 +6195,29 @@ WHERE AppID='pip'
             string snapshotFolder = "";
             try
             {
-                using (var br = new WAL.BR.CF())
+                if (!String.IsNullOrWhiteSpace(destinationFolder))
                 {
-                    DataTable folderRow = br.EQueryP(@"
+                    snapshotFolder = destinationFolder;
+                }
+                else
+                {
+                    using (var br = new WAL.BR.CF())
+                    {
+                        DataTable folderRow = br.EQueryP(@"
 SELECT TOP 1 ReportSnapshotFolder
 FROM dbo.PIP_T_Inspection_ApprovalBatch
 WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@LocationID",
-                        new SqlParameter[] {
-                            new SqlParameter("@BatchID", approvalBatchId),
-                            new SqlParameter("@CompanyID", companyId),
-                            new SqlParameter("@LocationID", locationId)
-                        });
-                    if (folderRow != null && folderRow.Rows.Count > 0)
-                        snapshotFolder = Convert.ToString(folderRow.Rows[0]["ReportSnapshotFolder"]).Trim();
+                            new SqlParameter[] {
+                                new SqlParameter("@BatchID", approvalBatchId),
+                                new SqlParameter("@CompanyID", companyId),
+                                new SqlParameter("@LocationID", locationId)
+                            });
+                        if (folderRow != null && folderRow.Rows.Count > 0)
+                            snapshotFolder = Convert.ToString(folderRow.Rows[0]["ReportSnapshotFolder"]).Trim();
+                    }
+                    if (String.IsNullOrWhiteSpace(snapshotFolder))
+                        snapshotFolder = GetStandardBatchSnapshotFolder(approvalBatchId);
                 }
-                if (String.IsNullOrWhiteSpace(snapshotFolder))
-                    snapshotFolder = GetStandardBatchSnapshotFolder(approvalBatchId);
                 snapshotFolder = Path.GetFullPath(snapshotFolder);
                 if (!Directory.Exists(snapshotFolder))
                     Directory.CreateDirectory(snapshotFolder);
@@ -7166,21 +7174,58 @@ ORDER BY I.InspectionTypeCode,I.InspectionID",
                         String.IsNullOrWhiteSpace(report["Error"]) &&
                         File.Exists(report["StoragePath"]))
                     .ToList();
-                if (availableReports.Count == 0)
+
+                // Chief Preview must include the Daily Log workbook too, just like the
+                // scheduled batch email. Write it to the employee preview folder only;
+                // never touch the immutable scheduler snapshot folder.
+                DataRow previewBatch;
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable batchRows = br.EQueryP(@"
+SELECT B.BatchNo,B.InspectionDate,B.ProfitCenterNo,
+       ISNULL(MIN(I.SectionID),'') AS SectionID
+FROM dbo.PIP_T_Inspection_ApprovalBatch B
+LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+WHERE B.ApprovalBatchID=@BatchID
+  AND B.CompanyID=@CompanyID AND B.LocationID=@LocationID
+GROUP BY B.BatchNo,B.InspectionDate,B.ProfitCenterNo",
+                        new SqlParameter[] {
+                            new SqlParameter("@BatchID", approvalBatchId),
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId)
+                        });
+                    if (batchRows == null || batchRows.Rows.Count == 0)
+                        throw new InvalidOperationException("Data batch tidak ditemukan untuk membuat Daily Log Preview.");
+                    previewBatch = batchRows.Rows[0];
+                }
+
+                bool dailyLogAdded = AddScheduledDailyLogSnapshot(
+                    new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase),
+                    approvalBatchId, employeeId, companyId, locationId,
+                    previewBatch, null, previewFolder);
+
+                string[] dailyLogFiles = dailyLogAdded
+                    ? Directory.GetFiles(previewFolder, "DAILYLOG_*", SearchOption.TopDirectoryOnly)
+                    : new string[0];
+                IEnumerable<string> zipFiles = availableReports.Select(report => report["StoragePath"])
+                    .Concat(dailyLogFiles)
+                    .Distinct(StringComparer.OrdinalIgnoreCase);
+                string[] zipFileList = zipFiles.Where(File.Exists).ToArray();
+                if (zipFileList.Length == 0)
                     throw new InvalidOperationException("Tidak ada file XLSX report yang berhasil dibuat untuk batch ini.");
 
                 // Chief always receives one ZIP, even when the batch contains only one Inspection Type Code.
                 string zipName = "INSPEC_CHIEF_BATCH_" +
                     approvalBatchId.ToString(CultureInfo.InvariantCulture) + "_Reports.zip";
                 string zipPath = CreateInspectionReportZip(
-                    availableReports.Select(report => report["StoragePath"]),
+                    zipFileList,
                     previewFolder, zipName);
                 string downloadUrl = RegisterInspectionReportDownload(zipPath, zipName, true);
                 return new
                 {
                     success = true,
                     isZip = true,
-                    reportCount = availableReports.Count,
+                    reportCount = zipFileList.Length,
                     fileName = zipName,
                     downloadUrl = downloadUrl
                 };
