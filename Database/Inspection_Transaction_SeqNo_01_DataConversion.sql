@@ -63,10 +63,7 @@ BEGIN
     RETURN;
 END;
 
-BEGIN TRY
-    BEGIN TRANSACTION;
-
-    IF COL_LENGTH('dbo.PIP_T_InspectionPoint','SeqNo_New') IS NULL
+IF COL_LENGTH('dbo.PIP_T_InspectionPoint','SeqNo_New') IS NULL
         ALTER TABLE dbo.PIP_T_InspectionPoint ADD SeqNo_New INT NULL;
 
     IF COL_LENGTH('dbo.PIP_T_InspectionResult','SeqNo_New') IS NULL
@@ -91,6 +88,13 @@ BEGIN TRY
 
     IF COL_LENGTH('dbo.PIP_T_InspectionEmailOutbox','ApprovalSeqNo_New') IS NULL
         ALTER TABLE dbo.PIP_T_InspectionEmailOutbox ADD ApprovalSeqNo_New INT NULL;
+GO
+
+/* Staging columns must be committed as a separate batch. SQL Server compiles
+   each batch before executing it; without GO, later UPDATE statements can fail
+   with Invalid column name '*_New' even though ALTER TABLE appears above them. */
+BEGIN TRY
+    BEGIN TRANSACTION;
 
     /* A local point sequence is assigned in the old global-ID order. */
     ;WITH NumberedPoints AS
