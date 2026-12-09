@@ -574,7 +574,7 @@ async function restoreTemplateSessionDraft() {
         for (const sectionId of sectionsToRestore) {
             const header = document.getElementById("rootHeader_" + sectionId);
             restoreHeaders[sectionId] = header;
-            if (header) await loadTemplatesBySection(sectionId, header);
+            if (header) await loadTemplatesBySection(sectionId, header, true);
         }
         const revisionConflicts = [];
         sectionsToRestore.forEach(function (sectionId) {
