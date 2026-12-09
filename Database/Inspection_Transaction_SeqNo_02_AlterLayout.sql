@@ -300,9 +300,8 @@ BEGIN TRY
       );
     IF @SQL<>N'' EXEC sp_executesql @SQL;
 
-    /* Drop standalone statistics on legacy columns.
-       Index-backed statistics have already disappeared with their indexes above.
-       User-created/auto-created standalone statistics can otherwise block DROP COLUMN. */
+    /* Drop standalone statistics that either use a legacy key as a
+       statistics column OR reference one in their filter predicate. */
     SET @SQL=N'';
     SELECT @SQL=@SQL
         + N'DROP STATISTICS '
@@ -310,12 +309,6 @@ BEGIN TRY
         + QUOTENAME(OBJECT_NAME(S.object_id))+N'.'
         + QUOTENAME(S.name)+N';'
     FROM sys.stats S
-    JOIN sys.stats_columns SC
-      ON SC.object_id=S.object_id
-     AND SC.stats_id=S.stats_id
-    JOIN sys.columns C
-      ON C.object_id=SC.object_id
-     AND C.column_id=SC.column_id
     WHERE S.object_id IN
       (
         OBJECT_ID('dbo.PIP_T_InspectionPoint'),
@@ -325,23 +318,18 @@ BEGIN TRY
         OBJECT_ID('dbo.PIP_T_InspectionApprovalHistory'),
         OBJECT_ID('dbo.PIP_T_InspectionEmailOutbox')
       )
-      AND C.name IN
-      (
-        'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
-        'ApprovalEventID','EntityID','SeqNo'
-      )
       AND
       (
         EXISTS
         (
           SELECT 1
-          FROM sys.stats_columns SC2
-          JOIN sys.columns C2
-            ON C2.object_id=SC2.object_id
-           AND C2.column_id=SC2.column_id
-          WHERE SC2.object_id=S.object_id
-            AND SC2.stats_id=S.stats_id
-            AND C2.name IN
+          FROM sys.stats_columns SC
+          JOIN sys.columns C
+            ON C.object_id=SC.object_id
+           AND C.column_id=SC.column_id
+          WHERE SC.object_id=S.object_id
+            AND SC.stats_id=S.stats_id
+            AND C.name IN
             (
               'InspectionPointTransactionID','InspectionResultID','InspectionPhotoID',
               'ApprovalEventID','EntityID','SeqNo'
