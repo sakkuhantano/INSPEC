@@ -1421,7 +1421,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                     fieldRow["C6"] = fieldUnit;
                                                     fieldRow["C7"] = repeatField.ContainsKey("MinValue") && repeatField["MinValue"] != null ? Convert.ToString(repeatField["MinValue"], CultureInfo.InvariantCulture) : "";
                                                     fieldRow["C8"] = repeatField.ContainsKey("MaxValue") && repeatField["MaxValue"] != null ? Convert.ToString(repeatField["MaxValue"], CultureInfo.InvariantCulture) : "";
-                                                    fieldRow["C9"] = repeatField.ContainsKey("IsRequired") && Convert.ToBoolean(repeatField["IsRequired"]) ? "1" : "0";
+                                                    fieldRow["C9"] = "1"; // REPEAT child fields are always mandatory.
                                                     fieldRow["C10"] = fieldGroup;
                                                     fieldRow["C11"] = repeatField.ContainsKey("DisplayOrder") ? Convert.ToString(repeatField["DisplayOrder"], CultureInfo.InvariantCulture) : (dtRepeatField.Rows.Count + 1).ToString(CultureInfo.InvariantCulture);
                                                     fieldRow["C12"] = !repeatField.ContainsKey("MinInclusive") || repeatField["MinInclusive"] == null || Convert.ToBoolean(repeatField["MinInclusive"]) ? "1" : "0";
