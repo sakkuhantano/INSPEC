@@ -9767,13 +9767,13 @@ function initItemOptionTagManager(optionList, itemData) {
 // --- Group Configuration Manager ---
 function createRepeatField() {
     const id = generateRepeatRuntimeID();
-    return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:false, GroupName:'', DisplayOrder:1 };
+    return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:true, GroupName:'', DisplayOrder:1 };
 }
 function renderRepeatEditor(item) {
     item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false };
     item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
-    item.RepeatFields.forEach((field,index)=>{ if(field.IDRepeat==null)field.IDRepeat=0; if(!Number(field.IDRepeat) && !Number(field.RuntimeRepeatID))field.RuntimeRepeatID=-Math.abs(generateRuntimeID()); field.DisplayOrder=index+1; if(field.MinInclusive==null)field.MinInclusive=true; if(field.MaxInclusive==null)field.MaxInclusive=true; });
+    item.RepeatFields.forEach((field,index)=>{ field.IsRequired=true; if(field.IDRepeat==null)field.IDRepeat=0; if(!Number(field.IDRepeat) && !Number(field.RuntimeRepeatID))field.RuntimeRepeatID=-Math.abs(generateRuntimeID()); field.DisplayOrder=index+1; if(field.MinInclusive==null)field.MinInclusive=true; if(field.MaxInclusive==null)field.MaxInclusive=true; });
     const cfg=item.Repeat, get=id=>document.getElementById(id), put=(id,v)=>{if(get(id))get(id).value=v==null?'':v;};
     item.IsValueRequired=false;
     const parentRequired=get('propMandatoryValue'); if(parentRequired){parentRequired.checked=false;parentRequired.disabled=true;}
@@ -9783,10 +9783,13 @@ function renderRepeatEditor(item) {
     if(!calcToggle){
         const wrap=document.createElement('div');
         wrap.className='form-check form-switch mb-3';
+        wrap.id='repeatCalculateVarMtdWrap';
         wrap.innerHTML='<input class="form-check-input" type="checkbox" id="repeatCalculateVarMtd"><label class="form-check-label" for="repeatCalculateVarMtd"><strong>Calculate Variance &amp; MTD</strong><div class="form-text">Requires exactly 2 child fields with matching Number or Time types. Field 1 = Start, Field 2 = Stop.</div></label>';
         host.parentElement.insertBefore(wrap,host);
         calcToggle=wrap.querySelector('#repeatCalculateVarMtd');
     }
+    wrapVisibility();
+    function wrapVisibility(){const toggleWrap=get('repeatCalculateVarMtdWrap');if(toggleWrap)toggleWrap.style.display=item.ItemType==='REPEAT'?'':'none';}
     calcToggle.checked=!!cfg.IsCalculateVarMtd;
     calcToggle.disabled=isReadonlyMode;
     calcToggle.onchange=function(){cfg.IsCalculateVarMtd=calcToggle.checked;renderRepeatEditor(item);markCurrentVersionDirty();};
@@ -9821,14 +9824,14 @@ function renderRepeatEditor(item) {
             html+='<div class="col-6"><label class="form-check repeat-field-check"><input type="checkbox" class="form-check-input" data-rfield="MaxInclusive" data-index="'+i+'" '+(f.MaxInclusive!==false?'checked':'')+' '+dis+'> Include maximum boundary</label></div>';
         }
         if(isObjects) html+='<div class="col-12"><label class="form-label repeat-field-label">Object group <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="GroupName" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.GroupName||'')+'" placeholder="e.g. Engine condition" '+dis+'><div class="form-text">Fields with the same group name will be displayed together in the inspection form.</div></div>';
-        html+='<div class="col-12"><label class="form-check repeat-field-required"><input type="checkbox" class="form-check-input" data-rfield="IsRequired" data-index="'+i+'" '+(f.IsRequired?'checked':'')+' '+dis+'><span><strong>Required field</strong><small>Staff must fill in this child field.</small></span></label></div>';
+        html+='<div class="col-12"><label class="form-check repeat-field-required"><input type="checkbox" class="form-check-input" checked disabled><span><strong>Required field</strong><small>Every REPEAT child field must be completed.</small></span></label></div>';
         html+='</div></section>';
         return html;
     }).join('');
     host.querySelectorAll('[data-rfield="FieldType"]').forEach(el=>{el.value=item.RepeatFields[Number(el.dataset.index)].FieldType||'NUMBER';});
     const syncConfig=()=>{cfg.RepeatMode=get('repeatMode').value;cfg.ColumnCount=Math.max(1,Math.min(6,Number(get('repeatColumnCount').value||3)));cfg.ObjectLabel=get('repeatObjectLabel').value||'Object';cfg.CountMode=get('repeatCountMode').value;cfg.FixedCount=cfg.CountMode==='FIXED'?Math.max(1,Number(get('repeatFixedCount').value||1)):null;cfg.MinCount=cfg.CountMode==='FLEX'?(get('repeatMinCount').value===''?null:Number(get('repeatMinCount').value)):null;cfg.MaxCount=cfg.CountMode==='FLEX'?(get('repeatMaxCount').value===''?null:Number(get('repeatMaxCount').value)):null;get('repeatObjectConfig').style.display=cfg.RepeatMode==='OBJECTS'?'':'none';const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;renderRepeatEditor(item);markCurrentVersionDirty();};
     ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode','repeatFixedCount','repeatMinCount','repeatMaxCount'].forEach(id=>get(id).onchange=syncConfig);
-    host.querySelectorAll('[data-rfield]').forEach(el=>el.addEventListener('change',()=>{const card=el.closest('.repeat-field-card');const identity=card&&Number(card.dataset.fieldId);const f=item.RepeatFields.find(x=>Number(x.IDRepeat)===identity || Number(x.RuntimeRepeatID)===identity);if(!f)return;const k=el.dataset.rfield;let v=el.type==='checkbox'?el.checked:el.value;if(k==='OptionList')v=v.split(';').map(x=>x.trim()).filter(Boolean);if(k==='MinValue'||k==='MaxValue')v=v===''?null:Number(v);f[k]=v;f.DisplayOrder=item.RepeatFields.indexOf(f)+1;if(k==='FieldType'){if(v!=='RANGE'){f.MinValue=null;f.MaxValue=null;f.MinInclusive=true;f.MaxInclusive=true;}if(v!=='OPTION')f.OptionList=[];if(v==='TIME')f.Unit='';renderRepeatEditor(item);}else if(k==='FieldLabel'){const summary=card.querySelector('.repeat-field-summary');if(summary)summary.textContent=v||'New Field';}markCurrentVersionDirty();}));
+    host.querySelectorAll('[data-rfield]').forEach(el=>el.addEventListener('change',()=>{const card=el.closest('.repeat-field-card');const identity=card&&Number(card.dataset.fieldId);const f=item.RepeatFields.find(x=>Number(x.IDRepeat)===identity || Number(x.RuntimeRepeatID)===identity);if(!f)return;const k=el.dataset.rfield;let v=el.type==='checkbox'?el.checked:el.value;if(k==='OptionList')v=v.split(';').map(x=>x.trim()).filter(Boolean);if(k==='MinValue'||k==='MaxValue')v=v===''?null:Number(v);f[k]=k==='IsRequired'?true:v;f.IsRequired=true;f.DisplayOrder=item.RepeatFields.indexOf(f)+1;if(k==='FieldType'){if(v!=='RANGE'){f.MinValue=null;f.MaxValue=null;f.MinInclusive=true;f.MaxInclusive=true;}if(v!=='OPTION')f.OptionList=[];if(v==='TIME')f.Unit='';renderRepeatEditor(item);}else if(k==='FieldLabel'){const summary=card.querySelector('.repeat-field-summary');if(summary)summary.textContent=v||'New Field';}markCurrentVersionDirty();}));
     get('addRepeatFieldBtn').onclick=()=>{if(isReadonlyMode)return;if(item.RepeatFields.length>=3){showToast("REPEAT maksimal 3 child fields.","warning");return;}item.RepeatFields.push(createRepeatField());renderRepeatEditor(item);markCurrentVersionDirty();};
     host.querySelectorAll('.repeat-remove-field').forEach(el=>el.addEventListener('click',()=>{if(isReadonlyMode)return;if(item.RepeatFields.length<=2){showToast("REPEAT minimal 2 child fields.","warning");return;}item.RepeatFields.splice(Number(el.dataset.index),1);renderRepeatEditor(item);markCurrentVersionDirty();}));
     const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;
@@ -11325,6 +11328,7 @@ async function validateCurrentTemplate() {
                     const runtimeRepeatId=Number(field.RuntimeRepeatID||0);
                     const identity=idRepeat>0?idRepeat:runtimeRepeatId;
                     const fieldType=String(field.FieldType || "").toUpperCase();
+                    field.IsRequired=true;
                     if (!Number.isInteger(identity) || identity===0 || (idRepeat<=0 && runtimeRepeatId>=0) || identities.has(String(identity)))
                         addValidationError(result,"REPEAT",section.RuntimeSectionID,item.RuntimeItemID,index,"IDRepeat","Every REPEAT child field must have a unique IDRepeat identity.");
                     identities.add(String(identity));
