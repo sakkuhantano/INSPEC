@@ -6849,11 +6849,23 @@ function duplicateSection(sectionId)
         const oldRuntimeID = Number(item.RuntimeSubSectionID || 0);
         const oldDatabaseID = Number(item.IDSubSection || 0);
         let newSubID = 0;
+        const runtimeMapped = Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0
+            ? oldRuntimeToNew.get(oldRuntimeID) : undefined;
+        const databaseMapped = Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0
+            ? oldDatabaseToNew.get(oldDatabaseID) : undefined;
 
-        if (Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0 && oldRuntimeToNew.has(oldRuntimeID))
-            newSubID = oldRuntimeToNew.get(oldRuntimeID);
-        else if (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0 && oldDatabaseToNew.has(oldDatabaseID))
-            newSubID = oldDatabaseToNew.get(oldDatabaseID);
+        // Runtime and database IDs are separate namespaces. If both are present,
+        // they must resolve to the same cloned Sub-section; never silently flatten
+        // an Item to the Section root when its parent mapping is missing.
+        if (runtimeMapped !== undefined && databaseMapped !== undefined && runtimeMapped !== databaseMapped)
+            throw new Error("Cannot duplicate Section: an Item has conflicting Sub-section identities.");
+        if (runtimeMapped !== undefined)
+            newSubID = runtimeMapped;
+        else if (databaseMapped !== undefined)
+            newSubID = databaseMapped;
+        else if ((Number.isFinite(oldRuntimeID) && oldRuntimeID !== 0) ||
+                 (Number.isFinite(oldDatabaseID) && oldDatabaseID !== 0))
+            throw new Error("Cannot duplicate Section: an Item refers to a Sub-section that is not inside the source Section.");
 
         item.IDItem = 0;
         item.RuntimeItemID = generateRuntimeID();
@@ -7184,12 +7196,18 @@ function duplicateSubSection(sectionId, subSectionId)
     if (isReadonlyMode || !currentVersionData) return;
 
     const section = currentVersionData.Sections.find(x => Number(x.RuntimeSectionID) === Number(sectionId));
-    const source = section?.SubSections?.find(x => Number(x.RuntimeSubSectionID || x.IDSubSection) === Number(subSectionId));
-    if (!section || !source) return;
+    if (!section) return;
+    const requestedSubSectionID = Number(subSectionId);
+    const source = (section.SubSections || []).find(x =>
+        Number(x.RuntimeSubSectionID || 0) === requestedSubSectionID
+    ) || (section.SubSections || []).find(x =>
+        Number(x.IDSubSection || 0) === requestedSubSectionID
+    );
+    if (!source) return;
 
     const copy = JSON.parse(JSON.stringify(source));
-    const sourceIDs = [source.RuntimeSubSectionID, source.IDSubSection]
-        .map(value => Number(value || 0)).filter(value => value > 0);
+    const sourceRuntimeID = Number(source.RuntimeSubSectionID || 0);
+    const sourceDatabaseID = Number(source.IDSubSection || 0);
     copy.IDSubSection = 0;
     copy.RuntimeSubSectionID = generateRuntimeID();
     copy.IDSection = Number(section.IDSection || 0);
@@ -7202,10 +7220,15 @@ function duplicateSubSection(sectionId, subSectionId)
     ];
     copy.DisplayOrder = Math.max(0, ...topLevelOrders) + 1;
 
-    const children = (section.Items || []).filter(item =>
-        sourceIDs.includes(Number(item.RuntimeSubSectionID || 0)) ||
-        sourceIDs.includes(Number(item.IDSubSection || 0))
-    ).sort((a,b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
+    const children = (section.Items || []).filter(item => {
+        const itemRuntimeSubID = Number(item.RuntimeSubSectionID || 0);
+        const itemDatabaseSubID = Number(item.IDSubSection || 0);
+        const runtimeMatch = sourceRuntimeID > 0 && itemRuntimeSubID === sourceRuntimeID;
+        const databaseMatch = sourceDatabaseID > 0 && itemDatabaseSubID === sourceDatabaseID;
+        if (itemRuntimeSubID > 0 && itemDatabaseSubID > 0 && runtimeMatch !== databaseMatch)
+            throw new Error("Cannot duplicate Sub-section: an Item has conflicting parent identities.");
+        return runtimeMatch || databaseMatch;
+    }).sort((a,b) => Number(a.DisplayOrder || 0) - Number(b.DisplayOrder || 0));
 
     const duplicatedSubSectionRepeatRuntimeIDs = new Set();
     children.forEach((sourceItem, index) => {
@@ -8797,10 +8820,14 @@ function syncItemOrder()
     const pendingSubSectionUpdates = [];
     const unresolved = [];
 
-    function addIdentity(map, rawID, entity) {
+    function addIdentity(map, rawID, entity, entityType) {
         const id = Number(rawID || 0);
-        if (Number.isFinite(id) && id !== 0 && !map.has(id))
-            map.set(id, entity);
+        if (!Number.isFinite(id) || id === 0) return;
+        if (map.has(id) && map.get(id) !== entity) {
+            unresolved.push({ type: entityType, id: id, reason: "duplicate identity in the same ID namespace" });
+            return;
+        }
+        map.set(id, entity);
     }
 
     sections.forEach(sec => {
@@ -8815,34 +8842,32 @@ function syncItemOrder()
         });
 
         originalItems.forEach(item => {
-            addIdentity(itemByRuntimeId, item.RuntimeItemID, item);
-            addIdentity(itemByDatabaseId, item.IDItem, item);
+            addIdentity(itemByRuntimeId, item.RuntimeItemID, item, 'Item RuntimeItemID');
+            addIdentity(itemByDatabaseId, item.IDItem, item, 'Item IDItem');
             itemOrigin.set(item, sec);
         });
         originalSubSections.forEach(sub => {
-            addIdentity(subByRuntimeId, sub.RuntimeSubSectionID, sub);
-            addIdentity(subByDatabaseId, sub.IDSubSection, sub);
+            addIdentity(subByRuntimeId, sub.RuntimeSubSectionID, sub, 'Sub-section RuntimeSubSectionID');
+            addIdentity(subByDatabaseId, sub.IDSubSection, sub, 'Sub-section IDSubSection');
         });
     });
 
     function resolveItem(row) {
         const runtimeID = Number(row.dataset.id || 0);
         const databaseID = Number(row.dataset.itemId || 0);
-        return (runtimeID !== 0 && itemByRuntimeId.get(runtimeID)) ||
-            (databaseID !== 0 && itemByDatabaseId.get(databaseID)) ||
-            (runtimeID !== 0 && itemByDatabaseId.get(runtimeID)) ||
-            (databaseID !== 0 && itemByRuntimeId.get(databaseID)) ||
-            null;
+        const runtimeMatch = runtimeID !== 0 ? itemByRuntimeId.get(runtimeID) : null;
+        const databaseMatch = databaseID !== 0 ? itemByDatabaseId.get(databaseID) : null;
+        if (runtimeMatch && databaseMatch && runtimeMatch !== databaseMatch) return null;
+        return runtimeMatch || databaseMatch || null;
     }
 
     function resolveSubSection(element) {
         const runtimeID = Number(element.dataset.subsectionRuntimeId || 0);
         const databaseID = Number(element.dataset.subsectionDbId || 0);
-        return (runtimeID !== 0 && subByRuntimeId.get(runtimeID)) ||
-            (databaseID !== 0 && subByDatabaseId.get(databaseID)) ||
-            (runtimeID !== 0 && subByDatabaseId.get(runtimeID)) ||
-            (databaseID !== 0 && subByRuntimeId.get(databaseID)) ||
-            null;
+        const runtimeMatch = runtimeID !== 0 ? subByRuntimeId.get(runtimeID) : null;
+        const databaseMatch = databaseID !== 0 ? subByDatabaseId.get(databaseID) : null;
+        if (runtimeMatch && databaseMatch && runtimeMatch !== databaseMatch) return null;
+        return runtimeMatch || databaseMatch || null;
     }
 
     sections.forEach(sec => {
