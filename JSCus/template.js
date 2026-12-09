@@ -251,7 +251,9 @@ let locationId = null;
 let templateSessionDraftTimer = null;
 let templateSessionSaveRecoveryArmed = false;
 
+let templateSessionTabToken = null;
 function getTemplateSessionTabToken() {
+    if (templateSessionTabToken) return templateSessionTabToken;
     const tokenKey = "INSPEC.TemplateBuilder.TabSession.v1";
     let token = "";
     try { token = sessionStorage.getItem(tokenKey) || ""; } catch (_) {}
@@ -261,7 +263,8 @@ function getTemplateSessionTabToken() {
         try { sessionStorage.setItem(tokenKey, token); }
         catch (error) { console.warn("Template Builder tab token could not be persisted:", error); }
     }
-    return token;
+    templateSessionTabToken = token;
+    return templateSessionTabToken;
 }
 
 function getTemplateSessionDraftKey() {
