@@ -46,6 +46,12 @@ async function cleanupStaleCache(s,currentIds){
  }
 }
 window.syncInspectionApprovalOffline=async function(){
+  // Approval queue/detail are transaction downloads. Preserve the current
+  // IndexedDB cache and skip refreshing them while transaction maintenance is on.
+  let maintenanceStatus;
+  try { maintenanceStatus=await post("GetInspectionSyncUploadStatus",{}); }
+  catch(statusError) { console.warn("Approval transaction download skipped: maintenance status unavailable.",statusError); return{synced:0,cached:0,conflicts:0,maintenance:true}; }
+  if(!maintenanceStatus||maintenanceStatus.enabled!==true)return{synced:0,cached:0,conflicts:0,maintenance:true};
  const l=getLoginData();if(!l||typeof hasAuthorizedMenu!=="function"||!hasAuthorizedMenu(20022))return{synced:0,cached:0,conflicts:0};if(!navigator.onLine)throw new Error("Koneksi internet diperlukan untuk sync approval SPV.");
  if(!db||![C,A,P].every(n=>db.objectStoreNames.contains(n)))throw new Error("IndexedDB approval belum siap.");
  const parts=String(l.curcompany||"").split(";"),s={e:String(l.employeeid),c:String(parts[0]||""),l:String(parts[1]||"")};let synced=0,conflicts=0;
