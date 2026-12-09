@@ -2956,7 +2956,7 @@ FROM
 -- that can affect the requested tab. This avoids scanning all approval history
 -- while loading the common OUTSTANDING / BATCH_SUBMITTED queues.
 SELECT TOP 0
-       H.EntityType,H.EntityID,H.StageCode,
+       H.EntityType,H.InspectionID AS EntityID,H.StageCode,
        CAST(NULL AS DATETIME) AS LastVoidDate,
        CAST(NULL AS DATETIME) AS LastResubmitDate,
        CAST(0 AS INT) AS HasVoid,
@@ -2973,18 +2973,18 @@ BEGIN
         EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
         HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
     )
-    SELECT H.EntityType,H.EntityID,H.StageCode,
+    SELECT H.EntityType,H.InspectionID AS EntityID,H.StageCode,
            MAX(CASE WHEN H.ActionCode='VOIDED' THEN H.ActionDate END),
            MAX(CASE WHEN H.ActionCode IN ('SUBMITTED','RESUBMITTED') THEN H.ActionDate END),
            MAX(CASE WHEN H.ActionCode='VOIDED' THEN 1 ELSE 0 END),
            MAX(CASE WHEN H.ActionCode='VOIDED' AND H.ActionDate IS NULL THEN 1 ELSE 0 END),
            0,0
     FROM dbo.PIP_T_InspectionApprovalHistory H
-    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.EntityID
+    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
     WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
       AND H.EntityType IN ('INSPECTION','LIGHTNING')
       AND H.ActionCode IN ('VOIDED','SUBMITTED','RESUBMITTED')
-    GROUP BY H.EntityType,H.EntityID,H.StageCode;
+    GROUP BY H.EntityType,H.InspectionID,H.StageCode;
 END
 ELSE IF @ApprovalTab='APPROVED'
 BEGIN
@@ -3076,12 +3076,12 @@ BEGIN
             EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
             HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
         )
-        SELECT DISTINCT H.EntityType,H.EntityID,H.StageCode,
+        SELECT DISTINCT H.EntityType,H.InspectionID AS EntityID,H.StageCode,
                NULL,NULL,0,0,1,0
         FROM dbo.PIP_T_InspectionApprovalHistory H
         INNER JOIN #RequiredApprovalHistory R
             ON R.EntityType=H.EntityType
-           AND R.EntityID=H.EntityID
+           AND R.EntityID=H.InspectionID
            AND R.StageCode=H.StageCode
         WHERE H.ActionCode='APPROVED'
           AND H.ActionDate>=@DateFrom
@@ -3098,7 +3098,7 @@ BEGIN
         EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
         HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
     )
-    SELECT H.EntityType,H.EntityID,H.StageCode,
+    SELECT H.EntityType,H.InspectionID AS EntityID,H.StageCode,
            MAX(CASE WHEN H.ActionCode='VOIDED' THEN H.ActionDate END),
            MAX(CASE WHEN H.ActionCode IN ('SUBMITTED','RESUBMITTED') THEN H.ActionDate END),
            MAX(CASE WHEN H.ActionCode='VOIDED' THEN 1 ELSE 0 END),
@@ -3110,11 +3110,11 @@ BEGIN
                          AND H.ActionDate<DATEADD(DAY,1,@ApprovalToday)
                     THEN 1 ELSE 0 END)
     FROM dbo.PIP_T_InspectionApprovalHistory H
-    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.EntityID
+    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
     WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
       AND H.EntityType IN ('INSPECTION','LIGHTNING')
       AND H.ActionCode IN ('VOIDED','SUBMITTED','RESUBMITTED','APPROVED')
-    GROUP BY H.EntityType,H.EntityID,H.StageCode;
+    GROUP BY H.EntityType,H.InspectionID,H.StageCode;
 END;
 
 CREATE UNIQUE CLUSTERED INDEX IX_EmployeeApprovalConfig ON #EmployeeApprovalConfig(ID);
@@ -4083,7 +4083,7 @@ SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo, TP.ClientPointID,
        I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.InspectionDate
 FROM dbo.PIP_T_InspectionPhoto P
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=P.InspectionID
-LEFT JOIN dbo.PIP_T_InspectionPoint TP ON TP.InspectionPointTransactionID=P.InspectionPointTransactionID
+LEFT JOIN dbo.PIP_T_InspectionPoint TP ON TP.InspectionID=P.InspectionID AND TP.SeqNo=P.InspectionPointSeqNo
 WHERE I.ClientInspectionID=@ClientInspectionID
   AND I.OwnerEmployeeID=@EmployeeID AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND I.Status='DRAFT' AND I.IsApproved=0
@@ -4639,8 +4639,8 @@ SELECT R.IDItem, R.ItemLabel, R.ItemType, R.Value, R.Remark1, R.Remark2, R.IsAno
        V.ObjectIndex, V.FieldName, V.Value AS FieldValue, R.DisplayOrder
 FROM dbo.PIP_T_InspectionResult R
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=R.InspectionID
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
-WHERE I.InspectionID=@InspectionID AND R.InspectionPointTransactionID IS NULL
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.InspectionResultSeqNo=R.SeqNo
+WHERE I.InspectionID=@InspectionID AND R.InspectionPointSeqNo IS NULL
 ORDER BY R.DisplayOrder, V.FieldName",
                     new SqlParameter[] {
 new SqlParameter("@InspectionID", inspectionId) });
@@ -4697,7 +4697,7 @@ new SqlParameter("@InspectionID", inspectionId) });
                 if (String.Equals(approvalInspectionMode, "BATCH", StringComparison.OrdinalIgnoreCase))
                 {
                     DataTable pointMasterRows = br.EQueryP(@"
-SELECT TP.InspectionPointTransactionID, TP.ClientPointID, TP.InspectionPointID,
+SELECT TP.SeqNo AS InspectionPointTransactionID, TP.ClientPointID, TP.InspectionPointID,
        TP.PointCode,TP.PointName,
        TP.ScheduleTime, TP.InspectionDateTime, TP.Status, TP.AbnormalRemark,
        ISNULL(P.IsNormalAbnormalRequired,0) IsNormalAbnormalRequired,
@@ -4716,12 +4716,12 @@ ORDER BY ISNULL(P.DisplayOrder,0),ISNULL(TP.PointCode,P.PointCode)",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
 
                     DataTable pointResultRows = br.EQueryP(@"
-SELECT R.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
+SELECT R.InspectionPointSeqNo AS InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
        R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,V.ObjectIndex,V.FieldName,V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.InspectionResultSeqNo=R.SeqNo
 WHERE R.InspectionID=@InspectionID
-ORDER BY R.InspectionPointTransactionID,R.DisplayOrder,V.FieldName",
+ORDER BY R.InspectionPointSeqNo,R.DisplayOrder,V.FieldName",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
 
                     var pointItems = new Dictionary<long, Dictionary<int, Dictionary<string, object>>>();
@@ -4991,7 +4991,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                     };
                 }
                 DataTable photoTable = br.EQueryP(@"
-SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo, P.InspectionPointTransactionID
+SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo, P.InspectionPointSeqNo AS InspectionPointTransactionID
 FROM dbo.PIP_T_InspectionPhoto P
 WHERE P.InspectionID=@InspectionID
 ORDER BY P.SeqNo",
@@ -5091,7 +5091,7 @@ ORDER BY I.UpdateDate DESC",
 SELECT R.IDItem, R.ItemLabel, R.ItemType, R.Value, R.Remark1, R.Remark2, R.IsAnomali, R.DisplayOrder,
        V.ObjectIndex,V.FieldName, V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.InspectionResultSeqNo=R.SeqNo
 WHERE R.InspectionID=@InspectionID
 ORDER BY R.DisplayOrder, V.FieldName",
                         new SqlParameter[] {
@@ -5138,7 +5138,7 @@ new SqlParameter("@InspectionID", id) });
                     if (String.Equals(GF.GetString(header["InspectionMode"]), "BATCH", StringComparison.OrdinalIgnoreCase))
                     {
                         DataTable returnedPoints = br.EQueryP(@"
-SELECT TP.InspectionPointTransactionID,TP.ClientPointID,TP.InspectionPointID,
+SELECT TP.SeqNo AS InspectionPointTransactionID,TP.ClientPointID,TP.InspectionPointID,
        TP.PointCode,TP.PointName,
        TP.ScheduleTime,TP.InspectionDateTime,TP.Status,TP.AbnormalRemark,ISNULL(P.IsNormalAbnormalRequired,0) IsNormalAbnormalRequired,
        P.PointObjectType,
@@ -5150,12 +5150,12 @@ WHERE TP.InspectionID=@InspectionID
 ORDER BY ISNULL(P.DisplayOrder,0),TP.PointCode",
                             new SqlParameter[] { new SqlParameter("@InspectionID", id) });
                         DataTable returnedPointItems = br.EQueryP(@"
-SELECT R.InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
+SELECT R.InspectionPointSeqNo AS InspectionPointTransactionID,R.IDItem,R.ItemLabel,R.ItemType,R.Value,
        R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder,V.ObjectIndex,V.FieldName,V.Value AS FieldValue
 FROM dbo.PIP_T_InspectionResult R
-LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
-WHERE R.InspectionID=@InspectionID AND R.InspectionPointTransactionID IS NOT NULL
-ORDER BY R.InspectionPointTransactionID,R.DisplayOrder,V.FieldName",
+LEFT JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.InspectionResultSeqNo=R.SeqNo
+WHERE R.InspectionID=@InspectionID AND R.InspectionPointSeqNo IS NOT NULL
+ORDER BY R.InspectionPointSeqNo,R.DisplayOrder,V.FieldName",
                             new SqlParameter[] { new SqlParameter("@InspectionID", id) });
                         var pointGroups = new Dictionary<long, Dictionary<int, Dictionary<string, object>>>();
                         foreach (DataRow pointItemRow in returnedPointItems.Rows)
@@ -9547,7 +9547,7 @@ WHERE I.InspectionID=@InspectionID ORDER BY D.ScheduleTime",
                         schedules.Rows.Add("");
                     }
                     DataTable points = br.EQueryP(@"
-SELECT TP.ScheduleTime,TP.InspectionPointTransactionID,TP.Status,TP.AbnormalRemark,
+SELECT TP.ScheduleTime,TP.SeqNo AS InspectionPointTransactionID,TP.Status,TP.AbnormalRemark,
        ISNULL(NULLIF(TP.PointCode,''),P.PointCode) PointCode,
        ISNULL(NULLIF(TP.PointName,''),P.PointName) PointName,
        P.MapID,P.MapX,P.MapY,P.DisplayOrder,
@@ -9560,28 +9560,28 @@ WHERE TP.InspectionID=@InspectionID
 ORDER BY TP.ScheduleTime,ISNULL(G.DisplayOrder,0),M.MapGroupID,M.MapID,ISNULL(P.DisplayOrder,0),TP.PointCode",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable results = br.EQueryP(@"
-SELECT R.InspectionResultID,R.InspectionPointTransactionID,R.ItemLabel,R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder
+SELECT R.SeqNo AS InspectionResultID,R.InspectionPointSeqNo AS InspectionPointTransactionID,R.ItemLabel,R.Value,R.Remark1,R.Remark2,R.IsAnomali,R.DisplayOrder
 FROM dbo.PIP_T_InspectionResult R
 WHERE R.InspectionID=@InspectionID
-ORDER BY R.InspectionPointTransactionID,R.DisplayOrder",
+ORDER BY R.InspectionPointSeqNo,R.DisplayOrder",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable resultValues = br.EQueryP(@"
-SELECT R.InspectionResultID,R.InspectionPointTransactionID,R.ItemLabel,
+SELECT R.SeqNo AS InspectionResultID,R.InspectionPointSeqNo AS InspectionPointTransactionID,R.ItemLabel,
        V.ObjectIndex,V.FieldName,ISNULL(F.FieldLabel,V.FieldName) FieldLabel,V.Value FieldValue
 FROM dbo.PIP_T_InspectionResult R
-JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionResultID=R.InspectionResultID
+JOIN dbo.PIP_T_InspectionResultValue V ON V.InspectionID=R.InspectionID AND V.InspectionResultSeqNo=R.SeqNo
 LEFT JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
   ON F.IDItem=R.IDItem
  AND F.IDRepeat=CASE WHEN V.FieldName<>'' AND LEN(V.FieldName)<=10 AND V.FieldName NOT LIKE '%[^0-9]%'
                      THEN CAST(V.FieldName AS INT) ELSE 0 END
 WHERE R.InspectionID=@InspectionID
-ORDER BY R.InspectionResultID,V.ObjectIndex,V.FieldName",
+ORDER BY R.SeqNo,V.ObjectIndex,V.FieldName",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
                     DataTable photos = br.EQueryP(@"
-SELECT InspectionPointTransactionID,PhotoType,FileName,FileType,SeqNo
+SELECT InspectionPointSeqNo AS InspectionPointTransactionID,PhotoType,FileName,FileType,SeqNo
 FROM dbo.PIP_T_InspectionPhoto
 WHERE InspectionID=@InspectionID
-ORDER BY InspectionPointTransactionID,PhotoType,SeqNo",
+ORDER BY InspectionPointSeqNo,PhotoType,SeqNo",
                         new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
 
                     html.Append(baseHtml ?? "");
@@ -9828,7 +9828,7 @@ INTO #EligibleOutbox
 FROM dbo.PIP_T_InspectionEmailOutbox O
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=O.EntityID
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.ApprovalEventID=O.ApprovalEventID
+LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.EntityID AND H.SeqNo=O.ApprovalSeqNo
 WHERE O.EntityType IN ('INSPECTION','LIGHTNING')
   AND O.DeliveryStatus IN ('PENDING','FAILED')
   AND O.AttemptCount<5
@@ -10020,7 +10020,7 @@ WHERE O.DeliveryStatus IN ('PENDING','FAILED','SENDING')
       SELECT 1
       FROM dbo.PIP_T_Inspection I
       LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-      LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.ApprovalEventID=O.ApprovalEventID
+      LEFT JOIN dbo.PIP_T_InspectionApprovalHistory H ON H.InspectionID=O.EntityID AND H.SeqNo=O.ApprovalSeqNo
       WHERE I.InspectionID=O.EntityID
         AND dbo.fnINSPEC_ApprovalEmailEnabled
         (
