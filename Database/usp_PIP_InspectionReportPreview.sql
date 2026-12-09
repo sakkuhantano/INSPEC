@@ -561,6 +561,109 @@ BEGIN
     GROUP BY CurrentDuration.InspectionID,CurrentDuration.IDItem,
              CurrentDuration.DurationMinutes;
 
+    /* REPEAT NUMERIC variance / MTD: enabled explicitly on parent REPEAT.
+       Child 1 (DisplayOrder) = Start; child 2 = Stop; aggregate per inspection and item. */
+    CREATE TABLE #NumericItemPair
+    (
+        IDItem INT NOT NULL PRIMARY KEY,
+        StartIDRepeat INT NOT NULL,
+        StopIDRepeat INT NOT NULL
+    );
+
+    ;WITH NumericFields AS
+    (
+        SELECT F.IDItem,F.IDRepeat,F.DisplayOrder,
+               COUNT(*) OVER(PARTITION BY F.IDItem) AS FieldCount,
+               ROW_NUMBER() OVER(PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) AS FieldOrder
+        FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+        INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
+        INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
+        INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
+        INNER JOIN #Headers H ON H.IDVersion=S.IDVersion
+        WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,N''))))=N'NUMBER'
+    )
+    INSERT #NumericItemPair(IDItem,StartIDRepeat,StopIDRepeat)
+    SELECT IDItem,
+           MAX(CASE WHEN FieldOrder=1 THEN IDRepeat END),
+           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END)
+    FROM NumericFields
+    WHERE FieldCount=2
+    GROUP BY IDItem;
+
+    CREATE TABLE #NumericItemDuration
+    (
+        InspectionID BIGINT NOT NULL,
+        IDItem INT NOT NULL,
+        VarianceValue DECIMAL(18,4) NOT NULL,
+        PRIMARY KEY(InspectionID,IDItem)
+    );
+
+    ;WITH NumericObjectVariance AS
+    (
+        SELECT R.InspectionID,R.IDItem,
+               CONVERT(DECIMAL(18,4),CONVERT(DECIMAL(18,4),StopValue.Value)-CONVERT(DECIMAL(18,4),StartValue.Value)) AS VarianceValue
+        FROM dbo.PIP_T_InspectionResult R
+        INNER JOIN dbo.PIP_T_Inspection H ON H.InspectionID=R.InspectionID
+        INNER JOIN #NumericItemPair P ON P.IDItem=R.IDItem
+        INNER JOIN dbo.PIP_T_InspectionResultValue SV
+            ON SV.InspectionID=R.InspectionID AND SV.InspectionResultSeqNo=R.SeqNo
+           AND SV.FieldName=CONVERT(VARCHAR(11),P.StartIDRepeat)
+        INNER JOIN dbo.PIP_T_InspectionResultValue EV
+            ON EV.InspectionID=R.InspectionID AND EV.InspectionResultSeqNo=R.SeqNo
+           AND EV.ObjectIndex=SV.ObjectIndex
+           AND EV.FieldName=CONVERT(VARCHAR(11),P.StopIDRepeat)
+        CROSS APPLY
+        (
+            SELECT LTRIM(RTRIM(ISNULL(SV.Value,N''))) AS StartValue,
+                   LTRIM(RTRIM(ISNULL(EV.Value,N''))) AS StopValue
+        ) V
+        CROSS APPLY
+        (
+            SELECT CASE WHEN ISNUMERIC(V.StartValue)=1 THEN V.StartValue END AS Value
+        ) StartValue
+        CROSS APPLY
+        (
+            SELECT CASE WHEN ISNUMERIC(V.StopValue)=1 THEN V.StopValue END AS Value
+        ) StopValue
+        WHERE H.CompanyID=@CompanyID
+          AND H.LocationID=@LocationID
+          AND ISNULL(H.IsActive,1)=1
+          AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,N''))))=N'DONE'
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),N'')=N''
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),N'')=N''
+          AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),N'')=N''
+          AND H.InspectionDate >= DATEADD(MONTH,DATEDIFF(MONTH,0,(SELECT MIN(InspectionDate) FROM #Headers)),0)
+          AND H.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),(SELECT MAX(InspectionDate) FROM #Headers),120),120))
+          AND StartValue.Value IS NOT NULL AND StopValue.Value IS NOT NULL
+    )
+    INSERT #NumericItemDuration(InspectionID,IDItem,VarianceValue)
+    SELECT InspectionID,IDItem,SUM(VarianceValue)
+    FROM NumericObjectVariance
+    GROUP BY InspectionID,IDItem;
+
+    CREATE TABLE #NumericItemSummary
+    (
+        InspectionID BIGINT NOT NULL,
+        IDItem INT NOT NULL,
+        NumericVariance DECIMAL(18,4) NOT NULL,
+        NumericMTD DECIMAL(18,4) NOT NULL,
+        PRIMARY KEY(InspectionID,IDItem)
+    );
+
+    INSERT #NumericItemSummary(InspectionID,IDItem,NumericVariance,NumericMTD)
+    SELECT CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
+           SUM(HistoryValue.VarianceValue)
+    FROM #NumericItemDuration CurrentValue
+    INNER JOIN #Headers CurrentHeader ON CurrentHeader.InspectionID=CurrentValue.InspectionID
+    INNER JOIN #NumericItemDuration HistoryValue ON HistoryValue.IDItem=CurrentValue.IDItem
+    INNER JOIN dbo.PIP_T_Inspection HistoryHeader
+        ON HistoryHeader.InspectionID=HistoryValue.InspectionID
+       AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
+       AND HistoryHeader.LocationID=CurrentHeader.LocationID
+       AND HistoryHeader.InspectionDate>=DATEADD(MONTH,DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
+       AND HistoryHeader.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
+    GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue;
+
     -- Resultset 1: header transaksi yang DIPILIH saja.  
     -- Resultset 1 mengembalikan seluruh kolom header transaksi, plus  
     -- ReportLayout dan GroupingBy dari PIP_M_InspectionType.  
@@ -575,12 +678,14 @@ BEGIN
            r.InspectionID, r.IDItem, r.ItemLabel,
            r.ItemType, r.Value, r.Remark1, r.Remark2, r.IsAnomali,
            r.DisplayOrder, r.InspectionPointSeqNo AS InspectionPointTransactionID,
-           ts.TimeVarianceMinutes,ts.TimeMTDMinutes
+           ts.TimeVarianceMinutes,ts.TimeMTDMinutes,ns.NumericVariance,ns.NumericMTD
     FROM #Headers AS h
     INNER JOIN dbo.PIP_T_InspectionResult AS r
         ON r.InspectionID = h.InspectionID
     LEFT JOIN #TimeItemSummary ts
         ON ts.InspectionID=r.InspectionID AND ts.IDItem=r.IDItem
+    LEFT JOIN #NumericItemSummary ns
+        ON ns.InspectionID=r.InspectionID AND ns.IDItem=r.IDItem
     ORDER BY h.InspectionTypeCode, h.IDVersion, h.InspectionDate,
              r.DisplayOrder, r.IDItem, h.InspectionNo;
 
