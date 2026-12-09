@@ -324,102 +324,6 @@ WHERE h.CompanyID+';'+h.LocationID=@CompanyLocation AND h.WONo=@WONo",
                     //", row["WONo"].ToString());
                     if (dt1.Rows.Count > 0)
                     {
-                        DateTime workOrderDate = ParseWorkOrderDate(row["WODate"]);
-                        DateTime monthStart = new DateTime(workOrderDate.Year, workOrderDate.Month, 1);
-                        DateTime nextDay = workOrderDate.AddDays(1);
-                        DataTable timeSummaryRows = br.EQueryP(@"
-;WITH TimeFieldRows AS
-(
-    SELECT F.IDItem,F.IDRepeat,
-           COUNT(*) OVER (PARTITION BY F.IDItem) AS TimeFieldCount,
-           ROW_NUMBER() OVER (PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) AS FieldOrder
-    FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
-    INNER JOIN dbo.PIP_M_CheckListWOPM_Item I
-        ON I.IDItem=F.IDItem AND I.ItemType='REPEAT'
-    WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,''))))='TIME'
-      AND EXISTS
-      (
-          SELECT 1 FROM dbo.PIP_T_WO_CheckList CurrentCL
-          WHERE CurrentCL.KeyHD=@KeyHD AND CurrentCL.IDItem=F.IDItem
-      )
-),
-TimeItemPair AS
-(
-    SELECT IDItem,
-           MAX(CASE WHEN FieldOrder=1 THEN CONVERT(VARCHAR(11),IDRepeat) END) StartField,
-           MAX(CASE WHEN FieldOrder=2 THEN CONVERT(VARCHAR(11),IDRepeat) END) EndField
-    FROM TimeFieldRows
-    WHERE TimeFieldCount=2
-    GROUP BY IDItem
-),
-RepeatObjectDuration AS
-(
-    SELECT H.KeyHD,CL.IDItem,
-           CASE WHEN T.EndMinutes>=T.StartMinutes
-                THEN T.EndMinutes-T.StartMinutes
-                ELSE T.EndMinutes+1440-T.StartMinutes
-           END AS DurationMinutes
-    FROM dbo.PIP_T_WO H
-    INNER JOIN dbo.PIP_T_WO_CheckList CL ON CL.KeyHD=H.KeyHD
-    INNER JOIN TimeItemPair P ON P.IDItem=CL.IDItem
-    INNER JOIN dbo.PIP_T_WO_CheckList_SubValue SV
-        ON SV.IDResult=CL.IDResult AND SV.FieldName=P.StartField
-    INNER JOIN dbo.PIP_T_WO_CheckList_SubValue EV
-        ON EV.IDResult=CL.IDResult
-       AND ISNULL(EV.ObjectIndex,0)=ISNULL(SV.ObjectIndex,0)
-       AND EV.FieldName=P.EndField
-    CROSS APPLY
-    (
-        SELECT
-            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(SV.Value,''))))=5
-                   AND LTRIM(RTRIM(ISNULL(SV.Value,''))) LIKE '[0-2][0-9]:[0-5][0-9]'
-                   AND LEFT(LTRIM(RTRIM(ISNULL(SV.Value,''))),2) BETWEEN '00' AND '23'
-                 THEN CONVERT(INT,LEFT(LTRIM(RTRIM(SV.Value)),2))*60
-                      +CONVERT(INT,RIGHT(LTRIM(RTRIM(SV.Value)),2))
-            END AS StartMinutes,
-            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(EV.Value,''))))=5
-                   AND LTRIM(RTRIM(ISNULL(EV.Value,''))) LIKE '[0-2][0-9]:[0-5][0-9]'
-                   AND LEFT(LTRIM(RTRIM(ISNULL(EV.Value,''))),2) BETWEEN '00' AND '23'
-                 THEN CONVERT(INT,LEFT(LTRIM(RTRIM(EV.Value)),2))*60
-                      +CONVERT(INT,RIGHT(LTRIM(RTRIM(EV.Value)),2))
-            END AS EndMinutes
-    ) T
-    WHERE H.CompanyID=@CompanyID
-      AND H.LocationID=@LocationID
-      AND CONVERT(DATETIME,H.WODate,112)>=@MonthStart
-      AND CONVERT(DATETIME,H.WODate,112)<@NextDate
-      AND ISNULL(H.IsDelete,0)=0
-      AND ISNULL(LTRIM(RTRIM(H.CancelReason)),'')=''
-      AND NOT (ISNULL(H.isRespondDC,0)=0
-          AND ISNULL(LTRIM(RTRIM(H.ReasonRespondDC)),'')<>'')
-      AND T.StartMinutes IS NOT NULL
-      AND T.EndMinutes IS NOT NULL
-),
-WorkOrderDuration AS
-(
-    SELECT KeyHD,IDItem,SUM(CONVERT(BIGINT,DurationMinutes)) AS DurationMinutes
-    FROM RepeatObjectDuration
-    GROUP BY KeyHD,IDItem
-)
-SELECT CurrentDuration.IDItem,
-       CurrentDuration.DurationMinutes AS TimeVarianceMinutes,
-       SUM(HistoryDuration.DurationMinutes) AS TimeMTDMinutes
-FROM WorkOrderDuration CurrentDuration
-INNER JOIN WorkOrderDuration HistoryDuration
-    ON HistoryDuration.IDItem=CurrentDuration.IDItem
-WHERE CurrentDuration.KeyHD=@KeyHD
-GROUP BY CurrentDuration.IDItem,CurrentDuration.DurationMinutes
-ORDER BY CurrentDuration.IDItem;",
-                             new SqlParameter[] {
-                                 new SqlParameter("@KeyHD", Convert.ToInt32(row["KeyHD"])),
-                                 new SqlParameter("@CompanyID", row["CompanyID"].ToString()),
-                                 new SqlParameter("@LocationID", row["LocationID"].ToString()),
-                                 new SqlParameter("@MonthStart", SqlDbType.DateTime) { Value = monthStart },
-                                 new SqlParameter("@NextDate", SqlDbType.DateTime) { Value = nextDay }
-                             });
-                        Dictionary<int, DataRow> timeSummaryByItem = timeSummaryRows.AsEnumerable()
-                            .ToDictionary(x => Convert.ToInt32(x["IDItem"]), x => x);
-
                         List<Dictionary<string, object>> listItems = new List<Dictionary<string, object>>();
                         foreach (DataRow r in dt1.Rows)
                         {
@@ -997,6 +901,102 @@ string.Format(@"
                         outputJson["FollowUp"] = row["FollowUp"];
                         outputJson["FollowUpSection"] = row["FollowUpSection"];
                         outputJson["FollowUpRemark"] = row["FollowUpRemark"];
+                        DateTime workOrderDate = ParseWorkOrderDate(row["WODate"]);
+                        DateTime monthStart = new DateTime(workOrderDate.Year, workOrderDate.Month, 1);
+                        DateTime nextDay = workOrderDate.AddDays(1);
+                        DataTable timeSummaryRows = br.EQueryP(@"
+;WITH TimeFieldRows AS
+(
+    SELECT F.IDItem,F.IDRepeat,
+           COUNT(*) OVER (PARTITION BY F.IDItem) AS TimeFieldCount,
+           ROW_NUMBER() OVER (PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) AS FieldOrder
+    FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+    INNER JOIN dbo.PIP_M_CheckListWOPM_Item I
+        ON I.IDItem=F.IDItem AND I.ItemType='REPEAT'
+    WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,''))))='TIME'
+      AND EXISTS
+      (
+          SELECT 1 FROM dbo.PIP_T_WO_CheckList CurrentCL
+          WHERE CurrentCL.KeyHD=@KeyHD AND CurrentCL.IDItem=F.IDItem
+      )
+),
+TimeItemPair AS
+(
+    SELECT IDItem,
+           MAX(CASE WHEN FieldOrder=1 THEN CONVERT(VARCHAR(11),IDRepeat) END) StartField,
+           MAX(CASE WHEN FieldOrder=2 THEN CONVERT(VARCHAR(11),IDRepeat) END) EndField
+    FROM TimeFieldRows
+    WHERE TimeFieldCount=2
+    GROUP BY IDItem
+),
+RepeatObjectDuration AS
+(
+    SELECT H.KeyHD,CL.IDItem,
+           CASE WHEN T.EndMinutes>=T.StartMinutes
+                THEN T.EndMinutes-T.StartMinutes
+                ELSE T.EndMinutes+1440-T.StartMinutes
+           END AS DurationMinutes
+    FROM dbo.PIP_T_WO H
+    INNER JOIN dbo.PIP_T_WO_CheckList CL ON CL.KeyHD=H.KeyHD
+    INNER JOIN TimeItemPair P ON P.IDItem=CL.IDItem
+    INNER JOIN dbo.PIP_T_WO_CheckList_SubValue SV
+        ON SV.IDResult=CL.IDResult AND SV.FieldName=P.StartField
+    INNER JOIN dbo.PIP_T_WO_CheckList_SubValue EV
+        ON EV.IDResult=CL.IDResult
+       AND ISNULL(EV.ObjectIndex,0)=ISNULL(SV.ObjectIndex,0)
+       AND EV.FieldName=P.EndField
+    CROSS APPLY
+    (
+        SELECT
+            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(SV.Value,''))))=5
+                   AND LTRIM(RTRIM(ISNULL(SV.Value,''))) LIKE '[0-2][0-9]:[0-5][0-9]'
+                   AND LEFT(LTRIM(RTRIM(ISNULL(SV.Value,''))),2) BETWEEN '00' AND '23'
+                 THEN CONVERT(INT,LEFT(LTRIM(RTRIM(SV.Value)),2))*60
+                      +CONVERT(INT,RIGHT(LTRIM(RTRIM(SV.Value)),2))
+            END AS StartMinutes,
+            CASE WHEN LEN(LTRIM(RTRIM(ISNULL(EV.Value,''))))=5
+                   AND LTRIM(RTRIM(ISNULL(EV.Value,''))) LIKE '[0-2][0-9]:[0-5][0-9]'
+                   AND LEFT(LTRIM(RTRIM(ISNULL(EV.Value,''))),2) BETWEEN '00' AND '23'
+                 THEN CONVERT(INT,LEFT(LTRIM(RTRIM(EV.Value)),2))*60
+                      +CONVERT(INT,RIGHT(LTRIM(RTRIM(EV.Value)),2))
+            END AS EndMinutes
+    ) T
+    WHERE H.CompanyID=@CompanyID
+      AND H.LocationID=@LocationID
+      AND CONVERT(DATETIME,H.WODate,112)>=@MonthStart
+      AND CONVERT(DATETIME,H.WODate,112)<@NextDate
+      AND ISNULL(H.IsDelete,0)=0
+      AND ISNULL(LTRIM(RTRIM(H.CancelReason)),'')=''
+      AND NOT (ISNULL(H.isRespondDC,0)=0
+          AND ISNULL(LTRIM(RTRIM(H.ReasonRespondDC)),'')<>'')
+      AND T.StartMinutes IS NOT NULL
+      AND T.EndMinutes IS NOT NULL
+),
+WorkOrderDuration AS
+(
+    SELECT KeyHD,IDItem,SUM(CONVERT(BIGINT,DurationMinutes)) AS DurationMinutes
+    FROM RepeatObjectDuration
+    GROUP BY KeyHD,IDItem
+)
+SELECT CurrentDuration.IDItem,
+       CurrentDuration.DurationMinutes AS TimeVarianceMinutes,
+       SUM(HistoryDuration.DurationMinutes) AS TimeMTDMinutes
+FROM WorkOrderDuration CurrentDuration
+INNER JOIN WorkOrderDuration HistoryDuration
+    ON HistoryDuration.IDItem=CurrentDuration.IDItem
+WHERE CurrentDuration.KeyHD=@KeyHD
+GROUP BY CurrentDuration.IDItem,CurrentDuration.DurationMinutes
+ORDER BY CurrentDuration.IDItem;",
+                             new SqlParameter[] {
+                                 new SqlParameter("@KeyHD", Convert.ToInt32(row["KeyHD"])),
+                                 new SqlParameter("@CompanyID", row["CompanyID"].ToString()),
+                                 new SqlParameter("@LocationID", row["LocationID"].ToString()),
+                                 new SqlParameter("@MonthStart", SqlDbType.DateTime) { Value = monthStart },
+                                 new SqlParameter("@NextDate", SqlDbType.DateTime) { Value = nextDay }
+                             });
+                        Dictionary<int, DataRow> timeSummaryByItem = timeSummaryRows.AsEnumerable()
+                            .ToDictionary(x => Convert.ToInt32(x["IDItem"]), x => x);
+
                         List<Dictionary<string, object>> listItems = new List<Dictionary<string, object>>();
                         foreach (DataRow r in dt1.Rows)
                         {
