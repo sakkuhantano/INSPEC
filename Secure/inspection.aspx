@@ -407,6 +407,42 @@
         min-width: 170px;
     }
     #selInspectionPreviewProfitCenter { width: 100%; min-width: 0; }
+
+    /* Keep the SPV filter area to two compact rows on desktop. */
+    @media (min-width: 768px) {
+        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            display: grid !important;
+            grid-template-columns: repeat(6, minmax(0, 1fr));
+            align-items: end;
+            gap: .5rem !important;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child > .inspection-filter-control,
+        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child > .inspection-date-control {
+            min-width: 0;
+            width: 100%;
+            flex: none;
+        }
+        #inspectionApprovalDateFilters:not(.d-none) {
+            display: contents !important;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
+            width: 100%;
+            min-width: 0;
+            border-right: 1px solid var(--bs-border-color) !important;
+            box-shadow: inset -1px 0 0 var(--bs-border-color);
+            background-clip: padding-box;
+        }
+        #selInspectionPreviewProfitCenter {
+            border-right: 1px solid var(--bs-border-color) !important;
+            box-shadow: inset -1px 0 0 var(--bs-border-color);
+        }
+    }
+    @media (max-width: 767.98px) {
+        #inspectionApprovalListView .inspection-approval-toolbar select.form-select {
+            border-right: 1px solid var(--bs-border-color) !important;
+            box-shadow: inset -1px 0 0 var(--bs-border-color);
+        }
+    }
     @media (max-width: 575.98px) {
         #inspectionPreviewProfitCenterControl {
             flex: 1 1 calc(50% - .5rem);
