@@ -8302,6 +8302,7 @@ function wireInspectionApprovalEvents() {
     // Reload only when this filter changes; badge counts remain independently cached.
     ["txtApprovalInspectionDateFrom", "txtApprovalInspectionDateThru"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
+            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
             selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
