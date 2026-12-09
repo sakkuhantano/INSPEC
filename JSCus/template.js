@@ -9767,7 +9767,7 @@ function initItemOptionTagManager(optionList, itemData) {
 // --- Group Configuration Manager ---
 function createRepeatField() {
     const id = generateRepeatRuntimeID();
-    return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'New Field', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:true, GroupName:'', DisplayOrder:1 };
+    return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:true, GroupName:'', DisplayOrder:1 };
 }
 function renderRepeatEditor(item) {
     item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false };
