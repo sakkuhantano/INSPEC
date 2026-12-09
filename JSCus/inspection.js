@@ -8250,13 +8250,22 @@ function wireInspectionApprovalEvents() {
         if (navHost) navHost.classList.add("d-none");
     });
     // Section is a SQL-side filter to avoid transferring other sections' rows.
+    addInspectionApprovalListener("selInspectionPreviewProfitCenter", "change", function () {
+        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        selectedInspectionApprovalIds.clear();
+        selectedInspectionApprovalRowCache.clear();
+        inspectionApprovalPage = 1;
+        loadInspectionApprovalQueue();
+    });
     addInspectionApprovalListener("selApprovalSection", "change", function () {
+        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalType", "change", function () {
+        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
         document.getElementById("selApprovalDetail").value = "";
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
@@ -8266,6 +8275,7 @@ function wireInspectionApprovalEvents() {
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalDetail", "change", function () {
+        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
@@ -8275,6 +8285,7 @@ function wireInspectionApprovalEvents() {
     });
     ["selApprovalTemplate", "selApprovalScheduleTime"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
+            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
             selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
@@ -8282,7 +8293,10 @@ function wireInspectionApprovalEvents() {
         }));
     // Approved Date is a server-side filter, so it reloads the queue.
     ["txtApprovalDateFrom", "txtApprovalDateThru"].forEach(id =>
-        addInspectionApprovalListener(id, "change", loadInspectionApprovalQueue));
+        addInspectionApprovalListener(id, "change", function () {
+            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            loadInspectionApprovalQueue();
+        }));
 
     // Inspection Date is filtered by SQL before queue rows are transferred.
     // Reload only when this filter changes; badge counts remain independently cached.
@@ -8295,6 +8309,7 @@ function wireInspectionApprovalEvents() {
         }));
 
     addInspectionApprovalListener("selApprovalBatchStatus", "change", function () {
+        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
@@ -8626,6 +8641,7 @@ async function loadInspectionApprovalQueue() {
             sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
             batchStatus: currentInspectionApprovalTab === "APPROVED"
                 ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : "",
+            profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL",
             page: inspectionApprovalPage,
             pageSize: inspectionApprovalPageSize,
             sortColumn: inspectionApprovalSort.key || "InspectionDate",
@@ -8638,10 +8654,12 @@ async function loadInspectionApprovalQueue() {
             companyId: inspectionCompanyID,
             locationId: inspectionLocationID,
             dateFrom: dateFrom ? (parseInspectionDateFilter(dateFrom.value) || "") : "",
-            dateThru: dateThru ? (parseInspectionDateFilter(dateThru.value) || "") : ""
+            dateThru: dateThru ? (parseInspectionDateFilter(dateThru.value) || "") : "",
+            profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL"
         };
         const countKey = [countParameters.employeeId, countParameters.companyId,
-            countParameters.locationId, countParameters.dateFrom, countParameters.dateThru].join("|");
+            countParameters.locationId, countParameters.dateFrom, countParameters.dateThru,
+            countParameters.profitCenterNo].join("|");
         const cachedCountResult =
             inspectionApprovalCountsCache.value &&
             inspectionApprovalCountsCache.key === countKey &&
