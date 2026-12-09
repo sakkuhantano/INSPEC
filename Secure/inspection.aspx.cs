@@ -7670,9 +7670,6 @@ ORDER BY P.ProfitCenterNo,P.SectionID,ChiefNIK",
             if (!IsInspectionSyncUploadEnabled())
                 throw new InvalidOperationException(InspectionSyncMaintenanceMessage);
 
-            if (!isScheduled)
-                CleanupInspectionReportStorage(0);
-
             if (isScheduled &&
                 (!String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase) || !IsInspectionAdministrator(employeeId)))
                 throw new UnauthorizedAccessException("Scheduled batch requires the INSPEC administrator identity sa.");
@@ -7712,6 +7709,9 @@ AND ISNULL(I.ApprovalBatchID, 0) > 0",
                         " Hapus inspeksi tersebut dari pilihan, lalu coba kembali.");
                 }
             }
+
+            if (!isScheduled)
+                CleanupInspectionReportStorage(0);
 
             DataTable created;
             using (var br = new WAL.BR.CF())
