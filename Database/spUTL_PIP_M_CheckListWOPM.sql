@@ -269,74 +269,141 @@ END;
 
 /* Reject ambiguous identities and malformed parent/order mappings before any destructive DML. */
 IF EXISTS (SELECT RuntimeSectionID FROM @tbl_Section GROUP BY RuntimeSectionID HAVING RuntimeSectionID<=0 OR COUNT(*)>1)
-    RAISERROR('Save All blocked: RuntimeSectionID must be positive and unique.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: RuntimeSectionID must be positive and unique.',16,1);
+        RETURN;
+    END;
 IF EXISTS (SELECT RuntimeSubSectionID FROM @tbl_SubSection GROUP BY RuntimeSubSectionID HAVING RuntimeSubSectionID<=0 OR COUNT(*)>1)
-    RAISERROR('Save All blocked: RuntimeSubSectionID must be positive and unique.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: RuntimeSubSectionID must be positive and unique.',16,1);
+        RETURN;
+    END;
 IF EXISTS (SELECT RuntimeItemID FROM @tbl_Item GROUP BY RuntimeItemID HAVING RuntimeItemID<=0 OR COUNT(*)>1)
-    RAISERROR('Save All blocked: RuntimeItemID must be positive and unique.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: RuntimeItemID must be positive and unique.',16,1);
+        RETURN;
+    END;
 IF EXISTS (SELECT RuntimeGroupID FROM @tbl_Group GROUP BY RuntimeGroupID HAVING RuntimeGroupID<=0 OR COUNT(*)>1)
-    RAISERROR('Save All blocked: RuntimeGroupID must be positive and unique.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: RuntimeGroupID must be positive and unique.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Section S
     WHERE NOT EXISTS (SELECT 1 FROM @tbl_Version V WHERE V.RuntimeVersionID=S.RuntimeVersionID)
 )
-    RAISERROR('Save All blocked: a Section refers to a Version outside the submitted payload.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: a Section refers to a Version outside the submitted payload.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Item I
     WHERE NOT EXISTS (SELECT 1 FROM @tbl_Section S WHERE S.RuntimeSectionID=I.RuntimeSectionID)
 )
-    RAISERROR('Save All blocked: an Item refers to a Section outside the submitted payload.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: an Item refers to a Section outside the submitted payload.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Group G
     WHERE NOT EXISTS (SELECT 1 FROM @tbl_Item I WHERE I.RuntimeItemID=G.RuntimeItemID AND I.ItemType='GROUP')
 )
-    RAISERROR('Save All blocked: a Group must belong to a submitted GROUP Item.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: a Group must belong to a submitted GROUP Item.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_RepeatConfig C
     GROUP BY C.RuntimeItemID HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate REPEAT configuration for one Item.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate REPEAT configuration for one Item.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_RepeatField F
     GROUP BY F.RuntimeItemID, F.DisplayOrder HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate REPEAT field DisplayOrder within one Item.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate REPEAT field DisplayOrder within one Item.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_RepeatField F
     WHERE F.IDRepeat IS NULL
     GROUP BY F.RuntimeRepeatID HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: new RuntimeRepeatID values must be globally unique.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: new RuntimeRepeatID values must be globally unique.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Section S
     GROUP BY S.RuntimeVersionID, S.DisplayOrder HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate Section DisplayOrder within one Version.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate Section DisplayOrder within one Version.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_SubSection S
     GROUP BY S.RuntimeSectionID, S.DisplayOrder HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate Sub-section DisplayOrder within one Section.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate Sub-section DisplayOrder within one Section.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Item I
     GROUP BY I.RuntimeSectionID, I.RuntimeSubSectionID, I.DisplayOrder HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate Item DisplayOrder within one parent list.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate Item DisplayOrder within one parent list.',16,1);
+        RETURN;
+    END;
 IF EXISTS
 (
     SELECT 1 FROM @tbl_Group G
     GROUP BY G.RuntimeItemID, G.DisplayOrder HAVING COUNT(*)>1
 )
-    RAISERROR('Save All blocked: duplicate Group DisplayOrder within one Item.',16,1);
+    BEGIN
+        RAISERROR('Save All blocked: duplicate Group DisplayOrder within one Item.',16,1);
+        RETURN;
+    END;
+IF EXISTS
+(
+    SELECT RuntimeSectionID, DisplayOrder
+    FROM
+    (
+        SELECT RuntimeSectionID, DisplayOrder FROM @tbl_SubSection
+        UNION ALL
+        SELECT RuntimeSectionID, DisplayOrder FROM @tbl_Item WHERE ISNULL(RuntimeSubSectionID,0)=0
+    ) TopLevelOrder
+    GROUP BY RuntimeSectionID, DisplayOrder
+    HAVING COUNT(*)>1
+)
+BEGIN
+    RAISERROR('Save All blocked: duplicate top-level Item/Sub-section DisplayOrder within one Section.',16,1);
+    RETURN;
+END;
+IF EXISTS (SELECT 1 FROM @tbl_Section WHERE DisplayOrder<=0)
+   OR EXISTS (SELECT 1 FROM @tbl_SubSection WHERE DisplayOrder<=0)
+   OR EXISTS (SELECT 1 FROM @tbl_Item WHERE DisplayOrder<=0)
+   OR EXISTS (SELECT 1 FROM @tbl_Group WHERE DisplayOrder<=0)
+   OR EXISTS (SELECT 1 FROM @tbl_RepeatField WHERE DisplayOrder<=0)
+BEGIN
+    RAISERROR('Save All blocked: DisplayOrder must be a positive integer.',16,1);
+    RETURN;
+END;
 
 BEGIN TRY
     BEGIN TRANSACTION;
