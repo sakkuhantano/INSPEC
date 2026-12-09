@@ -389,9 +389,24 @@
     }
 
     .inspection-approval-toolbar { width: 100%; }
-    /* Keep the filter row above the queue panels so opened dropdown lists are not obscured. */
-    #inspectionApprovalListView .inspection-approval-toolbar { position: relative; z-index: 1060; overflow: visible; }
-    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child { position: relative; z-index: 1061; overflow: visible; }
+    /* Keep the SPV filter controls above adjacent panels and prevent the Profitcenter
+       control from being clipped by the approval card/toolbar stacking context. */
+    #inspectionApprovalPanel { position: relative; overflow: visible !important; }
+    #inspectionApprovalListView,
+    #inspectionApprovalListView .inspection-approval-toolbar,
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+        position: relative;
+        overflow: visible !important;
+    }
+    #inspectionApprovalListView .inspection-approval-toolbar { z-index: 1080; }
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child { z-index: 1081; }
+    #inspectionPreviewProfitCenterControl {
+        position: relative;
+        z-index: 1082;
+        flex: 0 0 170px;
+        min-width: 170px;
+    }
+    #selInspectionPreviewProfitCenter { width: 100%; min-width: 0; }
     .inspection-filter-control { flex: 1 1 145px; min-width: 125px; }
     .inspection-date-control { flex: 0 1 135px; min-width: 120px; }
     .inspection-approval-tabs { flex: 0 0 auto; white-space: nowrap; }
