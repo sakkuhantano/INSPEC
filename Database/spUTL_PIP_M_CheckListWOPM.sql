@@ -120,7 +120,7 @@ IF EXISTS
     SELECT 1 FROM @tbl_RepeatField F
     WHERE (ISNULL(F.IDRepeat,0)<=0 AND F.RuntimeRepeatID>=0)
        OR F.FieldLabel IS NULL OR LTRIM(RTRIM(F.FieldLabel))=''
-       OR F.FieldType NOT IN ('NUMBER','RANGE','OPTION','TEXT')
+       OR F.FieldType NOT IN ('NUMBER','RANGE','OPTION','TEXT','TIME')
        OR NOT EXISTS (SELECT 1 FROM @tbl_RepeatConfig C WHERE C.RuntimeItemID=F.RuntimeItemID)
 )
 BEGIN RAISERROR('Invalid REPEAT field definition. IDRepeat identity and FieldLabel are required.',16,1); RETURN; END;
@@ -134,15 +134,22 @@ IF EXISTS
 )
 BEGIN RAISERROR('Duplicate IDRepeat identity in one REPEAT item.',16,1); RETURN; END;
 
-IF EXISTS
-(
-    SELECT RuntimeRepeatID
-    FROM @tbl_RepeatField
-    WHERE IDRepeat IS NULL
-    GROUP BY RuntimeRepeatID
-    HAVING COUNT(*)>1
-)
-BEGIN RAISERROR('Duplicate RuntimeRepeatID submitted for new REPEAT fields.',16,1); RETURN; END;
+DECLARE @V_DuplicateRuntimeRepeatID INT;
+SELECT TOP 1 @V_DuplicateRuntimeRepeatID=RuntimeRepeatID
+FROM @tbl_RepeatField
+WHERE IDRepeat IS NULL
+GROUP BY RuntimeRepeatID
+HAVING COUNT(*)>1;
+
+IF @V_DuplicateRuntimeRepeatID IS NOT NULL
+BEGIN
+    DECLARE @V_DuplicateRuntimeRepeatMessage NVARCHAR(2047);
+    SET @V_DuplicateRuntimeRepeatMessage =
+        'Duplicate RuntimeRepeatID ' + CONVERT(VARCHAR(20),@V_DuplicateRuntimeRepeatID) +
+        ' submitted for new REPEAT fields. RuntimeRepeatID must be globally unique in one Save All payload.';
+    RAISERROR('%s',16,1,@V_DuplicateRuntimeRepeatMessage);
+    RETURN;
+END;
 
 DECLARE @tbl_DelTemplate TABLE (IDTemplate INT)
 INSERT @tbl_DelTemplate SELECT C1 FROM @p_dt_DelTemplate
