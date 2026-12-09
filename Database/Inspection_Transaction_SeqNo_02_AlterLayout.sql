@@ -119,7 +119,24 @@ BEGIN TRY
       ON I.InspectionID=H.InspectionID_New
     WHERE I.InspectionID IS NULL;
 
-    /* Drop only FKs that target the legacy surrogate keys. */
+    /* Explicitly drop the two legacy point FKs observed in MULIATEST6.
+       Keep these guards: the script is also used against databases where they
+       may already have been removed by an earlier/manual attempt. */
+    IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_PIP_T_InspectionPhoto_Point'
+               AND parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionPhoto'))
+    BEGIN
+        SET @SQL=N'ALTER TABLE dbo.PIP_T_InspectionPhoto DROP CONSTRAINT FK_PIP_T_InspectionPhoto_Point;';
+        EXEC sp_executesql @SQL;
+    END;
+
+    IF EXISTS (SELECT 1 FROM sys.foreign_keys WHERE name='FK_PIP_T_InspectionResult_Point'
+               AND parent_object_id=OBJECT_ID('dbo.PIP_T_InspectionResult'))
+    BEGIN
+        SET @SQL=N'ALTER TABLE dbo.PIP_T_InspectionResult DROP CONSTRAINT FK_PIP_T_InspectionResult_Point;';
+        EXEC sp_executesql @SQL;
+    END;
+
+    /* Drop any other FKs that target legacy surrogate keys. */
     SET @SQL=N'';
     SELECT @SQL=@SQL
         + N'ALTER TABLE '+QUOTENAME(OBJECT_SCHEMA_NAME(FK.parent_object_id))+N'.'+QUOTENAME(OBJECT_NAME(FK.parent_object_id))
@@ -381,13 +398,31 @@ BEGIN TRY
     )
         RAISERROR('An unexpected clustered index remains on an affected table. Inspect it before replacing the primary keys.',16,1);
 
-    /* Drop legacy columns only after all known dependencies are removed. */
-    ALTER TABLE dbo.PIP_T_InspectionPoint DROP COLUMN InspectionPointTransactionID;
-    ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionResultID,InspectionPointTransactionID;
-    ALTER TABLE dbo.PIP_T_InspectionResultValue DROP COLUMN InspectionResultID;
-    ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID,InspectionPointTransactionID,SeqNo;
-    ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;
-    ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;
+    /* Verify that the old point FKs were actually removed before dropping columns. */
+    IF EXISTS
+    (
+        SELECT 1
+        FROM sys.foreign_key_columns FKC
+        JOIN sys.columns RC
+          ON RC.object_id=FKC.referenced_object_id
+         AND RC.column_id=FKC.referenced_column_id
+        WHERE FKC.referenced_object_id=OBJECT_ID('dbo.PIP_T_InspectionPoint')
+          AND RC.name='InspectionPointTransactionID'
+    )
+        RAISERROR('A foreign key still references PIP_T_InspectionPoint.InspectionPointTransactionID after FK cleanup.',16,1);
+
+    /* Drop legacy columns through dynamic SQL. This forces SQL Server to compile
+       each DROP COLUMN only after the preceding FK/PK/index/constraint cleanup
+       has executed, avoiding premature dependency binding in the parent batch. */
+    SET @SQL=N'
+        ALTER TABLE dbo.PIP_T_InspectionPoint DROP COLUMN InspectionPointTransactionID;
+        ALTER TABLE dbo.PIP_T_InspectionResult DROP COLUMN InspectionResultID,InspectionPointTransactionID;
+        ALTER TABLE dbo.PIP_T_InspectionResultValue DROP COLUMN InspectionResultID;
+        ALTER TABLE dbo.PIP_T_InspectionPhoto DROP COLUMN InspectionPhotoID,InspectionPointTransactionID,SeqNo;
+        ALTER TABLE dbo.PIP_T_InspectionApprovalHistory DROP COLUMN ApprovalEventID,EntityID;
+        ALTER TABLE dbo.PIP_T_InspectionEmailOutbox DROP COLUMN ApprovalEventID;';
+    EXEC sp_executesql @SQL;
+
     EXEC sp_rename 'dbo.PIP_T_InspectionEmailOutbox.EntityID','InspectionID','COLUMN';
 
     /* Promote the already-converted values to the production column names. */
