@@ -390,7 +390,8 @@ RepeatObjectDuration AS
       AND CONVERT(DATETIME,H.WODate,112)<@NextDate
       AND ISNULL(H.IsDelete,0)=0
       AND ISNULL(LTRIM(RTRIM(H.CancelReason)),'')=''
-      AND ISNULL(LTRIM(RTRIM(H.ReasonRespondDC)),'')=''
+      AND NOT (ISNULL(H.isRespondDC,0)=0
+          AND ISNULL(LTRIM(RTRIM(H.ReasonRespondDC)),'')<>'')
       AND T.StartMinutes IS NOT NULL
       AND T.EndMinutes IS NOT NULL
 ),
