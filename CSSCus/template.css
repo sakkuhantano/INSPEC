@@ -1370,3 +1370,63 @@ body {
         flex: 0 0 auto;
     }
 }
+
+
+/* REPEAT editor: give the property form enough horizontal room on desktop. */
+@media (min-width: 1200px) {
+    .panel-properties {
+        flex-basis: 370px;
+    }
+}
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .panel-properties {
+        flex-basis: 325px;
+    }
+}
+#repeatProperties .prop-group-body {
+    padding: .75rem;
+}
+#repeatProperties .repeat-fields-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .25rem;
+    padding: .65rem .75rem;
+}
+#repeatProperties .repeat-field-card {
+    padding: .85rem;
+    margin-bottom: .75rem;
+}
+#repeatProperties .repeat-field-card-header {
+    margin-bottom: .7rem;
+    padding-bottom: .55rem;
+}
+#repeatProperties .repeat-field-grid {
+    --bs-gutter-x: .85rem;
+    --bs-gutter-y: .75rem;
+}
+#repeatProperties .repeat-field-grid > div {
+    min-width: 0;
+}
+#repeatProperties .repeat-field-grid .form-control,
+#repeatProperties .repeat-field-grid .form-select {
+    width: 100%;
+    min-height: 2.45rem;
+    padding: .45rem .65rem;
+}
+#repeatProperties .repeat-field-required {
+    padding: .5rem .65rem;
+}
+#repeatProperties #repeatCalculateVarMtdWrap {
+    padding: .7rem .75rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: .7rem;
+    background: var(--bs-tertiary-bg);
+}
+#repeatProperties #repeatCalculateVarMtdWrap .form-check-label {
+    display: block;
+    min-width: 0;
+}
+#repeatProperties #repeatCalculateVarMtdWrap .form-text {
+    white-space: normal;
+    line-height: 1.4;
+}
