@@ -764,7 +764,7 @@ WHERE a.SectionID = @SectionID
                         if (itemType == "REPEAT")
                         {
                             ArrayList repeatFieldsForValidation = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
-                            if (repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2 || repeatFieldsForValidation.Count > 3)
+                            if ((repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2 || repeatFieldsForValidation.Count > 3) && _errMsg == "")
                             {
                                 errorDetails.Add("type", "ITEM");
                                 errorDetails.Add("field", "RepeatFields");
