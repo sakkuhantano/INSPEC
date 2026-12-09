@@ -994,6 +994,57 @@ ORDER BY CurrentDuration.IDItem;",
                                  new SqlParameter("@MonthStart", SqlDbType.DateTime) { Value = monthStart },
                                  new SqlParameter("@NextDate", SqlDbType.DateTime) { Value = nextDay }
                              });
+                        DataTable numericSummaryRows = br.EQueryP(@"
+;WITH NumericFieldRows AS
+(
+ SELECT F.IDItem,F.IDRepeat,COUNT(*) OVER(PARTITION BY F.IDItem) FieldCount,
+        ROW_NUMBER() OVER(PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) FieldOrder
+ FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+ JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
+ JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem AND I.ItemType='REPEAT'
+ WHERE F.FieldType='NUMBER'
+   AND EXISTS(SELECT 1 FROM dbo.PIP_T_WO_CheckList CL WHERE CL.KeyHD=@KeyHD AND CL.IDItem=F.IDItem)
+),
+NumericPair AS
+(
+ SELECT IDItem,MAX(CASE WHEN FieldOrder=1 THEN CONVERT(VARCHAR(11),IDRepeat) END) StartField,
+        MAX(CASE WHEN FieldOrder=2 THEN CONVERT(VARCHAR(11),IDRepeat) END) StopField
+ FROM NumericFieldRows WHERE FieldCount=2 GROUP BY IDItem
+),
+ObjectVariance AS
+(
+ SELECT H.KeyHD,CL.IDItem,
+        CONVERT(DECIMAL(18,4),CONVERT(DECIMAL(18,4),EV.Value)-CONVERT(DECIMAL(18,4),SV.Value)) VarianceValue
+ FROM dbo.PIP_T_WO H
+ JOIN dbo.PIP_T_WO_CheckList CL ON CL.KeyHD=H.KeyHD
+ JOIN NumericPair P ON P.IDItem=CL.IDItem
+ JOIN dbo.PIP_T_WO_CheckList_SubValue SV ON SV.IDResult=CL.IDResult AND SV.FieldName=P.StartField
+ JOIN dbo.PIP_T_WO_CheckList_SubValue EV ON EV.IDResult=CL.IDResult AND ISNULL(EV.ObjectIndex,0)=ISNULL(SV.ObjectIndex,0) AND EV.FieldName=P.StopField
+ WHERE H.CompanyID=@CompanyID AND H.LocationID=@LocationID
+   AND CONVERT(DATETIME,H.WODate,112)>=@MonthStart AND CONVERT(DATETIME,H.WODate,112)<@NextDate
+   AND ISNULL(H.IsDelete,0)=0 AND ISNULL(LTRIM(RTRIM(H.CancelReason)),'')=''
+   AND NOT (ISNULL(H.isRespondDC,0)=0 AND ISNULL(LTRIM(RTRIM(H.ReasonRespondDC)),'')<>'')
+   AND ISNUMERIC(SV.Value)=1 AND ISNUMERIC(EV.Value)=1
+),
+DailyVariance AS
+(
+ SELECT KeyHD,IDItem,SUM(VarianceValue) VarianceValue FROM ObjectVariance GROUP BY KeyHD,IDItem
+)
+SELECT C.IDItem,C.VarianceValue NumericVariance,SUM(H.VarianceValue) NumericMTD
+FROM DailyVariance C JOIN DailyVariance H ON H.IDItem=C.IDItem
+JOIN dbo.PIP_T_WO HH ON HH.KeyHD=H.KeyHD
+WHERE C.KeyHD=@KeyHD AND HH.CompanyID=@CompanyID AND HH.LocationID=@LocationID
+GROUP BY C.IDItem,C.VarianceValue
+ORDER BY C.IDItem;",
+ new SqlParameter[] {
+  new SqlParameter("@KeyHD", Convert.ToInt32(row["KeyHD"])),
+  new SqlParameter("@CompanyID", row["CompanyID"].ToString()),
+  new SqlParameter("@LocationID", row["LocationID"].ToString()),
+  new SqlParameter("@MonthStart", SqlDbType.DateTime) { Value = monthStart },
+  new SqlParameter("@NextDate", SqlDbType.DateTime) { Value = nextDay }
+ });
+                        Dictionary<int, DataRow> numericSummaryByItem = numericSummaryRows.AsEnumerable()
+                            .ToDictionary(x => Convert.ToInt32(x["IDItem"]), x => x);
                         Dictionary<int, DataRow> timeSummaryByItem = timeSummaryRows.AsEnumerable()
                             .ToDictionary(x => Convert.ToInt32(x["IDItem"]), x => x);
 
@@ -1014,6 +1065,13 @@ ORDER BY CurrentDuration.IDItem;",
                             {
                                 itemRow["TimeVarianceMinutes"] = Convert.ToInt64(timeSummary["TimeVarianceMinutes"]);
                                 itemRow["TimeMTDMinutes"] = Convert.ToInt64(timeSummary["TimeMTDMinutes"]);
+                            DataRow numericSummary;
+                            if (itemType == "REPEAT" &&
+                                numericSummaryByItem.TryGetValue(Convert.ToInt32(r["IDItem"]), out numericSummary))
+                            {
+                                itemRow["NumericVariance"] = Convert.ToDecimal(numericSummary["NumericVariance"]);
+                                itemRow["NumericMTD"] = Convert.ToDecimal(numericSummary["NumericMTD"]);
+                            }
                             }
                             if (itemType == "GROUP")
                             {
