@@ -556,6 +556,20 @@ WHERE h.CompanyID+';'+h.LocationID=@CompanyLocation AND h.WONo=@WONo",
                          (isApprovalMode ? "value=\"" + item1["Value"].ToString() + "\" disabled" : ""),
                          (isApprovalMode ? "value=\"" + item1["Remark"].ToString() + "\" disabled" : ""));
                                     break;
+                                case "TIME":
+                                    sCheckList += string.Format(@"
+                <div class=""col-12"" data-item-id=""{0}"">
+                    <label class=""compact-label"">{1}</label>
+                    <div class=""row g-2"">
+                        <div class=""col-md-6"">
+                            <input type=""time"" step=""60"" class=""form-control form-control-sm"" data-role=""value"" {2} />
+                        </div>
+                    </div>
+                </div>",
+                                        item1["IDItem"].ToString(),
+                                        System.Web.HttpUtility.HtmlEncode(item1["ItemLabel"].ToString()),
+                                        (isApprovalMode ? "value=\"" + System.Web.HttpUtility.HtmlAttributeEncode(item1["Value"] == DBNull.Value ? "" : item1["Value"].ToString()) + "\" disabled" : ""));
+                                    break;
                                 case "INPUT":
                                     sCheckList += string.Format(@"
                 <div class=""col-12"" data-item-id=""{0}"">
