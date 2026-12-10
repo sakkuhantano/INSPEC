@@ -298,3 +298,14 @@
 [data-bs-theme="dark"] .inspec-mobile-dashboard .inspec-dashboard-hero {
     background:linear-gradient(112deg,#0b1c26 0%,#123640 56%,#075e62 100%);
 }
+
+
+/* Subtle feedback when a confirmed dashboard count changes. */
+.inspec-mobile-dashboard .dashboard-value.dashboard-count-updated { animation: inspecDashboardCountRefresh .42s ease-out; }
+@keyframes inspecDashboardCountRefresh {
+    0% { opacity: .55; transform: translateY(2px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .inspec-mobile-dashboard .dashboard-value.dashboard-count-updated { animation: none; }
+}
