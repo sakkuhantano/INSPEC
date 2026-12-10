@@ -3266,20 +3266,18 @@ function updateInspectionRepeatCalculation(container) {
             mtdInput.value = calculation.dataset.mtdError === "1" ? "Unavailable" : (navigator.onLine ? "..." : "Offline");
         return;
     }
-    const currentIsAlreadyInHistory = !!(currentInspectionRecord &&
-        Number(currentInspectionRecord.ServerInspectionID || currentInspectionRecord.InspectionID || 0) > 0 &&
-        String(currentInspectionRecord.SyncStatus || "").toUpperCase() === "SYNCED" &&
-        String(currentInspectionRecord.Status || "").toUpperCase() === "DONE");
-    const total = base + (currentIsAlreadyInHistory ? 0 : variance);
+    // MTD is strictly the sum of persisted inspections with IsApproved1=1.
+    // The current inspection's VAR remains separate until that transaction is approved.
     mtdInput.value = calculation.dataset.calculationType === "TIME"
-        ? formatInspectionRepeatDuration(total)
-        : formatInspectionRepeatNumber(total);
+        ? formatInspectionRepeatDuration(base)
+        : formatInspectionRepeatNumber(base);
 }
 
 async function requestInspectionRepeatMtdBase(container, calculation) {
     const record = currentInspectionRecord;
     const key = [
         record.LocalInspectionID || "", record.SyncStatus || "", record.Status || "",
+        String(record.IsApproved1 == null ? "" : record.IsApproved1),
         record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
