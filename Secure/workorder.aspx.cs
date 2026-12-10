@@ -998,7 +998,7 @@ ORDER BY CurrentDuration.IDItem;",
                         DataTable numericSummaryRows = br.EQueryP(@"
 ;WITH NumericFieldRows AS
 (
- SELECT F.IDItem,F.IDRepeat,COUNT(*) OVER(PARTITION BY F.IDItem) FieldCount,
+ SELECT F.IDItem,F.IDRepeat,C.VarianceFactor,COUNT(*) OVER(PARTITION BY F.IDItem) FieldCount,
         ROW_NUMBER() OVER(PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) FieldOrder
  FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
  JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
@@ -1009,13 +1009,15 @@ ORDER BY CurrentDuration.IDItem;",
 NumericPair AS
 (
  SELECT IDItem,MAX(CASE WHEN FieldOrder=1 THEN CONVERT(VARCHAR(11),IDRepeat) END) StartField,
-        MAX(CASE WHEN FieldOrder=2 THEN CONVERT(VARCHAR(11),IDRepeat) END) StopField
+        MAX(CASE WHEN FieldOrder=2 THEN CONVERT(VARCHAR(11),IDRepeat) END) StopField,
+        MAX(VarianceFactor) VarianceFactor
  FROM NumericFieldRows WHERE FieldCount=2 GROUP BY IDItem
 ),
 ObjectVariance AS
 (
  SELECT H.KeyHD,CL.IDItem,
-        CONVERT(DECIMAL(18,4),CONVERT(DECIMAL(18,4),EV.Value)-CONVERT(DECIMAL(18,4),SV.Value)) VarianceValue
+        CONVERT(DECIMAL(18,4),
+            (CONVERT(DECIMAL(18,4),EV.Value)-CONVERT(DECIMAL(18,4),SV.Value))*P.VarianceFactor) VarianceValue
  FROM dbo.PIP_T_WO H
  JOIN dbo.PIP_T_WO_CheckList CL ON CL.KeyHD=H.KeyHD
  JOIN NumericPair P ON P.IDItem=CL.IDItem
