@@ -575,12 +575,15 @@ BEGIN
     (
         IDItem INT NOT NULL PRIMARY KEY,
         StartIDRepeat INT NOT NULL,
-        StopIDRepeat INT NOT NULL
+        StopIDRepeat INT NOT NULL,
+        VarianceFactor DECIMAL(18,6) NOT NULL,
+        VarianceFactorLabel NVARCHAR(100) NULL
     );
 
     ;WITH NumericFieldSource AS
     (
-        SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder
+        SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder,
+               C.VarianceFactor,C.VarianceFactorLabel
         FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
         INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
         INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
@@ -590,15 +593,18 @@ BEGIN
     ),
     NumericFields AS
     (
-        SELECT IDItem,IDRepeat,DisplayOrder,
+        SELECT IDItem,IDRepeat,DisplayOrder,VarianceFactor,VarianceFactorLabel,
                COUNT(*) OVER(PARTITION BY IDItem) AS FieldCount,
                ROW_NUMBER() OVER(PARTITION BY IDItem ORDER BY DisplayOrder,IDRepeat) AS FieldOrder
         FROM NumericFieldSource
     )
-    INSERT #NumericItemPair(IDItem,StartIDRepeat,StopIDRepeat)
+    INSERT #NumericItemPair
+        (IDItem,StartIDRepeat,StopIDRepeat,VarianceFactor,VarianceFactorLabel)
     SELECT IDItem,
            MAX(CASE WHEN FieldOrder=1 THEN IDRepeat END),
-           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END)
+           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END),
+           ISNULL(MAX(VarianceFactor),1),
+           MAX(NULLIF(LTRIM(RTRIM(VarianceFactorLabel)),N''))
     FROM NumericFields
     WHERE FieldCount=2
     GROUP BY IDItem;
@@ -660,17 +666,28 @@ BEGIN
         IDItem INT NOT NULL,
         NumericVariance DECIMAL(18,4) NOT NULL,
         NumericMTD DECIMAL(18,4) NOT NULL,
+        NumericFactorLabel NVARCHAR(100) NULL,
+        NumericFactor DECIMAL(18,6) NOT NULL,
+        NumericFactorValue DECIMAL(38,10) NULL,
         PRIMARY KEY(InspectionID,IDItem)
     );
 
-    INSERT #NumericItemSummary(InspectionID,IDItem,NumericVariance,NumericMTD)
+    INSERT #NumericItemSummary
+        (InspectionID,IDItem,NumericVariance,NumericMTD,
+         NumericFactorLabel,NumericFactor,NumericFactorValue)
     SELECT CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
            CurrentValue.VarianceValue +
            ISNULL(SUM(CASE WHEN HistoryHeader.InspectionID IS NOT NULL
                                 AND HistoryHeader.InspectionID<>CurrentHeader.InspectionID
-                           THEN HistoryValue.VarianceValue ELSE 0 END),0)
+                           THEN HistoryValue.VarianceValue ELSE 0 END),0),
+           Pair.VarianceFactorLabel,
+           Pair.VarianceFactor,
+           CASE WHEN Pair.VarianceFactorLabel IS NOT NULL
+                THEN CONVERT(DECIMAL(38,10),CurrentValue.VarianceValue * Pair.VarianceFactor)
+                ELSE NULL END
     FROM #NumericItemDuration CurrentValue
     INNER JOIN #Headers CurrentHeader ON CurrentHeader.InspectionID=CurrentValue.InspectionID
+    INNER JOIN #NumericItemPair Pair ON Pair.IDItem=CurrentValue.IDItem
     LEFT JOIN #NumericItemDuration HistoryValue
         ON HistoryValue.IDItem=CurrentValue.IDItem
     LEFT JOIN dbo.PIP_T_Inspection HistoryHeader
@@ -684,7 +701,8 @@ BEGIN
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid)),N'')=N''
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid1)),N'')=N''
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid2)),N'')=N''
-    GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue;
+    GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
+             Pair.VarianceFactorLabel,Pair.VarianceFactor;
 
     -- Resultset 1: header transaksi yang DIPILIH saja.  
     -- Resultset 1 mengembalikan seluruh kolom header transaksi, plus  
@@ -700,7 +718,8 @@ BEGIN
            r.InspectionID, r.IDItem, r.ItemLabel,
            r.ItemType, r.Value, r.Remark1, r.Remark2, r.IsAnomali,
            r.DisplayOrder, r.InspectionPointSeqNo AS InspectionPointTransactionID,
-           ts.TimeVarianceMinutes,ts.TimeMTDMinutes,ns.NumericVariance,ns.NumericMTD
+           ts.TimeVarianceMinutes,ts.TimeMTDMinutes,ns.NumericVariance,ns.NumericMTD,
+           ns.NumericFactorLabel,ns.NumericFactor,ns.NumericFactorValue
     FROM #Headers AS h
     INNER JOIN dbo.PIP_T_InspectionResult AS r
         ON r.InspectionID = h.InspectionID
