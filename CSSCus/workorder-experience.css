@@ -44,3 +44,24 @@
 #woDetailPage .section-tab{border-radius:10px}
 @media(max-width:767.98px){.wo-modern-shell{padding-inline:0}.wo-experience-hero{margin:.45rem 0 .85rem;padding:1.15rem;border-radius:19px}.wo-modern-shell .work-order-item{padding:.72rem;border-radius:13px!important}#woDetailPage #containerCheckList{padding:.65rem;border-radius:15px}#headListPage .wo-modern-toolbar{border-radius:13px}}
 @media(prefers-reduced-motion:reduce){.wo-modern-shell *{transition:none!important;animation:none!important}}
+
+/* Task cards: purpose-built information hierarchy for field execution. */
+.wo-modern-shell .wo-task-card{display:block;position:relative;margin:.55rem 0;padding:1rem 1.1rem;border:1px solid var(--bs-border-color)!important;border-radius:17px!important;background:var(--bs-body-bg);box-shadow:0 4px 15px rgba(20,53,63,.045);cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.wo-modern-shell .wo-task-card:hover,.wo-modern-shell .wo-task-card:focus-visible{transform:translateY(-2px);border-color:rgba(8,127,128,.38)!important;box-shadow:0 12px 26px rgba(20,53,63,.09);outline:none}
+.wo-modern-shell .wo-task-card:focus-visible{outline:3px solid rgba(8,127,128,.22);outline-offset:2px}
+.wo-task-card-main{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-bottom:.8rem;border-bottom:1px solid var(--bs-border-color)}
+.wo-task-card-identity{display:flex;flex-direction:column;gap:.18rem;min-width:0}
+.wo-task-card-eyebrow{color:#087f80;font-size:.57rem;font-weight:900;letter-spacing:.16em}
+.wo-task-card-number{overflow-wrap:anywhere;color:var(--bs-emphasis-color);font-size:1.02rem;font-weight:900;letter-spacing:-.025em}
+.wo-task-card-date{flex:0 0 auto;color:var(--bs-secondary-color);font-size:.7rem;font-weight:700;font-variant-numeric:tabular-nums}
+.wo-task-card-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;padding:.85rem 0}
+.wo-task-card-meta{display:flex;align-items:center;gap:.55rem;min-width:0}
+.wo-task-card-meta-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:11px;background:rgba(8,127,128,.09);color:#087f80}
+.wo-task-card-meta-copy{display:flex;flex-direction:column;min-width:0;gap:.12rem}
+.wo-task-card-meta-copy small{color:var(--bs-secondary-color);font-size:.59rem;font-weight:750}
+.wo-task-card-meta-copy strong{overflow:hidden;color:var(--bs-emphasis-color);font-size:.75rem;font-weight:800;text-overflow:ellipsis;white-space:nowrap}
+.wo-task-card-footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding-top:.7rem;border-top:1px solid var(--bs-border-color)}
+.wo-task-card-description{display:-webkit-box;overflow:hidden;margin:0;color:var(--bs-secondary-color);font-size:.75rem;line-height:1.5;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.wo-task-card-open{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:var(--bs-tertiary-bg);color:#087f80}
+@media(min-width:992px){.wo-modern-shell .wo-task-card{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(320px,1.2fr) minmax(220px,1fr);align-items:center;gap:1rem;padding:1rem 1.2rem}.wo-task-card-main{height:100%;padding:0;border:0}.wo-task-card-details{padding:0}.wo-task-card-footer{height:100%;padding:0;border:0}}
+@media(max-width:575.98px){.wo-modern-shell .wo-task-card{padding:.85rem;border-radius:14px!important}.wo-task-card-details{gap:.4rem}.wo-task-card-meta{gap:.4rem}.wo-task-card-meta-icon{flex-basis:30px;width:30px;height:30px}.wo-task-card-meta-copy strong{font-size:.69rem}.wo-task-card-date{font-size:.64rem}}
