@@ -832,6 +832,12 @@ function formatWorkOrderRepeatNumber(value) {
     return number.toFixed(4).replace(/\.?0+$/,"");
 }
 
+function formatWorkOrderRepeatFactor(value) {
+    const number=Number(value);
+    if(!Number.isFinite(number))return "1";
+    return number.toFixed(6).replace(/\.?0+$/,"");
+}
+
 function updateWorkOrderRepeatNumericVariance(container) {
     if(!container)return;
     const calculation=container.querySelector('[data-wo-repeat-calculation="1"]');
@@ -922,7 +928,7 @@ function renderWORepeatItem(item, saved, isEntryMode) {
         firstFieldType==="NUMBER"&&secondFieldType==="NUMBER";
     const rawFactor=Number(cfg.varianceFactor==null?(cfg.VarianceFactor==null?1:cfg.VarianceFactor):cfg.varianceFactor);
     const varianceFactor=Number.isFinite(rawFactor)&&rawFactor>0?rawFactor:1;
-    const factorText=formatWorkOrderRepeatNumber(varianceFactor);
+    const factorText=formatWorkOrderRepeatFactor(varianceFactor);
     const calculationHtml=numericCalculation
         ? (isEntryMode
             ? '<div class="wo-repeat-calculation border rounded bg-body-tertiary p-2 mt-2" data-wo-repeat-calculation="1" data-start-repeat-id="'+escapeHtmlAttribute(fields[0].idRepeat||fields[0].IDRepeat||"")+'" data-stop-repeat-id="'+escapeHtmlAttribute(fields[1].idRepeat||fields[1].IDRepeat||"")+'" data-variance-factor="'+escapeHtmlAttribute(varianceFactor)+'"><div class="d-flex align-items-center justify-content-between gap-2"><span class="small fw-semibold">Live VAR (× '+escapeHtmlAttribute(factorText)+')</span><strong data-role="wo-repeat-live-variance">—</strong></div><div class="small text-muted mt-1">VAR = (Stop − Start) × '+escapeHtmlAttribute(factorText)+'</div></div>'
