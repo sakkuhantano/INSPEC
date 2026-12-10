@@ -828,7 +828,7 @@ function wireInspectionEvents() {
         }
         showToast(count + " inspeksi mengalami konflik saat sync. Buka daftar inspeksi untuk melihat alasan dan pilih Delete Local Transaction bila record lokal memang harus dibuang.", "warning");
     });
-    document.getElementById("inspectionChecklistHost").addEventListener("input", function (event) { if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger"); const item = event.target && event.target.closest(".inspection-item"); if (item) item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2"); scheduleInspectionAutosave(); updateInspectionChecklistGate(); });
+    document.getElementById("inspectionChecklistHost").addEventListener("input", function (event) { if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger"); const item = event.target && event.target.closest(".inspection-item"); if (item) { item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2"); if (item.dataset.itemType === "REPEAT") updateInspectionRepeatCalculation(item); } scheduleInspectionAutosave(); updateInspectionChecklistGate(); });
     document.getElementById("inspectionFollowUpPanel").addEventListener("change", function (event) {
         if (event.target.matches('input[name="inspectionFollowUp"]')) updateInspectionFollowUpPanel();
     });
@@ -864,6 +864,7 @@ function wireInspectionEvents() {
         if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger");
         const changedItem = event.target && event.target.closest(".inspection-item");
         if (changedItem) changedItem.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2");
+        if (changedItem && changedItem.dataset.itemType === "REPEAT") updateInspectionRepeatCalculation(changedItem);
         if (event.target && event.target.matches('[data-role="value"][type="radio"]')) updateInspectionRemarkPanels();
         scheduleInspectionAutosave();
         updateInspectionChecklistGate();
@@ -2931,6 +2932,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
           '</div>'
         : "";
     host.innerHTML = renderInspectionSections(template, savedItems, currentInspectionReadOnly, "inspectionSection");
+    await initializeInspectionRepeatCalculations(host);
 
 
     document.getElementById("btnSaveInspectionDraft").classList.toggle("d-none", currentInspectionReadOnly);
@@ -3204,6 +3206,120 @@ function isValidInspectionTime(value) {
     return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(value == null ? "" : value).trim());
 }
 
+function parseInspectionRepeatTimeMinutes(value) {
+    const match = /^(\d{2}):(\d{2})$/.exec(String(value == null ? "" : value).trim());
+    if (!match) return null;
+    const hours = Number(match[1]), minutes = Number(match[2]);
+    return hours <= 23 && minutes <= 59 ? hours * 60 + minutes : null;
+}
+
+function formatInspectionRepeatDuration(minutes) {
+    const total = Math.max(0, Math.round(Number(minutes) || 0));
+    return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+}
+
+function formatInspectionRepeatNumber(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return "";
+    return number.toFixed(4).replace(/\.?0+$/, "");
+}
+
+function updateInspectionRepeatCalculation(container) {
+    if (!container) return;
+    const calculation = container.querySelector('[data-repeat-calculation="1"]');
+    if (!calculation) return;
+    const varianceInput = calculation.querySelector('[data-role="repeat-variance"]');
+    const mtdInput = calculation.querySelector('[data-role="repeat-mtd"]');
+    const object = container.querySelector(".inspection-repeat-object");
+    if (!object || !varianceInput || !mtdInput) return;
+    const startId = calculation.dataset.startRepeatId;
+    const stopId = calculation.dataset.stopRepeatId;
+    const inputs = Array.from(object.querySelectorAll("[data-role='repeat-value']"));
+    const startInput = inputs.find(input => String(input.dataset.repeatId) === String(startId));
+    const stopInput = inputs.find(input => String(input.dataset.repeatId) === String(stopId));
+    if (!startInput || !stopInput || !String(startInput.value || "").trim() || !String(stopInput.value || "").trim()) {
+        varianceInput.value = "";
+        mtdInput.value = "";
+        return;
+    }
+    let variance = null;
+    if (calculation.dataset.calculationType === "TIME") {
+        const start = parseInspectionRepeatTimeMinutes(startInput.value);
+        const stop = parseInspectionRepeatTimeMinutes(stopInput.value);
+        if (start !== null && stop !== null) variance = stop >= start ? stop - start : stop + 1440 - start;
+        if (variance !== null) varianceInput.value = formatInspectionRepeatDuration(variance);
+    } else {
+        const start = Number(startInput.value), stop = Number(stopInput.value);
+        if (Number.isFinite(start) && Number.isFinite(stop)) variance = stop - start;
+        if (variance !== null) varianceInput.value = formatInspectionRepeatNumber(variance);
+    }
+    if (variance === null) {
+        varianceInput.value = "";
+        mtdInput.value = "";
+        return;
+    }
+    const base = Number(calculation.dataset.mtdBase);
+    if (!Number.isFinite(base)) {
+        if (!calculation.dataset.mtdLoading) mtdInput.value = navigator.onLine ? "..." : "Offline";
+        return;
+    }
+    const total = base + variance;
+    mtdInput.value = calculation.dataset.calculationType === "TIME"
+        ? formatInspectionRepeatDuration(total)
+        : formatInspectionRepeatNumber(total);
+}
+
+async function loadInspectionRepeatMtd(container) {
+    const calculation = container && container.querySelector('[data-repeat-calculation="1"]');
+    if (!calculation || calculation.dataset.mtdLoaded === "1" || calculation.dataset.mtdLoading === "1") return;
+    if (!currentInspectionRecord || !navigator.onLine) {
+        const output = calculation.querySelector('[data-role="repeat-mtd"]');
+        if (output) output.value = "Offline";
+        return;
+    }
+    calculation.dataset.mtdLoading = "1";
+    const output = calculation.querySelector('[data-role="repeat-mtd"]');
+    if (output) output.value = "Loading...";
+    try {
+        const response = await fetch("inspection.aspx/GetInspectionRepeatMtd", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                employeeId: inspectionLogin && inspectionLogin.employeeid || "",
+                companyId: currentInspectionRecord.CompanyID || "",
+                locationId: currentInspectionRecord.LocationID || "",
+                idItem: Number(container.dataset.itemId || 0),
+                startRepeatId: Number(calculation.dataset.startRepeatId || 0),
+                stopRepeatId: Number(calculation.dataset.stopRepeatId || 0),
+                inspectionDate: currentInspectionRecord.InspectionDate || ""
+            })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload && payload.Message ? payload.Message : "MTD lookup failed.");
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        if (!result || result.success !== true) throw new Error(result && result.message || "MTD lookup failed.");
+        calculation.dataset.mtdBase = String(Number(result.mtdBase || 0));
+        calculation.dataset.mtdLoaded = "1";
+        updateInspectionRepeatCalculation(container);
+    } catch (error) {
+        calculation.dataset.mtdError = "1";
+        if (output) output.value = "Unavailable";
+        console.warn("Inspection REPEAT MTD could not be loaded:", error);
+    } finally {
+        calculation.dataset.mtdLoading = "";
+    }
+}
+
+async function initializeInspectionRepeatCalculations(rootElement) {
+    const root = rootElement || document.getElementById("inspectionChecklistHost");
+    if (!root) return;
+    const items = Array.from(root.querySelectorAll('.inspection-item[data-item-type="REPEAT"]'))
+        .filter(container => container.querySelector('[data-repeat-calculation="1"]'));
+    items.forEach(updateInspectionRepeatCalculation);
+    await Promise.all(items.map(loadInspectionRepeatMtd));
+}
+window.initializeInspectionRepeatCalculations = initializeInspectionRepeatCalculations;
+
 function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemarkRequiredOptions) {
     if (!document.documentElement.dataset.inspectionRepeatActionsWired) {
         document.documentElement.dataset.inspectionRepeatActionsWired = "1";
@@ -3320,6 +3436,18 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             objects.push('<div class="inspection-repeat-object border rounded p-2 mb-2" data-object-index="'+oi+'">'+(mode==="OBJECTS"?'<div class="small fw-semibold mb-2 inspection-repeat-object-title" data-label="'+escInspection(cfg.objectLabel||"Object")+'">'+escInspection((cfg.objectLabel||"Object")+" "+(oi+1))+'</div>':"")+'<div class="row g-2 '+(mode==="FIELDS"?'row-cols-1 row-cols-md-'+Math.max(1,Math.min(6,Number(cfg.columnCount||3))):'')+'">'+fieldHtml+'</div></div>');
         }
         control=objects.join("");
+        const calculateVarMtd = cfg.isCalculateVarMtd === true || cfg.isCalculateVarMtd === 1 || cfg.isCalculateVarMtd === "1" || cfg.isCalculateVarMtd === "true";
+        if (calculateVarMtd && fields.length === 2) {
+            const calculationType = String(fields[0].fieldType || fields[0].FieldType || "").toUpperCase();
+            const firstUnit = String(fields[0].unit || fields[0].Unit || "").trim();
+            const secondUnit = String(fields[1].unit || fields[1].Unit || "").trim();
+            const resultUnit = calculationType === "NUMBER" && firstUnit && firstUnit === secondUnit ? " (" + escInspection(firstUnit) + ")" : "";
+            control += '<div class="inspection-repeat-calculation border rounded p-2 mt-2" data-repeat-calculation="1" data-calculation-type="' + escInspection(calculationType) + '" data-start-repeat-id="' + escInspection(fields[0].idRepeat || fields[0].IDRepeat || "") + '" data-stop-repeat-id="' + escInspection(fields[1].idRepeat || fields[1].IDRepeat || "") + '">' +
+                '<div class="row g-2">' +
+                '<div class="col-6"><label class="inspection-muted fw-semibold">VAR' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-variance" readonly aria-readonly="true" tabindex="-1"></div>' +
+                '<div class="col-6"><label class="inspection-muted fw-semibold">MTD' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="..."></div>' +
+                '</div></div>';
+        }
         if(mode==="OBJECTS" && String(cfg.countMode||"FLEX").toUpperCase()==="FLEX" && !readOnly){
             const minCount=Number(cfg.minCount||0), maxCount=cfg.maxCount==null?"":Number(cfg.maxCount);
             control+='<div class="inspection-repeat-actions d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-inspection-repeat-action="add" data-min-count="'+minCount+'" data-max-count="'+maxCount+'">+ Add '+escInspection(cfg.objectLabel||"Object")+'</button>'+(count>minCount?'<button type="button" class="btn btn-sm btn-outline-secondary" data-inspection-repeat-action="remove" data-min-count="'+minCount+'" data-max-count="'+maxCount+'">Remove last</button>':"")+'</div>';
@@ -3926,6 +4054,7 @@ async function openBatchInspectionPointChecklist(masterPoint, validationError) {
             "inspectionSection",
             String(currentInspectionRecord.InspectionMode || "").trim().toUpperCase() === "BATCH"
         );
+        await initializeInspectionRepeatCalculations(host);
         renderBatchPointCondition(masterPoint, point, pointReadOnly);
     }
     if (formPanel) formPanel.setAttribute("data-map-point-id", String(point.InspectionPointID));
