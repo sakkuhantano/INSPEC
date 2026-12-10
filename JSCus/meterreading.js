@@ -304,14 +304,13 @@ function renderMeterList() {
     const start = (currentPage - 1) * pageSize;
     const end = Math.min(start + pageSize, filteredMeter.length);
 
+    const mobileCards = $("#mobileMeterCards");
+    mobileCards.empty();
     for (let i = start; i < end; i++) {
-
         const m = filteredMeter[i];
-
         tbody.append(buildMeterRow(m, i));
-
+        mobileCards.append(buildMobileMeterCard(m, i));
     }
-
     renderPager();
     highlightedMeter=
         filteredMeter.length
@@ -563,6 +562,31 @@ ${getStatusBadgeHtml(m)}
 
 </tr>
 `;
+}
+function buildMobileMeterCard(m, index) {
+    var tenantMeta = [m.TenantID, m.SuiteNo].filter(function (x) {
+        return x != null && String(x).trim() !== "";
+    }).join(" • ");
+    var reading = getReadingHtml(m);
+    return `
+<div class="mobile-meter-card" data-meter="${m.MeterNo}" role="button" tabindex="0" aria-label="Open meter ${m.MeterNo}">
+    <div class="mobile-meter-card-top">
+        <div class="mobile-meter-identity">
+            <span class="mobile-meter-kicker">METER ${(currentPage - 1) * pageSize + index + 1}</span>
+            <div class="mobile-meter-number">${markKeyword(m.MeterNo)}</div>
+        </div>
+        <div class="mobile-meter-status">${getStatusBadgeHtml(m)}</div>
+    </div>
+    <div class="mobile-meter-tenant">
+        <div class="mobile-meter-tenant-name">${markKeyword(m.TenantName || "-")}</div>
+        <div class="mobile-meter-tenant-meta">${tenantMeta || "Tenant / Suite not set"}</div>
+    </div>
+    <div class="mobile-meter-card-meta">
+        <div><span>RATE GROUP</span><strong>${m.RateGroup || "-"}</strong></div>
+        <div><span>READING</span><strong>${reading || "-"}</strong></div>
+    </div>
+    <div class="mobile-meter-card-foot"><span>Tap to enter reading</span><i class="bi bi-arrow-up-right-circle"></i></div>
+</div>`;
 }
 function getStatusBadgeHtml(m){
     switch(m.Status){
@@ -1823,6 +1847,13 @@ $("#btnBackToList").on("click", async function () {
 $("#tblMeterBody").off("click",".meter-row").on("click",".meter-row",function(){
     openMeter($(this).data("meter"));
 });
+$("#mobileMeterCards").off("click", ".mobile-meter-card").on("click", ".mobile-meter-card", function () {
+    openMeter($(this).data("meter"));
+});
+$("#mobileMeterCards").off("keydown", ".mobile-meter-card").on("keydown", ".mobile-meter-card", function (e) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openMeter($(this).data("meter")); }
+});
+
 $("#txtCurrentReadingLWBP").on("input",function(){
     refreshSaveButton();
     markDirty();
@@ -2092,50 +2123,40 @@ async function handleBarcodeResult(code, session) {
 
     await findMeterFromBarcode(code);
 }
-$("#btnScanBarcode").click(function () {
-    if (scanning)
-        return;
-    scannerSession++;
-    isScannerActive = true;
-    const session = scannerSession;
-    const modalElement =
-        document.getElementById("pnlBarcodeScan");
-    const modal =
-        bootstrap.Modal.getOrCreateInstance(
-            modalElement
-        );
-    modal.show();
-    scanBarcode(
-        "barcodeReader",
-        async function (code) {
-            if (!isScannerActive)
-                return;
-            if (session !== scannerSession)
-                return;
-            isScannerActive = false;
-            modal.hide();
-            await findMeterFromBarcode(code);
-        },
-        function (err) {
-            if (!isScannerActive)
-                return;
-            if (session !== scannerSession)
-                return;
-            isScannerActive = false;
-            modal.hide();
-            showToast(
-                err,
-                "danger"
-            );
-        }
-    );
-});
-$("#pnlBarcodeScan").on(
-    "hidden.bs.modal",
-    function(){
-        stopBarcode();
+var meterScannerModal = document.getElementById("pnlBarcodeScan");
+var meterScannerInstance = meterScannerModal ? bootstrap.Modal.getOrCreateInstance(meterScannerModal) : null;
+var meterScannerStartPending = false;
+$("#btnScanBarcode").off("click").on("click", function () {
+    if (isScannerActive || window.__inspecBarcodeScanning || meterScannerStartPending) return;
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("Akses kamera membutuhkan HTTPS dan izin kamera pada browser.", "warning"); return;
     }
-);
+    if (typeof Html5Qrcode === "undefined") {
+        showToast("Library barcode scanner belum berhasil dimuat. Muat ulang halaman dan coba kembali.", "danger"); return;
+    }
+    scannerSession++; isScannerActive = true; meterScannerStartPending = true;
+    if (meterScannerInstance) meterScannerInstance.show();
+});
+$("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meterScanner", function () {
+    if (!isScannerActive || !meterScannerStartPending) return;
+    meterScannerStartPending = false;
+    var session = scannerSession;
+    $("#barcodeScanHint").text("Kamera aktif. Posisikan barcode di dalam bingkai.");
+    scanBarcode("barcodeReader", async function (code) {
+        if (!isScannerActive || session !== scannerSession) return;
+        isScannerActive = false; meterScannerInstance.hide(); await findMeterFromBarcode(code);
+    }, function (err) {
+        if (!isScannerActive || session !== scannerSession) return;
+        isScannerActive = false; meterScannerStartPending = false;
+        $("#barcodeScanHint").text("Kamera tidak dapat dibuka. Periksa izin kamera browser.");
+        meterScannerInstance.hide();
+        showToast(err && err.message ? err.message : String(err || "Camera could not be started."), "danger");
+    });
+});
+$("#pnlBarcodeScan").off("hidden.bs.modal.meterScanner").on("hidden.bs.modal.meterScanner", function () {
+    scannerSession++; isScannerActive = false; meterScannerStartPending = false;
+    stopBarcode(); $("#barcodeScanHint").text("Menyiapkan kamera belakang...");
+});
 $("#btnCloseScanner").click(async function(){
     await stopBarcode();
     hideScannerMode();
