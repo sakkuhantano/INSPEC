@@ -24,6 +24,7 @@ async function initializeDashboardPage() {
     renderCards();
     renderDashboardQuickActions();
     await renderInspectionDashboardCards();
+    syncDashboardWorkspaceNav();
 
     // renderCards() creates the WO counters with a temporary zero.
     // Populate them immediately after IndexedDB is ready instead of waiting
@@ -86,6 +87,25 @@ if (document.readyState !== "loading" && typeof db !== "undefined" && db && db.o
 		// renderCards();
     // }
 // );
+function syncDashboardWorkspaceNav() {
+    var nav = document.querySelector(".dashboard-workspace-nav");
+    if (!nav) return;
+    nav.querySelectorAll("a[data-dashboard-target]").forEach(function (link) {
+        var target = document.getElementById(link.getAttribute("data-dashboard-target"));
+        link.hidden = !target;
+    });
+}
+
+document.addEventListener("click", function (event) {
+    var link = event.target.closest(".dashboard-workspace-link");
+    if (!link) return;
+    var nav = link.closest(".dashboard-workspace-nav");
+    if (!nav) return;
+    nav.querySelectorAll(".dashboard-workspace-link").forEach(function (item) {
+        item.classList.toggle("active", item === link);
+    });
+});
+
 function updateDashboardConnectionState() {
     var host = document.getElementById("dashboardConnectionState");
     if (!host) return;
