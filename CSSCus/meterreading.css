@@ -179,3 +179,119 @@ img[id^="imgMeterPhoto"]{
 [data-bs-theme="dark"] .photo-placeholder { background-color:#1a1d23; color:#e9ecef; border-color:#343a40; }
 [data-bs-theme="dark"] .drag-over { background:#1b2c3d; border-color:#0d6efd; }
 [data-bs-theme="dark"] .flash-row { animation:none; }
+
+
+/* =========================================================
+   INSPEC METER READING - MODERN MOBILE EXPERIENCE
+   Presentation layer only; IndexedDB and save/sync workflows
+   remain unchanged.
+   ========================================================= */
+:root { --meter-accent:#087f78; --meter-radius:18px; }
+#pnlMeterList .main-content { padding-bottom:1rem; }
+#pnlMeterList .container-fluid { padding:.35rem !important; }
+#pnlMeterList .card,#pnlMeterDetail .card {
+ border:1px solid rgba(20,45,50,.07) !important;border-radius:var(--meter-radius);
+ box-shadow:0 8px 24px rgba(21,48,53,.055) !important;overflow:hidden;
+}
+#pnlMeterList .card-body {padding:1rem;}
+#pageStickyBar .meter-filter-panel {border-radius:0 0 18px 18px;background:rgba(255,255,255,.97);box-shadow:0 8px 24px rgba(21,48,53,.06)!important;}
+#pageStickyBar .meter-filter-panel .card-body {padding:.85rem 1rem;}
+#pageStickyBar .meter-filter-row .form-label {font-size:.67rem;font-weight:800;letter-spacing:.075em;color:#819196!important;}
+#pageStickyBar .meter-filter-panel .form-control,#pageStickyBar .meter-filter-panel .form-select {min-height:42px;border-radius:12px!important;border-color:#e3eaec;font-size:.9rem;}
+#pageStickyBar .meter-search-controls .input-group {min-width:160px;}
+#pageStickyBar .meter-search-controls .input-group-text {border-radius:12px 0 0 12px;border-color:#e3eaec;}
+#pageStickyBar .meter-search-controls #txtSearch {border-radius:0 12px 12px 0!important;}
+#pageStickyBar #btnScanBarcode {width:44px;min-width:44px;height:42px;border:0!important;border-radius:13px!important;color:#fff;background:linear-gradient(135deg,#087f78,#0aa59a);box-shadow:0 5px 14px rgba(8,127,120,.2);}
+#pageStickyBar #btnScanBarcode .bi {font-size:1.15rem;}
+#divRecordSummary {gap:.4rem!important;}
+#divRecordSummary .badge {border-radius:999px;padding:.42rem .65rem;font-size:.68rem;font-weight:750;}
+#pnlMeterList .pagination {gap:3px;}
+#pnlMeterList .page-link {border-radius:9px!important;border:0;min-width:30px;text-align:center;color:#52666b;}
+#pnlMeterList .page-item.active .page-link {background:var(--meter-accent);color:#fff;}
+.mobile-meter-list {display:flex;flex-direction:column;gap:11px;padding:.1rem .05rem .75rem;}
+.mobile-meter-card {display:block;padding:15px;border:1px solid #e7edef;border-radius:17px;background:#fff;box-shadow:0 5px 16px rgba(24,49,54,.045);cursor:pointer;transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent;}
+.mobile-meter-card:active {transform:scale(.988);box-shadow:0 2px 8px rgba(24,49,54,.07);}
+.mobile-meter-card-top,.mobile-meter-card-foot {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.mobile-meter-kicker {display:block;margin-bottom:3px;color:#91a0a4;font-size:.61rem;font-weight:800;letter-spacing:.1em;}
+.mobile-meter-number {color:#163d40;font-size:1.02rem;font-weight:850;letter-spacing:-.025em;overflow-wrap:anywhere;}
+.mobile-meter-status .badge {border-radius:999px;padding:.42rem .62rem;font-size:.62rem;font-weight:800;}
+.mobile-meter-tenant {margin-top:11px;min-width:0;}
+.mobile-meter-tenant-name {color:#34494e;font-size:.88rem;font-weight:750;line-height:1.3;overflow-wrap:anywhere;}
+.mobile-meter-tenant-meta {margin-top:3px;color:#87979b;font-size:.72rem;}
+.mobile-meter-card-meta {display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:10px;margin-top:13px;padding:10px 11px;border-radius:12px;background:#f5f8f8;}
+.mobile-meter-card-meta > div {min-width:0;}
+.mobile-meter-card-meta span {display:block;margin-bottom:4px;color:#91a0a4;font-size:.58rem;font-weight:800;letter-spacing:.08em;}
+.mobile-meter-card-meta strong {display:block;color:#43595e;font-size:.76rem;font-weight:750;line-height:1.45;overflow-wrap:anywhere;}
+.mobile-meter-card-foot {margin-top:10px;color:#8a9a9e;font-size:.68rem;}
+.mobile-meter-card-foot i {color:var(--meter-accent);font-size:1.05rem;}
+#pnlMeterDetail {padding:.5rem .15rem 110px;}
+#pnlMeterDetail > .row {margin:0;}
+#pnlMeterDetail .card-header {padding:.9rem 1rem;background:#f7f9f9!important;border-bottom:1px solid #edf1f2;}
+#pnlMeterDetail .card-header h6 {font-size:.88rem;font-weight:800;}
+#pnlMeterDetail .card-body {padding:1rem;}
+#pnlMeterDetail .form-control {border-radius:12px;}
+#pnlMeterDetail .border-primary.border-2 {border-color:rgba(8,127,120,.45)!important;border-radius:14px;background:#f6fbfa;}
+#pnlMeterDetail .form-control-lg {min-height:48px;font-size:1.35rem!important;font-weight:750;}
+#pnlMeterDetail .bg-light.rounded.border {border-color:#e9eff0!important;border-radius:13px!important;}
+#pnlMeterDetail .photo-placeholder {min-height:145px;max-height:145px;border-radius:14px;background:#f6f9f9;}
+.desktop-footer {padding:.75rem 1.25rem!important;background:rgba(255,255,255,.94)!important;backdrop-filter:blur(14px);border-top:1px solid #e8eeee!important;}
+.desktop-footer #btnSaveBottom {min-height:46px;border:0;border-radius:13px;background:linear-gradient(135deg,#087f78,#0aa59a);box-shadow:0 6px 16px rgba(8,127,120,.2);}
+.meter-scanner-dialog {max-width:560px;}
+.meter-scanner-content {border:0;border-radius:20px;overflow:hidden;}
+.meter-scanner-body {background:#101719;color:#fff;min-height:360px;}
+.meter-barcode-reader {min-height:300px!important;overflow:hidden;border-radius:14px;}
+.meter-barcode-reader video {width:100%!important;object-fit:cover!important;}
+[data-bs-theme="dark"] #pnlMeterList .card,[data-bs-theme="dark"] #pnlMeterDetail .card,[data-bs-theme="dark"] .mobile-meter-card {background:#1a2227!important;border-color:#303c42!important;color:#e8eff0;}
+[data-bs-theme="dark"] .mobile-meter-number,[data-bs-theme="dark"] .mobile-meter-tenant-name {color:#e8eff0;}
+[data-bs-theme="dark"] .mobile-meter-card-meta {background:#222d33;}
+[data-bs-theme="dark"] .mobile-meter-card-meta strong {color:#d2dfe1;}
+[data-bs-theme="dark"] #pnlMeterDetail .card-header {background:#202a30!important;border-color:#303c42;}
+[data-bs-theme="dark"] #pnlMeterDetail .border-primary.border-2 {background:#192d2d;}
+[data-bs-theme="dark"] #pnlMeterDetail .bg-light.rounded.border {background:#202a30!important;border-color:#303c42!important;}
+[data-bs-theme="dark"] .desktop-footer {background:rgba(21,27,31,.96)!important;border-color:#303c42!important;}
+[data-bs-theme="dark"] .meter-scanner-content {background:#172126;color:#e8eff0;}
+@media (max-width:767.98px) {
+ #pageStickyBar .sticky-bar-wrapper {padding:0!important;}
+ #pageStickyBar .meter-filter-panel {margin:0 -.45rem .45rem!important;border-radius:0 0 17px 17px;border:0!important;}
+ #pageStickyBar .meter-filter-panel .card-body {padding:.7rem .75rem .75rem;}
+ #pageStickyBar .meter-filter-row {row-gap:.55rem!important;}
+ #pageStickyBar .meter-filter-row > .col-md-3 {width:38%;}
+ #pageStickyBar .meter-search-controls {display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:8px!important;width:100%;}
+ #pageStickyBar .meter-search-controls .input-group {width:100%;}
+ #pageStickyBar .meter-search-controls > div[style*="width"] {display:block;width:100%!important;grid-column:1/-1;}
+ #pageStickyBar .meter-search-controls > div[style*="width"] select {width:100%;}
+ #pageStickyBar #divRecordInfo {margin-top:.65rem!important;}
+ #divRecordSummary {flex-wrap:nowrap!important;overflow-x:auto;padding-bottom:3px;}
+ #divRecordSummary .badge {flex:0 0 auto;}
+ #pnlMeterList .container-fluid {padding:.15rem 0!important;}
+ #pnlMeterList .card {border:0!important;box-shadow:none!important;background:transparent!important;}
+ #pnlMeterList .card-body {padding:.1rem 0!important;}
+ #pnlMeterList .table-responsive {display:none!important;}
+ #mobileMeterCards {display:flex!important;}
+ #pnlMeterList #pagerInfoTop,#pnlMeterList #pagerInfo {color:#89999d;font-size:.68rem;}
+ #pnlMeterList #meterPagerTop,#pnlMeterList #meterPager {margin:0;}
+ #pnlMeterDetail {padding:.15rem 0 100px;}
+ #pnlMeterDetail .row.g-2 {display:block;}
+ #pnlMeterDetail .col-xl-8 {width:100%;padding:0;}
+ #pnlMeterDetail .mb-3 {margin-bottom:.7rem!important;}
+ #btnBackToList {border:0;border-radius:999px;padding:.55rem .85rem;background:#eaf2f2;color:#31585a;font-weight:700;}
+ #pnlMeterDetail .card {margin-bottom:.75rem;}
+ #pnlMeterDetail .card-body {padding:.85rem;}
+ #pnlMeterDetail .row.g-4 {row-gap:.9rem!important;}
+ #pnlMeterDetail .row.g-4 > div {min-width:0;}
+ #pnlMeterDetail .row.g-4 small {font-size:.58rem;letter-spacing:.05em;}
+ #pnlMeterDetail .row.g-4 span {font-size:.8rem;overflow-wrap:anywhere;}
+ #pnlMeterDetail .card-header {padding:.8rem .9rem;}
+ #pnlMeterDetail .mb-4 {margin-bottom:.85rem!important;}
+ #pnlMeterDetail .photo-placeholder {min-height:132px;max-height:132px;}
+ body.meter-detail-active .desktop-footer {display:flex!important;position:fixed!important;left:0!important;right:0!important;bottom:0!important;width:100%!important;z-index:1080!important;padding:.65rem .85rem calc(.65rem + env(safe-area-inset-bottom))!important;justify-content:stretch!important;background:rgba(255,255,255,.96)!important;backdrop-filter:blur(16px);}
+ body.meter-detail-active .desktop-footer #btnSaveBottom {width:100%;justify-content:center;min-height:48px;border-radius:14px;font-size:.95rem;}
+ body.meter-detail-active #masterHeader {display:none;}
+ body.meter-detail-active #contentbody {padding-top:.35rem!important;}
+ body.meter-detail-active #pnlMeterDetail {padding-bottom:110px;}
+ .meter-scanner-dialog {margin:0;max-width:none;}
+ .meter-scanner-content {min-height:100dvh;border-radius:0;}
+ .meter-scanner-body {display:flex;flex-direction:column;justify-content:center;padding:1rem;}
+ .meter-barcode-reader {min-height:60vh!important;}
+}
+@media (max-width:380px) {.mobile-meter-card{padding:13px}.mobile-meter-number{font-size:.94rem}#pageStickyBar .meter-filter-row>.col-md-3{width:42%}}
