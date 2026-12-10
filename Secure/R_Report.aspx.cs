@@ -55,7 +55,7 @@ namespace INSPEC.Secure
             public Rpt.ItemDef Item;
             public string Choice; // null = kolom standar; non-null = kolom opsi.
             public DataRow ChildField; // V8.25: master child, takes precedence over OPTION.
-            public bool AppendTimeSummary; // Add variance/MTD to the End TIME child column.
+            public bool AppendDerivedSummary; // Add derived VAR/MTD to the second calculated child column.
             public List<string> HeaderKeys;
             public List<string> HeaderLabels;
         }
@@ -118,7 +118,7 @@ namespace INSPEC.Secure
                     {
                         Item = item,
                         ChildField = f,
-                        AppendTimeSummary = IsSecondTimeChild(fields, f)
+                        AppendDerivedSummary = IsSecondDerivedChild(fields, f)
                     }).ToList()
                     : BuildHorizontalColumns(new List<Rpt.ItemDef> { item }, "AUTO");
                 bool hasSub = !String.IsNullOrEmpty(item.SubSectionKey);
@@ -215,7 +215,7 @@ namespace INSPEC.Secure
             string value = String.Empty;
             if (index.TryGetValue(MResultKey(result), out byField))
                 byField.TryGetValue(MText(column.ChildField, "IDRepeat"), out value);
-            if (column.AppendTimeSummary)
+            if (column.AppendDerivedSummary)
                 value = AppendTimeSummary(result, value);
             if (!String.IsNullOrWhiteSpace(value))
                 PutResultValue(ws.Cells[row, col], value);
@@ -873,18 +873,20 @@ namespace INSPEC.Secure
             return Rpt.GetValue(row, col).Trim();
         }
 
-        private static bool IsSecondTimeChild(IEnumerable<DataRow> fields, DataRow candidate)
+        private static bool IsSecondDerivedChild(IEnumerable<DataRow> fields, DataRow candidate)
         {
             if (fields == null || candidate == null) return false;
-            List<DataRow> timeFields = fields
-                .Where(f => String.Equals(MText(f, "FieldType"), "TIME",
+            string fieldType = MText(candidate, "FieldType").ToUpperInvariant();
+            if (fieldType != "TIME" && fieldType != "NUMBER") return false;
+            List<DataRow> calculatedFields = fields
+                .Where(f => String.Equals(MText(f, "FieldType"), fieldType,
                     StringComparison.OrdinalIgnoreCase))
                 .OrderBy(f => MOrder(f, "DisplayOrder"))
                 .ThenBy(f => MOrder(f, "IDRepeat"))
                 .ThenBy(f => MText(f, "IDRepeat"), StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            return timeFields.Count == 2 &&
-                MSame(MText(timeFields[1], "IDRepeat"), MText(candidate, "IDRepeat"));
+            return calculatedFields.Count == 2 &&
+                MSame(MText(calculatedFields[1], "IDRepeat"), MText(candidate, "IDRepeat"));
         }
 
         private static string FormatDurationMinutes(DataRow result, string column)
@@ -906,15 +908,34 @@ namespace INSPEC.Secure
             string mtd = FormatDurationMinutes(result, "TimeMTDMinutes");
             if (variance.Length > 0 && mtd.Length > 0)
                 return "Variance: " + variance + " | MTD: " + mtd;
-            decimal numericVariance, numericMtd;
-            string rawVariance = result != null && result.Table.Columns.Contains("NumericVariance") && result["NumericVariance"] != DBNull.Value ? Convert.ToString(result["NumericVariance"], CultureInfo.InvariantCulture) : String.Empty;
-            string rawMtd = result != null && result.Table.Columns.Contains("NumericMTD") && result["NumericMTD"] != DBNull.Value ? Convert.ToString(result["NumericMTD"], CultureInfo.InvariantCulture) : String.Empty;
-            if (rawVariance.Length == 0 || rawMtd.Length == 0 ||
-                !Decimal.TryParse(rawVariance, NumberStyles.Number, CultureInfo.InvariantCulture, out numericVariance) ||
-                !Decimal.TryParse(rawMtd, NumberStyles.Number, CultureInfo.InvariantCulture, out numericMtd))
+
+            if (result == null) return String.Empty;
+            string numericVariance = FormatNumericSummaryValue(result, "NumericVariance", "0.####");
+            string numericMtd = FormatNumericSummaryValue(result, "NumericMTD", "0.####");
+            if (numericVariance.Length == 0 || numericMtd.Length == 0)
                 return String.Empty;
-            return "Variance: " + numericVariance.ToString("0.####", CultureInfo.InvariantCulture) +
-                " | MTD: " + numericMtd.ToString("0.####", CultureInfo.InvariantCulture);
+
+            string summary = "VAR: " + numericVariance + " | MTD: " + numericMtd;
+            string factorLabel = MText(result, "NumericFactorLabel");
+            if (factorLabel.Length > 0)
+            {
+                string factorValue = FormatNumericSummaryValue(result, "NumericFactorValue", "0.##########");
+                if (factorValue.Length > 0)
+                    summary += " | " + factorLabel + ": " + factorValue;
+            }
+            return summary;
+        }
+
+        private static string FormatNumericSummaryValue(DataRow result, string column, string format)
+        {
+            if (result == null || !result.Table.Columns.Contains(column) ||
+                result[column] == DBNull.Value) return String.Empty;
+            string raw = Convert.ToString(result[column], CultureInfo.InvariantCulture).Trim();
+            if (raw.Length == 0) return String.Empty;
+            decimal number;
+            return Decimal.TryParse(raw, NumberStyles.Number, CultureInfo.InvariantCulture, out number)
+                ? number.ToString(format, CultureInfo.InvariantCulture)
+                : raw;
         }
 
         private static string AppendTimeSummary(DataRow result, string value)
@@ -1239,7 +1260,7 @@ namespace INSPEC.Secure
                                         if (!repeatValues.TryGetValue(MFieldKey(MResultKey(result),
                                             MText(item.Fields[j], "IDRepeat")), out val))
                                             val = String.Empty;
-                                        if (IsSecondTimeChild(item.Fields, item.Fields[j]))
+                                        if (IsSecondDerivedChild(item.Fields, item.Fields[j]))
                                             val = AppendTimeSummary(result, val);
                                         if (!String.IsNullOrWhiteSpace(val))
                                             PutResultValue(ws.Cells[row, col + j], val);
@@ -1438,7 +1459,7 @@ namespace INSPEC.Secure
                         DataRow result;
                         if (values[i].TryGetValue(item.Id, out result))
                             PutResultValue(ws.Cells[currentRow, i + 2],
-                                BRC.Report.GetValue(result, "Value"));
+                                AppendTimeSummary(result, BRC.Report.GetValue(result, "Value")));
                     }
                     currentRow++;
                 }
