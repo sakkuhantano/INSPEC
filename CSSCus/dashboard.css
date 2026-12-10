@@ -309,3 +309,52 @@
 @media (prefers-reduced-motion: reduce) {
     .inspec-mobile-dashboard .dashboard-value.dashboard-count-updated { animation: none; }
 }
+
+
+/* Field Operations Command Center — refined information hierarchy. */
+.dashboard-command-center { max-width: 1480px; margin-inline: auto; }
+.dashboard-command-center .inspec-dashboard-hero {
+    min-height: 238px; border-radius: 26px;
+    background:
+      radial-gradient(circle at 82% 18%,rgba(119,230,211,.18),transparent 25%),
+      linear-gradient(118deg,#102733 0%,#174c56 52%,#087d7c 100%);
+    box-shadow: 0 20px 48px rgba(12,54,63,.16);
+}
+.dashboard-command-center .inspec-dashboard-title { letter-spacing:-.065em; }
+.dashboard-command-center > section:not(.inspec-dashboard-hero) {
+    padding: 1.05rem 1.1rem 1.15rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 20px;
+    background: color-mix(in srgb,var(--bs-body-bg) 96%,#d7eeeb);
+}
+.dashboard-command-center > section:not(.inspec-dashboard-hero) > .d-flex {
+    align-items:center!important; padding-bottom:.75rem;
+    border-bottom:1px solid var(--bs-border-color);
+}
+.dashboard-command-center > section:not(.inspec-dashboard-hero) > .d-flex h5 {
+    font-size:1.18rem!important; letter-spacing:-.04em;
+}
+.dashboard-command-center .card-custom,
+.dashboard-command-center .dashboard-card {
+    border-radius:17px!important; min-height:88px;
+}
+.dashboard-command-center .meter-card-header { padding:1rem 1.05rem .85rem; }
+.dashboard-command-center .meter-card-header span { font-size:.82rem!important; }
+.dashboard-command-center .list-group-item { font-size:.78rem; }
+.dashboard-command-center .list-group-item span:last-child {
+    font-size:1rem; font-variant-numeric:tabular-nums;
+}
+.dashboard-command-center .dashboard-value { font-variant-numeric:tabular-nums; }
+.dashboard-command-center #dashboardCards,
+.dashboard-command-center #inspectionDashboardCards,
+.dashboard-command-center #meterRow { row-gap: .85rem; }
+[data-bs-theme="dark"] .dashboard-command-center > section:not(.inspec-dashboard-hero) {
+    background:linear-gradient(145deg,#1b292e,#182328);
+    border-color:rgba(196,220,225,.13);
+}
+@media(max-width:575.98px){
+    .dashboard-command-center > section:not(.inspec-dashboard-hero){
+        padding:.85rem;border-radius:17px;
+    }
+    .dashboard-command-center .inspec-dashboard-hero{min-height:0;}
+}
