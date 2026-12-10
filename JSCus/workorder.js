@@ -204,91 +204,55 @@ function renderPage(page) {
 renderPaginationNumbers();
 }
 function createRow(wo) {
+    var samplingIcon = wo.IsSampling && currentMode === "approval"
+        ? '<i class="bi bi-shield-check me-1 text-primary" aria-label="Sampling approval"></i>'
+        : '';
 
     return `
-    <div class="work-order-item clickable-row"
-    data-wo-id="${wo.KeyHD}"
-    data-wono="${wo.WONo}"
-    data-equipment="${wo.EquipmentCode}"
-    data-description="${wo.Description}"
-    data-issampling="${wo.IsSampling ? 'YES' : ''}"
-    onclick="openWO('${wo.KeyHD}', this);">
+    <article class="work-order-item clickable-row wo-task-card"
+        data-wo-id="${wo.KeyHD}"
+        data-wono="${wo.WONo}"
+        data-equipment="${wo.EquipmentCode}"
+        data-description="${wo.Description}"
+        data-issampling="${wo.IsSampling ? 'YES' : ''}"
+        role="button"
+        tabindex="0"
+        onclick="openWO('${wo.KeyHD}', this);"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openWO('${wo.KeyHD}', this);}">
 
-    <!-- ICON CHEVRON (tanpa kolom) -->
-    <div class="chevron-icon">
+        <div class="wo-task-card-main">
+            <div class="wo-task-card-identity">
+                <span class="wo-task-card-eyebrow">WORK ORDER</span>
+                <strong class="wo-task-card-number">${samplingIcon}${wo.WONo}</strong>
+            </div>
+            <time class="wo-task-card-date">${formatMsDate(wo.WODate)}</time>
+        </div>
 
-        <i class="bi bi-chevron-right text-muted"></i>
+        <div class="wo-task-card-details">
+            <div class="wo-task-card-meta">
+                <span class="wo-task-card-meta-icon"><i class="bi bi-gear" aria-hidden="true"></i></span>
+                <span class="wo-task-card-meta-copy">
+                    <small>Equipment</small>
+                    <strong>${wo.EquipmentCode || "-"}</strong>
+                </span>
+            </div>
+            <div class="wo-task-card-meta">
+                <span class="wo-task-card-meta-icon"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
+                <span class="wo-task-card-meta-copy">
+                    <small>Location</small>
+                    <strong>${wo.LocationNo || "-"}</strong>
+                </span>
+            </div>
+        </div>
 
-    </div>
-
-   <div class="row g-2 align-items-start">
-
-       <!-- WO Number -->
-       <div class="col-12 col-lg-2">
-
-           <div class="fw-bold">
-               ${wo.IsSampling && currentMode === "approval" ? `<i class="bi bi-shield-check me-1 text-primary"></i>` : ``}${wo.WONo}
-    </div>
-
-    <!-- Mobile Date -->
-    <div class="small text-muted d-lg-none">
-        ${formatMsDate(wo.WODate)}
-    </div>
-
-</div>
-
-<!-- Desktop Date -->
-<div class="col-lg-2 d-none d-lg-block">
-
-    <span class="text-muted small">
-       ${formatMsDate(wo.WODate)}
-    </span>
-
-</div>
-
-<!-- Equipment -->
-<div class="col-12 col-lg-2">
-
-    <div class="fw-semibold">
-
-        <i class="bi bi-gear me-1"></i>
-
-    ${wo.EquipmentCode}
-
-    </div>
-
-</div>
-
-<!-- Location -->
-<div class="col-12 col-lg-2">
-
-    <div class="text-secondary small">
-
-        <i class="bi bi-geo-alt me-1"></i>
-
-    ${wo.LocationNo}
-
-    </div>
-
-</div>
-
-<!-- Description -->
-<div class="col-12 col-lg-4">
-
-    <div class="small text-muted description-text">
-
-        ${wo.Description}
-
-    </div>
-
-</div>
-
-</div>
-
-</div>
+        <div class="wo-task-card-footer">
+            <p class="wo-task-card-description">${wo.Description || "No description provided"}</p>
+            <span class="wo-task-card-open" aria-hidden="true"><i class="bi bi-arrow-up-right"></i></span>
+        </div>
+    </article>
     `;
-
 }
+
 function renderPaginationNumbers() {
     let totalPages = Math.ceil(filteredWO.length / pageSize);
 
