@@ -412,6 +412,15 @@
     </div>--%>
 </div>
 <div id="woListPage" class="wo-modern-shell">
+<header class="wo-experience-hero" aria-label="Work order workspace">
+    <div class="wo-experience-copy">
+        <div class="wo-experience-kicker"><span></span> FIELD OPERATIONS <b>/</b> EXECUTION WORKSPACE</div>
+        <h1>Work <em>Orders</em></h1>
+        <p>Plan, execute, and submit field maintenance activities from one workspace.</p>
+        <div class="wo-experience-tags"><span><i class="bi bi-clipboard-check"></i> Task execution</span><span><i class="bi bi-qr-code-scan"></i> Asset scan</span><span><i class="bi bi-cloud-check"></i> Offline capable</span></div>
+    </div>
+    <div class="wo-experience-mark" aria-hidden="true"><i class="bi bi-tools"></i></div>
+</header>
 <!-- Work Order List -->
 <div class="list-group border-0">
 <!-- Header -->
@@ -423,15 +432,7 @@
 <div class="col-lg-4 header-label">Description</div>
 </div>
 <!-- Items -->
-<header class="wo-experience-hero" aria-label="Work order workspace">
-    <div class="wo-experience-copy">
-        <div class="wo-experience-kicker"><span></span> FIELD OPERATIONS <b>/</b> EXECUTION WORKSPACE</div>
-        <h1>Work <em>Orders</em></h1>
-        <p>Plan, execute, and submit field maintenance activities from one workspace.</p>
-        <div class="wo-experience-tags"><span><i class="bi bi-clipboard-check"></i> Task execution</span><span><i class="bi bi-qr-code-scan"></i> Asset scan</span><span><i class="bi bi-cloud-check"></i> Offline capable</span></div>
-    </div>
-    <div class="wo-experience-mark" aria-hidden="true"><i class="bi bi-tools"></i></div>
-</header>
+
 <span id="woList"></span>
 </div>
 <!-- Pagination -->
