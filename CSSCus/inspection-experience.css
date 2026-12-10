@@ -1,0 +1,16 @@
+
+/* INSPEC Inspection Control Workspace — visual layer only. */
+.inspection-modern-shell{max-width:1600px;margin-inline:auto}
+.inspection-modern-shell .inspection-experience-hero{border-radius:25px;box-shadow:0 18px 44px rgba(12,54,63,.13)}
+.inspection-modern-shell .inspection-card{border-radius:18px!important;box-shadow:0 5px 22px rgba(20,53,63,.055)}
+.inspection-modern-shell #inspectionApprovalPanel,
+.inspection-modern-shell #chiefBatchPanel,
+.inspection-modern-shell #inspectionRecordsPanel{padding:clamp(.85rem,2vw,1.35rem)!important}
+.inspection-modern-shell #inspectionApprovalListHeader h5,
+.inspection-modern-shell #inspectionRecordsPanel h6{font-weight:850;letter-spacing:-.035em}
+.inspection-modern-shell .btn{border-radius:10px}
+.inspection-modern-shell .form-control,
+.inspection-modern-shell .form-select{border-radius:10px}
+.inspection-modern-shell .inspection-editor-sticky{border-radius:15px!important;box-shadow:0 7px 22px rgba(20,53,63,.07)}
+[data-bs-theme="dark"] .inspection-modern-shell .inspection-card{box-shadow:0 5px 22px rgba(0,0,0,.15)}
+@media(max-width:575.98px){.inspection-modern-shell .inspection-experience-hero{border-radius:18px}.inspection-modern-shell #inspectionApprovalPanel,.inspection-modern-shell #chiefBatchPanel,.inspection-modern-shell #inspectionRecordsPanel{padding:.8rem!important}}
