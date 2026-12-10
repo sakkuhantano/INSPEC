@@ -3264,6 +3264,7 @@ function updateInspectionRepeatCalculation(container) {
     if (!calculation) return;
     const varianceInput = calculation.querySelector('[data-role="repeat-variance"]');
     const mtdInput = calculation.querySelector('[data-role="repeat-mtd"]');
+    const factorOutput = calculation.querySelector('[data-role="repeat-factor-value"]');
     if (!varianceInput || !mtdInput) return;
 
     const startId = calculation.dataset.startRepeatId;
@@ -3288,9 +3289,8 @@ function updateInspectionRepeatCalculation(container) {
         } else {
             const start = Number(startInput.value);
             const stop = Number(stopInput.value);
-            const varianceFactor = Number(calculation.dataset.varianceFactor || 1);
-            if (Number.isFinite(start) && Number.isFinite(stop) && Number.isFinite(varianceFactor) && varianceFactor > 0)
-                objectVariance = (stop - start) * varianceFactor;
+            if (Number.isFinite(start) && Number.isFinite(stop))
+                objectVariance = stop - start;
         }
 
         if (objectVariance !== null && Number.isFinite(objectVariance)) {
@@ -3306,6 +3306,12 @@ function updateInspectionRepeatCalculation(container) {
             : formatInspectionRepeatNumber(varianceTotal);
     } else {
         varianceInput.value = "";
+    }
+    if (factorOutput) {
+        const factor = Number(calculation.dataset.varianceFactor || 1);
+        factorOutput.value = objects.length > 0 && completeObjectCount === objects.length &&
+            Number.isFinite(factor) && factor > 0
+            ? formatInspectionRepeatNumber(varianceTotal * factor) : "";
     }
 
     // The server returns DONE historical VAR only, excluding this inspection.
@@ -3540,16 +3546,16 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             const resultUnit = calculationType === "NUMBER" && firstUnit && firstUnit === secondUnit ? " (" + escInspection(firstUnit) + ")" : "";
             const configuredFactor = Number(cfg.varianceFactor == null ? 1 : cfg.varianceFactor);
             const varianceFactor = calculationType === "NUMBER" && Number.isFinite(configuredFactor) && configuredFactor > 0 ? configuredFactor : 1;
-            const factorText = calculationType === "NUMBER"
-                ? Number(varianceFactor).toFixed(6).replace(/\.?0+$/,"") : "";
-            const calculationFormula = calculationType === "NUMBER"
-                ? '<div class="small text-muted mt-1">VAR = (Stop − Start) × ' + escInspection(factorText) + '</div>'
+            const factorLabel = calculationType === "NUMBER" ? String(cfg.varianceFactorLabel || "").trim() : "";
+            const factorOutput = factorLabel
+                ? '<div class="col-6"><label class="inspection-muted fw-semibold">' + escInspection(factorLabel) + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-factor-value" readonly aria-readonly="true" tabindex="-1"></div>'
                 : "";
             control += '<div class="inspection-repeat-calculation border rounded p-2 mt-2" data-repeat-calculation="1" data-calculation-type="' + escInspection(calculationType) + '" data-variance-factor="' + escInspection(varianceFactor) + '" data-start-repeat-id="' + escInspection(fields[0].idRepeat || fields[0].IDRepeat || "") + '" data-stop-repeat-id="' + escInspection(fields[1].idRepeat || fields[1].IDRepeat || "") + '">' +
                 '<div class="row g-2">' +
                 '<div class="col-6"><label class="inspection-muted fw-semibold">VAR' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-variance" readonly aria-readonly="true" tabindex="-1"></div>' +
                 '<div class="col-6"><label class="inspection-muted fw-semibold">MTD' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="..."></div>' +
-                '</div>' + calculationFormula + '</div>';
+                factorOutput +
+                '</div></div>';
         }
         if(mode==="OBJECTS" && String(cfg.countMode||"FLEX").toUpperCase()==="FLEX" && !readOnly){
             const minCount=Number(cfg.minCount||0), maxCount=cfg.maxCount==null?"":Number(cfg.maxCount);
