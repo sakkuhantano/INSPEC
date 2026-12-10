@@ -792,6 +792,17 @@ WHERE a.SectionID = @SectionID
                                         ? Convert.ToString(secondFieldForValidation["FieldType"]).Trim().ToUpperInvariant() : "";
                                     if (firstType != secondType || (firstType != "NUMBER" && firstType != "TIME"))
                                         _errMsg = "REPEAT calculation only supports matching NUMBER/NUMBER or TIME/TIME fields.";
+                                    else if (firstType == "NUMBER")
+                                    {
+                                        object factorValue = repeatConfigForValidation.ContainsKey("VarianceFactor")
+                                            ? repeatConfigForValidation["VarianceFactor"] : null;
+                                        decimal validationFactor;
+                                        string factorText = factorValue == null ? "1" : Convert.ToString(factorValue, CultureInfo.InvariantCulture);
+                                        if (!Decimal.TryParse(factorText, NumberStyles.Number, CultureInfo.InvariantCulture, out validationFactor) ||
+                                            validationFactor <= 0m || validationFactor > 999999999999.999999m ||
+                                            Decimal.Round(validationFactor, 6) != validationFactor)
+                                            _errMsg = "REPEAT numeric multiplier must be positive, no greater than 999999999999.999999, and have at most 6 decimal places.";
+                                    }
                                 }
 
                                 if (_errMsg != "")
@@ -1407,8 +1418,10 @@ WHERE T.IDTemplate=@IDTemplate",
                                                     {
                                                         object factorValue = repeat.ContainsKey("VarianceFactor") ? repeat["VarianceFactor"] : null;
                                                         string factorText = factorValue == null ? "1" : Convert.ToString(factorValue, CultureInfo.InvariantCulture);
-                                                        if (!Decimal.TryParse(factorText, NumberStyles.Number, CultureInfo.InvariantCulture, out varianceFactor) || varianceFactor <= 0m)
-                                                            throw new Exception("REPEAT numeric variance multiplier must be a number greater than zero.");
+                                                        if (!Decimal.TryParse(factorText, NumberStyles.Number, CultureInfo.InvariantCulture, out varianceFactor) ||
+                                                            varianceFactor <= 0m || varianceFactor > 999999999999.999999m ||
+                                                            Decimal.Round(varianceFactor, 6) != varianceFactor)
+                                                            throw new Exception("REPEAT numeric variance multiplier must be positive, no greater than 999999999999.999999, and have at most 6 decimal places.");
                                                     }
                                                 }
 
