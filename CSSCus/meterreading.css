@@ -258,6 +258,7 @@ img[id^="imgMeterPhoto"]{
  #pageStickyBar .meter-filter-row > .col-md-3 {width:38%;}
  #pageStickyBar .meter-search-controls {display:grid!important;grid-template-columns:minmax(0,1fr) 44px;gap:8px!important;width:100%;}
  #pageStickyBar .meter-search-controls .input-group {width:100%;}
+ #pageStickyBar .meter-search-controls #btnScanBarcode {grid-column:2;grid-row:1;}
  #pageStickyBar .meter-search-controls > div[style*="width"] {display:block;width:100%!important;grid-column:1/-1;}
  #pageStickyBar .meter-search-controls > div[style*="width"] select {width:100%;}
  #pageStickyBar #divRecordInfo {margin-top:.65rem!important;}
