@@ -40,7 +40,7 @@
 <input class="form-control border-start-0 ps-0" placeholder="Search by Tenant or Meter No..." type="text" id="txtSearch"/>
 </div>
 <div style="width:180px">
-<select id="ddlStatusFilter" class="form-select form-select-sm">
+<select id="ddlStatusFilter" class="form-select form-select-sm" aria-label="Filter meter status">
 <option value="">ALL</option>
 <option value="NEW">NEW</option>
 <option value="DRAFT">DRAFT</option>
