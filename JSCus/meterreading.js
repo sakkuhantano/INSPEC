@@ -1824,7 +1824,13 @@ async function processPhoto(file, slot) {
 // ------------------------------------
 $("#ddlStatusFilter").on("change", function () {
     currentStatus = $(this).val();
+    $(".meter-status-chip").removeClass("active").attr("aria-pressed", "false");
+    $(".meter-status-chip[data-meter-status]").filter(function () { return String($(this).attr("data-meter-status")) === String(currentStatus); }).addClass("active").attr("aria-pressed", "true");
     applyFilter();
+});
+$(document).on("click", ".meter-status-chip", function () {
+    var status = String($(this).attr("data-meter-status") || "");
+    $("#ddlStatusFilter").val(status).trigger("change");
 });
 $("#btnBackToList").on("click", async function () {
     if(formDirty){
