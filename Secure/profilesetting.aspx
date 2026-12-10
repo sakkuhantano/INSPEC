@@ -233,15 +233,15 @@
 <div class="card-body p-4">
 <div class="mb-4">
 <label class="font-label form-label d-block mb-2">Current Password</label>
-<input class="form-control" placeholder="Enter old password" type="password" id="txtPass"/>
+<div class="input-group profile-password-control"><input class="form-control" placeholder="Enter old password" type="password" id="txtPass"/><button class="btn btn-outline-secondary profile-password-toggle" type="button" data-target="txtPass" aria-label="Show current password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
 </div>
 <div class="mb-4">
 <label class="font-label form-label d-block mb-2">New Password</label>
-<input class="form-control" placeholder="Enter new password" type="password" id="txtPassNew"/>
+<div class="input-group profile-password-control"><input class="form-control" placeholder="Enter new password" type="password" id="txtPassNew"/><button class="btn btn-outline-secondary profile-password-toggle" type="button" data-target="txtPassNew" aria-label="Show new password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
 </div>
 <div class="mb-0">
 <label class="font-label form-label d-block mb-2">Confirm New Password</label>
-<input class="form-control" placeholder="Verify new password" type="password" id="txtPassNew1"/>
+<div class="input-group profile-password-control"><input class="form-control" placeholder="Verify new password" type="password" id="txtPassNew1"/><button class="btn btn-outline-secondary profile-password-toggle" type="button" data-target="txtPassNew1" aria-label="Show confirm password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
 </div>
 </div>
 </div>
@@ -271,6 +271,18 @@
 </div>
     </div>
     <script>
+        document.addEventListener("click", function (event) {
+            var toggle = event.target.closest(".profile-password-toggle");
+            if (!toggle) return;
+            var field = document.getElementById(toggle.getAttribute("data-target"));
+            if (!field) return;
+            var reveal = field.type === "password";
+            field.type = reveal ? "text" : "password";
+            toggle.setAttribute("aria-pressed", reveal ? "true" : "false");
+            toggle.setAttribute("aria-label", (reveal ? "Hide " : "Show ") + (field.id === "txtPass" ? "current" : field.id === "txtPassNew" ? "new" : "confirm") + " password");
+            var icon = toggle.querySelector("i");
+            if (icon) icon.className = reveal ? "bi bi-eye-slash" : "bi bi-eye";
+        });
         //document.addEventListener("DOMContentLoaded", function () {
         //});
         window.addEventListener("load",function () {
