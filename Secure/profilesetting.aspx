@@ -2,6 +2,7 @@
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <%@ Register Src="~/UserControls/toast.ascx" TagPrefix="uc1" TagName="toast" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
+    <link rel="Stylesheet" type="text/css" href="../CSSCus/profilesetting-experience.css" />
     <style>
         .font-label {
             font-family: 'Inter', sans-serif;
@@ -171,6 +172,7 @@
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <uc1:toast runat="server" />
+<div class="profile-modern-shell">
 <!-- Profile Header -->
 <div class="card profile-header-card border-0 mb-4">
 <div class="d-flex flex-column flex-md-row align-items-center gap-4">
@@ -267,6 +269,7 @@
 <button class="btn btn-cancel w-100 w-sm-auto" type="button" id="btnCancelSetting">Cancel</button>
 <button class="btn btn-primary-ops w-100 w-sm-auto" type="button" id="btnSaveSetting">Save Changes</button>
 </div>
+    </div>
     <script>
         //document.addEventListener("DOMContentLoaded", function () {
         //});
