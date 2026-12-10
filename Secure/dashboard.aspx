@@ -4,7 +4,7 @@
     <link rel="Stylesheet" type="text/css" href="../CSSCus/dashboard.css" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<main class="inspec-mobile-dashboard">
+<main class="inspec-mobile-dashboard dashboard-command-center">
     <section class="inspec-dashboard-hero mb-4" aria-label="INSPEC field workspace">
         <div class="inspec-dashboard-hero-copy">
             <div class="inspec-dashboard-eyebrow"><span class="inspec-dashboard-live"></span> INSPEC <span class="inspec-dashboard-eyebrow-divider">/</span> FIELD OPERATIONS</div>
