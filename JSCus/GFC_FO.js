@@ -1635,7 +1635,7 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
     // device drafts can follow a renamed DetailCode after the master refresh.
     // Do not match across InspectionType/company/location or guess duplicates.
     const normalizeDetailName = value => String(value == null ? "" : value)
-        .trim().replace(/\\s+/g, " ").toUpperCase();
+        .trim().replace(/\s+/g, " ").toUpperCase();
     const detailRowsByName = new Map();
     scopedDetails.forEach(detail => {
         const key = normalize(detail.InspectionTypeCode) + "|" +
