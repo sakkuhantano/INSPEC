@@ -21,6 +21,7 @@ async function initializeDashboardPage() {
         if (userLabel) userLabel.innerText = data.username;
     }
     renderCards();
+    renderDashboardQuickActions();
     await renderInspectionDashboardCards();
 
     // renderCards() creates the WO counters with a temporary zero.
@@ -83,6 +84,28 @@ if (document.readyState !== "loading" && typeof db !== "undefined" && db && db.o
 		// renderCards();
     // }
 // );
+function renderDashboardQuickActions() {
+    var section = document.getElementById("dashboardQuickActionsSection");
+    var host = document.getElementById("dashboardQuickActions");
+    if (!section || !host) return;
+
+    var features = getAuthorizedAppFeatures() || {};
+    var actions = [];
+    if (features.canInputInspection) actions.push({ href: "inspection.aspx", icon: "bi-clipboard2-check", title: "New inspection", detail: "Start a field inspection", tone: "inspection" });
+    if (features.canMyWorkOrder) actions.push({ href: "workorder.aspx", icon: "bi-tools", title: "My work orders", detail: "Continue assigned work", tone: "workorder" });
+    if (features.WTR) actions.push({ href: "meterreading.aspx?type=WTR", icon: "bi-droplet", title: "Water reading", detail: "Capture water meter", tone: "water" });
+    if (features.ELC) actions.push({ href: "meterreading.aspx?type=ELC", icon: "bi-lightning-charge", title: "Electric reading", detail: "Capture electricity meter", tone: "electric" });
+    if (features.GAS) actions.push({ href: "meterreading.aspx?type=GAS", icon: "bi-fire", title: "Gas reading", detail: "Capture gas meter", tone: "gas" });
+
+    host.innerHTML = actions.map(function (action) {
+        return '<a class="dashboard-quick-action dashboard-quick-action-' + action.tone + '" href="' + action.href + '">' +
+            '<span class="dashboard-quick-action-icon"><i class="bi ' + action.icon + '" aria-hidden="true"></i></span>' +
+            '<span class="dashboard-quick-action-copy"><strong>' + action.title + '</strong><small>' + action.detail + '</small></span>' +
+            '<i class="bi bi-arrow-up-right dashboard-quick-action-arrow" aria-hidden="true"></i></a>';
+    }).join("");
+    section.hidden = actions.length === 0;
+}
+
 function renderCards() {
 	let _cardsHTML = "";
 	const login = getAuthorizedAppFeatures();
