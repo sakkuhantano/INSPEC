@@ -3308,7 +3308,7 @@ function updateInspectionRepeatCalculation(container) {
         varianceInput.value = "";
     }
 
-    // The server returns approved historical VAR only, excluding this inspection.
+    // The server returns DONE historical VAR only, excluding this inspection.
     // Add the current inspection's live VAR exactly once, even when no approved
     // history exists (for example, an inspection dated on the first day of a month).
     const base = calculation.dataset.mtdBase == null || calculation.dataset.mtdBase === ""
