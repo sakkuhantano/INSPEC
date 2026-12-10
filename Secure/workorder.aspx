@@ -2,6 +2,7 @@
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link rel="Stylesheet" type="text/css" href="../CSSCus/workorder.css" />
+    <link rel="Stylesheet" type="text/css" href="../CSSCus/workorder-experience.css" />
 <style>
 
     .repeat-result-grid {
