@@ -9,6 +9,13 @@ BEGIN
 END;
 GO
 
+IF COL_LENGTH('dbo.PIP_M_CheckListWOPM_ItemRepeat','VarianceFactorLabel') IS NULL
+BEGIN
+    ALTER TABLE dbo.PIP_M_CheckListWOPM_ItemRepeat
+        ADD VarianceFactorLabel NVARCHAR(100) NULL;
+END;
+GO
+
 UPDATE dbo.PIP_M_CheckListWOPM_ItemRepeat
 SET VarianceFactor=1
 WHERE VarianceFactor IS NULL OR VarianceFactor<=0;
@@ -28,6 +35,6 @@ BEGIN
 END;
 GO
 
-SELECT IDItem,IsCalculateVarMtd,VarianceFactor
+SELECT IDItem,IsCalculateVarMtd,VarianceFactor,VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat
 ORDER BY IDItem;
