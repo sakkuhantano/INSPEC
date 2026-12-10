@@ -575,13 +575,12 @@ BEGIN
     (
         IDItem INT NOT NULL PRIMARY KEY,
         StartIDRepeat INT NOT NULL,
-        StopIDRepeat INT NOT NULL,
-        VarianceFactor DECIMAL(18,6) NOT NULL
+        StopIDRepeat INT NOT NULL
     );
 
     ;WITH NumericFieldSource AS
     (
-        SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder,C.VarianceFactor
+        SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder
         FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
         INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
         INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
@@ -591,16 +590,15 @@ BEGIN
     ),
     NumericFields AS
     (
-        SELECT IDItem,IDRepeat,DisplayOrder,VarianceFactor,
+        SELECT IDItem,IDRepeat,DisplayOrder,
                COUNT(*) OVER(PARTITION BY IDItem) AS FieldCount,
                ROW_NUMBER() OVER(PARTITION BY IDItem ORDER BY DisplayOrder,IDRepeat) AS FieldOrder
         FROM NumericFieldSource
     )
-    INSERT #NumericItemPair(IDItem,StartIDRepeat,StopIDRepeat,VarianceFactor)
+    INSERT #NumericItemPair(IDItem,StartIDRepeat,StopIDRepeat)
     SELECT IDItem,
            MAX(CASE WHEN FieldOrder=1 THEN IDRepeat END),
-           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END),
-           MAX(VarianceFactor)
+           MAX(CASE WHEN FieldOrder=2 THEN IDRepeat END)
     FROM NumericFields
     WHERE FieldCount=2
     GROUP BY IDItem;
@@ -617,7 +615,7 @@ BEGIN
     (
         SELECT R.InspectionID,R.IDItem,
                CONVERT(DECIMAL(18,4),
-                   (CONVERT(DECIMAL(18,4),StopValue.Value)-CONVERT(DECIMAL(18,4),StartValue.Value))*P.VarianceFactor) AS VarianceValue
+                   CONVERT(DECIMAL(18,4),StopValue.Value)-CONVERT(DECIMAL(18,4),StartValue.Value)) AS VarianceValue
         FROM dbo.PIP_T_InspectionResult R
         INNER JOIN dbo.PIP_T_Inspection H ON H.InspectionID=R.InspectionID
         INNER JOIN #NumericItemPair P ON P.IDItem=R.IDItem
