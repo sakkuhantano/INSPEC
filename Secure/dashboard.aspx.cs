@@ -221,7 +221,7 @@ ORDER BY s.DisplayOrder, CASE WHEN ISNULL(i.IDSubSection,0)=0 THEN i.DisplayOrde
                     DataTable dt2 = br.EQuery("SELECT IDItem, GroupName, FieldList, Unit, DisplayOrder " +
                                               "FROM PIP_M_CheckListWOPM_ItemGroup");
                     DataTable dtRepeat = br.EQuery(@"
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor,R.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -326,7 +326,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                                             minCount = r["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["MinCount"]),
                                             maxCount = r["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["MaxCount"]),
                                             isCalculateVarMtd = r["IsCalculateVarMtd"] != DBNull.Value && Convert.ToBoolean(r["IsCalculateVarMtd"]),
-                                            varianceFactor = r["VarianceFactor"] == DBNull.Value ? 1m : Convert.ToDecimal(r["VarianceFactor"])
+                                            varianceFactor = r["VarianceFactor"] == DBNull.Value ? 1m : Convert.ToDecimal(r["VarianceFactor"]),
+                                            varianceFactorLabel = GF.GetString(r["VarianceFactorLabel"])
                                         }).FirstOrDefault(),
                                     repeatFields = dtRepeatFields.AsEnumerable()
                                         .Where(f => f["IDItem"].ToString() == item["IDItem"].ToString())
