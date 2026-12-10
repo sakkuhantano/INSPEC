@@ -5672,7 +5672,7 @@ function showItemProperties(itemData)
                 <div id="repeatVarianceFactorWrap" class="ms-4 mb-2" style="display:none;">
                     <label class="form-label text-xs mb-1" for="repeatVarianceFactor">Variance multiplier (NUMBER only)</label>
                     <div class="input-group input-group-sm" style="max-width:260px;">
-                        <input id="repeatVarianceFactor" class="form-control" type="number" min="0.000001" step="any" value="1" ${isReadonlyMode ? 'disabled' : ''}>
+                        <input id="repeatVarianceFactor" class="form-control" type="number" min="0.000001" max="999999999999.999999" step="0.000001" value="1" ${isReadonlyMode ? 'disabled' : ''}>
                         <span class="input-group-text">×</span>
                     </div>
                     <div class="form-text">VAR = (Stop − Start) × multiplier. TIME calculations always use 1.</div>
@@ -9990,7 +9990,10 @@ function renderRepeatEditor(item) {
     item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false, VarianceFactor:1 };
     item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
     const configuredVarianceFactor = Number(item.Repeat.VarianceFactor == null ? 1 : item.Repeat.VarianceFactor);
-    item.Repeat.VarianceFactor = Number.isFinite(configuredVarianceFactor) && configuredVarianceFactor > 0 ? configuredVarianceFactor : 1;
+    item.Repeat.VarianceFactor = Number.isFinite(configuredVarianceFactor) &&
+        configuredVarianceFactor > 0 && configuredVarianceFactor <= 999999999999.999999 &&
+        Number(configuredVarianceFactor.toFixed(6)) === configuredVarianceFactor ? configuredVarianceFactor : 1;
+    if (!item.Repeat.IsCalculateVarMtd) item.Repeat.VarianceFactor = 1;
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
     if (item.Repeat.IsCalculateVarMtd) {
         // Calculation mode requires exactly Start + Stop. Do not silently
@@ -10016,6 +10019,7 @@ function renderRepeatEditor(item) {
         calcToggle.onchange=function(){
             cfg.IsCalculateVarMtd=calcToggle.checked;
             if(cfg.IsCalculateVarMtd){cfg.RepeatMode='FIELDS';cfg.ColumnCount=2;}
+            else {cfg.VarianceFactor=1;}
             renderRepeatEditor(item);
             markCurrentVersionDirty();
         };
@@ -10035,9 +10039,10 @@ function renderRepeatEditor(item) {
         factorInput.disabled=isReadonlyMode || !showVarianceFactor;
         factorInput.onchange=function(){
             const nextFactor=Number(factorInput.value);
-            if(!Number.isFinite(nextFactor) || nextFactor<=0){
+            if(!Number.isFinite(nextFactor) || nextFactor<=0 ||
+                nextFactor>999999999999.999999 || Number(nextFactor.toFixed(6))!==nextFactor){
                 factorInput.value=String(cfg.VarianceFactor || 1);
-                showToast('Variance multiplier must be greater than zero.','warning');
+                showToast('Multiplier must be positive and support up to 6 decimal places.','warning');
                 return;
             }
             cfg.VarianceFactor=nextFactor;
@@ -11597,8 +11602,9 @@ async function validateCurrentTemplate() {
                             addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"FieldType","Variance/MTD requires matching NUMBER/NUMBER or TIME/TIME fields. Field 1 is Start and field 2 is Stop.");
                         if (firstType==="NUMBER") {
                             const varianceFactor=Number(cfg.VarianceFactor == null ? 1 : cfg.VarianceFactor);
-                            if (!Number.isFinite(varianceFactor) || varianceFactor<=0)
-                                addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"VarianceFactor","Numeric REPEAT variance multiplier must be greater than zero.");
+                            if (!Number.isFinite(varianceFactor) || varianceFactor<=0 ||
+                                varianceFactor>999999999999.999999 || Number(varianceFactor.toFixed(6))!==varianceFactor)
+                                addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"VarianceFactor","Numeric REPEAT variance multiplier must be positive, up to 999999999999.999999, with at most 6 decimal places.");
                         }
                     }
                 }
