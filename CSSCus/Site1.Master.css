@@ -1144,7 +1144,7 @@ width: min(290px, calc(100vw - 24px));
 [data-bs-theme="dark"] .company-switcher-option:hover,[data-bs-theme="dark"] .company-switcher-option.active {background:#203b39;color:#82d8ce;}
 [data-bs-theme="dark"] .company-switcher-mark {background:#253239;color:#bdcecf;}
 @media (max-width:991.98px) {
- .company-switcher-menu {position:fixed!important;left:12px!important;right:12px!important;top:auto!important;width:auto;max-height:65vh;}
+ .company-switcher-menu {position:fixed!important;left:12px!important;right:12px!important;top:12vh!important;bottom:auto!important;transform:none!important;width:auto;max-height:65vh;}
  #sidebar .sidebar-logo-container {padding:.75rem .8rem;}
  #sidebar .sidebar-logo-container > .dropdown > button {padding:.55rem!important;}
  #sidebarMenu .nav-link-custom {margin-left:.5rem;margin-right:.5rem;}
