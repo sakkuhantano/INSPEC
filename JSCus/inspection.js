@@ -3279,7 +3279,8 @@ function updateInspectionRepeatCalculation(container) {
 async function requestInspectionRepeatMtdBase(container, calculation) {
     const record = currentInspectionRecord;
     const key = [
-        record.LocalInspectionID || "", record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
+        record.LocalInspectionID || "", record.SyncStatus || "", record.Status || "",
+        record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
         Number(calculation.dataset.stopRepeatId || 0)
