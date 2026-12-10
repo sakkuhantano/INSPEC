@@ -359,7 +359,7 @@ FROM PIP_M_CheckListWOPM_SubSection SS
 JOIN PIP_M_CheckListWOPM_Section SEC ON SEC.IDSection=SS.IDSection
 WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;
 
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor,R.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -505,7 +505,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat;",
                                                     MinCount = rRow["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MinCount"]),
                                                     MaxCount = rRow["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MaxCount"]),
                                                     IsCalculateVarMtd = Convert.ToBoolean(rRow["IsCalculateVarMtd"]),
-                                                    VarianceFactor = rRow["VarianceFactor"] == DBNull.Value ? 1m : Convert.ToDecimal(rRow["VarianceFactor"])
+                                                    VarianceFactor = rRow["VarianceFactor"] == DBNull.Value ? 1m : Convert.ToDecimal(rRow["VarianceFactor"]),
+                                                    VarianceFactorLabel = GF.GetString(rRow["VarianceFactorLabel"])
                                                 }).FirstOrDefault()
                                             : null,
                                         RepeatFields = itemType == "REPEAT"
@@ -1410,6 +1411,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 }
 
                                                 decimal varianceFactor = 1m;
+                                                string varianceFactorLabel = "";
                                                 if (isCalculateVarMtd && repeatFields.Count == 2)
                                                 {
                                                     Dictionary<string, object> firstRepeatField = repeatFields[0] as Dictionary<string, object>;
@@ -1421,7 +1423,10 @@ WHERE T.IDTemplate=@IDTemplate",
                                                         if (!Decimal.TryParse(factorText, NumberStyles.Number, CultureInfo.InvariantCulture, out varianceFactor) ||
                                                             varianceFactor <= 0m || varianceFactor > 999999999999.999999m ||
                                                             Decimal.Round(varianceFactor, 6) != varianceFactor)
-                                                            throw new Exception("REPEAT numeric variance multiplier must be positive, no greater than 999999999999.999999, and have at most 6 decimal places.");
+                                                            throw new Exception("REPEAT numeric multiplier must be positive, no greater than 999999999999.999999, and have at most 6 decimal places.");
+                                                        varianceFactorLabel = GF.GetString(repeat.ContainsKey("VarianceFactorLabel") ? repeat["VarianceFactorLabel"] : null).Trim();
+                                                        if (varianceFactorLabel.Length > 100)
+                                                            throw new Exception("REPEAT third textbox label is limited to 100 characters.");
                                                     }
                                                 }
 
@@ -1447,7 +1452,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 repeatRow["C9"] = repeat.ContainsKey("MaxCount") && repeat["MaxCount"] != null ? Convert.ToString(repeat["MaxCount"], CultureInfo.InvariantCulture) : "";
                                                 repeatRow["C10"] = isCalculateVarMtd ? "1" : "0";
                                                 repeatRow["C11"] = varianceFactor.ToString("0.######", CultureInfo.InvariantCulture);
-                                                repeatRow["C12"] = "";
+                                                repeatRow["C12"] = varianceFactorLabel;
                                                 repeatRow["C13"] = "";
                                                 dtRepeatConfig.Rows.Add(repeatRow);
 
