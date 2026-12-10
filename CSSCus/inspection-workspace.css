@@ -373,38 +373,38 @@
 .inspection-modern-shell #chiefBatchQueue,
 .inspection-modern-shell #chiefBatchInspectionRows{font-size:.82rem}
 .inspection-modern-shell #inspectionApprovalTable,
-.inspection-modern-shell #chiefBatchTable,
+.inspection-modern-shell #chiefBatchPanel table,
 .inspection-modern-shell #inspectionRecordsPanel table{
   border-collapse:separate;border-spacing:0 .35rem
 }
 .inspection-modern-shell #inspectionApprovalTable thead th,
-.inspection-modern-shell #chiefBatchTable thead th,
+.inspection-modern-shell #chiefBatchPanel table thead th,
 .inspection-modern-shell #inspectionRecordsPanel table thead th{
   border:0;background:transparent;padding:.65rem .75rem
 }
 .inspection-modern-shell #inspectionApprovalTable tbody tr,
-.inspection-modern-shell #chiefBatchTable tbody tr,
+.inspection-modern-shell #chiefBatchPanel table tbody tr,
 .inspection-modern-shell #inspectionRecordsPanel table tbody tr{
   background:var(--inspec-surface);transition:background .16s ease,transform .16s ease
 }
 .inspection-modern-shell #inspectionApprovalTable tbody td,
-.inspection-modern-shell #chiefBatchTable tbody td,
+.inspection-modern-shell #chiefBatchPanel table tbody td,
 .inspection-modern-shell #inspectionRecordsPanel table tbody td{
   padding:.8rem .75rem;border-top:1px solid var(--inspec-line);
   border-bottom:1px solid var(--inspec-line)
 }
 .inspection-modern-shell #inspectionApprovalTable tbody td:first-child,
-.inspection-modern-shell #chiefBatchTable tbody td:first-child,
+.inspection-modern-shell #chiefBatchPanel table tbody td:first-child,
 .inspection-modern-shell #inspectionRecordsPanel table tbody td:first-child{
   border-left:1px solid var(--inspec-line);border-radius:10px 0 0 10px
 }
 .inspection-modern-shell #inspectionApprovalTable tbody td:last-child,
-.inspection-modern-shell #chiefBatchTable tbody td:last-child,
+.inspection-modern-shell #chiefBatchPanel table tbody td:last-child,
 .inspection-modern-shell #inspectionRecordsPanel table tbody td:last-child{
   border-right:1px solid var(--inspec-line);border-radius:0 10px 10px 0
 }
 .inspection-modern-shell #inspectionApprovalTable tbody tr:hover td,
-.inspection-modern-shell #chiefBatchTable tbody tr:hover td,
+.inspection-modern-shell #chiefBatchPanel table tbody tr:hover td,
 .inspection-modern-shell #inspectionRecordsPanel table tbody tr:hover td{background:var(--inspec-soft)}
 .inspection-modern-shell #inspectionInputPanel{display:block;min-width:0}
 .inspection-modern-shell #inspectionEditorStickyHeader{
@@ -472,7 +472,7 @@
   box-shadow:0 18px 42px rgba(0,0,0,.28)
 }
 [data-bs-theme="dark"] .inspection-modern-shell #inspectionApprovalTable tbody td,
-[data-bs-theme="dark"] .inspection-modern-shell #chiefBatchTable tbody td,
+[data-bs-theme="dark"] .inspection-modern-shell #chiefBatchPanel table tbody td,
 [data-bs-theme="dark"] .inspection-modern-shell #inspectionRecordsPanel table tbody td{
   border-color:var(--inspec-line)
 }
