@@ -977,7 +977,14 @@ JOIN @tbl_ResolvedRepeat R ON R.IDItem=F.IDItem;
 IF EXISTS (SELECT 1 FROM @tbl_RepeatField WHERE IDRepeat IS NULL)
 BEGIN
     BEGIN TRY
-        BEGIN TRANSACTION;
+        -- Keep a caller-owned transaction committable for constraint errors.
+        SET XACT_ABORT OFF;
+        DECLARE @V_RepeatOwnTransaction BIT;
+        SET @V_RepeatOwnTransaction=CASE WHEN @@TRANCOUNT=0 THEN 1 ELSE 0 END;
+        IF @V_RepeatOwnTransaction=1
+            BEGIN TRANSACTION;
+        ELSE
+            SAVE TRANSACTION RepeatFieldAllocationSave;
 
         SELECT @V_NextRepeatID=CASE WHEN MAX(IDRepeat)=2147483647 THEN NULL ELSE ISNULL(MAX(IDRepeat),0)+1 END
         FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField WITH (TABLOCKX,HOLDLOCK);
@@ -1010,12 +1017,18 @@ BEGIN
         OUTPUT 'RepeatField',source.RuntimeRepeatID,inserted.IDRepeat
         INTO @tbl_Identity (Entity,RuntimeID,ID);
 
-        COMMIT TRANSACTION;
+        IF @V_RepeatOwnTransaction=1
+            COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
-        IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
         DECLARE @V_RepeatError NVARCHAR(4000);
         SET @V_RepeatError=ERROR_MESSAGE();
+        IF @V_RepeatOwnTransaction=1 AND XACT_STATE()<>0
+            ROLLBACK TRANSACTION;
+        ELSE IF @V_RepeatOwnTransaction=0 AND XACT_STATE()=1
+            ROLLBACK TRANSACTION RepeatFieldAllocationSave;
+        -- If a caller-owned transaction is uncommittable, its outer owner
+        -- must roll it back; never reset its transaction count here.
         RAISERROR('%s',16,1,@V_RepeatError);
         RETURN;
     END CATCH;
