@@ -20,6 +20,7 @@ async function initializeDashboardPage() {
         var userLabel = document.getElementById("lblUserNameDashboard");
         if (userLabel) userLabel.innerText = data.username;
     }
+    updateDashboardConnectionState();
     renderCards();
     renderDashboardQuickActions();
     await renderInspectionDashboardCards();
@@ -58,6 +59,7 @@ async function initializeDashboardPage() {
     // Resume polling promptly when connectivity returns; no polling is done
     // while offline. The normal interval remains the fallback.
     window.addEventListener("online", function () {
+        updateDashboardConnectionState();
         if (window.dashboardCardsRefreshInProgress) return;
         window.dashboardCardsRefreshInProgress = true;
         Promise.allSettled([
@@ -84,6 +86,20 @@ if (document.readyState !== "loading" && typeof db !== "undefined" && db && db.o
 		// renderCards();
     // }
 // );
+function updateDashboardConnectionState() {
+    var host = document.getElementById("dashboardConnectionState");
+    if (!host) return;
+    var online = navigator.onLine;
+    host.classList.toggle("is-online", online);
+    host.classList.toggle("is-offline", !online);
+    var icon = host.querySelector("i");
+    var label = host.querySelector("span");
+    if (icon) icon.className = online ? "bi bi-wifi" : "bi bi-wifi-off";
+    if (label) label.textContent = online ? "Connection online" : "Offline · local workspace";
+}
+
+window.addEventListener("offline", updateDashboardConnectionState);
+
 function renderDashboardQuickActions() {
     var section = document.getElementById("dashboardQuickActionsSection");
     var host = document.getElementById("dashboardQuickActions");
