@@ -9633,7 +9633,12 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
     const statusClass = isAbnormal ? "text-bg-danger" :
         status === "DONE" ? "text-bg-success" :
         status === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
-    const pointPhotos = data.photos.filter(photo => String(photo.PointID || "") === id);
+    const clientPointId = String(point.ClientPointID || "").trim();
+    const pointPhotos = data.photos.filter(photo => {
+        const transactionId = String(photo.InspectionPointTransactionID || photo.PointID || "").trim();
+        const photoClientPointId = String(photo.ClientPointID || "").trim();
+        return transactionId === id || (!!clientPointId && photoClientPointId === clientPointId);
+    });
     const photoRequirement = String(data.template && data.template.PhotoRequirement || "BOTH").toUpperCase();
     const photoStage = type => {
         const rows = pointPhotos.filter(photo => String(photo.Type || "").toUpperCase() === type);
@@ -9645,8 +9650,12 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
     const checklist = data.template && Array.isArray(data.template.sections) && data.template.sections.length
         ? renderInspectionSections(data.template, point.Items || [], true, "inspectionApprovalPoint_" + id.replace(/[^a-zA-Z0-9_-]/g, "_"), true)
         : '<div class="alert alert-danger small">Template version tidak tersedia.</div>';
-    const beforePhoto = (photoRequirement === "BEFORE" || photoRequirement === "BOTH") ? photoStage("BEFORE") : "";
-    const afterPhoto = (photoRequirement === "AFTER" || photoRequirement === "BOTH") ? photoStage("AFTER") : "";
+    const hasBeforePhoto = pointPhotos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
+    const hasAfterPhoto = pointPhotos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
+    // PhotoRequirement controls capture/validation, not visibility in read-only approval.
+    // Always show an uploaded stage even if the template requirement changed later.
+    const beforePhoto = (photoRequirement === "BEFORE" || photoRequirement === "BOTH" || hasBeforePhoto) ? photoStage("BEFORE") : "";
+    const afterPhoto = (photoRequirement === "AFTER" || photoRequirement === "BOTH" || hasAfterPhoto) ? photoStage("AFTER") : "";
     host.innerHTML = '<div class="card border mb-3" id="inspectionApprovalPoint_' + escInspection(id) + '">' +
         '<div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">' +
             '<div><div class="fw-bold">' + escInspection(point.PointName || point.PointCode || "Inspection Point") + '</div>' +
