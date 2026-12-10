@@ -3275,8 +3275,9 @@ function updateInspectionRepeatCalculation(container) {
         varianceInput.value = "";
     }
 
-    // MTD is independent of the current input values. It is strictly the total
-    // returned by the server for persisted inspections where IsApproved1=1.
+    // The server returns approved historical VAR only, excluding this inspection.
+    // Add the current inspection's live VAR exactly once, even when no approved
+    // history exists (for example, an inspection dated on the first day of a month).
     const base = calculation.dataset.mtdBase == null || calculation.dataset.mtdBase === ""
         ? NaN : Number(calculation.dataset.mtdBase);
     if (!Number.isFinite(base)) {
@@ -3285,15 +3286,19 @@ function updateInspectionRepeatCalculation(container) {
                 ? "Unavailable" : (navigator.onLine ? "..." : "Offline");
         return;
     }
+    const currentVariance = objects.length > 0 && completeObjectCount === objects.length
+        ? varianceTotal : 0;
+    const mtdTotal = base + currentVariance;
     mtdInput.value = calculation.dataset.calculationType === "TIME"
-        ? formatInspectionRepeatDuration(base)
-        : formatInspectionRepeatNumber(base);
+        ? formatInspectionRepeatDuration(mtdTotal)
+        : formatInspectionRepeatNumber(mtdTotal);
 }
 async function requestInspectionRepeatMtdBase(container, calculation) {
     const record = currentInspectionRecord;
+    const currentInspectionId = Number(record.ServerInspectionID || record.InspectionID || 0);
     const key = [
-        record.LocalInspectionID || "", record.SyncStatus || "", record.Status || "",
-        String(record.IsApproved1 == null ? "" : record.IsApproved1),
+        record.LocalInspectionID || "", currentInspectionId, record.SyncStatus || "", record.Status || "",
+        String(record.IsApproved == null ? "" : record.IsApproved),
         record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
@@ -3312,7 +3317,8 @@ async function requestInspectionRepeatMtdBase(container, calculation) {
                 idItem: Number(container.dataset.itemId || 0),
                 startRepeatId: Number(calculation.dataset.startRepeatId || 0),
                 stopRepeatId: Number(calculation.dataset.stopRepeatId || 0),
-                inspectionDate: record.InspectionDate || ""
+                inspectionDate: record.InspectionDate || "",
+                inspectionId: currentInspectionId
             })
         });
         const payload = await response.json();
