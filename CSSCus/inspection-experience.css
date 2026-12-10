@@ -39,3 +39,21 @@
 .inspection-modern-shell #inspectionApprovalQueueTabs .nav-link,.inspection-modern-shell #chiefBatchStatusTabs .nav-link{border-radius:10px;font-weight:750}
 @media(max-width:767.98px){.inspection-modern-shell{padding-inline:0}.inspection-modern-shell .inspection-experience-hero{min-height:0;border-radius:19px}.inspection-modern-shell .inspection-hero-content{padding:1.1rem}.inspection-modern-shell #inspectionRecordsPanel,.inspection-modern-shell #inspectionApprovalPanel,.inspection-modern-shell #chiefBatchPanel{padding:.75rem!important}.inspection-modern-shell #inspectionChecklistHost .inspection-item{border-radius:11px}}
 @media(prefers-reduced-motion:reduce){.inspection-modern-shell *{transition:none!important;animation:none!important}}
+
+/* Inspection setup as a guided launch sequence; retain existing server/client controls. */
+.inspection-modern-shell #inspectionStartPanel{padding:clamp(.9rem,2vw,1.35rem)!important;border:1px solid var(--inspec-line);border-radius:18px!important;background:var(--bs-body-bg);box-shadow:0 9px 28px rgba(20,53,63,.055)}
+.inspection-modern-shell #inspectionParameterNotice{border:1px solid rgba(8,127,128,.15);border-radius:13px;background:rgba(8,127,128,.055);color:var(--bs-body-color)}
+.inspection-modern-shell #inspectionStartPanel .inspection-step{position:relative;display:flex;align-items:center;gap:.7rem;min-height:42px;margin:1.05rem 0 .55rem!important;padding:.55rem .75rem;border:1px solid var(--inspec-line);border-radius:11px;background:var(--bs-tertiary-bg)}
+.inspection-modern-shell #inspectionStartPanel .inspection-step:first-child{margin-top:0!important}
+.inspection-modern-shell #inspectionStartPanel .inspection-step .fw-bold{color:var(--bs-emphasis-color);font-size:.8rem}
+.inspection-modern-shell #inspectionStartPanel .inspection-step .inspection-muted{margin-left:auto;font-size:.65rem;text-align:right}
+.inspection-modern-shell #inspectionStartPanel .form-label{color:var(--bs-secondary-color);font-size:.68rem;font-weight:800;letter-spacing:.025em}
+.inspection-modern-shell #inspectionStartPanel .form-control,.inspection-modern-shell #inspectionStartPanel .form-select{min-height:46px;padding:.65rem .8rem;border-radius:11px;font-size:.82rem}
+.inspection-modern-shell #inspectionStartButtonRow{position:sticky;bottom:calc(.5rem + env(safe-area-inset-bottom));z-index:8;padding:.55rem;border:1px solid var(--inspec-line);border-radius:14px;background:color-mix(in srgb,var(--bs-body-bg) 94%,transparent);box-shadow:0 8px 24px rgba(20,53,63,.12);backdrop-filter:blur(12px)}
+.inspection-modern-shell #btnStartInspection{min-height:49px;font-size:.82rem;font-weight:850;letter-spacing:.01em}
+.inspection-modern-shell .inspection-editor-sticky{border-radius:0 0 13px 13px;background:var(--bs-body-bg);box-shadow:0 6px 16px rgba(20,53,63,.04)}
+.inspection-modern-shell #inspectionSectionNavHost{padding:.35rem 0}
+.inspection-modern-shell #inspectionSectionNavHost:empty{display:none}
+.inspection-modern-shell #inspectionChecklistHost{scroll-margin-top:5rem}
+@media(max-width:767.98px){.inspection-modern-shell #inspectionStartPanel{padding:.75rem!important}.inspection-modern-shell #inspectionStartPanel .inspection-step{align-items:flex-start;flex-direction:column;gap:.15rem;padding:.55rem .65rem}.inspection-modern-shell #inspectionStartPanel .inspection-step .inspection-muted{margin-left:0;text-align:left}.inspection-modern-shell #inspectionStartButtonRow{bottom:calc(.35rem + env(safe-area-inset-bottom));margin-inline:-.15rem}}
+@media(prefers-reduced-transparency:reduce){.inspection-modern-shell #inspectionStartButtonRow{backdrop-filter:none;background:var(--bs-body-bg)}}
