@@ -676,7 +676,8 @@ BEGIN
         (InspectionID,IDItem,NumericVariance,NumericMTD,
          NumericFactorLabel,NumericFactor,NumericFactorValue)
     SELECT CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
-           CurrentValue.VarianceValue +
+           CASE WHEN ISNULL(CurrentHeader.IsApproved,0)=1
+                THEN CurrentValue.VarianceValue ELSE CONVERT(DECIMAL(18,4),0) END +
            ISNULL(SUM(CASE WHEN HistoryHeader.InspectionID IS NOT NULL
                                 AND HistoryHeader.InspectionID<>CurrentHeader.InspectionID
                            THEN HistoryValue.VarianceValue ELSE 0 END),0),
@@ -694,7 +695,9 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryValue.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
-       AND HistoryHeader.Status=N'DONE'
+       AND HistoryHeader.InspectionTypeCode=CurrentHeader.InspectionTypeCode
+       AND HistoryHeader.InspectionTypeDetailCode=CurrentHeader.InspectionTypeDetailCode
+       AND ISNULL(HistoryHeader.IsApproved,0)=1
        AND HistoryHeader.InspectionDate>=DATEADD(MONTH,DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
        AND ISNULL(HistoryHeader.IsActive,1)=1
