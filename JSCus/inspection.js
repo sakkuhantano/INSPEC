@@ -3488,6 +3488,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
         const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
         const mode=String(cfg.repeatMode||"FIELDS").toUpperCase();
         const savedObjects=Array.isArray(saved.RepeatValues)?saved.RepeatValues:[];
+        const calculateVarMtd = cfg.isCalculateVarMtd === true || cfg.isCalculateVarMtd === 1 || cfg.isCalculateVarMtd === "1" || cfg.isCalculateVarMtd === "true";
         const configuredMin=cfg.minCount==null?0:Math.max(0,Number(cfg.minCount));
         let count=mode==="FIELDS"?1:(String(cfg.countMode||"FLEX").toUpperCase()==="FIXED"?Number(cfg.fixedCount||1):Math.max(configuredMin,savedObjects.length));
         if(mode==="OBJECTS"&&cfg.maxCount)count=Math.min(count,Number(cfg.maxCount));
@@ -3525,10 +3526,9 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 }
                 return heading+'<div class="'+(mode==="FIELDS"?'col':'col-12 col-md-6')+'"><label class="inspection-muted">'+escInspection(label+((field.unit||field.Unit)?" ("+(field.unit||field.Unit)+")":""))+'</label>'+input+'</div>';
             }).join("");
-            objects.push('<div class="inspection-repeat-object border rounded p-2 mb-2" data-object-index="'+oi+'">'+(mode==="OBJECTS"?'<div class="small fw-semibold mb-2 inspection-repeat-object-title" data-label="'+escInspection(cfg.objectLabel||"Object")+'">'+escInspection((cfg.objectLabel||"Object")+" "+(oi+1))+'</div>':"")+'<div class="row g-2 '+(mode==="FIELDS"?'row-cols-1 row-cols-md-'+Math.max(1,Math.min(6,Number(cfg.columnCount||3))):'')+'">'+fieldHtml+'</div></div>');
+            objects.push('<div class="inspection-repeat-object border rounded p-2 mb-2" data-object-index="'+oi+'">'+(mode==="OBJECTS"?'<div class="small fw-semibold mb-2 inspection-repeat-object-title" data-label="'+escInspection(cfg.objectLabel||"Object")+'">'+escInspection((cfg.objectLabel||"Object")+" "+(oi+1))+'</div>':"")+'<div class="row g-2 '+(!calculateVarMtd?'inspection-repeat-fields-single-row':'')+' '+(mode==="FIELDS"?'row-cols-1 row-cols-md-'+Math.max(1,Math.min(6,Number(cfg.columnCount||3))):'')+'"'+(!calculateVarMtd?' style="--inspection-repeat-field-count:'+Math.max(1,fields.length)+'"':'')+'>'+fieldHtml+'</div></div>');
         }
         control=objects.join("");
-        const calculateVarMtd = cfg.isCalculateVarMtd === true || cfg.isCalculateVarMtd === 1 || cfg.isCalculateVarMtd === "1" || cfg.isCalculateVarMtd === "true";
         if (calculateVarMtd && fields.length === 2) {
             const calculationType = String(fields[0].fieldType || fields[0].FieldType || "").toUpperCase();
             const firstUnit = String(fields[0].unit || fields[0].Unit || "").trim();
