@@ -3547,13 +3547,14 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             const configuredFactor = Number(cfg.varianceFactor == null ? 1 : cfg.varianceFactor);
             const varianceFactor = calculationType === "NUMBER" && Number.isFinite(configuredFactor) && configuredFactor > 0 ? configuredFactor : 1;
             const factorLabel = calculationType === "NUMBER" ? String(cfg.varianceFactorLabel || "").trim() : "";
+            const resultGridClass = factorLabel ? "repeat-result-grid repeat-result-grid-three" : "repeat-result-grid";
             const factorOutput = factorLabel
-                ? '<div class="col-6"><label class="inspection-muted fw-semibold">' + escInspection(factorLabel) + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-factor-value" readonly aria-readonly="true" tabindex="-1"></div>'
+                ? '<div class="repeat-result-field"><label class="inspection-muted fw-semibold">' + escInspection(factorLabel) + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-factor-value" readonly aria-readonly="true" tabindex="-1"></div>'
                 : "";
             control += '<div class="inspection-repeat-calculation border rounded p-2 mt-2" data-repeat-calculation="1" data-calculation-type="' + escInspection(calculationType) + '" data-variance-factor="' + escInspection(varianceFactor) + '" data-start-repeat-id="' + escInspection(fields[0].idRepeat || fields[0].IDRepeat || "") + '" data-stop-repeat-id="' + escInspection(fields[1].idRepeat || fields[1].IDRepeat || "") + '">' +
-                '<div class="row g-2">' +
-                '<div class="col-6"><label class="inspection-muted fw-semibold">VAR' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-variance" readonly aria-readonly="true" tabindex="-1"></div>' +
-                '<div class="col-6"><label class="inspection-muted fw-semibold">MTD' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="..."></div>' +
+                '<div class="' + resultGridClass + '">' +
+                '<div class="repeat-result-field"><label class="inspection-muted fw-semibold">VAR' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-variance" readonly aria-readonly="true" tabindex="-1"></div>' +
+                '<div class="repeat-result-field"><label class="inspection-muted fw-semibold">MTD' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="..."></div>' +
                 factorOutput +
                 '</div></div>';
         }

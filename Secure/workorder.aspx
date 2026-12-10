@@ -2,6 +2,25 @@
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link rel="Stylesheet" type="text/css" href="../CSSCus/workorder.css" />
+<style>
+
+    .repeat-result-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+    }
+    .repeat-result-grid.repeat-result-grid-three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .repeat-result-field { min-width: 0; }
+    @media (max-width: 767.98px) {
+        .repeat-result-grid,
+        .repeat-result-grid.repeat-result-grid-three {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    </style>
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">

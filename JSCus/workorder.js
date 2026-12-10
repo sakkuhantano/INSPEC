@@ -843,6 +843,7 @@ function updateWorkOrderRepeatNumericVariance(container) {
     const calculation=container.querySelector('[data-wo-repeat-calculation="1"]');
     if(!calculation)return;
     const output=calculation.querySelector('[data-role="wo-repeat-live-variance"]');
+    const factorOutput=calculation.querySelector('[data-role="wo-repeat-factor-result"]');
     if(!output)return;
 
     const startId=calculation.dataset.startRepeatId;
@@ -850,7 +851,8 @@ function updateWorkOrderRepeatNumericVariance(container) {
     const factor=Number(calculation.dataset.varianceFactor||1);
     const objects=Array.from(container.querySelectorAll(".repeat-object"));
     if(!objects.length||!Number.isFinite(factor)||factor<=0){
-        output.textContent="—";
+        output.value="—";
+        if(factorOutput)factorOutput.value="—";
         return;
     }
 
@@ -867,12 +869,14 @@ function updateWorkOrderRepeatNumericVariance(container) {
         const start=Number(startInput.value);
         const stop=Number(stopInput.value);
         if(!Number.isFinite(start)||!Number.isFinite(stop))return;
-        total+=(stop-start)*factor;
+        total+=stop-start;
         completeCount++;
     });
 
-    output.textContent=completeCount===objects.length
-        ? formatWorkOrderRepeatNumber(total) : "—";
+    const isComplete=completeCount===objects.length;
+    output.value=isComplete ? formatWorkOrderRepeatNumber(total) : "—";
+    if(factorOutput)
+        factorOutput.value=isComplete ? formatWorkOrderRepeatNumber(total*factor) : "—";
 }
 
 function renderWORepeatItem(item, saved, isEntryMode) {
@@ -928,19 +932,17 @@ function renderWORepeatItem(item, saved, isEntryMode) {
         firstFieldType==="NUMBER"&&secondFieldType==="NUMBER";
     const rawFactor=Number(cfg.varianceFactor==null?(cfg.VarianceFactor==null?1:cfg.VarianceFactor):cfg.varianceFactor);
     const varianceFactor=Number.isFinite(rawFactor)&&rawFactor>0?rawFactor:1;
-    const factorText=formatWorkOrderRepeatFactor(varianceFactor);
-    const calculationHtml=numericCalculation
-        ? (isEntryMode
-            ? '<div class="wo-repeat-calculation border rounded bg-body-tertiary p-2 mt-2" data-wo-repeat-calculation="1" data-start-repeat-id="'+escapeHtmlAttribute(fields[0].idRepeat||fields[0].IDRepeat||"")+'" data-stop-repeat-id="'+escapeHtmlAttribute(fields[1].idRepeat||fields[1].IDRepeat||"")+'" data-variance-factor="'+escapeHtmlAttribute(varianceFactor)+'"><div class="d-flex align-items-center justify-content-between gap-2"><span class="small fw-semibold">Live VAR (× '+escapeHtmlAttribute(factorText)+')</span><strong data-role="wo-repeat-live-variance">—</strong></div><div class="small text-muted mt-1">VAR = (Stop − Start) × '+escapeHtmlAttribute(factorText)+'</div></div>'
-            : '<div class="small text-muted mt-1">VAR = (Stop − Start) × '+escapeHtmlAttribute(factorText)+'</div>')
-        : "";
+    const varianceFactorLabel=String(cfg.varianceFactorLabel||cfg.VarianceFactorLabel||"").trim();
     const variance=formatWorkOrderDurationMinutes(saved.TimeVarianceMinutes);
     const mtd=formatWorkOrderDurationMinutes(saved.TimeMTDMinutes);
-    const numericVariance=saved.NumericVariance==null?"":String(Number(saved.NumericVariance));
-    const numericMtd=saved.NumericMTD==null?"":String(Number(saved.NumericMTD));
-    const summaryText=variance!==""&&mtd!==""?"Variance: "+variance+" | MTD: "+mtd:
-        (numericVariance!==""&&numericMtd!==""?"Variance: "+numericVariance+" | MTD: "+numericMtd:"");
-    const summary=!isEntryMode&&summaryText!==""
+    const numericVariance=saved.NumericVariance==null?"":formatWorkOrderRepeatNumber(saved.NumericVariance);
+    const numericMtd=saved.NumericMTD==null?"":formatWorkOrderRepeatNumber(saved.NumericMTD);
+    const initialFactorResult=numericVariance!==""?formatWorkOrderRepeatNumber(Number(numericVariance)*varianceFactor):"";
+    const calculationHtml=numericCalculation
+        ? '<div class="wo-repeat-calculation border rounded bg-body-tertiary p-2 mt-2" data-wo-repeat-calculation="1" data-start-repeat-id="'+escapeHtmlAttribute(fields[0].idRepeat||fields[0].IDRepeat||"")+'" data-stop-repeat-id="'+escapeHtmlAttribute(fields[1].idRepeat||fields[1].IDRepeat||"")+'" data-variance-factor="'+escapeHtmlAttribute(varianceFactor)+'"><div class="repeat-result-grid'+(varianceFactorLabel?' repeat-result-grid-three':'')+'"><div class="repeat-result-field"><label class="small text-muted fw-semibold">VAR</label><input type="text" class="form-control form-control-sm" data-role="wo-repeat-live-variance" readonly aria-readonly="true" tabindex="-1" value="'+escapeHtmlAttribute(numericVariance||"—")+'"></div><div class="repeat-result-field"><label class="small text-muted fw-semibold">MTD</label><input type="text" class="form-control form-control-sm" data-role="wo-repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="'+escapeHtmlAttribute(numericMtd||"—")+'"></div>'+(varianceFactorLabel?'<div class="repeat-result-field"><label class="small text-muted fw-semibold">'+escapeHtmlAttribute(varianceFactorLabel)+'</label><input type="text" class="form-control form-control-sm" data-role="wo-repeat-factor-result" readonly aria-readonly="true" tabindex="-1" value="'+escapeHtmlAttribute(initialFactorResult)+'"></div>':'')+'</div></div>'
+        : "";
+    const summaryText=variance!==""&&mtd!==""?"Variance: "+variance+" | MTD: "+mtd:"";
+    const summary=!isEntryMode&&summaryText!==""&&!numericCalculation
         ? '<div class="small text-primary mt-2">'+escapeHtml(summaryText)+'</div>'
         : "";
     return objects.join("")+(isEntryMode?calculationHtml:(summary+calculationHtml))+actions;
