@@ -20,10 +20,10 @@
         <div id="dashboardConnectionState" class="dashboard-connection-pill" role="status" aria-live="polite"><i class="bi bi-wifi" aria-hidden="true"></i><span>Checking connection</span></div>
     </section>
     <nav class="dashboard-workspace-nav" aria-label="Dashboard sections">
-        <a class="dashboard-workspace-link active" href="#dashboardTop"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
-        <a class="dashboard-workspace-link" href="#sectionMeter"><i class="bi bi-speedometer2"></i><span>Utilities</span></a>
-        <a class="dashboard-workspace-link" href="#sectionInspectionDashboard"><i class="bi bi-clipboard2-check"></i><span>Inspections</span></a>
-        <a class="dashboard-workspace-link" href="#sectionWO"><i class="bi bi-tools"></i><span>Work Orders</span></a>
+        <a class="dashboard-workspace-link active" href="#dashboardTop" data-dashboard-target="dashboardTop"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
+        <a class="dashboard-workspace-link" href="#sectionMeter" data-dashboard-target="sectionMeter"><i class="bi bi-speedometer2"></i><span>Utilities</span></a>
+        <a class="dashboard-workspace-link" href="#sectionInspectionDashboard" data-dashboard-target="sectionInspectionDashboard"><i class="bi bi-clipboard2-check"></i><span>Inspections</span></a>
+        <a class="dashboard-workspace-link" href="#sectionWO" data-dashboard-target="sectionWO"><i class="bi bi-tools"></i><span>Work Orders</span></a>
     </nav>
     <section id="dashboardQuickActionsSection" class="dashboard-quick-actions mb-4" aria-label="Quick actions" hidden>
         <div class="dashboard-section-heading"><div><span>GET STARTED</span><h2>Quick actions</h2></div><small>Jump straight into your next task</small></div>
