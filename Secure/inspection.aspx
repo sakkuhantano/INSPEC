@@ -1,6 +1,7 @@
 ﻿<%@ Page Title="Inspection Entry" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="inspection.aspx.cs" Inherits="INSPEC.Secure.inspection" %>
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
+<link rel="Stylesheet" type="text/css" href="../CSSCus/inspection-experience.css" />
 <style>
     .inspection-motor-workspace{min-height:0;overflow:visible}
     #inspectionMotorPointList{min-width:0;padding:0;background:transparent}
