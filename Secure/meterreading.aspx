@@ -55,8 +55,8 @@
     <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
     <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
 </div>
-<button type="button" class="btn btn-light border btn-sm" id="btnScanBarcode">
-<i class="bi bi-qr-code-scan"></i>
+<button type="button" class="btn btn-primary btn-sm meter-scan-action" id="btnScanBarcode" aria-label="Scan meter barcode" title="Scan meter barcode">
+<i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Scan meter</span>
 </button>
 </div>
 </div>
