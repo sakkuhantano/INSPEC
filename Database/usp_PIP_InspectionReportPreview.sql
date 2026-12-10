@@ -579,17 +579,22 @@ BEGIN
         VarianceFactor DECIMAL(18,6) NOT NULL
     );
 
-    ;WITH NumericFields AS
+    ;WITH NumericFieldSource AS
     (
-        SELECT F.IDItem,F.IDRepeat,F.DisplayOrder,C.VarianceFactor,
-               COUNT(*) OVER(PARTITION BY F.IDItem) AS FieldCount,
-               ROW_NUMBER() OVER(PARTITION BY F.IDItem ORDER BY F.DisplayOrder,F.IDRepeat) AS FieldOrder
+        SELECT DISTINCT F.IDItem,F.IDRepeat,F.DisplayOrder,C.VarianceFactor
         FROM dbo.PIP_M_CheckListWOPM_ItemRepeatField F
         INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeat C ON C.IDItem=F.IDItem AND C.IsCalculateVarMtd=1
         INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=F.IDItem AND I.ItemType=N'REPEAT'
         INNER JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
         INNER JOIN #Headers H ON H.IDVersion=S.IDVersion
         WHERE UPPER(LTRIM(RTRIM(ISNULL(F.FieldType,N''))))=N'NUMBER'
+    ),
+    NumericFields AS
+    (
+        SELECT IDItem,IDRepeat,DisplayOrder,VarianceFactor,
+               COUNT(*) OVER(PARTITION BY IDItem) AS FieldCount,
+               ROW_NUMBER() OVER(PARTITION BY IDItem ORDER BY DisplayOrder,IDRepeat) AS FieldOrder
+        FROM NumericFieldSource
     )
     INSERT #NumericItemPair(IDItem,StartIDRepeat,StopIDRepeat,VarianceFactor)
     SELECT IDItem,
