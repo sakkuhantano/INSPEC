@@ -55,14 +55,16 @@ INSERT @tbl_Group SELECT C1, C2, C3, C4, C5, C6, CASE WHEN ISNULL(C7,0)=0 THEN R
 DECLARE @tbl_RepeatConfig TABLE
 (IDItem INT, RuntimeItemID INT, RepeatMode VARCHAR(10), ColumnCount INT, ObjectLabel NVARCHAR(100),
  CountMode VARCHAR(10), FixedCount INT NULL, MinCount INT NULL, MaxCount INT NULL, IsCalculateVarMtd BIT NOT NULL,
- VarianceFactor DECIMAL(18,6) NOT NULL)
+ VarianceFactor DECIMAL(18,6) NOT NULL,
+ VarianceFactorLabel NVARCHAR(100) NULL)
 INSERT @tbl_RepeatConfig
 SELECT CAST(C1 AS INT), CAST(C2 AS INT), UPPER(C3),
        ISNULL(NULLIF(C4,''), '3'), NULLIF(C5,''),
        UPPER(ISNULL(NULLIF(C6,''),'FLEX')),
        NULLIF(C7,''), NULLIF(C8,''), NULLIF(C9,''),
        CAST(ISNULL(NULLIF(C10,''),'0') AS BIT),
-       CAST(ISNULL(NULLIF(C11,''),'1') AS DECIMAL(18,6))
+       CAST(ISNULL(NULLIF(C11,''),'1') AS DECIMAL(18,6)),
+       NULLIF(LTRIM(RTRIM(C12)),'')
 FROM @p_dt_RepeatConfig;
 
 DECLARE @tbl_RepeatField TABLE
@@ -101,6 +103,11 @@ IF EXISTS
        OR C.ColumnCount NOT BETWEEN 1 AND 6
        OR C.CountMode NOT IN ('FIXED','FLEX')
        OR C.VarianceFactor<=0
+       OR LEN(ISNULL(C.VarianceFactorLabel,N''))>100
+       OR (ISNULL(C.VarianceFactorLabel,N'')<>N'' AND
+           (C.IsCalculateVarMtd=0 OR
+            (SELECT COUNT(*) FROM @tbl_RepeatField F
+             WHERE F.RuntimeItemID=C.RuntimeItemID AND F.FieldType='NUMBER')<>2))
        OR (C.IsCalculateVarMtd=0 AND C.VarianceFactor<>1)
        OR (C.IsCalculateVarMtd=1 AND EXISTS
            (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID AND F.FieldType='TIME')
@@ -907,11 +914,12 @@ DECLARE @tbl_ResolvedRepeat TABLE
     MinCount INT NULL,
     MaxCount INT NULL,
     IsCalculateVarMtd BIT NOT NULL,
-    VarianceFactor DECIMAL(18,6) NOT NULL
+    VarianceFactor DECIMAL(18,6) NOT NULL,
+    VarianceFactorLabel NVARCHAR(100) NULL
 );
 INSERT INTO @tbl_ResolvedRepeat
 SELECT COALESCE(ItemIdentity.ID, ExistingItem.IDItem), C.RuntimeItemID, C.RepeatMode,
-       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount, C.IsCalculateVarMtd, C.VarianceFactor
+       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount, C.IsCalculateVarMtd, C.VarianceFactor, C.VarianceFactorLabel
 FROM @tbl_RepeatConfig C
 LEFT JOIN @tbl_Identity ItemIdentity ON ItemIdentity.Entity='Item' AND ItemIdentity.RuntimeID=C.RuntimeItemID
 LEFT JOIN @tbl_Item ExistingItem ON ExistingItem.RuntimeItemID=C.RuntimeItemID AND ExistingItem.IDItem>0;
@@ -922,13 +930,14 @@ BEGIN RAISERROR('A REPEAT item could not be resolved to a database Item ID.',16,
 UPDATE R
 SET RepeatMode=S.RepeatMode, ColumnCount=S.ColumnCount, ObjectLabel=S.ObjectLabel,
     CountMode=S.CountMode, FixedCount=S.FixedCount, MinCount=S.MinCount, MaxCount=S.MaxCount,
-    IsCalculateVarMtd=S.IsCalculateVarMtd, VarianceFactor=S.VarianceFactor
+    IsCalculateVarMtd=S.IsCalculateVarMtd, VarianceFactor=S.VarianceFactor,
+    VarianceFactorLabel=S.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN @tbl_ResolvedRepeat S ON S.IDItem=R.IDItem;
 
 INSERT dbo.PIP_M_CheckListWOPM_ItemRepeat
-    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount,IsCalculateVarMtd,VarianceFactor)
-SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount,S.IsCalculateVarMtd,S.VarianceFactor
+    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount,IsCalculateVarMtd,VarianceFactor,VarianceFactorLabel)
+SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount,S.IsCalculateVarMtd,S.VarianceFactor,S.VarianceFactorLabel
 FROM @tbl_ResolvedRepeat S
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=S.IDItem);
 
