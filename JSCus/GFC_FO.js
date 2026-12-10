@@ -1106,10 +1106,13 @@ async function getInspectionData() {
             companyLocation[0] || "", companyLocation[1] || "", login.employeeid || ""
         );
         if (draftModeReconciliation.updated) {
-            console.info("Inspection draft mode reconciliation completed:", draftModeReconciliation);
+            console.info("Inspection draft reconciliation completed:", draftModeReconciliation);
+        }
+        if (draftModeReconciliation.detailCodesRepaired) {
             showToast(
-                draftModeReconciliation.updated + " draft Inspection disesuaikan ke konfigurasi master terbaru. Checklist dan foto tetap dipertahankan.",
-                "info"
+                draftModeReconciliation.detailCodesRepaired +
+                " draft lokal berhasil disesuaikan ke DetailCode master terbaru berdasarkan DetailName yang sama. Data checklist dan foto tetap dipertahankan.",
+                "success"
             );
         }
 
@@ -1621,12 +1624,27 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
         const key = normalize(type.InspectionTypeCode) + "|" + normalize(type.SectionID);
         masterByKey.set(key, type);
     });
-    const activeDetails = new Set((detailRows || []).filter(detail =>
+    const scopedDetails = (detailRows || []).filter(detail =>
         String(detail.CompanyID == null ? companyId : detail.CompanyID) === String(companyId) &&
         String(detail.LocationID == null ? locationId : detail.LocationID) === String(locationId)
-    ).map(detail =>
+    );
+    const activeDetails = new Set(scopedDetails.map(detail =>
         normalize(detail.InspectionTypeCode) + "|" + normalize(detail.InspectionTypeDetailCode)
     ));
+    // TEMPORARY RESCUE: build an unambiguous DetailName lookup so unsynced
+    // device drafts can follow a renamed DetailCode after the master refresh.
+    // Do not match across InspectionType/company/location or guess duplicates.
+    const normalizeDetailName = value => String(value == null ? "" : value)
+        .trim().replace(/\\s+/g, " ").toUpperCase();
+    const detailRowsByName = new Map();
+    scopedDetails.forEach(detail => {
+        const key = normalize(detail.InspectionTypeCode) + "|" +
+            normalizeDetailName(detail.InspectionTypeDetailName);
+        if (!normalize(detail.InspectionTypeDetailCode) || !normalizeDetailName(detail.InspectionTypeDetailName))
+            return;
+        if (!detailRowsByName.has(key)) detailRowsByName.set(key, []);
+        detailRowsByName.get(key).push(detail);
+    });
 
     const records = await new Promise((resolve, reject) => {
         const tx = db.transaction("inspection_records", "readonly");
@@ -1661,8 +1679,10 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
     });
 
     const updates = [];
+    const updatedRecordIds = new Set();
     let emptyDrafts = 0;
     let dynamicRecords = 0;
+    let detailCodesRepaired = 0;
 
     for (const record of records) {
         if (!record || record.ServerOnly ||
@@ -1674,10 +1694,28 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
             Number(record.ServerInspectionID || 0) > 0) continue;
 
         const typeCode = normalize(record.InspectionTypeCode);
-        const detailCode = normalize(record.InspectionTypeDetailCode);
+        let detailCode = normalize(record.InspectionTypeDetailCode);
         const sectionId = normalize(record.SectionID);
-        if (!typeCode || !detailCode ||
-            !activeDetails.has(typeCode + "|" + detailCode)) continue;
+        if (!typeCode || !detailCode) continue;
+
+        // Rescue only a stale code with exactly one active DetailName match.
+        // Already-synced/server-backed records and any transaction payload
+        // other than this reference field remain untouched.
+        if (!activeDetails.has(typeCode + "|" + detailCode)) {
+            const nameKey = typeCode + "|" + normalizeDetailName(record.InspectionTypeDetailName);
+            const namedCandidates = detailRowsByName.get(nameKey) || [];
+            const candidates = namedCandidates.filter(detail =>
+                !normalize(detail.SectionID) || !sectionId || normalize(detail.SectionID) === sectionId
+            );
+            if (candidates.length === 1) {
+                record.InspectionTypeDetailCode = candidates[0].InspectionTypeDetailCode;
+                detailCode = normalize(record.InspectionTypeDetailCode);
+                updates.push(record);
+                updatedRecordIds.add(String(record.LocalInspectionID || ""));
+                detailCodesRepaired++;
+            }
+        }
+        if (!activeDetails.has(typeCode + "|" + detailCode)) continue;
 
         const master = masterByKey.get(typeCode + "|" + sectionId);
         if (!master) continue;
@@ -1767,7 +1805,10 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
             ScheduleSelectionMode: "PARAM",
             UpdatedAt: new Date().toISOString()
         });
-        updates.push(record);
+        if (!updatedRecordIds.has(String(record.LocalInspectionID || ""))) {
+            updates.push(record);
+            updatedRecordIds.add(String(record.LocalInspectionID || ""));
+        }
         if (isEmptyDraft) emptyDrafts++;
         else dynamicRecords++;
     }
@@ -1783,7 +1824,12 @@ async function reconcileCompatibleInspectionDraftModes(masterTypes, detailRows, 
         });
     }
 
-    return { updated: updates.length, emptyDrafts: emptyDrafts, dynamicRecords: dynamicRecords };
+    return {
+        updated: updates.length,
+        emptyDrafts: emptyDrafts,
+        dynamicRecords: dynamicRecords,
+        detailCodesRepaired: detailCodesRepaired
+    };
 }
 
 async function validatePendingInspectionConfigurations(records, companyId, locationId) {
