@@ -1,4 +1,16 @@
-﻿var inspectionDashboardInitialized = false;
+var inspectionDashboardInitialized = false;
+
+// Keep the last confirmed dashboard count during refresh; never flash a false zero.
+function setDashboardCount(id, value) {
+    var el = document.getElementById(id);
+    if (!el || value === undefined || value === null) return;
+    var next = String(value);
+    if (el.textContent.trim() === next) return;
+    el.textContent = next;
+    el.classList.remove("dashboard-count-updated");
+    window.requestAnimationFrame(function () { el.classList.add("dashboard-count-updated"); });
+    window.setTimeout(function () { el.classList.remove("dashboard-count-updated"); }, 700);
+}
 
 async function initializeDashboardPage() {
     if (inspectionDashboardInitialized) return;
@@ -112,9 +124,7 @@ function renderCards() {
 							Pending Work
 						</div>
 						<div class="dashboard-value"
-							 id="pendingWO">
-							0
-						</div>
+							 id="pendingWO">—</div>
 					</div>
 				</div>
 			</div>
@@ -128,9 +138,7 @@ function renderCards() {
 							Pending Sync
 						</div>
 						<div class="dashboard-value"
-							 id="syncWO">
-							0
-						</div>
+							 id="syncWO">—</div>
 					</div>
 				</div>
 			</div>
@@ -149,9 +157,7 @@ function renderCards() {
 							Pending Approval
 						</div>
 						<div class="dashboard-value"
-							 id="lblPendingApproval">
-							0
-						</div>
+							 id="lblPendingApproval">—</div>
 					</div>
 				</div>
 			</div>
@@ -165,9 +171,7 @@ function renderCards() {
 							Approved Today
 						</div>
 						<div class="dashboard-value"
-							 id="lblApprovedToday">
-							0
-						</div>
+							 id="lblApprovedToday">—</div>
 					</div>
 				</div>
 			</div>
@@ -181,9 +185,7 @@ function renderCards() {
 							Void
 						</div>
 						<div class="dashboard-value"
-							 id="lblVoid">
-							0
-						</div>
+							 id="lblVoid">—</div>
 					</div>
 				</div>
 			</div>
@@ -219,7 +221,7 @@ async function renderInspectionDashboardCards() {
             '<div class="col-12 col-sm-6 col-lg-3"><a href="inspection.aspx?type=entry" class="dashboard-card text-reset text-decoration-none h-100">' +
             '<div class="dashboard-icon"><i class="bi bi-arrow-repeat"></i></div>' +
             '<div class="dashboard-content"><div class="dashboard-title">Pending Sync</div>' +
-            '<div class="dashboard-value" id="inspectionPendingSync">0</div></div></a></div>'
+            '<div class="dashboard-value" id="inspectionPendingSync">—</div></div></a></div>'
         );
     }
     if (canViewApprovalDashboard) {
@@ -227,15 +229,15 @@ async function renderInspectionDashboardCards() {
             '<div class="col-12 col-sm-6 col-lg-3"><a href="inspection.aspx?type=approval" id="inspectionPendingApprovalCard" class="dashboard-card card-pending text-reset text-decoration-none h-100">' +
             '<div class="dashboard-icon"><i class="bi bi-hourglass-split"></i></div>' +
             '<div class="dashboard-content"><div class="dashboard-title">Pending Approval</div>' +
-            '<div class="dashboard-value" id="inspectionPendingApproval">0</div></div></a></div>' +
+            '<div class="dashboard-value" id="inspectionPendingApproval">—</div></div></a></div>' +
             '<div class="col-12 col-sm-6 col-lg-3"><div class="dashboard-card card-approved h-100" id="inspectionApprovedTodayCard">' +
             '<div class="dashboard-icon"><i class="bi bi-check-circle-fill"></i></div>' +
             '<div class="dashboard-content"><div class="dashboard-title">Approved Today</div>' +
-            '<div class="dashboard-value" id="inspectionApprovedToday">0</div></div></div></div>' +
+            '<div class="dashboard-value" id="inspectionApprovedToday">—</div></div></div></div>' +
             '<div class="col-12 col-sm-6 col-lg-3"><div class="dashboard-card card-void h-100" id="inspectionVoidCard">' +
             '<div class="dashboard-icon"><i class="bi bi-x-octagon-fill"></i></div>' +
             '<div class="dashboard-content"><div class="dashboard-title">Void</div>' +
-            '<div class="dashboard-value" id="inspectionVoidCount">0</div></div></div></div>'
+            '<div class="dashboard-value" id="inspectionVoidCount">—</div></div></div></div>'
         );
     }
     if (!cards.length) {
@@ -243,7 +245,10 @@ async function renderInspectionDashboardCards() {
         return;
     }
     section.classList.remove("d-none");
-    host.innerHTML = cards.join("");
+    if (host.dataset.cardsRendered !== "true") {
+        host.innerHTML = cards.join("");
+        host.dataset.cardsRendered = "true";
+    }
 
     if (role.canInputInspection && typeof db !== "undefined" && db &&
         db.objectStoreNames.contains("inspection_records")) {
@@ -269,7 +274,7 @@ async function renderInspectionDashboardCards() {
                 req.onerror = () => reject(req.error);
             });
             const count = document.getElementById("inspectionPendingSync");
-            if (count) count.textContent = pending;
+            if (count) setDashboardCount("inspectionPendingSync", pending);
         } catch (err) {
             console.warn("Unable to count local inspection sync queue:", err);
         }
@@ -293,9 +298,9 @@ async function renderInspectionDashboardCards() {
             const pending = document.getElementById("inspectionPendingApproval");
             const approved = document.getElementById("inspectionApprovedToday");
             const voided = document.getElementById("inspectionVoidCount");
-            if (pending) pending.textContent = result.pendingApproval || 0;
-            if (approved) approved.textContent = result.approvedToday || 0;
-            if (voided) voided.textContent = result.voidCount || 0;
+            if (pending) setDashboardCount("inspectionPendingApproval", result.pendingApproval != null ? result.pendingApproval : 0);
+            if (approved) setDashboardCount("inspectionApprovedToday", result.approvedToday != null ? result.approvedToday : 0);
+            if (voided) setDashboardCount("inspectionVoidCount", result.voidCount != null ? result.voidCount : 0);
             // Visibility is controlled by the authenticated menu above.
             // The summary endpoint only supplies counts; a transient API error
             // must not hide cards from an employee who has menu 20022.
