@@ -25,7 +25,7 @@
 <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
 
-<div class="d-flex justify-content-between align-items-end mb-3">
+<div class="dashboard-section-heading mb-3">
 
 <div>
 <span class="text-uppercase fw-bold text-primary d-block mb-1"
@@ -227,7 +227,7 @@ class="fw-bold">
 
 <!-- INSPECTION -->
 <section id="sectionInspectionDashboard" class="mb-4">
-    <div class="d-flex justify-content-between align-items-end mb-3">
+    <div class="dashboard-section-heading mb-3">
         <div>
             <span class="text-uppercase fw-bold text-primary d-block mb-1" style="font-size:10px;letter-spacing:.2em;">Field Operations</span>
             <h5 class="fw-bold mb-0">Inspections</h5>
@@ -239,7 +239,7 @@ class="fw-bold">
 <!-- WORK ORDER -->
 <section id="sectionWO" class="mb-4">
 
-<div class="d-flex justify-content-between align-items-end mb-3">
+<div class="dashboard-section-heading mb-3">
 <div>
 <span class="text-uppercase fw-bold text-primary d-block mb-1" style="font-size: 10px; letter-spacing: 0.2em;">Execution Pipeline</span>
 <h5 class="fw-bold mb-0">Work Orders</h5>
