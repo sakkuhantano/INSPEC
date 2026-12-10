@@ -481,8 +481,7 @@ namespace INSPEC.BRC
                 "TemplateVersion", "Summary",
                 "FollowUpRemark", "OwnerEmployeeID", "ApprovedBy" }, "header");
             RequireColumns(results, new string[] { "InspectionID", "IDItem",
-                "ItemLabel", "Value", "DisplayOrder", "Remark1", "Remark2",
-                "TimeVarianceMinutes", "TimeMTDMinutes" }, "detail");
+                "ItemLabel", "Value", "DisplayOrder", "Remark1", "Remark2" }, "detail");
 
             List<DataRow> allHeaders = headers.AsEnumerable().ToList();
             var actualIds = new HashSet<long>(allHeaders.Select(h =>
@@ -712,6 +711,25 @@ namespace INSPEC.BRC
                     .Select(field => EncodeGroupValue(GroupValue(h, field)))
                     .ToArray()),
                 StringComparer.OrdinalIgnoreCase).ToList();
+
+            // V8.30: worksheet per unit follows the current master detail order.
+            // Resultset 3 is already ordered by MasterDetailID ASC, DetailCode ASC.
+            // Reuse its ordinal; do not change the SP contract or header/group membership.
+            // Restrict to H/V STANDARD with detail-based GroupingBy; other layouts stay intact.
+            if (usesUnitMaster && reportMode == "STANDARD" && groupingFields.Any(f =>
+                f.Equals("InspectionTypeDetailCode", StringComparison.OrdinalIgnoreCase) ||
+                f.Equals("InspectionTypeDetailName", StringComparison.OrdinalIgnoreCase)))
+            {
+                var unitOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 0; i < units.Count; i++)
+                    unitOrder.Add(units[i].Code, i);
+
+                // If a name-based group contains several detail codes, use its first
+                // master unit. OrderBy is stable for groups sharing the same ordinal.
+                // Every selected detail code has already been validated against the master.
+                groups = groups.OrderBy(g => g.Min(h => unitOrder[
+                    GetValue(h, "InspectionTypeDetailCode").Trim()])).ToList();
+            }
 
             // Satu sheet hanya bisa mempunyai satu orientasi H atau V.
             // Jika master menghasilkan layout yang berbeda, jangan memilih
