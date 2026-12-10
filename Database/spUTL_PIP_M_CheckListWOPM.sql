@@ -12,7 +12,7 @@ ALTER PROCEDURE [dbo].[spUTL_PIP_M_CheckListWOPM]
 	@p_dt_SubSection AS [Type_N_Tbl_C5] READONLY,
 	@p_dt_Item AS [Type_N_Tbl_C25] READONLY,
 	@p_dt_Group AS [Type_Tbl_C7] READONLY,
-	@p_dt_RepeatConfig AS [Type_N_Tbl_C10] READONLY,
+	@p_dt_RepeatConfig AS [Type_N_Tbl_C13] READONLY,
 	@p_dt_RepeatField AS [Type_N_Tbl_C13] READONLY,
 	@p_dt_DelTemplate AS [Type_Tbl_C2] READONLY, 
 	@p_dt_DelVersion AS [Type_Tbl_C2] READONLY,
@@ -54,13 +54,15 @@ INSERT @tbl_Group SELECT C1, C2, C3, C4, C5, C6, CASE WHEN ISNULL(C7,0)=0 THEN R
 
 DECLARE @tbl_RepeatConfig TABLE
 (IDItem INT, RuntimeItemID INT, RepeatMode VARCHAR(10), ColumnCount INT, ObjectLabel NVARCHAR(100),
- CountMode VARCHAR(10), FixedCount INT NULL, MinCount INT NULL, MaxCount INT NULL, IsCalculateVarMtd BIT NOT NULL)
+ CountMode VARCHAR(10), FixedCount INT NULL, MinCount INT NULL, MaxCount INT NULL, IsCalculateVarMtd BIT NOT NULL,
+ VarianceFactor DECIMAL(18,6) NOT NULL)
 INSERT @tbl_RepeatConfig
 SELECT CAST(C1 AS INT), CAST(C2 AS INT), UPPER(C3),
        ISNULL(NULLIF(C4,''), '3'), NULLIF(C5,''),
        UPPER(ISNULL(NULLIF(C6,''),'FLEX')),
        NULLIF(C7,''), NULLIF(C8,''), NULLIF(C9,''),
-       CAST(ISNULL(NULLIF(C10,''),'0') AS BIT)
+       CAST(ISNULL(NULLIF(C10,''),'0') AS BIT),
+       CAST(ISNULL(NULLIF(C11,''),'1') AS DECIMAL(18,6))
 FROM @p_dt_RepeatConfig;
 
 DECLARE @tbl_RepeatField TABLE
@@ -98,6 +100,11 @@ IF EXISTS
     WHERE C.RepeatMode NOT IN ('FIELDS','OBJECTS')
        OR C.ColumnCount NOT BETWEEN 1 AND 6
        OR C.CountMode NOT IN ('FIXED','FLEX')
+       OR C.VarianceFactor<=0
+       OR (C.IsCalculateVarMtd=0 AND C.VarianceFactor<>1)
+       OR (C.IsCalculateVarMtd=1 AND EXISTS
+           (SELECT 1 FROM @tbl_RepeatField F WHERE F.RuntimeItemID=C.RuntimeItemID AND F.FieldType='TIME')
+           AND C.VarianceFactor<>1)
        OR (C.CountMode='FIXED' AND ISNULL(C.FixedCount,0)<1)
        OR (C.CountMode='FLEX' AND C.FixedCount IS NOT NULL)
        OR (C.CountMode='FLEX' AND C.MinCount IS NOT NULL AND C.MaxCount IS NOT NULL AND C.MaxCount<C.MinCount)
@@ -899,11 +906,12 @@ DECLARE @tbl_ResolvedRepeat TABLE
     FixedCount INT NULL,
     MinCount INT NULL,
     MaxCount INT NULL,
-    IsCalculateVarMtd BIT NOT NULL
+    IsCalculateVarMtd BIT NOT NULL,
+    VarianceFactor DECIMAL(18,6) NOT NULL
 );
 INSERT INTO @tbl_ResolvedRepeat
 SELECT COALESCE(ItemIdentity.ID, ExistingItem.IDItem), C.RuntimeItemID, C.RepeatMode,
-       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount, C.IsCalculateVarMtd
+       C.ColumnCount, C.ObjectLabel, C.CountMode, C.FixedCount, C.MinCount, C.MaxCount, C.IsCalculateVarMtd, C.VarianceFactor
 FROM @tbl_RepeatConfig C
 LEFT JOIN @tbl_Identity ItemIdentity ON ItemIdentity.Entity='Item' AND ItemIdentity.RuntimeID=C.RuntimeItemID
 LEFT JOIN @tbl_Item ExistingItem ON ExistingItem.RuntimeItemID=C.RuntimeItemID AND ExistingItem.IDItem>0;
@@ -914,13 +922,13 @@ BEGIN RAISERROR('A REPEAT item could not be resolved to a database Item ID.',16,
 UPDATE R
 SET RepeatMode=S.RepeatMode, ColumnCount=S.ColumnCount, ObjectLabel=S.ObjectLabel,
     CountMode=S.CountMode, FixedCount=S.FixedCount, MinCount=S.MinCount, MaxCount=S.MaxCount,
-    IsCalculateVarMtd=S.IsCalculateVarMtd
+    IsCalculateVarMtd=S.IsCalculateVarMtd, VarianceFactor=S.VarianceFactor
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN @tbl_ResolvedRepeat S ON S.IDItem=R.IDItem;
 
 INSERT dbo.PIP_M_CheckListWOPM_ItemRepeat
-    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount,IsCalculateVarMtd)
-SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount,S.IsCalculateVarMtd
+    (IDItem,RepeatMode,ColumnCount,ObjectLabel,CountMode,FixedCount,MinCount,MaxCount,IsCalculateVarMtd,VarianceFactor)
+SELECT S.IDItem,S.RepeatMode,S.ColumnCount,S.ObjectLabel,S.CountMode,S.FixedCount,S.MinCount,S.MaxCount,S.IsCalculateVarMtd,S.VarianceFactor
 FROM @tbl_ResolvedRepeat S
 WHERE NOT EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R WHERE R.IDItem=S.IDItem);
 
