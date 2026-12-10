@@ -283,6 +283,7 @@ function renderMeterList() {
     const tbody = $("#tblMeterBody");
 
     tbody.empty();
+    $("#mobileMeterCards").empty();
     highlightedMeter = -1;
 
     $("#lblRecordCount").text(filteredMeter.length + " Records");
