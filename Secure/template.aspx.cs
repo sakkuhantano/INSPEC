@@ -359,7 +359,7 @@ FROM PIP_M_CheckListWOPM_SubSection SS
 JOIN PIP_M_CheckListWOPM_Section SEC ON SEC.IDSection=SS.IDSection
 WHERE SEC.IDVersion=@IDVersion ORDER BY SS.DisplayOrder;
 
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -504,7 +504,8 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat;",
                                                     FixedCount = rRow["FixedCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["FixedCount"]),
                                                     MinCount = rRow["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MinCount"]),
                                                     MaxCount = rRow["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(rRow["MaxCount"]),
-                                                    IsCalculateVarMtd = Convert.ToBoolean(rRow["IsCalculateVarMtd"])
+                                                    IsCalculateVarMtd = Convert.ToBoolean(rRow["IsCalculateVarMtd"]),
+                                                    VarianceFactor = rRow["VarianceFactor"] == DBNull.Value ? 1m : Convert.ToDecimal(rRow["VarianceFactor"])
                                                 }).FirstOrDefault()
                                             : null,
                                         RepeatFields = itemType == "REPEAT"
@@ -1058,7 +1059,7 @@ WHERE a.SectionID = @SectionID
                 for (int i = 1; i <= 7; i++)
                     dtGroup.Columns.Add("C" + i + "", typeof(System.String));
                 DataTable dtRepeatConfig = new DataTable();
-                for (int i = 1; i <= 10; i++)
+                for (int i = 1; i <= 13; i++)
                     dtRepeatConfig.Columns.Add("C" + i, typeof(System.String));
                 DataTable dtRepeatField = new DataTable();
                 for (int i = 1; i <= 13; i++)
@@ -1397,6 +1398,20 @@ WHERE T.IDTemplate=@IDTemplate",
                                                         throw new Exception("REPEAT calculation only supports matching TIME/TIME or NUMBER/NUMBER fields. Field 1 is Start and field 2 is Stop.");
                                                 }
 
+                                                decimal varianceFactor = 1m;
+                                                if (isCalculateVarMtd && repeatFields.Count == 2)
+                                                {
+                                                    Dictionary<string, object> firstRepeatField = repeatFields[0] as Dictionary<string, object>;
+                                                    string calculationType = firstRepeatField == null ? "" : Convert.ToString(firstRepeatField.ContainsKey("FieldType") ? firstRepeatField["FieldType"] : "").Trim().ToUpperInvariant();
+                                                    if (calculationType == "NUMBER")
+                                                    {
+                                                        object factorValue = repeat.ContainsKey("VarianceFactor") ? repeat["VarianceFactor"] : null;
+                                                        string factorText = factorValue == null ? "1" : Convert.ToString(factorValue, CultureInfo.InvariantCulture);
+                                                        if (!Decimal.TryParse(factorText, NumberStyles.Number, CultureInfo.InvariantCulture, out varianceFactor) || varianceFactor <= 0m)
+                                                            throw new Exception("REPEAT numeric variance multiplier must be a number greater than zero.");
+                                                    }
+                                                }
+
                                                 string repeatMode = Convert.ToString(repeat.ContainsKey("RepeatMode") ? repeat["RepeatMode"] : "FIELDS").ToUpperInvariant();
                                                 if (isCalculateVarMtd) repeatMode = "FIELDS";
                                                 string countMode = Convert.ToString(repeat.ContainsKey("CountMode") ? repeat["CountMode"] : "FLEX").ToUpperInvariant();
@@ -1418,6 +1433,9 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 repeatRow["C8"] = repeat.ContainsKey("MinCount") && repeat["MinCount"] != null ? Convert.ToString(repeat["MinCount"], CultureInfo.InvariantCulture) : "";
                                                 repeatRow["C9"] = repeat.ContainsKey("MaxCount") && repeat["MaxCount"] != null ? Convert.ToString(repeat["MaxCount"], CultureInfo.InvariantCulture) : "";
                                                 repeatRow["C10"] = isCalculateVarMtd ? "1" : "0";
+                                                repeatRow["C11"] = varianceFactor.ToString("0.######", CultureInfo.InvariantCulture);
+                                                repeatRow["C12"] = "";
+                                                repeatRow["C13"] = "";
                                                 dtRepeatConfig.Rows.Add(repeatRow);
 
                                                 var repeatFieldIDs = new HashSet<int>();
