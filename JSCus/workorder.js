@@ -829,7 +829,7 @@ function formatWorkOrderDurationMinutes(value) {
 function formatWorkOrderRepeatNumber(value) {
     const number=Number(value);
     if(!Number.isFinite(number))return "";
-    return number.toFixed(4).replace(/\\.?0+$/,"");
+    return number.toFixed(4).replace(/\.?0+$/,"");
 }
 
 function updateWorkOrderRepeatNumericVariance(container) {
