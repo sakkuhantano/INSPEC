@@ -3126,6 +3126,26 @@
 
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <div class="container-fluid px-2 px-md-3 pb-4 inspection-modern-shell">
+    <header class="inspection-experience-hero" aria-label="Inspection workspace">
+        <div class="inspection-hero-orbit inspection-hero-orbit-one" aria-hidden="true"></div>
+        <div class="inspection-hero-orbit inspection-hero-orbit-two" aria-hidden="true"></div>
+        <div class="inspection-hero-content">
+            <div class="inspection-hero-kicker"><span class="inspection-hero-live-dot"></span> FIELD OPERATIONS <span class="inspection-hero-kicker-separator">/</span> INSPECTION CONTROL</div>
+            <div class="inspection-hero-main">
+                <div>
+                    <h1>Inspection <span>Workspace</span></h1>
+                    <p>One workspace for field execution, operational review, and inspection assurance.</p>
+                </div>
+                <div class="inspection-hero-mark" aria-hidden="true"><i class="bi bi-clipboard2-pulse"></i><span>INSPEC</span></div>
+            </div>
+            <div class="inspection-hero-capabilities" aria-label="Inspection capabilities">
+                <span><i class="bi bi-ui-checks"></i> Standard</span>
+                <span><i class="bi bi-map"></i> Map Based</span>
+                <span><i class="bi bi-grid-3x3-gap"></i> Batch</span>
+                <span><i class="bi bi-shield-check"></i> Approval</span>
+            </div>
+        </div>
+    </header>
     <div id="inspectionApprovalPanel" class="inspection-card p-3 mb-3 d-none">
         <div id="inspectionApprovalListView">
         <div id="inspectionApprovalListHeader" class="d-flex justify-content-between align-items-center mb-3">
