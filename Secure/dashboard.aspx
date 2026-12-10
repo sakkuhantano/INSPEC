@@ -4,7 +4,7 @@
     <link rel="Stylesheet" type="text/css" href="../CSSCus/dashboard.css" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<main class="inspec-mobile-dashboard dashboard-command-center">
+<main id="dashboardTop" class="inspec-mobile-dashboard dashboard-command-center">
     <section class="inspec-dashboard-hero mb-4" aria-label="INSPEC field workspace">
         <div class="inspec-dashboard-hero-copy">
             <div class="inspec-dashboard-eyebrow"><span class="inspec-dashboard-live"></span> INSPEC <span class="inspec-dashboard-eyebrow-divider">/</span> FIELD OPERATIONS</div>
@@ -19,6 +19,12 @@
         <div class="inspec-dashboard-hero-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></div>
         <div id="dashboardConnectionState" class="dashboard-connection-pill" role="status" aria-live="polite"><i class="bi bi-wifi" aria-hidden="true"></i><span>Checking connection</span></div>
     </section>
+    <nav class="dashboard-workspace-nav" aria-label="Dashboard sections">
+        <a class="dashboard-workspace-link active" href="#dashboardTop"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
+        <a class="dashboard-workspace-link" href="#sectionMeter"><i class="bi bi-speedometer2"></i><span>Utilities</span></a>
+        <a class="dashboard-workspace-link" href="#sectionInspectionDashboard"><i class="bi bi-clipboard2-check"></i><span>Inspections</span></a>
+        <a class="dashboard-workspace-link" href="#sectionWO"><i class="bi bi-tools"></i><span>Work Orders</span></a>
+    </nav>
     <section id="dashboardQuickActionsSection" class="dashboard-quick-actions mb-4" aria-label="Quick actions" hidden>
         <div class="dashboard-section-heading"><div><span>GET STARTED</span><h2>Quick actions</h2></div><small>Jump straight into your next task</small></div>
         <div id="dashboardQuickActions" class="dashboard-quick-actions-grid"></div>
