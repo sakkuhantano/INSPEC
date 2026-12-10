@@ -544,7 +544,8 @@ BEGIN
         (InspectionID,IDItem,TimeVarianceMinutes,TimeMTDMinutes)
     SELECT CurrentDuration.InspectionID,CurrentDuration.IDItem,
            CurrentDuration.DurationMinutes,
-           CurrentDuration.DurationMinutes +
+           CASE WHEN ISNULL(CurrentHeader.IsApproved,0)=1
+                THEN CurrentDuration.DurationMinutes ELSE CONVERT(BIGINT,0) END +
            ISNULL(SUM(CASE WHEN HistoryHeader.InspectionID IS NOT NULL
                                 AND HistoryHeader.InspectionID<>CurrentHeader.InspectionID
                            THEN HistoryDuration.DurationMinutes ELSE 0 END),0)
@@ -557,7 +558,9 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryDuration.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
-       AND HistoryHeader.Status=N'DONE'
+       AND HistoryHeader.InspectionTypeCode=CurrentHeader.InspectionTypeCode
+       AND HistoryHeader.InspectionTypeDetailCode=CurrentHeader.InspectionTypeDetailCode
+       AND ISNULL(HistoryHeader.IsApproved,0)=1
        AND HistoryHeader.InspectionDate >= DATEADD(MONTH,
             DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
