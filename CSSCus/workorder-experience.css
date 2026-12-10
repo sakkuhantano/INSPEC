@@ -23,3 +23,24 @@
 
 /* Make the task queue scannable and the existing tab/search controls dependable on narrow screens. */
 #woListPage .wo-experience-hero{margin-bottom:1rem}#woListPage .list-group{min-width:0}#woListPage #woList{min-width:0}#headListPage .wo-modern-toolbar{backdrop-filter:blur(14px)}#headListPage .wo-modern-toolbar .tab-btn{min-height:38px;white-space:nowrap}#headListPage .wo-modern-toolbar input:focus{border-color:#087f80;box-shadow:0 0 0 3px #087f8018}#woDetailPage #containerCheckList{max-width:1180px;margin-inline:auto}#woDetailPage .wo-detail-section,#woDetailPage .card{scroll-margin-top:90px}@media(max-width:767.98px){#headListPage .wo-modern-toolbar{gap:.55rem!important}#headListPage .wo-modern-toolbar .wo-list-header-left{min-width:0}#headListPage .wo-modern-toolbar .wo-list-header-left h5{font-size:.86rem}#headListPage .wo-modern-toolbar .wo-tab-scroll{scrollbar-width:none}#headListPage .wo-modern-toolbar .wo-tab-scroll::-webkit-scrollbar{display:none}#woListPage .wo-experience-hero{margin-top:.45rem}#woDetailPage{padding-bottom:calc(92px + env(safe-area-inset-bottom))!important}#woDetailPage #containerCheckList{padding-bottom:1rem}}
+
+/* INSPEC NEW EXPERIENCE — work order execution */
+.wo-modern-shell{max-width:1500px;margin:0 auto;padding:0 .45rem calc(2rem + env(safe-area-inset-bottom))}
+.wo-experience-hero{min-height:clamp(180px,20vw,240px);border-radius:25px;padding:clamp(1.25rem,3.2vw,2.4rem);background:radial-gradient(circle at 84% 15%,rgba(127,225,208,.2),transparent 24%),linear-gradient(118deg,#102b38,#174d57 57%,#087f80);box-shadow:0 17px 42px rgba(16,60,68,.15)}
+.wo-experience-hero h1{font-size:clamp(2rem,4vw,2.8rem);letter-spacing:-.06em}
+.wo-modern-shell .work-order-item{margin:.4rem 0;padding:.85rem 1rem;border:1px solid var(--bs-border-color)!important;border-radius:15px!important;background:var(--bs-body-bg);box-shadow:0 3px 12px rgba(20,53,63,.035);transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.wo-modern-shell .work-order-item:hover{transform:translateY(-1px);border-color:rgba(8,127,128,.32)!important;box-shadow:0 9px 22px rgba(20,53,63,.075)}
+.wo-modern-shell .work-order-item .fw-bold{letter-spacing:-.015em}
+#headListPage .wo-modern-toolbar{padding:.7rem!important;border:1px solid var(--bs-border-color);border-radius:16px;background:var(--bs-body-bg);box-shadow:0 7px 22px rgba(20,53,63,.06)!important}
+#headListPage .wo-modern-toolbar .tab-btn{min-height:40px;border-radius:10px;font-weight:750;transition:background .15s ease,color .15s ease}
+#headListPage .wo-modern-toolbar .tab-btn.active{background:#087f80;color:#fff;border-color:#087f80}
+#headListPage .wo-modern-toolbar input{min-height:40px;border-radius:10px}
+#headListPage #btnScan{min-height:40px;border-radius:11px;font-weight:800}
+#woDetailPage #containerCheckList{padding:clamp(.7rem,2vw,1.35rem);border:1px solid var(--bs-border-color);border-radius:20px;background:var(--bs-body-bg);box-shadow:0 8px 28px rgba(20,53,63,.05)}
+#woDetailPage .card,#woDetailPage .wo-detail-section{border:1px solid var(--bs-border-color)!important;border-radius:15px!important;box-shadow:0 3px 12px rgba(20,53,63,.035)}
+#woDetailPage .form-control,#woDetailPage .form-select{min-height:42px;border-radius:10px}
+#woDetailPage .btn{min-height:40px;border-radius:10px;font-weight:700}
+#woDetailPage #btnSaveDraft,#woDetailPage #btnDone{min-height:46px;border-radius:13px}
+#woDetailPage .section-tab{border-radius:10px}
+@media(max-width:767.98px){.wo-modern-shell{padding-inline:0}.wo-experience-hero{margin:.45rem 0 .85rem;padding:1.15rem;border-radius:19px}.wo-modern-shell .work-order-item{padding:.72rem;border-radius:13px!important}#woDetailPage #containerCheckList{padding:.65rem;border-radius:15px}#headListPage .wo-modern-toolbar{border-radius:13px}}
+@media(prefers-reduced-motion:reduce){.wo-modern-shell *{transition:none!important;animation:none!important}}
