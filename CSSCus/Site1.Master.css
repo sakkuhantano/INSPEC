@@ -1053,20 +1053,30 @@ width: min(290px, calc(100vw - 24px));
     border-color: #343a40;
 }
 @media (max-width: 991.98px) {
+    /* Keep mobile navigation below the master header and above page-level
+       sticky filters, approval actions, and other inspection overlays. */
+    :root {
+        --mobile-master-header-height: 52px;
+    }
     #sidebar {
         position: fixed;
-        top: 0;
+        top: var(--mobile-master-header-height);
         bottom: 0;
         left: 0;
         width: min(var(--sidebar-width), 86vw);
         min-width: min(var(--sidebar-width), 86vw);
+        height: calc(100dvh - var(--mobile-master-header-height));
+        max-height: calc(100dvh - var(--mobile-master-header-height));
+        z-index: 1200;
+        isolation: isolate;
     }
     #sidebarMenu.sidebar-menu-scroll {
         min-height: 0;
     }
     .overlay {
-        height: 100vh;
-        height: 100dvh;
+        top: var(--mobile-master-header-height);
+        height: calc(100dvh - var(--mobile-master-header-height));
+        z-index: 1190;
     }
     #contentbody {
         padding-left: .75rem !important;
