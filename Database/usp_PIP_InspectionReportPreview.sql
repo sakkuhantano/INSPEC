@@ -557,15 +557,15 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryDuration.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
-       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeCode)),N'')=
-           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeCode)),N'')
-       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeDetailCode)),N'')=
-           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeDetailCode)),N'')
+       AND HistoryHeader.Status=N'DONE'
        AND HistoryHeader.InspectionDate >= DATEADD(MONTH,
             DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
             CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
-       AND ISNULL(HistoryHeader.IsApproved,0)=1
+       AND ISNULL(HistoryHeader.IsActive,1)=1
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid)),N'')=N''
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid1)),N'')=N''
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid2)),N'')=N''
     GROUP BY CurrentDuration.InspectionID,CurrentDuration.IDItem,
              CurrentDuration.DurationMinutes;
 
@@ -679,13 +679,13 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryValue.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
-       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeCode)),N'')=
-           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeCode)),N'')
-       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeDetailCode)),N'')=
-           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeDetailCode)),N'')
+       AND HistoryHeader.Status=N'DONE'
        AND HistoryHeader.InspectionDate>=DATEADD(MONTH,DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
-       AND ISNULL(HistoryHeader.IsApproved,0)=1
+       AND ISNULL(HistoryHeader.IsActive,1)=1
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid)),N'')=N''
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid1)),N'')=N''
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid2)),N'')=N''
     GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue;
 
     -- Resultset 1: header transaksi yang DIPILIH saja.  
