@@ -1993,12 +1993,13 @@ WHERE InspectionID=@InspectionID",
 
         [WebMethod]
         public static object GetInspectionRepeatMtd(string employeeId, string companyId, string locationId,
-            int idItem, int startRepeatId, int stopRepeatId, string inspectionDate)
+            int idItem, int startRepeatId, int stopRepeatId, string inspectionDate, long inspectionId)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId) ||
-                idItem <= 0 || startRepeatId <= 0 || stopRepeatId <= 0 || startRepeatId == stopRepeatId)
+                idItem <= 0 || startRepeatId <= 0 || stopRepeatId <= 0 || startRepeatId == stopRepeatId ||
+                inspectionId < 0)
                 throw new HttpException(400, "Invalid REPEAT MTD request.");
 
             DateTime parsedInspectionDate = ParseDate(inspectionDate, DateTime.Today).Date;
@@ -2068,7 +2069,8 @@ FROM
       AND H.CompanyID=@CompanyID
       AND H.LocationID=@LocationID
       AND ISNULL(H.IsActive,1)=1
-      AND ISNULL(H.IsApproved1,0)=1
+      AND ISNULL(H.IsApproved,0)=1
+      AND (@CurrentInspectionID<=0 OR H.InspectionID<>@CurrentInspectionID)
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),'')=''
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),'')=''
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),'')=''
@@ -2082,6 +2084,7 @@ FROM
                     new SqlParameter("@StopFieldName", stopRepeatId.ToString(CultureInfo.InvariantCulture)),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@CurrentInspectionID", inspectionId),
                     new SqlParameter("@MonthStart", new DateTime(parsedInspectionDate.Year, parsedInspectionDate.Month, 1)),
                     new SqlParameter("@NextDay", parsedInspectionDate.AddDays(1))
                 });
