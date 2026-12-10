@@ -8344,10 +8344,24 @@ function wireInspectionApprovalEvents() {
         approvalDetail.dataset.approvalPhotoWired = "1";
         approvalDetail.addEventListener("click", function (event) {
             const button = event.target.closest("[data-approval-photo-type]");
-            if (!button) return;
-            const type = button.dataset.approvalPhotoType;
+            if (!button || !approvalDetail.contains(button)) return;
+            const type = String(button.dataset.approvalPhotoType || "").toUpperCase();
+            const pointId = String(button.dataset.approvalPhotoPointId || "").trim();
+            const clientPointId = String(button.dataset.approvalPhotoClientId || "").trim();
             const index = Number(button.dataset.approvalPhotoIndex);
-            const stagePhotos = (window.currentInspectionApprovalPhotos || []).filter(photo => String(photo.Type || "").toUpperCase() === type);
+            const stagePhotos = (window.currentInspectionApprovalPhotos || []).filter(photo => {
+                if (String(photo.Type || "").toUpperCase() !== type) return false;
+                const photoPointId = String(photo.InspectionPointTransactionID || photo.PointID || "").trim();
+                const photoClientPointId = String(photo.ClientPointID || "").trim();
+                if (pointId || clientPointId)
+                    return (!!pointId && photoPointId === pointId) ||
+                        (!!clientPointId && photoClientPointId === clientPointId);
+                return !photoPointId && !photoClientPointId;
+            });
+            if ((type !== "BEFORE" && type !== "AFTER") ||
+                !Number.isInteger(index) || index < 0 || index >= stagePhotos.length) return;
+            event.preventDefault();
+            event.stopPropagation();
             openInspectionPhotoViewerFromData(type, stagePhotos, index);
         });
     }
@@ -9870,8 +9884,13 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
     const photoStage = type => {
         const rows = pointPhotos.filter(photo => String(photo.Type || "").toUpperCase() === type);
         return '<div class="inspection-photo-panel mb-3"><div class="fw-bold mb-2"><i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION ' + type + '</div>' +
-            (rows.length ? '<div class="d-flex flex-wrap gap-2">' + rows.map(photo =>
-                '<div class="inspection-photo-item"><img src="' + escInspection(photo.Data || "") + '" alt="Inspection ' + type + '" loading="lazy"></div>'
+            (rows.length ? '<div class="d-flex flex-wrap gap-2">' + rows.map((photo, index) =>
+                '<button type="button" class="inspection-photo-item inspection-approval-photo-item" data-approval-photo-type="' + type +
+                '" data-approval-photo-point-id="' + escInspection(id) +
+                '" data-approval-photo-client-id="' + escInspection(clientPointId) +
+                '" data-approval-photo-index="' + index +
+                '" aria-label="Preview foto ' + type + ' ' + (index + 1) + '">' +
+                '<img src="' + escInspection(photo.Data || "") + '" alt="Inspection ' + type + '" loading="lazy"></button>'
             ).join("") + '</div>' : '<div class="inspection-muted">Foto ' + type + ' belum tersedia.</div>') + '</div>';
     };
     const checklist = data.template && Array.isArray(data.template.sections) && data.template.sections.length
