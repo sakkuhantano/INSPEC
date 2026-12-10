@@ -557,6 +557,10 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryDuration.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeCode)),N'')=
+           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeCode)),N'')
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeDetailCode)),N'')=
+           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeDetailCode)),N'')
        AND HistoryHeader.InspectionDate >= DATEADD(MONTH,
             DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
@@ -667,6 +671,10 @@ BEGIN
         ON HistoryHeader.InspectionID=HistoryValue.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeCode)),N'')=
+           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeCode)),N'')
+       AND ISNULL(LTRIM(RTRIM(HistoryHeader.InspectionTypeDetailCode)),N'')=
+           ISNULL(LTRIM(RTRIM(CurrentHeader.InspectionTypeDetailCode)),N'')
        AND HistoryHeader.InspectionDate>=DATEADD(MONTH,DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
        AND ISNULL(HistoryHeader.IsApproved,0)=1
