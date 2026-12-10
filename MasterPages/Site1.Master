@@ -33,13 +33,20 @@
 <i class="bi bi-buildings text-muted small ms-2"></i>
 </div>
 </button>
-<ul id="companyMenu" class="dropdown-menu dropdown-menu-custom mt-2">
-    <li>
-        <h6 class="dropdown-header text-uppercase"
-            style="font-size: 10px; letter-spacing: 0.1em;">
-            Select Company
-        </h6>
+<ul id="companyMenu" class="dropdown-menu dropdown-menu-custom company-switcher-menu mt-2">
+    <li class="company-switcher-heading">
+        <div class="d-flex align-items-center gap-2">
+            <span class="company-switcher-icon"><i class="bi bi-buildings"></i></span>
+            <div><div class="fw-bold">Select Company</div><small class="text-muted">Choose your workspace</small></div>
+        </div>
     </li>
+    <li class="company-switcher-search">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" id="txtCompanySearch" class="form-control" placeholder="Search company..." autocomplete="off" />
+        </div>
+    </li>
+    <li class="company-switcher-status"><small id="lblCompanySwitchStatus" class="text-muted"></small></li>
 </ul>
 
 
