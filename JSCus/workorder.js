@@ -826,6 +826,49 @@ function formatWorkOrderDurationMinutes(value) {
     return String(hours)+":"+(remainder<10?"0":"")+String(remainder);
 }
 
+function formatWorkOrderRepeatNumber(value) {
+    const number=Number(value);
+    if(!Number.isFinite(number))return "";
+    return number.toFixed(4).replace(/\\.?0+$/,"");
+}
+
+function updateWorkOrderRepeatNumericVariance(container) {
+    if(!container)return;
+    const calculation=container.querySelector('[data-wo-repeat-calculation="1"]');
+    if(!calculation)return;
+    const output=calculation.querySelector('[data-role="wo-repeat-live-variance"]');
+    if(!output)return;
+
+    const startId=calculation.dataset.startRepeatId;
+    const stopId=calculation.dataset.stopRepeatId;
+    const factor=Number(calculation.dataset.varianceFactor||1);
+    const objects=Array.from(container.querySelectorAll(".repeat-object"));
+    if(!objects.length||!Number.isFinite(factor)||factor<=0){
+        output.textContent="—";
+        return;
+    }
+
+    let total=0;
+    let completeCount=0;
+    objects.forEach(function(objectRow){
+        const inputs=Array.from(objectRow.querySelectorAll('[data-role="repeat-value"]'));
+        const startInput=inputs.find(function(input){return String(input.dataset.repeatId)===String(startId);});
+        const stopInput=inputs.find(function(input){return String(input.dataset.repeatId)===String(stopId);});
+        if(!startInput||!stopInput||
+            String(startInput.value||"").trim()===""||
+            String(stopInput.value||"").trim()==="")return;
+
+        const start=Number(startInput.value);
+        const stop=Number(stopInput.value);
+        if(!Number.isFinite(start)||!Number.isFinite(stop))return;
+        total+=(stop-start)*factor;
+        completeCount++;
+    });
+
+    output.textContent=completeCount===objects.length
+        ? formatWorkOrderRepeatNumber(total) : "—";
+}
+
 function renderWORepeatItem(item, saved, isEntryMode) {
     const cfg=item.repeat||{};
     const fields=Array.isArray(item.repeatFields)?item.repeatFields:[];
@@ -870,6 +913,21 @@ function renderWORepeatItem(item, saved, isEntryMode) {
     }
     const actions=mode==="OBJECTS"&&String(cfg.countMode||"FLEX").toUpperCase()==="FLEX"&&isEntryMode
         ?'<div class="d-flex gap-2 mb-2"><button type="button" class="btn btn-sm btn-outline-primary" data-repeat-action="add" data-item-id="'+item.idItem+'">+ Add '+escapeHtmlAttribute(cfg.objectLabel||"Object")+'</button>'+(count>Number(cfg.minCount||0)?'<button type="button" class="btn btn-sm btn-outline-secondary" data-repeat-action="remove" data-item-id="'+item.idItem+'">Remove last</button>':"")+'</div>':"";
+    const calculateVarMtd=cfg.isCalculateVarMtd===true||cfg.isCalculateVarMtd===1||
+        cfg.isCalculateVarMtd==="1"||cfg.isCalculateVarMtd==="true"||
+        cfg.IsCalculateVarMtd===true||cfg.IsCalculateVarMtd===1||cfg.IsCalculateVarMtd==="1";
+    const firstFieldType=String(fields[0]&&(fields[0].fieldType||fields[0].FieldType)||"").toUpperCase();
+    const secondFieldType=String(fields[1]&&(fields[1].fieldType||fields[1].FieldType)||"").toUpperCase();
+    const numericCalculation=calculateVarMtd&&fields.length===2&&
+        firstFieldType==="NUMBER"&&secondFieldType==="NUMBER";
+    const rawFactor=Number(cfg.varianceFactor==null?(cfg.VarianceFactor==null?1:cfg.VarianceFactor):cfg.varianceFactor);
+    const varianceFactor=Number.isFinite(rawFactor)&&rawFactor>0?rawFactor:1;
+    const factorText=formatWorkOrderRepeatNumber(varianceFactor);
+    const calculationHtml=numericCalculation
+        ? (isEntryMode
+            ? '<div class="wo-repeat-calculation border rounded bg-body-tertiary p-2 mt-2" data-wo-repeat-calculation="1" data-start-repeat-id="'+escapeHtmlAttribute(fields[0].idRepeat||fields[0].IDRepeat||"")+'" data-stop-repeat-id="'+escapeHtmlAttribute(fields[1].idRepeat||fields[1].IDRepeat||"")+'" data-variance-factor="'+escapeHtmlAttribute(varianceFactor)+'"><div class="d-flex align-items-center justify-content-between gap-2"><span class="small fw-semibold">Live VAR (× '+escapeHtmlAttribute(factorText)+')</span><strong data-role="wo-repeat-live-variance">—</strong></div><div class="small text-muted mt-1">VAR = (Stop − Start) × '+escapeHtmlAttribute(factorText)+'</div></div>'
+            : '<div class="small text-muted mt-1">VAR = (Stop − Start) × '+escapeHtmlAttribute(factorText)+'</div>')
+        : "";
     const variance=formatWorkOrderDurationMinutes(saved.TimeVarianceMinutes);
     const mtd=formatWorkOrderDurationMinutes(saved.TimeMTDMinutes);
     const numericVariance=saved.NumericVariance==null?"":String(Number(saved.NumericVariance));
@@ -879,7 +937,7 @@ function renderWORepeatItem(item, saved, isEntryMode) {
     const summary=!isEntryMode&&summaryText!==""
         ? '<div class="small text-primary mt-2">'+escapeHtml(summaryText)+'</div>'
         : "";
-    return objects.join("")+summary+actions;
+    return objects.join("")+(isEntryMode?calculationHtml:(summary+calculationHtml))+actions;
 }
 async function renderChecklist(template, isEntryMode) {
     
@@ -1755,6 +1813,12 @@ if (currentWO.ReasonVoid != "") {
 
     document.getElementById("containerCheckList").innerHTML = html;
     const repeatHost=document.getElementById("containerCheckList");
+    if(repeatHost){
+        repeatHost.querySelectorAll('[data-wo-repeat-calculation="1"]').forEach(function(panel){
+            const itemContainer=panel.closest("[data-item-id]");
+            if(itemContainer)updateWorkOrderRepeatNumericVariance(itemContainer);
+        });
+    }
     if(repeatHost && !repeatHost.dataset.repeatActionsBound){
         repeatHost.dataset.repeatActionsBound="1";
         repeatHost.addEventListener("click",async function(e){
@@ -2138,7 +2202,13 @@ function findItemById(idItem) {
 }
 document.addEventListener("input", function (e) {
 
-    // 🔥 hanya proses input checklist
+    if (e.target.matches("[data-role='repeat-value']")) {
+        const repeatContainer=e.target.closest("[data-item-id]");
+        if(repeatContainer)updateWorkOrderRepeatNumericVariance(repeatContainer);
+        return;
+    }
+
+    // hanya proses input checklist selain REPEAT child fields
     if (!e.target.matches("[data-role='value'], [data-role='remark1'], [data-role='remark2']")) return;
 
     let container = e.target.closest("[data-item-id]");
