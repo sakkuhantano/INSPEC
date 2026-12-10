@@ -404,3 +404,15 @@
 .inspec-mobile-dashboard #dashboardCards .dashboard-card{min-height:78px;padding:.8rem .9rem;border:1px solid var(--ix-line);border-radius:14px;box-shadow:none}
 .inspec-mobile-dashboard #dashboardCards .dashboard-value{font-size:1.55rem;font-variant-numeric:tabular-nums}
 .inspec-mobile-dashboard #dashboardCards a{border-radius:14px!important}
+
+/* Dashboard information architecture: one-tap section navigation. */
+.inspec-mobile-dashboard{scroll-behavior:smooth}
+.inspec-mobile-dashboard .dashboard-workspace-nav{display:flex;align-items:center;gap:.45rem;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:none;padding:.25rem .05rem .65rem;margin:-.15rem 0 1.1rem}
+.inspec-mobile-dashboard .dashboard-workspace-nav::-webkit-scrollbar{display:none}
+.inspec-mobile-dashboard .dashboard-workspace-link{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;flex:0 0 auto;min-height:42px;padding:.55rem .9rem;border:1px solid var(--ix-line);border-radius:999px;background:var(--bs-body-bg);color:var(--bs-secondary-color);font-size:.72rem;font-weight:800;text-decoration:none;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.inspec-mobile-dashboard .dashboard-workspace-link i{font-size:.88rem}
+.inspec-mobile-dashboard .dashboard-workspace-link:hover,.inspec-mobile-dashboard .dashboard-workspace-link:focus-visible{border-color:rgba(8,127,128,.35);color:#087f80;background:rgba(8,127,128,.055)}
+.inspec-mobile-dashboard .dashboard-workspace-link.active{border-color:#087f80;background:#087f80;color:#fff}
+.inspec-mobile-dashboard #sectionMeter,.inspec-mobile-dashboard #sectionInspectionDashboard,.inspec-mobile-dashboard #sectionWO{scroll-margin-top:1rem}
+@media(max-width:767.98px){.inspec-mobile-dashboard .dashboard-workspace-nav{gap:.35rem;margin-bottom:.85rem}.inspec-mobile-dashboard .dashboard-workspace-link{min-height:39px;padding:.48rem .72rem;font-size:.67rem}.inspec-mobile-dashboard .dashboard-workspace-link span{white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.inspec-mobile-dashboard{scroll-behavior:auto}}
