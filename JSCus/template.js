@@ -10075,6 +10075,10 @@ function renderRepeatEditor(item) {
         const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
         const title=cfg.IsCalculateVarMtd ? (i===0?'Start field':(i===1?'Stop field':'Extra field '+(i+1))) : (isObjects?'Object field '+(i+1):'Field '+(i+1));
         const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TIME'?'Time (HH:mm)':type==='TEXT'?'Text':'Number';
+        const fieldTypeOptions = cfg.IsCalculateVarMtd
+            ? '<option value="NUMBER">Number</option><option value="TIME">Time (HH:mm)</option>'
+            : '<option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option><option value="TIME">Time (HH:mm)</option>';
+        const invalidCalculationType = cfg.IsCalculateVarMtd && type!=='NUMBER' && type!=='TIME';
         let html='<section class="repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
         html+='<div class="repeat-field-card-header">';
         html+='<div class="d-flex align-items-center gap-2 min-w-0">';
@@ -10090,7 +10094,8 @@ function renderRepeatEditor(item) {
         html+='<div class="col-12"><label class="form-label repeat-field-label">Field label <span class="text-danger">*</span></label>';
         html+='<input class="form-control" data-rfield="FieldLabel" data-index="'+i+'" maxlength="100" value="'+escapeHtml(f.FieldLabel||'')+'" placeholder="e.g. Motor temperature" '+dis+'></div>';
         html+='<div class="col-12"><label class="form-label repeat-field-label">Input type</label>';
-        html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'><option value="NUMBER">Number</option><option value="RANGE">Numeric range</option><option value="OPTION">Option list</option><option value="TEXT">Text</option><option value="TIME">Time (HH:mm)</option></select></div>';
+        html+='<select class="form-select" data-rfield="FieldType" data-index="'+i+'" '+dis+'>'+fieldTypeOptions+'</select></div>';
+        if(invalidCalculationType) html+='<div class="col-12"><div class="form-text text-warning">Variance/MTD requires NUMBER or TIME. Change this field type to continue.</div></div>';
         if(isOption) html+='<div class="col-12"><label class="form-label repeat-field-label">Available options <span class="text-danger">*</span></label><input class="form-control" data-rfield="OptionList" data-index="'+i+'" maxlength="1000" value="'+escapeHtml(options)+'" placeholder="Normal; Warning; Critical" '+dis+'><div class="form-text">Separate each option with a semicolon (;).</div></div>';
         if(type==='NUMBER'||isRange) html+='<div class="col-12 col-md-6"><label class="form-label repeat-field-label">Unit <span class="text-muted fw-normal">(optional)</span></label><input class="form-control" data-rfield="Unit" data-index="'+i+'" maxlength="30" value="'+escapeHtml(f.Unit||'')+'" placeholder="e.g. °C, bar, mm" '+dis+'></div>';
         if(isRange){
