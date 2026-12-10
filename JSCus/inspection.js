@@ -3333,7 +3333,6 @@ async function requestInspectionRepeatMtdBase(container, calculation) {
         record.LocalInspectionID || "", currentInspectionId, record.SyncStatus || "", record.Status || "",
         String(record.IsApproved == null ? "" : record.IsApproved),
         record.CompanyID || "", record.LocationID || "",
-        record.InspectionTypeCode || "", record.InspectionTypeDetailCode || "",
         record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
