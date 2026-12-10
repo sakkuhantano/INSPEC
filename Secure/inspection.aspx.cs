@@ -4985,8 +4985,12 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                     };
                 }
                 DataTable photoTable = br.EQueryP(@"
-SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo, P.InspectionPointSeqNo AS InspectionPointTransactionID
+SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo,
+       P.InspectionPointSeqNo AS InspectionPointTransactionID,
+       TP.ClientPointID
 FROM dbo.PIP_T_InspectionPhoto P
+LEFT JOIN dbo.PIP_T_InspectionPoint TP
+  ON TP.InspectionID=P.InspectionID AND TP.SeqNo=P.InspectionPointSeqNo
 WHERE P.InspectionID=@InspectionID
 ORDER BY P.SeqNo",
                     new SqlParameter[] { new SqlParameter("@InspectionID", inspectionId) });
@@ -5003,6 +5007,8 @@ ORDER BY P.SeqNo",
                         { "FileName", fileName + "." + fileType },
                         { "SeqNo", photo["SeqNo"] == DBNull.Value ? 0 : Convert.ToInt32(photo["SeqNo"]) },
                         { "PointID", photo["InspectionPointTransactionID"] == DBNull.Value ? "" : Convert.ToString(photo["InspectionPointTransactionID"]) },
+                        { "InspectionPointTransactionID", photo["InspectionPointTransactionID"] == DBNull.Value ? "" : Convert.ToString(photo["InspectionPointTransactionID"]) },
+                        { "ClientPointID", GF.GetString(photo["ClientPointID"]) },
                         { "Data", dataUrl }
                     });
                 }
