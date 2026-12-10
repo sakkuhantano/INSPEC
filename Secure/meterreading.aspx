@@ -2,11 +2,20 @@
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
 <link rel="Stylesheet" type="text/css" href="../CSSCus/meterreading.css" />
+<link rel="Stylesheet" type="text/css" href="../CSSCus/meterreading-experience.css" />
 </asp:Content>
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">
-<div class="sticky-bar-wrapper w-100" style="font-size:14px;">
+<div class="sticky-bar-wrapper w-100 meter-modern-shell" style="font-size:14px;">
 <div class="d-flex align-items-center w-100 justify-content-between px-2">
-    <div class="d-flex align-items-center gap-2 w-100 p-2 mt-2 shadow-sm overflow-hidden">
+    <div class="meter-experience-hero">
+        <div class="meter-experience-copy">
+            <div class="meter-experience-kicker"><span></span> FIELD OPERATIONS <b>/</b> UTILITY MANAGEMENT</div>
+            <h1><i class="bi bi-speedometer2"></i> Meter <em>Readings</em></h1>
+            <p>Capture, review, and synchronize utility consumption records.</p>
+        </div>
+        <div class="meter-experience-mark" aria-hidden="true"><i class="bi bi-lightning-charge"></i></div>
+    </div>
+    <div class="d-flex align-items-center gap-2 w-100 p-2 mt-2 shadow-sm overflow-hidden meter-title-strip">
         <div class="d-flex align-items-center gap-2 gap-sm-3 flex-grow-1 overflow-hidden">
             <h1 class="h4 mb-1 fw-bold d-flex align-items-center gap-2">
                 <span id="pageTitle">Meter Reading</span>
@@ -78,7 +87,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<div id="pnlMeterList">
+<div id="pnlMeterList" class="meter-modern-content">
 <div class="main-content flex-grow-1 d-flex flex-column">
 
 <div class="container-fluid p-2">
@@ -147,7 +156,7 @@
 </div>
 </div>
 
-<div id="pnlMeterDetail" class="meter-detail-page" style="display:none;">
+<div id="pnlMeterDetail" class="meter-detail-page meter-modern-detail" style="display:none;">
 <div class="row g-2">
 <div class="mb-3">
 <button type="button" class="btn btn-outline-secondary btn-sm" id="btnBackToList">
