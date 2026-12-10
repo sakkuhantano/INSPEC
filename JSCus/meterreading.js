@@ -54,6 +54,7 @@ function highlightLastOpenedMeter(){
 }
 function showListMode() {
     isDetailMode = false;
+    document.body.classList.remove("meter-detail-active");
     $("#pnlMeterList").show();
     $("#pnlMeterDetail").hide();
     showPageSticky(true);
@@ -66,6 +67,7 @@ function showListMode() {
 
 function showDetailMode() {
     isDetailMode = true;
+    document.body.classList.add("meter-detail-active");
     $("#pnlMeterList").hide();
     $("#pnlMeterDetail").show();
     showPageSticky(false);
@@ -573,7 +575,7 @@ function buildMobileMeterCard(m, index) {
 <div class="mobile-meter-card" data-meter="${m.MeterNo}" role="button" tabindex="0" aria-label="Open meter ${m.MeterNo}">
     <div class="mobile-meter-card-top">
         <div class="mobile-meter-identity">
-            <span class="mobile-meter-kicker">METER ${(currentPage - 1) * pageSize + index + 1}</span>
+            <span class="mobile-meter-kicker">METER ${index + 1}</span>
             <div class="mobile-meter-number">${markKeyword(m.MeterNo)}</div>
         </div>
         <div class="mobile-meter-status">${getStatusBadgeHtml(m)}</div>
