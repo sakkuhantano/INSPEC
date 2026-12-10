@@ -49,3 +49,15 @@
 .meter-modern-detail .btn{min-height:42px;border-radius:10px;font-weight:750}
 @media(max-width:767.98px){.meter-modern-shell .meter-experience-hero{min-height:0;border-radius:18px;padding:1rem}.meter-modern-shell .meter-title-strip{margin-top:.55rem!important}.meter-modern-content>.main-content>.container-fluid{padding:.35rem 0!important}.meter-modern-detail{padding:.3rem 0 1.2rem}.meter-modern-detail .card-body{padding:.8rem}}
 @media(prefers-reduced-motion:reduce){.meter-modern-shell *,.meter-modern-content *,.meter-modern-detail *{transition:none!important;animation:none!important}}
+
+/* Capture controls: keep one visible status control (the quick chips) while retaining
+   the legacy select as the single source of filter state for existing JavaScript. */
+.meter-modern-shell .meter-search-controls{position:relative}
+.meter-modern-shell .meter-search-controls>div:nth-child(2){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;clip-path:inset(50%)!important}
+.meter-modern-shell .meter-status-shortcuts{flex:1 1 100%;padding-top:.15rem}
+.meter-modern-detail .desktop-footer{z-index:1020;padding: .75rem max(1rem,env(safe-area-inset-right)) .75rem max(1rem,env(safe-area-inset-left))!important;background:color-mix(in srgb,var(--bs-body-bg) 92%,transparent)!important;backdrop-filter:blur(14px);border-color:var(--bs-border-color)!important}
+.meter-modern-detail .desktop-footer #btnSaveBottom{min-width:160px;min-height:46px;border-radius:12px;font-weight:800}
+.meter-modern-detail .photo-placeholder{position:relative;display:flex;min-height:150px;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;overflow:hidden;border:1px dashed var(--bs-border-color);border-radius:13px!important;background:var(--bs-tertiary-bg)!important}
+.meter-modern-detail .photo-placeholder img{max-width:100%;max-height:260px;object-fit:contain}
+.meter-modern-detail .photo-placeholder:focus-within{border-color:var(--bs-primary)}
+@media(max-width:767.98px){.meter-modern-detail .desktop-footer{padding:.55rem!important}.meter-modern-detail .desktop-footer #btnSaveBottom{width:100%}}
