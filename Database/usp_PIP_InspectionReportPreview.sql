@@ -517,7 +517,6 @@ BEGIN
         WHERE H.CompanyID=@CompanyID
           AND H.LocationID=@LocationID
           AND ISNULL(H.IsActive,1)=1
-          AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,N''))))=N'DONE'
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),N'')=N''
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),N'')=N''
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),N'')=N''
@@ -545,13 +544,14 @@ BEGIN
         (InspectionID,IDItem,TimeVarianceMinutes,TimeMTDMinutes)
     SELECT CurrentDuration.InspectionID,CurrentDuration.IDItem,
            CurrentDuration.DurationMinutes,
-           SUM(HistoryDuration.DurationMinutes)
+           ISNULL(SUM(CASE WHEN HistoryHeader.InspectionID IS NOT NULL
+                           THEN HistoryDuration.DurationMinutes ELSE 0 END),0)
     FROM #TimeItemDuration CurrentDuration
     INNER JOIN #Headers CurrentHeader
         ON CurrentHeader.InspectionID=CurrentDuration.InspectionID
-    INNER JOIN #TimeItemDuration HistoryDuration
+    LEFT JOIN #TimeItemDuration HistoryDuration
         ON HistoryDuration.IDItem=CurrentDuration.IDItem
-    INNER JOIN dbo.PIP_T_Inspection HistoryHeader
+    LEFT JOIN dbo.PIP_T_Inspection HistoryHeader
         ON HistoryHeader.InspectionID=HistoryDuration.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
@@ -559,6 +559,7 @@ BEGIN
             DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate < DATEADD(DAY,1,CONVERT(DATETIME,
             CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
+       AND ISNULL(HistoryHeader.IsApproved1,0)=1
     GROUP BY CurrentDuration.InspectionID,CurrentDuration.IDItem,
              CurrentDuration.DurationMinutes;
 
@@ -629,7 +630,6 @@ BEGIN
         WHERE H.CompanyID=@CompanyID
           AND H.LocationID=@LocationID
           AND ISNULL(H.IsActive,1)=1
-          AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,N''))))=N'DONE'
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),N'')=N''
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),N'')=N''
           AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),N'')=N''
@@ -653,16 +653,19 @@ BEGIN
 
     INSERT #NumericItemSummary(InspectionID,IDItem,NumericVariance,NumericMTD)
     SELECT CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
-           SUM(HistoryValue.VarianceValue)
+           ISNULL(SUM(CASE WHEN HistoryHeader.InspectionID IS NOT NULL
+                           THEN HistoryValue.VarianceValue ELSE 0 END),0)
     FROM #NumericItemDuration CurrentValue
     INNER JOIN #Headers CurrentHeader ON CurrentHeader.InspectionID=CurrentValue.InspectionID
-    INNER JOIN #NumericItemDuration HistoryValue ON HistoryValue.IDItem=CurrentValue.IDItem
-    INNER JOIN dbo.PIP_T_Inspection HistoryHeader
+    LEFT JOIN #NumericItemDuration HistoryValue
+        ON HistoryValue.IDItem=CurrentValue.IDItem
+    LEFT JOIN dbo.PIP_T_Inspection HistoryHeader
         ON HistoryHeader.InspectionID=HistoryValue.InspectionID
        AND HistoryHeader.CompanyID=CurrentHeader.CompanyID
        AND HistoryHeader.LocationID=CurrentHeader.LocationID
        AND HistoryHeader.InspectionDate>=DATEADD(MONTH,DATEDIFF(MONTH,0,CurrentHeader.InspectionDate),0)
        AND HistoryHeader.InspectionDate<DATEADD(DAY,1,CONVERT(DATETIME,CONVERT(VARCHAR(10),CurrentHeader.InspectionDate,120),120))
+       AND ISNULL(HistoryHeader.IsApproved1,0)=1
     GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue;
 
     -- Resultset 1: header transaksi yang DIPILIH saja.  
