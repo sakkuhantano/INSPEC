@@ -481,7 +481,9 @@ namespace INSPEC.BRC
                 "TemplateVersion", "Summary",
                 "FollowUpRemark", "OwnerEmployeeID", "ApprovedBy" }, "header");
             RequireColumns(results, new string[] { "InspectionID", "IDItem",
-                "ItemLabel", "Value", "DisplayOrder", "Remark1", "Remark2" }, "detail");
+                "ItemLabel", "Value", "DisplayOrder", "Remark1", "Remark2",
+                "NumericVariance", "NumericMTD", "NumericFactorLabel",
+                "NumericFactor", "NumericFactorValue" }, "detail");
 
             List<DataRow> allHeaders = headers.AsEnumerable().ToList();
             var actualIds = new HashSet<long>(allHeaders.Select(h =>
