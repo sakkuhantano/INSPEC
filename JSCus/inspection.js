@@ -3331,7 +3331,9 @@ async function requestInspectionRepeatMtdBase(container, calculation) {
     const key = [
         record.LocalInspectionID || "", currentInspectionId, record.SyncStatus || "", record.Status || "",
         String(record.IsApproved == null ? "" : record.IsApproved),
-        record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
+        record.CompanyID || "", record.LocationID || "",
+        record.InspectionTypeCode || "", record.InspectionTypeDetailCode || "",
+        record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
         Number(calculation.dataset.stopRepeatId || 0)
@@ -3346,6 +3348,8 @@ async function requestInspectionRepeatMtdBase(container, calculation) {
                 employeeId: inspectionLogin && inspectionLogin.employeeid || "",
                 companyId: record.CompanyID || "",
                 locationId: record.LocationID || "",
+                inspectionTypeCode: record.InspectionTypeCode || "",
+                inspectionTypeDetailCode: record.InspectionTypeDetailCode || "",
                 idItem: Number(container.dataset.itemId || 0),
                 startRepeatId: Number(calculation.dataset.startRepeatId || 0),
                 stopRepeatId: Number(calculation.dataset.stopRepeatId || 0),
