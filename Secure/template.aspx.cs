@@ -783,8 +783,12 @@ WHERE a.SectionID = @SectionID
                                     _errMsg = "REPEAT calculation requires exactly 2 child fields: Start and Stop.";
                                 else
                                 {
-                                    string firstType = Convert.ToString(((Dictionary<string, object>)repeatFieldsForValidation[0])["FieldType"]).Trim().ToUpperInvariant();
-                                    string secondType = Convert.ToString(((Dictionary<string, object>)repeatFieldsForValidation[1])["FieldType"]).Trim().ToUpperInvariant();
+                                    Dictionary<string, object> firstFieldForValidation = repeatFieldsForValidation[0] as Dictionary<string, object>;
+                                    Dictionary<string, object> secondFieldForValidation = repeatFieldsForValidation[1] as Dictionary<string, object>;
+                                    string firstType = firstFieldForValidation != null && firstFieldForValidation.ContainsKey("FieldType")
+                                        ? Convert.ToString(firstFieldForValidation["FieldType"]).Trim().ToUpperInvariant() : "";
+                                    string secondType = secondFieldForValidation != null && secondFieldForValidation.ContainsKey("FieldType")
+                                        ? Convert.ToString(secondFieldForValidation["FieldType"]).Trim().ToUpperInvariant() : "";
                                     if (firstType != secondType || (firstType != "NUMBER" && firstType != "TIME"))
                                         _errMsg = "REPEAT calculation only supports matching NUMBER/NUMBER or TIME/TIME fields.";
                                 }
