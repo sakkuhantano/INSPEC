@@ -482,6 +482,38 @@ document.addEventListener("DOMContentLoaded", async function () {
 });
 
 function wireInspectionPhotoViewerEvents() {
+    // Chief/server Motor detail galleries are rendered dynamically and can be
+    // rebuilt as the user expands different vehicle rows. Delegate their click
+    // handling from document capture so the photo viewer does not depend on a
+    // transient gallery listener or a stale pointId closure.
+    if (!document.documentElement.dataset.serverMotorPhotoViewerWired) {
+        document.documentElement.dataset.serverMotorPhotoViewerWired = "1";
+        document.addEventListener("click", function (event) {
+            const target = event.target;
+            const photoItem = target && target.closest
+                ? target.closest("[data-server-motor-photo-index]") : null;
+            if (!photoItem || !currentInspectionRecord ||
+                currentInspectionRecord.ServerOnlyInspectionDetail !== true) return;
+
+            const gallery = photoItem.closest("[data-motor-photo-gallery]");
+            if (!gallery) return;
+            const pointId = String(gallery.getAttribute("data-photo-point-id") || "");
+            const type = String(photoItem.getAttribute("data-photo-type") || "AFTER").toUpperCase();
+            if (!pointId || (type !== "BEFORE" && type !== "AFTER")) return;
+
+            const pointPhotos = (currentInspectionRecord.ServerPhotos || []).filter(function (photo) {
+                return String(photo.PointID || "") === pointId &&
+                    String(photo.Type || "").toUpperCase() === type;
+            });
+            const index = Number(photoItem.getAttribute("data-server-motor-photo-index"));
+            if (!Number.isInteger(index) || index < 0 || index >= pointPhotos.length) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            openInspectionPhotoViewerFromData(type, pointPhotos, index);
+        }, true);
+    }
+
     const close = document.getElementById("inspectionPhotoViewerClose");
     const prev = document.getElementById("inspectionPhotoViewerPrev");
     const next = document.getElementById("inspectionPhotoViewerNext");
@@ -7653,6 +7685,11 @@ function openInspectionPhotoViewerFromData(type, photos, index) {
     inspectionPhotoViewerState.photos = photos;
     inspectionPhotoViewerState.index = index;
     const viewer = document.getElementById("inspectionPhotoViewer");
+    if (!viewer) return;
+    // Keep the fixed viewer outside hidden/transformed detail containers and
+    // above Bootstrap modal/approval workspace stacking contexts.
+    if (viewer.parentElement !== document.body)
+        document.body.appendChild(viewer);
     viewer.classList.remove("d-none");
     viewer.setAttribute("aria-hidden", "false");
     document.body.classList.add("inspection-photo-viewer-open");
