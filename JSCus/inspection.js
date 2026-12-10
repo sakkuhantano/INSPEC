@@ -28,6 +28,8 @@ let approvalInspectionDeepLinkHandled = false;
 let inspectionDetailSearchOptions = [];
 let inspectionDetailSelectDisabled = true;
 let inspectionDetailLastSelectedValue = "";
+const inspectionRepeatMtdCache = new Map();
+const inspectionRepeatMtdRequests = new Map();
 
 function syncInspectionDetailSearchOptions() {
     const select = document.getElementById("selInspectionDetail");
@@ -3260,13 +3262,59 @@ function updateInspectionRepeatCalculation(container) {
     }
     const base = Number(calculation.dataset.mtdBase);
     if (!Number.isFinite(base)) {
-        if (!calculation.dataset.mtdLoading) mtdInput.value = navigator.onLine ? "..." : "Offline";
+        if (!calculation.dataset.mtdLoading)
+            mtdInput.value = calculation.dataset.mtdError === "1" ? "Unavailable" : (navigator.onLine ? "..." : "Offline");
         return;
     }
-    const total = base + variance;
+    const currentIsAlreadyInHistory = !!(currentInspectionRecord &&
+        Number(currentInspectionRecord.ServerInspectionID || currentInspectionRecord.InspectionID || 0) > 0 &&
+        String(currentInspectionRecord.SyncStatus || "").toUpperCase() === "SYNCED" &&
+        String(currentInspectionRecord.Status || "").toUpperCase() === "DONE");
+    const total = base + (currentIsAlreadyInHistory ? 0 : variance);
     mtdInput.value = calculation.dataset.calculationType === "TIME"
         ? formatInspectionRepeatDuration(total)
         : formatInspectionRepeatNumber(total);
+}
+
+async function requestInspectionRepeatMtdBase(container, calculation) {
+    const record = currentInspectionRecord;
+    const key = [
+        record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
+        Number(container.dataset.itemId || 0),
+        Number(calculation.dataset.startRepeatId || 0),
+        Number(calculation.dataset.stopRepeatId || 0)
+    ].join("|");
+    if (inspectionRepeatMtdCache.has(key)) return inspectionRepeatMtdCache.get(key);
+    if (inspectionRepeatMtdRequests.has(key)) return inspectionRepeatMtdRequests.get(key);
+    const request = (async function () {
+        const response = await fetch("inspection.aspx/GetInspectionRepeatMtd", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                employeeId: inspectionLogin && inspectionLogin.employeeid || "",
+                companyId: record.CompanyID || "",
+                locationId: record.LocationID || "",
+                idItem: Number(container.dataset.itemId || 0),
+                startRepeatId: Number(calculation.dataset.startRepeatId || 0),
+                stopRepeatId: Number(calculation.dataset.stopRepeatId || 0),
+                inspectionDate: record.InspectionDate || ""
+            })
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload && payload.Message ? payload.Message : "MTD lookup failed.");
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        if (!result || result.success !== true) throw new Error(result && result.message || "MTD lookup failed.");
+        const value = Number(result.mtdBase || 0);
+        if (!Number.isFinite(value)) throw new Error("MTD value is not numeric.");
+        inspectionRepeatMtdCache.set(key, value);
+        return value;
+    })();
+    inspectionRepeatMtdRequests.set(key, request);
+    try {
+        return await request;
+    } finally {
+        inspectionRepeatMtdRequests.delete(key);
+    }
 }
 
 async function loadInspectionRepeatMtd(container) {
@@ -3281,25 +3329,10 @@ async function loadInspectionRepeatMtd(container) {
     const output = calculation.querySelector('[data-role="repeat-mtd"]');
     if (output) output.value = "Loading...";
     try {
-        const response = await fetch("inspection.aspx/GetInspectionRepeatMtd", {
-            method: "POST",
-            headers: { "Content-Type": "application/json; charset=utf-8" },
-            body: JSON.stringify({
-                employeeId: inspectionLogin && inspectionLogin.employeeid || "",
-                companyId: currentInspectionRecord.CompanyID || "",
-                locationId: currentInspectionRecord.LocationID || "",
-                idItem: Number(container.dataset.itemId || 0),
-                startRepeatId: Number(calculation.dataset.startRepeatId || 0),
-                stopRepeatId: Number(calculation.dataset.stopRepeatId || 0),
-                inspectionDate: currentInspectionRecord.InspectionDate || ""
-            })
-        });
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload && payload.Message ? payload.Message : "MTD lookup failed.");
-        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-        if (!result || result.success !== true) throw new Error(result && result.message || "MTD lookup failed.");
-        calculation.dataset.mtdBase = String(Number(result.mtdBase || 0));
+        const mtdBase = await requestInspectionRepeatMtdBase(container, calculation);
+        calculation.dataset.mtdBase = String(mtdBase);
         calculation.dataset.mtdLoaded = "1";
+        calculation.dataset.mtdError = "";
         updateInspectionRepeatCalculation(container);
     } catch (error) {
         calculation.dataset.mtdError = "1";
@@ -3319,6 +3352,12 @@ async function initializeInspectionRepeatCalculations(rootElement) {
     await Promise.all(items.map(loadInspectionRepeatMtd));
 }
 window.initializeInspectionRepeatCalculations = initializeInspectionRepeatCalculations;
+if (!document.documentElement.dataset.inspectionRepeatMtdOnlineWired) {
+    document.documentElement.dataset.inspectionRepeatMtdOnlineWired = "1";
+    window.addEventListener("online", function () {
+        initializeInspectionRepeatCalculations(document.getElementById("inspectionChecklistHost")).catch(console.error);
+    });
+}
 
 function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemarkRequiredOptions) {
     if (!document.documentElement.dataset.inspectionRepeatActionsWired) {
