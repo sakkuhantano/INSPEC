@@ -3279,7 +3279,7 @@ function updateInspectionRepeatCalculation(container) {
 async function requestInspectionRepeatMtdBase(container, calculation) {
     const record = currentInspectionRecord;
     const key = [
-        record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
+        record.LocalInspectionID || "", record.CompanyID || "", record.LocationID || "", record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
         Number(calculation.dataset.stopRepeatId || 0)
@@ -7293,6 +7293,7 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
     const host = document.getElementById("inspectionChecklistHost");
     applyInspectionPhotoRequirement(record);
     host.innerHTML = renderInspectionSections(template, [], currentInspectionReadOnly, "inspectionSection");
+    await initializeInspectionRepeatCalculations(host);
     updateInspectionRemarkPanels();
     await renderInspectionPhotos();
     await updateInspectionChecklistGate();
