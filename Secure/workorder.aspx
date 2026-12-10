@@ -40,7 +40,7 @@
 
     </div>
     </div>
-    <div class="wo-list-header d-flex align-items-center gap-2 w-100 p-2 mt-2 shadow-sm">
+    <div class="wo-list-header wo-modern-toolbar d-flex align-items-center gap-2 w-100 p-2 mt-2 shadow-sm">
         <!-- LEFT -->
         <div class="wo-list-header-left d-flex align-items-center gap-2 gap-sm-3">
             <h5 class="mb-0 text-nowrap">Work Orders</h5>
@@ -410,7 +410,7 @@
 
     </div>--%>
 </div>
-<div id="woListPage">
+<div id="woListPage" class="wo-modern-shell">
 <!-- Work Order List -->
 <div class="list-group border-0">
 <!-- Header -->
@@ -422,6 +422,15 @@
 <div class="col-lg-4 header-label">Description</div>
 </div>
 <!-- Items -->
+<header class="wo-experience-hero" aria-label="Work order workspace">
+    <div class="wo-experience-copy">
+        <div class="wo-experience-kicker"><span></span> FIELD OPERATIONS <b>/</b> EXECUTION WORKSPACE</div>
+        <h1>Work <em>Orders</em></h1>
+        <p>Plan, execute, and submit field maintenance activities from one workspace.</p>
+        <div class="wo-experience-tags"><span><i class="bi bi-clipboard-check"></i> Task execution</span><span><i class="bi bi-qr-code-scan"></i> Asset scan</span><span><i class="bi bi-cloud-check"></i> Offline capable</span></div>
+    </div>
+    <div class="wo-experience-mark" aria-hidden="true"><i class="bi bi-tools"></i></div>
+</header>
 <span id="woList"></span>
 </div>
 <!-- Pagination -->
@@ -444,7 +453,7 @@
 </nav>
 </div>
 <!-- DETAIL PAGE -->
-<div id="woDetailPage" style="background-color: var(--bs-body-bg); padding-bottom: 80px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;">
+<div id="woDetailPage" class="wo-modern-detail" style="background-color: var(--bs-body-bg); padding-bottom: 80px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;">
 
 <!-- Main Content -->
 <div class="container-fluid px-2">
