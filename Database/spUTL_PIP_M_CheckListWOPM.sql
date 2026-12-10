@@ -1,5 +1,9 @@
 
-CREATE PROCEDURE [dbo].[spUTL_PIP_M_CheckListWOPM]
+IF OBJECT_ID('dbo.spUTL_PIP_M_CheckListWOPM','P') IS NULL
+    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_M_CheckListWOPM AS RETURN 0;');
+GO
+
+ALTER PROCEDURE [dbo].[spUTL_PIP_M_CheckListWOPM]
 (
 	@p_CompanyID VARCHAR(10), @p_LocationID VARCHAR(3),
 	@p_dt_Template AS [Type_N_Tbl_C5] READONLY,
