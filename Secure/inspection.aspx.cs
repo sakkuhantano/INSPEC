@@ -882,7 +882,7 @@ ORDER BY G.DisplayOrder",
                                     new SqlParameter("@IDVersion", TokenInt(record, "IDVersion"))
                                 });
                             DataTable versionRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor
+SELECT R.IDItem,R.RepeatMode,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor,R.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -2007,7 +2007,7 @@ WHERE InspectionID=@InspectionID",
             using (var br = new WAL.BR.CF())
             {
                 DataTable configuredFields = br.EQueryP(@"
-SELECT F1.FieldType AS CalculationType,R.VarianceFactor
+SELECT F1.FieldType AS CalculationType
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType='REPEAT'
 INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F1 ON F1.IDItem=R.IDItem AND F1.IDRepeat=@StartRepeatID
@@ -2026,9 +2026,6 @@ WHERE R.IDItem=@IDItem
                     throw new HttpException(400, "REPEAT calculation configuration is invalid.");
 
                 string calculationType = Convert.ToString(configuredFields.Rows[0]["CalculationType"]).Trim().ToUpperInvariant();
-                decimal varianceFactor = calculationType == "NUMBER" && configuredFields.Rows[0]["VarianceFactor"] != DBNull.Value
-                    ? Convert.ToDecimal(configuredFields.Rows[0]["VarianceFactor"], CultureInfo.InvariantCulture) : 1m;
-                if (varianceFactor <= 0m) varianceFactor = 1m;
                 string varianceExpression = calculationType == "TIME"
                     ? @"CASE
                             WHEN LEN(V.StartValue)=5 AND V.StartValue LIKE '[0-2][0-9]:[0-5][0-9]'
@@ -2046,7 +2043,7 @@ WHERE R.IDItem=@IDItem
                         END"
                     : @"CASE WHEN ISNUMERIC(V.StartValue)=1 AND ISNUMERIC(V.StopValue)=1
                              THEN CONVERT(DECIMAL(18,4),
-                                  (CONVERT(DECIMAL(18,4),V.StopValue)-CONVERT(DECIMAL(18,4),V.StartValue))*@VarianceFactor)
+                                  CONVERT(DECIMAL(18,4),V.StopValue)-CONVERT(DECIMAL(18,4),V.StartValue))
                         END";
 
                 string sql = @"
@@ -2090,7 +2087,6 @@ FROM
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId),
                     new SqlParameter("@CurrentInspectionID", inspectionId),
-                    new SqlParameter("@VarianceFactor", SqlDbType.Decimal) { Precision = 18, Scale = 6, Value = varianceFactor },
                     new SqlParameter("@MonthStart", new DateTime(parsedInspectionDate.Year, parsedInspectionDate.Month, 1)),
                     new SqlParameter("@NextDay", parsedInspectionDate.AddDays(1))
                 });
@@ -4521,7 +4517,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
                 { "minCount", row["MinCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["MinCount"]) },
                 { "maxCount", row["MaxCount"] == DBNull.Value ? (int?)null : Convert.ToInt32(row["MaxCount"]) },
                 { "isCalculateVarMtd", row.Table.Columns.Contains("IsCalculateVarMtd") && row["IsCalculateVarMtd"] != DBNull.Value && Convert.ToBoolean(row["IsCalculateVarMtd"]) },
-                { "varianceFactor", row.Table.Columns.Contains("VarianceFactor") && row["VarianceFactor"] != DBNull.Value ? Convert.ToDecimal(row["VarianceFactor"], CultureInfo.InvariantCulture) : 1m }
+                { "varianceFactor", row.Table.Columns.Contains("VarianceFactor") && row["VarianceFactor"] != DBNull.Value ? Convert.ToDecimal(row["VarianceFactor"], CultureInfo.InvariantCulture) : 1m },
+                { "varianceFactorLabel", row.Table.Columns.Contains("VarianceFactorLabel") ? GF.GetString(row["VarianceFactorLabel"]) : "" }
             };
         }
 
@@ -4986,7 +4983,7 @@ ORDER BY G.DisplayOrder",
                         new SqlParameter[] {
 new SqlParameter("@IDVersion", Convert.ToInt32(header.Rows[0]["IDVersion"])) });
                     DataTable templateRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor,R.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
@@ -5400,7 +5397,7 @@ ORDER BY G.DisplayOrder",
                             new SqlParameter[] {
 new SqlParameter("@IDVersion", Convert.ToInt32(header["IDVersion"])) });
                         DataTable templateRepeatConfig = br.EQueryP(@"
-SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd
+SELECT R.IDItem,R.RepeatMode,R.ColumnCount,R.ObjectLabel,R.CountMode,R.FixedCount,R.MinCount,R.MaxCount,R.IsCalculateVarMtd,R.VarianceFactor,R.VarianceFactorLabel
 FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
 JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem
 JOIN dbo.PIP_M_CheckListWOPM_Section S ON S.IDSection=I.IDSection
