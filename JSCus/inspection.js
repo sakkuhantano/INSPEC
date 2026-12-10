@@ -3288,8 +3288,9 @@ function updateInspectionRepeatCalculation(container) {
         } else {
             const start = Number(startInput.value);
             const stop = Number(stopInput.value);
-            if (Number.isFinite(start) && Number.isFinite(stop))
-                objectVariance = stop - start;
+            const varianceFactor = Number(calculation.dataset.varianceFactor || 1);
+            if (Number.isFinite(start) && Number.isFinite(stop) && Number.isFinite(varianceFactor) && varianceFactor > 0)
+                objectVariance = (stop - start) * varianceFactor;
         }
 
         if (objectVariance !== null && Number.isFinite(objectVariance)) {
@@ -3538,7 +3539,9 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
             const firstUnit = String(fields[0].unit || fields[0].Unit || "").trim();
             const secondUnit = String(fields[1].unit || fields[1].Unit || "").trim();
             const resultUnit = calculationType === "NUMBER" && firstUnit && firstUnit === secondUnit ? " (" + escInspection(firstUnit) + ")" : "";
-            control += '<div class="inspection-repeat-calculation border rounded p-2 mt-2" data-repeat-calculation="1" data-calculation-type="' + escInspection(calculationType) + '" data-start-repeat-id="' + escInspection(fields[0].idRepeat || fields[0].IDRepeat || "") + '" data-stop-repeat-id="' + escInspection(fields[1].idRepeat || fields[1].IDRepeat || "") + '">' +
+            const configuredFactor = Number(cfg.varianceFactor == null ? 1 : cfg.varianceFactor);
+            const varianceFactor = calculationType === "NUMBER" && Number.isFinite(configuredFactor) && configuredFactor > 0 ? configuredFactor : 1;
+            control += '<div class="inspection-repeat-calculation border rounded p-2 mt-2" data-repeat-calculation="1" data-calculation-type="' + escInspection(calculationType) + '" data-variance-factor="' + escInspection(varianceFactor) + '" data-start-repeat-id="' + escInspection(fields[0].idRepeat || fields[0].IDRepeat || "") + '" data-stop-repeat-id="' + escInspection(fields[1].idRepeat || fields[1].IDRepeat || "") + '">' +
                 '<div class="row g-2">' +
                 '<div class="col-6"><label class="inspection-muted fw-semibold">VAR' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-variance" readonly aria-readonly="true" tabindex="-1"></div>' +
                 '<div class="col-6"><label class="inspection-muted fw-semibold">MTD' + resultUnit + '</label><input type="text" class="form-control form-control-sm" data-role="repeat-mtd" readonly aria-readonly="true" tabindex="-1" value="..."></div>' +
