@@ -764,12 +764,37 @@ WHERE a.SectionID = @SectionID
                         if (itemType == "REPEAT")
                         {
                             ArrayList repeatFieldsForValidation = item.ContainsKey("RepeatFields") ? item["RepeatFields"] as ArrayList : null;
+                            Dictionary<string, object> repeatConfigForValidation = item.ContainsKey("Repeat") ? item["Repeat"] as Dictionary<string, object> : null;
+                            bool calculateVarMtdForValidation = repeatConfigForValidation != null
+                                && repeatConfigForValidation.ContainsKey("IsCalculateVarMtd")
+                                && repeatConfigForValidation["IsCalculateVarMtd"] != null
+                                && Convert.ToBoolean(repeatConfigForValidation["IsCalculateVarMtd"]);
+
                             if ((repeatFieldsForValidation == null || repeatFieldsForValidation.Count < 2) && _errMsg == "")
                             {
                                 errorDetails.Add("type", "ITEM");
                                 errorDetails.Add("field", "RepeatFields");
                                 _errMsg = "REPEAT must contain at least 2 child fields.";
                                 errorDetails.Add("message", _errMsg);
+                            }
+                            else if (calculateVarMtdForValidation && _errMsg == "")
+                            {
+                                if (repeatFieldsForValidation.Count != 2)
+                                    _errMsg = "REPEAT calculation requires exactly 2 child fields: Start and Stop.";
+                                else
+                                {
+                                    string firstType = Convert.ToString(((Dictionary<string, object>)repeatFieldsForValidation[0])["FieldType"]).Trim().ToUpperInvariant();
+                                    string secondType = Convert.ToString(((Dictionary<string, object>)repeatFieldsForValidation[1])["FieldType"]).Trim().ToUpperInvariant();
+                                    if (firstType != secondType || (firstType != "NUMBER" && firstType != "TIME"))
+                                        _errMsg = "REPEAT calculation only supports matching NUMBER/NUMBER or TIME/TIME fields.";
+                                }
+
+                                if (_errMsg != "")
+                                {
+                                    errorDetails.Add("type", "ITEM");
+                                    errorDetails.Add("field", "RepeatFields");
+                                    errorDetails.Add("message", _errMsg);
+                                }
                             }
                         }
                         bool useTolerance =
@@ -1369,6 +1394,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 }
 
                                                 string repeatMode = Convert.ToString(repeat.ContainsKey("RepeatMode") ? repeat["RepeatMode"] : "FIELDS").ToUpperInvariant();
+                                                if (isCalculateVarMtd) repeatMode = "FIELDS";
                                                 string countMode = Convert.ToString(repeat.ContainsKey("CountMode") ? repeat["CountMode"] : "FLEX").ToUpperInvariant();
                                                 if (repeatMode != "FIELDS" && repeatMode != "OBJECTS")
                                                     throw new Exception("Invalid REPEAT mode.");
@@ -1381,7 +1407,7 @@ WHERE T.IDTemplate=@IDTemplate",
                                                 repeatRow["C1"] = idItem.ToString(CultureInfo.InvariantCulture);
                                                 repeatRow["C2"] = runtimeItemID.ToString(CultureInfo.InvariantCulture);
                                                 repeatRow["C3"] = repeatMode;
-                                                repeatRow["C4"] = Convert.ToString(repeat.ContainsKey("ColumnCount") ? repeat["ColumnCount"] : 3);
+                                                repeatRow["C4"] = isCalculateVarMtd ? "2" : Convert.ToString(repeat.ContainsKey("ColumnCount") ? repeat["ColumnCount"] : 3);
                                                 repeatRow["C5"] = repeatObjectLabel;
                                                 repeatRow["C6"] = countMode;
                                                 repeatRow["C7"] = repeat.ContainsKey("FixedCount") && repeat["FixedCount"] != null ? Convert.ToString(repeat["FixedCount"], CultureInfo.InvariantCulture) : "";
