@@ -555,50 +555,78 @@ function loadCompanyName() {
 
 async function loadCompanyDropdown() {
     var ul = document.getElementById("companyMenu");
-
-    ul.innerHTML = `
-        <li>
-            <h6 class="dropdown-header text-uppercase" style="font-size:10px; letter-spacing:0.1em;">
-                Select Company
-            </h6>
-        </li>`;
-
-    //var list = await getCompanyList();
+    if (!ul) return;
     loadCompanyName();
     var loginData = getLoginData();
     var list = getMasterCompanyList(loginData);
-    if (!loginData || !list.length) return;
-    var current = document.getElementById("lblCompanyLocation").innerText;
+    var current = (document.getElementById("lblCompanyLocation") || {}).innerText || "";
     var hasPending = (getTotalPendingSync() > 0);
     var offline = !navigator.onLine;
+    var status = document.getElementById("lblCompanySwitchStatus");
+    var search = document.getElementById("txtCompanySearch");
 
-    list.forEach(function(c) {
-        var isActive = (c.companylocation == current);
+    Array.prototype.slice.call(ul.querySelectorAll(".company-switcher-item")).forEach(function (node) {
+        node.parentNode.removeChild(node);
+    });
+    if (status) status.textContent = hasPending
+        ? "Sync pending data before switching company."
+        : (offline ? "Connect to the internet to switch company." : list.length + " available workspace(s)");
+
+    list.forEach(function (company) {
+        var isActive = String(company.companylocation || "") === String(current);
         var disabled = hasPending || offline;
         var li = document.createElement("li");
+        li.className = "company-switcher-item";
+        li.dataset.search = String(company.companyname || "").toLowerCase() + " " + String(company.companylocation || "").toLowerCase();
         var a = document.createElement("a");
         a.href = "#";
-        a.dataset.companylocation=c.companylocation;
-        a.dataset.companyname=c.companyname;
-        a.className = "dropdown-item" + 
-            (isActive ? " active" : "") +
-            (disabled ? " disabled" : "");
-        a.innerHTML = 
-            (isActive
-                ? '<i class="bi bi-check2 me-2"></i>'
-                : '') +
-            c.companyname;
-
-        a.onclick = function(e) {
+        a.className = "company-switcher-option" + (isActive ? " active" : "") + (disabled && !isActive ? " disabled" : "");
+        a.setAttribute("aria-current", isActive ? "true" : "false");
+        var mark = document.createElement("span");
+        mark.className = "company-switcher-mark";
+        mark.innerHTML = '<i class="bi ' + (isActive ? 'bi-check2' : 'bi-building') + '"></i>';
+        var copy = document.createElement("span");
+        copy.className = "company-switcher-copy";
+        var name = document.createElement("strong");
+        name.textContent = company.companyname || company.companylocation || "Company";
+        var code = document.createElement("small");
+        code.textContent = company.companylocation || "";
+        copy.appendChild(name);
+        copy.appendChild(code);
+        a.appendChild(mark);
+        a.appendChild(copy);
+        if (isActive) {
+            var active = document.createElement("span");
+            active.className = "company-switcher-current";
+            active.textContent = "ACTIVE";
+            a.appendChild(active);
+        }
+        a.addEventListener("click", function (e) {
             e.preventDefault();
-            if (disabled) return;
-            saveCompany(c.companylocation, c.companyname);
-        };
+            if (disabled || isActive) return;
+            saveCompany(company.companylocation, company.companyname);
+        });
         li.appendChild(a);
         ul.appendChild(li);
     });
-}
 
+    if (search && !search.dataset.bound) {
+        search.dataset.bound = "1";
+        search.addEventListener("input", function () {
+            var term = String(search.value || "").toLowerCase().trim();
+            Array.prototype.forEach.call(ul.querySelectorAll(".company-switcher-item"), function (item) {
+                item.style.display = !term || item.dataset.search.indexOf(term) >= 0 ? "" : "none";
+            });
+        });
+        search.addEventListener("click", function (e) { e.stopPropagation(); });
+        search.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                search.value = "";
+                search.dispatchEvent(new Event("input"));
+            }
+        });
+    }
+}
 function logout() {
     localStorage.removeItem("loginData");
     window.location = "Login.aspx";
