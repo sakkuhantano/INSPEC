@@ -2851,6 +2851,34 @@
         color:var(--bs-primary)!important;
         border-color:var(--bs-primary-border-subtle)!important;
     }
+
+    /* Non-calculated REPEAT inputs stay on one desktop row, independent of
+       the template's normal FIELDS columnCount / OBJECTS two-column layout. */
+    @media (min-width: 768px) {
+        .inspection-repeat-fields-single-row {
+            display: grid !important;
+            grid-template-columns: repeat(var(--inspection-repeat-field-count, 3), minmax(0, 1fr));
+            gap: .5rem !important;
+            width: 100%;
+            margin: 0 !important;
+        }
+        .inspection-repeat-fields-single-row > .col,
+        .inspection-repeat-fields-single-row > .col-12 {
+            width: 100% !important;
+            max-width: none !important;
+            min-width: 0;
+            flex: none !important;
+            padding-left: 0 !important;
+            padding-right: 0 !important;
+        }
+        .inspection-repeat-fields-single-row > .col-12.mt-2 {
+            grid-column: 1 / -1;
+        }
+        .inspection-repeat-fields-single-row .form-control,
+        .inspection-repeat-fields-single-row .form-select {
+            min-width: 0;
+        }
+    }
 </style>
 </asp:Content>
 
