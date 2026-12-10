@@ -7858,7 +7858,7 @@ WHERE I.InspectionID IN
 AND ISNULL(I.ApprovalBatchID, 0) > 0",
                     new SqlParameter[] {
                         new SqlParameter("@InspectionIDs", String.Join(",", ids.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray()))
-                    }, true, true);
+                    }, false, true);
                 if (alreadyBatched != null && alreadyBatched.Rows.Count > 0)
                 {
                     string batchInspectionList = String.Join(", ", alreadyBatched.AsEnumerable()
