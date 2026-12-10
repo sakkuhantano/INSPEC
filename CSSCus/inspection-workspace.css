@@ -1,0 +1,287 @@
+/* INSPEC Inspection Workspace — presentation layer
+   Keeps existing WebForms IDs and JavaScript contracts intact. */
+.inspection-modern-shell{
+  --inspec-accent:#087f8c;
+  --inspec-accent-strong:#066773;
+  --inspec-ink:#172b36;
+  --inspec-muted:#647783;
+  --inspec-line:#dce6e9;
+  --inspec-canvas:#f3f7f8;
+  --inspec-surface:#fff;
+  --inspec-soft:#eaf4f5;
+  --inspec-radius:18px;
+  --inspec-shadow:0 10px 30px rgba(24,55,66,.07);
+  width:100%;max-width:1600px;margin-inline:auto;
+  color:var(--inspec-ink);
+  padding:clamp(.65rem,1.5vw,1.35rem)!important;
+}
+.inspection-modern-shell,
+.inspection-modern-shell *{box-sizing:border-box}
+.inspection-modern-shell .inspection-card,
+.inspection-modern-shell #inspectionApprovalPanel,
+.inspection-modern-shell #chiefBatchPanel,
+.inspection-modern-shell #inspectionRecordsPanel,
+.inspection-modern-shell #inspectionFormPanel,
+.inspection-modern-shell #inspectionStartPanel,
+.inspection-modern-shell #inspectionMotorWorkspace{
+  border:1px solid var(--inspec-line)!important;border-radius:var(--inspec-radius)!important;
+  background:var(--inspec-surface);box-shadow:var(--inspec-shadow);
+}
+.inspection-modern-shell #inspectionApprovalPanel,
+.inspection-modern-shell #chiefBatchPanel,
+.inspection-modern-shell #inspectionRecordsPanel{padding:clamp(1rem,2vw,1.5rem)!important}
+.inspection-modern-shell h1,.inspection-modern-shell h2,.inspection-modern-shell h3,
+.inspection-modern-shell h4,.inspection-modern-shell h5,.inspection-modern-shell h6{
+  color:var(--inspec-ink);letter-spacing:-.025em;font-weight:750
+}
+.inspection-modern-shell .inspection-muted,
+.inspection-modern-shell .text-muted{color:var(--inspec-muted)!important}
+.inspection-modern-shell .text-uppercase.fw-bold.inspection-muted{
+  font-size:.66rem;letter-spacing:.12em;font-weight:800!important;margin-bottom:.35rem
+}
+/* Role workspaces */
+.inspection-modern-shell #inspectionApprovalListHeader,
+.inspection-modern-shell #chiefBatchListView>div:first-child{
+  align-items:center!important;padding:.2rem 0 1rem;border-bottom:1px solid var(--inspec-line);margin-bottom:1rem!important
+}
+.inspection-modern-shell #inspectionApprovalListHeader h5,
+.inspection-modern-shell #chiefBatchListView h5{font-size:1.25rem}
+.inspection-modern-shell .inspection-approval-toolbar,
+.inspection-modern-shell .chief-batch-filters{
+  padding:1rem;border:1px solid var(--inspec-line);border-radius:14px;background:var(--inspec-canvas)
+}
+.inspection-modern-shell .inspection-filter-control,
+.inspection-modern-shell .inspection-date-control{min-width:min(100%,175px)}
+.inspection-modern-shell .inspection-filter-control label,
+.inspection-modern-shell .inspection-date-control label{
+  color:var(--inspec-muted);font-size:.7rem!important;font-weight:750;letter-spacing:.025em
+}
+.inspection-modern-shell .inspection-approval-queue,
+.inspection-modern-shell #chiefBatchQueue,
+.inspection-modern-shell #chiefBatchInspectionRows{border-radius:12px;overflow:hidden}
+.inspection-modern-shell #inspectionApprovalDetailPanel,
+.inspection-modern-shell #chiefBatchDetailView{border:0!important;background:transparent!important;box-shadow:none!important}
+.inspection-modern-shell #inspectionApprovalStickyHeader{
+  border:1px solid var(--inspec-line);border-radius:14px;background:var(--inspec-surface);
+  box-shadow:0 8px 24px rgba(24,55,66,.08);padding:1rem!important
+}
+/* Records home */
+.inspection-modern-shell #inspectionRecordsPanel>div:first-child{
+  padding-bottom:.9rem;border-bottom:1px solid var(--inspec-line);margin-bottom:1rem!important
+}
+.inspection-modern-shell #inspectionRecordsPanel>div:first-child h6{font-size:1.18rem}
+.inspection-modern-shell #btnNewInspection{
+  min-height:42px;padding-inline:1.1rem;border-radius:12px;font-weight:750;
+  box-shadow:0 5px 14px rgba(8,127,140,.18)
+}
+.inspection-modern-shell #inspectionRecordTabs{border-bottom:1px solid var(--inspec-line);gap:.35rem}
+.inspection-modern-shell #inspectionRecordTabs .nav-link{
+  border:0;border-radius:10px 10px 0 0;color:var(--inspec-muted);
+  font-size:.76rem;font-weight:800;letter-spacing:.045em;padding:.7rem 1rem
+}
+.inspection-modern-shell #inspectionRecordTabs .nav-link.active{
+  color:var(--inspec-accent-strong);background:var(--inspec-soft);
+  box-shadow:inset 0 -3px var(--inspec-accent)
+}
+.inspection-modern-shell #inspectionDraftList,
+.inspection-modern-shell #inspectionSubmittedList{padding-top:.8rem}
+/* Editor header and navigation */
+.inspection-modern-shell #inspectionInputPanel{min-width:0}
+.inspection-modern-shell #inspectionEditorStickyHeader{
+  z-index:30;padding:.85rem clamp(.8rem,1.8vw,1.35rem)!important;
+  border:1px solid var(--inspec-line);border-radius:16px;
+  background:rgba(255,255,255,.96);box-shadow:0 8px 25px rgba(24,55,66,.08);
+  backdrop-filter:blur(12px)
+}
+.inspection-modern-shell #inspectionFormTitle{font-size:1.08rem;font-weight:800}
+.inspection-modern-shell .inspection-entry-heading{font-size:.78rem}
+.inspection-modern-shell #inspectionConnectionLabel{font-size:.68rem}
+.inspection-modern-shell #inspectionEditorTabs{gap:.35rem;border-bottom:1px solid var(--inspec-line)}
+.inspection-modern-shell #inspectionEditorTabs .nav-link{
+  border:0;border-radius:10px 10px 0 0;padding:.7rem 1rem;
+  font-size:.75rem;font-weight:800;letter-spacing:.04em;color:var(--inspec-muted)
+}
+.inspection-modern-shell #inspectionEditorTabs .nav-link.active{
+  color:var(--inspec-accent-strong);background:var(--inspec-soft);
+  box-shadow:inset 0 -3px var(--inspec-accent)
+}
+.inspection-modern-shell .inspection-section-nav-host{margin:.65rem 0}
+.inspection-modern-shell #inspectionParameterNotice{
+  border:1px solid #b9dfe3;border-radius:12px;background:#edf8f9;color:#285b63
+}
+/* Parameter selection — clear, sequential form */
+.inspection-modern-shell #inspectionStartPanel{
+  max-width:920px;margin:1rem auto!important;padding:clamp(1rem,2.5vw,2rem)!important
+}
+.inspection-modern-shell #inspectionStartPanel .inspection-step{
+  display:flex;align-items:center;gap:.75rem;margin:1.1rem 0 .65rem!important;
+  color:var(--inspec-ink)
+}
+.inspection-modern-shell #inspectionStartPanel .inspection-step .fw-bold{
+  display:flex;align-items:center;gap:.55rem;font-size:.9rem
+}
+.inspection-modern-shell #inspectionStartPanel .inspection-step .fw-bold:before{
+  content:"";display:block;width:8px;height:8px;border-radius:50%;background:var(--inspec-accent);
+  box-shadow:0 0 0 5px var(--inspec-soft)
+}
+.inspection-modern-shell #inspectionStartPanel .inspection-step .inspection-muted{font-size:.73rem}
+.inspection-modern-shell #inspectionStartPanel .form-label{
+  color:var(--inspec-muted);font-size:.72rem!important;font-weight:750
+}
+.inspection-modern-shell .form-control,
+.inspection-modern-shell .form-select{
+  min-height:42px;border-color:#d5e1e5;border-radius:10px;
+  font-size:.86rem;box-shadow:none
+}
+.inspection-modern-shell textarea.form-control{min-height:unset}
+.inspection-modern-shell .form-control:focus,
+.inspection-modern-shell .form-select:focus{
+  border-color:var(--inspec-accent);box-shadow:0 0 0 .2rem rgba(8,127,140,.12)
+}
+.inspection-modern-shell .btn{border-radius:10px;font-weight:650}
+.inspection-modern-shell .btn-sm{border-radius:9px}
+.inspection-modern-shell .btn-primary{
+  --bs-btn-bg:var(--inspec-accent);--bs-btn-border-color:var(--inspec-accent);
+  --bs-btn-hover-bg:var(--inspec-accent-strong);--bs-btn-hover-border-color:var(--inspec-accent-strong)
+}
+.inspection-modern-shell #btnStartInspection{
+  min-height:48px;margin-top:.5rem;border-radius:12px;font-weight:800;letter-spacing:.01em
+}
+/* Checklist and documentation */
+.inspection-modern-shell #inspectionFormPanel{
+  padding:clamp(.85rem,2vw,1.5rem)!important
+}
+.inspection-modern-shell #inspectionFormPanel .inspection-photo-panel{
+  padding:1rem;border:1px solid var(--inspec-line);border-radius:14px;
+  background:var(--inspec-canvas)
+}
+.inspection-modern-shell #inspectionFormPanel .inspection-photo-panel .fw-bold{
+  font-size:.78rem;letter-spacing:.035em
+}
+.inspection-modern-shell #inspectionChecklistHost{min-width:0}
+.inspection-modern-shell #inspectionChecklistHost .inspection-checklist-section{
+  border:1px solid var(--inspec-line);border-radius:14px;background:var(--inspec-surface);
+  padding:1rem!important;margin-bottom:.85rem!important
+}
+.inspection-modern-shell #inspectionChecklistHost .inspection-item{
+  border:1px solid #e3ebed;border-radius:12px;background:#fbfdfd;
+  padding:.9rem!important;margin-bottom:.65rem!important
+}
+.inspection-modern-shell #inspectionChecklistHost .inspection-item-label{
+  color:var(--inspec-ink);font-size:.86rem;font-weight:750;line-height:1.45
+}
+.inspection-modern-shell #inspectionChecklistHost .inspection-option-choice{
+  border-radius:9px;min-height:40px;font-weight:650
+}
+.inspection-modern-shell #inspectionChecklistHost input,
+.inspection-modern-shell #inspectionChecklistHost select,
+.inspection-modern-shell #inspectionChecklistHost textarea{max-width:100%}
+.inspection-modern-shell #inspectionPointConditionPanel{
+  padding:1rem;border:1px solid var(--inspec-line);border-radius:14px;background:var(--inspec-canvas)
+}
+/* Map and dynamic batch workspaces */
+.inspection-modern-shell .inspection-map-workspace{
+  border:1px solid var(--inspec-line);border-radius:18px;background:var(--inspec-surface);
+  box-shadow:var(--inspec-shadow);overflow:hidden
+}
+.inspection-modern-shell .inspection-map-toolbar{
+  padding:.85rem 1rem;background:var(--inspec-surface);border-bottom:1px solid var(--inspec-line)
+}
+.inspection-modern-shell .inspection-map-summary{background:var(--inspec-canvas)}
+.inspection-modern-shell .inspection-map-stat{padding:.65rem .3rem}
+.inspection-modern-shell .inspection-map-stat-value{font-size:1.2rem}
+.inspection-modern-shell .inspection-map-picker{background:var(--inspec-surface)}
+.inspection-modern-shell .inspection-map-canvas{min-height:500px}
+.inspection-modern-shell #inspectionMotorWorkspace{padding:clamp(.85rem,2vw,1.4rem)!important}
+.inspection-modern-shell #inspectionMotorWorkspace>div:first-of-type{
+  padding-bottom:.9rem;border-bottom:1px solid var(--inspec-line)
+}
+.inspection-modern-shell #inspectionMotorWorkspace .fw-bold{letter-spacing:.025em}
+.inspection-modern-shell #inspectionMotorPointList .inspection-motor-entry{
+  border-radius:12px;border-color:var(--inspec-line);box-shadow:0 2px 8px rgba(24,55,66,.035)
+}
+.inspection-modern-shell #inspectionMotorPointList .inspection-motor-entry-detail,
+.inspection-modern-shell #inspectionMotorPointList .inspection-motor-detail{background:var(--inspec-canvas)}
+/* Approval workflow cards */
+.inspection-modern-shell .inspection-approval-workflow-heading{
+  display:flex;align-items:center;gap:.55rem;padding:.85rem 1rem;
+  border-bottom:1px solid var(--inspec-line);font-size:.7rem;font-weight:850;letter-spacing:.1em
+}
+.inspection-modern-shell #inspectionApprovalWorkflowCards,
+.inspection-modern-shell #inspectionMotorApprovalWorkflowHost{padding:.75rem}
+.inspection-modern-shell .inspection-approval-workflow-card{
+  border:1px solid var(--inspec-line);border-radius:12px;background:var(--inspec-canvas)
+}
+/* Data grids, empty states, pagination */
+.inspection-modern-shell .table{--bs-table-border-color:var(--inspec-line);font-size:.8rem}
+.inspection-modern-shell .table thead th{
+  background:var(--inspec-canvas);color:var(--inspec-muted);
+  font-size:.68rem;font-weight:800;letter-spacing:.045em;text-transform:uppercase
+}
+.inspection-modern-shell .pagination .page-link{border-radius:8px;margin-inline:2px}
+.inspection-modern-shell .inspection-card .alert{border-radius:12px}
+.inspection-modern-shell .modal-content{border:1px solid var(--inspec-line);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.inspection-modern-shell .modal-header{border-bottom:1px solid var(--inspec-line)}
+.inspection-modern-shell .modal-footer{border-top:1px solid var(--inspec-line)}
+/* Desktop density */
+@media(min-width:992px){
+  .inspection-modern-shell #inspectionStartPanel{padding:2rem 2.25rem!important}
+  .inspection-modern-shell #inspectionChecklistHost .inspection-item{padding:1rem 1.1rem!important}
+  .inspection-modern-shell #inspectionRecordsPanel{min-height:360px}
+}
+/* Mobile ergonomics */
+@media(max-width:767.98px){
+  .inspection-modern-shell{padding:.5rem!important}
+  .inspection-modern-shell #inspectionApprovalPanel,
+  .inspection-modern-shell #chiefBatchPanel,
+  .inspection-modern-shell #inspectionRecordsPanel{padding:.85rem!important}
+  .inspection-modern-shell #inspectionApprovalListHeader,
+  .inspection-modern-shell #chiefBatchListView>div:first-child{
+    align-items:flex-start!important;flex-direction:column
+  }
+  .inspection-modern-shell #inspectionEditorStickyHeader{padding:.65rem!important;border-radius:12px}
+  .inspection-modern-shell #inspectionFormTitle{font-size:.96rem}
+  .inspection-modern-shell #inspectionStartPanel{margin:.5rem auto!important;padding:1rem!important}
+  .inspection-modern-shell #inspectionStartPanel .inspection-step{display:block}
+  .inspection-modern-shell #inspectionStartPanel .inspection-step .inspection-muted{display:block;margin:.25rem 0 0 1.1rem}
+  .inspection-modern-shell .inspection-approval-toolbar,
+  .inspection-modern-shell .chief-batch-filters{padding:.7rem}
+  .inspection-modern-shell .inspection-filter-control,
+  .inspection-modern-shell .inspection-date-control{flex:1 1 100%;min-width:0}
+  .inspection-modern-shell .inspection-map-canvas{min-height:390px}
+  .inspection-modern-shell #inspectionFormPanel .inspection-photo-panel{padding:.75rem}
+  .inspection-modern-shell #inspectionChecklistHost .inspection-checklist-section{padding:.7rem!important}
+  .inspection-modern-shell #inspectionChecklistHost .inspection-item{padding:.7rem!important}
+  .inspection-modern-shell .table-responsive{border-radius:10px}
+}
+@media(max-width:420px){
+  .inspection-modern-shell .inspection-map-summary{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .inspection-modern-shell .inspection-map-stat-label{font-size:.48rem}
+  .inspection-modern-shell .inspection-map-stat-value{font-size:.95rem}
+  .inspection-modern-shell #inspectionEditorStickyHeader .inspection-entry-heading{display:none}
+}
+/* Dark theme */
+[data-bs-theme="dark"] .inspection-modern-shell{
+  --inspec-ink:#e5eef0;--inspec-muted:#a8b9bf;--inspec-line:rgba(196,220,225,.15);
+  --inspec-canvas:#182327;--inspec-surface:#202d32;--inspec-soft:rgba(32,180,170,.13);
+  --inspec-shadow:0 10px 30px rgba(0,0,0,.2)
+}
+[data-bs-theme="dark"] .inspection-modern-shell #inspectionEditorStickyHeader{
+  background:rgba(32,45,50,.96)
+}
+[data-bs-theme="dark"] .inspection-modern-shell #inspectionParameterNotice{
+  background:rgba(8,127,140,.15);border-color:rgba(80,190,195,.3);color:#b8e1e2
+}
+[data-bs-theme="dark"] .inspection-modern-shell #inspectionChecklistHost .inspection-item{
+  background:#223137;border-color:var(--inspec-line)
+}
+[data-bs-theme="dark"] .inspection-modern-shell .form-control,
+[data-bs-theme="dark"] .inspection-modern-shell .form-select{
+  background-color:#18272c;border-color:#40545b;color:#e5eef0
+}
+[data-bs-theme="dark"] .inspection-modern-shell .inspection-approval-toolbar,
+[data-bs-theme="dark"] .inspection-modern-shell .chief-batch-filters,
+[data-bs-theme="dark"] .inspection-modern-shell #inspectionFormPanel .inspection-photo-panel,
+[data-bs-theme="dark"] .inspection-modern-shell #inspectionPointConditionPanel{
+  background:var(--inspec-canvas);border-color:var(--inspec-line)
+}
