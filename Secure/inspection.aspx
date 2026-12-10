@@ -2895,6 +2895,227 @@
             grid-template-columns: 1fr;
         }
     }
+
+/* ============================================================
+   INSPEC INSPECTION EXPERIENCE 2.0
+   Presentation-only layer. Keep all existing workflow selectors,
+   display states, sticky geometry, map sizing and JS hooks intact.
+   Scoped to this page's content wrapper.
+   ============================================================ */
+.inspection-modern-shell{
+    --inspec-accent:#087f78;
+    --inspec-accent-rgb:8,127,120;
+    --inspec-surface-soft:rgba(8,127,120,.045);
+    --inspec-border:rgba(36,67,72,.11);
+    --inspec-shadow:0 8px 24px rgba(24,52,57,.055);
+    color:var(--bs-body-color);
+}
+.inspection-modern-shell .inspection-card{
+    border:1px solid var(--inspec-border)!important;
+    border-radius:17px!important;
+    background:var(--bs-body-bg);
+    box-shadow:var(--inspec-shadow);
+}
+.inspection-modern-shell #inspectionApprovalPanel,
+.inspection-modern-shell #chiefBatchPanel,
+.inspection-modern-shell #inspectionRecordsPanel{
+    padding:1.1rem!important;
+}
+.inspection-modern-shell #inspectionApprovalListHeader,
+.inspection-modern-shell #chiefBatchListView > .d-flex:first-child,
+.inspection-modern-shell #inspectionRecordsPanel > .d-flex:first-child{
+    gap:.85rem;
+    padding:.2rem .1rem .9rem;
+    margin-bottom:.85rem!important;
+    border-bottom:1px solid var(--bs-border-color);
+}
+.inspection-modern-shell #inspectionApprovalListHeader h5,
+.inspection-modern-shell #chiefBatchListView h5,
+.inspection-modern-shell #inspectionRecordsPanel h6{
+    color:var(--bs-emphasis-color);
+    font-weight:800;
+    letter-spacing:-.025em;
+}
+.inspection-modern-shell .inspection-muted{
+    line-height:1.45;
+}
+.inspection-modern-shell .inspection-approval-toolbar,
+.inspection-modern-shell .chief-batch-filters,
+.inspection-modern-shell .chief-batch-detail-filters{
+    border:1px solid var(--inspec-border);
+    border-radius:14px;
+    background:var(--inspec-surface-soft);
+    padding:.8rem;
+}
+.inspection-modern-shell .inspection-filter-control .form-label,
+.inspection-modern-shell .inspection-date-control .form-label{
+    color:var(--bs-secondary-color);
+    font-size:.68rem!important;
+    font-weight:800;
+    letter-spacing:.045em;
+}
+.inspection-modern-shell .form-control,
+.inspection-modern-shell .form-select{
+    border-color:var(--bs-border-color);
+    border-radius:11px;
+    min-height:40px;
+    box-shadow:none;
+}
+.inspection-modern-shell .form-control:focus,
+.inspection-modern-shell .form-select:focus{
+    border-color:rgba(var(--inspec-accent-rgb),.65);
+    box-shadow:0 0 0 .2rem rgba(var(--inspec-accent-rgb),.12);
+}
+.inspection-modern-shell .input-group > .form-control,
+.inspection-modern-shell .input-group > .form-select,
+.inspection-modern-shell .input-group > .input-group-text{
+    border-radius:10px;
+}
+.inspection-modern-shell .btn:not(.btn-close){
+    border-radius:10px;
+    font-weight:650;
+    transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease;
+}
+.inspection-modern-shell .btn-sm:not(.btn-close){
+    min-height:35px;
+    padding:.38rem .68rem;
+}
+.inspection-modern-shell .btn-primary,
+.inspection-modern-shell .btn-success{
+    box-shadow:0 4px 12px rgba(var(--inspec-accent-rgb),.13);
+}
+.inspection-modern-shell .nav-tabs{
+    gap:.25rem;
+    border-bottom-color:var(--bs-border-color);
+}
+.inspection-modern-shell .nav-tabs .nav-link{
+    border-radius:10px 10px 0 0;
+    color:var(--bs-secondary-color);
+    font-size:.78rem;
+    font-weight:750;
+    padding:.62rem .85rem;
+}
+.inspection-modern-shell .nav-tabs .nav-link.active{
+    color:var(--inspec-accent);
+    background:var(--bs-body-bg);
+    border-color:var(--bs-border-color) var(--bs-border-color) var(--bs-body-bg);
+}
+.inspection-modern-shell .table{
+    --bs-table-bg:transparent;
+    border-color:var(--bs-border-color);
+}
+.inspection-modern-shell .table thead th{
+    color:var(--bs-secondary-color);
+    background:var(--bs-tertiary-bg);
+    font-size:.68rem;
+    font-weight:800;
+    letter-spacing:.035em;
+    vertical-align:middle;
+}
+.inspection-modern-shell .table tbody td{
+    vertical-align:middle;
+}
+.inspection-modern-shell .inspection-item{
+    border-color:var(--inspec-border);
+    border-radius:14px;
+    background:var(--bs-body-bg);
+    box-shadow:0 2px 8px rgba(24,52,57,.035);
+}
+.inspection-modern-shell .inspection-item.anomaly{
+    border-width:1px;
+    box-shadow:inset 3px 0 var(--bs-danger);
+}
+.inspection-modern-shell .inspection-checklist-section{
+    border-radius:14px;
+}
+.inspection-modern-shell .inspection-photo-panel{
+    border:1px solid var(--inspec-border);
+    border-radius:14px;
+    background:var(--bs-tertiary-bg);
+    padding:.85rem;
+}
+.inspection-modern-shell .inspection-editor-sticky{
+    background:color-mix(in srgb,var(--bs-body-bg) 94%,transparent);
+    -webkit-backdrop-filter:blur(12px);
+    backdrop-filter:blur(12px);
+    border-bottom-color:var(--inspec-border);
+}
+.inspection-modern-shell #inspectionEditorTabs{
+    scrollbar-width:thin;
+}
+.inspection-modern-shell .inspection-map-workspace{
+    border-color:var(--inspec-border);
+    border-radius:17px;
+    box-shadow:var(--inspec-shadow);
+}
+.inspection-modern-shell .inspection-map-toolbar{
+    border-bottom-color:var(--inspec-border);
+}
+.inspection-modern-shell .inspection-map-point-sheet{
+    border-radius:18px 18px 0 0;
+}
+.inspection-modern-shell .chief-batch-queue-card,
+.inspection-modern-shell .inspection-approval-workflow-card{
+    border-color:var(--inspec-border);
+    border-radius:13px;
+    box-shadow:0 3px 12px rgba(24,52,57,.045);
+}
+.inspection-modern-shell .badge{
+    font-weight:750;
+    letter-spacing:.01em;
+}
+.inspection-modern-shell :focus-visible{
+    outline-color:rgba(var(--inspec-accent-rgb),.75);
+}
+@media(max-width:767.98px){
+    .inspection-modern-shell #inspectionApprovalPanel,
+    .inspection-modern-shell #chiefBatchPanel,
+    .inspection-modern-shell #inspectionRecordsPanel{
+        padding:.85rem!important;
+        border-radius:15px!important;
+    }
+    .inspection-modern-shell #inspectionApprovalListHeader,
+    .inspection-modern-shell #chiefBatchListView > .d-flex:first-child,
+    .inspection-modern-shell #inspectionRecordsPanel > .d-flex:first-child{
+        align-items:flex-start!important;
+        padding-bottom:.75rem;
+    }
+    .inspection-modern-shell .inspection-approval-toolbar,
+    .inspection-modern-shell .chief-batch-filters,
+    .inspection-modern-shell .chief-batch-detail-filters{
+        padding:.65rem;
+        border-radius:12px;
+    }
+    .inspection-modern-shell .inspection-editor-sticky{
+        padding-top:.3rem;
+        padding-bottom:.45rem;
+    }
+    .inspection-modern-shell #inspectionEditorTabs .nav-link{
+        white-space:nowrap;
+        padding:.55rem .7rem;
+    }
+    .inspection-modern-shell .inspection-photo-panel{
+        padding:.7rem;
+    }
+}
+@media(max-width:575.98px){
+    .inspection-modern-shell .inspection-item{
+        border-radius:12px;
+    }
+    .inspection-modern-shell .inspection-map-workspace{
+        border-radius:13px;
+    }
+}
+/* Dark theme: maintain contrast without changing existing dark-mode state logic. */
+[data-bs-theme="dark"] .inspection-modern-shell{
+    --inspec-border:rgba(210,231,233,.12);
+    --inspec-surface-soft:rgba(76,190,177,.075);
+    --inspec-shadow:0 8px 24px rgba(0,0,0,.16);
+}
+[data-bs-theme="dark"] .inspection-modern-shell .inspection-editor-sticky{
+    background:rgba(25,32,36,.94);
+}
+
 </style>
 </asp:Content>
 
@@ -2903,7 +3124,7 @@
 </asp:Content>
 
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<div class="container-fluid px-2 px-md-3 pb-4">
+<div class="container-fluid px-2 px-md-3 pb-4 inspection-modern-shell">
     <div id="inspectionApprovalPanel" class="inspection-card p-3 mb-3 d-none">
         <div id="inspectionApprovalListView">
         <div id="inspectionApprovalListHeader" class="d-flex justify-content-between align-items-center mb-3">
