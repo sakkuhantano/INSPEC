@@ -5663,6 +5663,13 @@ function showItemProperties(itemData)
                     </label>
                 </div>
 
+                <div id="repeatCalculateVarMtdWrap" class="form-check form-switch mb-2" style="${itemType === 'REPEAT' ? '' : 'display:none;'}">
+                    <input id="repeatCalculateVarMtd" class="form-check-input" type="checkbox"
+                        ${itemData.Repeat && itemData.Repeat.IsCalculateVarMtd ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
+                    <label class="form-check-label text-xs" for="repeatCalculateVarMtd">Calculate Variance &amp; MTD</label>
+                    <div class="form-text">Requires exactly 2 child fields of the same type: NUMBER or TIME. Field 1 = Start; Field 2 = Stop.</div>
+                </div>
+
                 <div class="form-check form-switch mb-2" style="${currentVersion && currentVersion.IsRemark1Required ? '' : 'display:none;'}">
                     <input id="chkUseDefaultRemark1" class="form-check-input" type="checkbox"
                         ${itemData.IsUseDefaultRemark1 ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
@@ -5884,7 +5891,7 @@ function showItemProperties(itemData)
         <div id="repeatProperties" class="prop-group" style="display:${itemType === 'REPEAT' ? 'block' : 'none'}">
             <div class="prop-group-header">REPEAT Configuration</div>
             <div class="prop-group-body">
-                <div class="row g-2 mb-2">
+                <div class="row g-2 mb-2" id="repeatLayoutConfig">
                     <div class="col-6"><label class="form-label text-xs">Mode</label><select id="repeatMode" class="form-select form-select-sm"><option value="FIELDS">FIELDS · one record</option><option value="OBJECTS">OBJECTS · repeated objects</option></select></div>
                     <div class="col-6"><label class="form-label text-xs">Columns per row</label><input id="repeatColumnCount" type="number" min="1" max="6" class="form-control form-control-sm" value="3"></div>
                 </div>
@@ -9986,27 +9993,30 @@ function renderRepeatEditor(item) {
     const cfg=item.Repeat, get=id=>document.getElementById(id), put=(id,v)=>{if(get(id))get(id).value=v==null?'':v;};
     item.IsValueRequired=false;
     const parentRequired=get('propMandatoryValue'); if(parentRequired){parentRequired.checked=false;parentRequired.disabled=true;}
+    if (cfg.IsCalculateVarMtd) {
+        cfg.RepeatMode = 'FIELDS';
+        cfg.ColumnCount = 2;
+    }
     put('repeatMode',cfg.RepeatMode||'FIELDS'); put('repeatColumnCount',cfg.ColumnCount||3); put('repeatObjectLabel',cfg.ObjectLabel||'Object'); put('repeatCountMode',cfg.CountMode||'FLEX'); put('repeatFixedCount',cfg.FixedCount); put('repeatMinCount',cfg.MinCount==null?1:cfg.MinCount); put('repeatMaxCount',cfg.MaxCount);
     const host=get('repeatFieldsHost'); if(!host)return;
-    let calcToggle=get('repeatCalculateVarMtd');
-    if(!calcToggle){
-        const wrap=document.createElement('div');
-        wrap.className='form-check form-switch mb-3';
-        wrap.id='repeatCalculateVarMtdWrap';
-        wrap.innerHTML='<input class="form-check-input" type="checkbox" id="repeatCalculateVarMtd"><label class="form-check-label" for="repeatCalculateVarMtd"><strong>Calculate Variance &amp; MTD</strong><div class="form-text">Requires exactly 2 child fields with matching Number or Time types. Field 1 = Start, Field 2 = Stop.</div></label>';
-        host.parentElement.insertBefore(wrap,host);
-        calcToggle=wrap.querySelector('#repeatCalculateVarMtd');
+    const calcToggle=get('repeatCalculateVarMtd');
+    if(calcToggle){
+        calcToggle.checked=!!cfg.IsCalculateVarMtd;
+        calcToggle.disabled=isReadonlyMode;
+        calcToggle.onchange=function(){
+            cfg.IsCalculateVarMtd=calcToggle.checked;
+            if(cfg.IsCalculateVarMtd){cfg.RepeatMode='FIELDS';cfg.ColumnCount=2;}
+            renderRepeatEditor(item);
+            markCurrentVersionDirty();
+        };
     }
-    wrapVisibility();
-    function wrapVisibility(){const toggleWrap=get('repeatCalculateVarMtdWrap');if(toggleWrap)toggleWrap.style.display=item.ItemType==='REPEAT'?'':'none';}
-    calcToggle.checked=!!cfg.IsCalculateVarMtd;
-    calcToggle.disabled=isReadonlyMode;
-    calcToggle.onchange=function(){cfg.IsCalculateVarMtd=calcToggle.checked;renderRepeatEditor(item);markCurrentVersionDirty();};
-    const mode=String(cfg.RepeatMode||'FIELDS').toUpperCase();
+    const layoutConfig=get('repeatLayoutConfig');
+    if(layoutConfig)layoutConfig.style.display=cfg.IsCalculateVarMtd?'none':'';
+    const mode=String(cfg.IsCalculateVarMtd?'FIELDS':(cfg.RepeatMode||'FIELDS')).toUpperCase();
     host.innerHTML=item.RepeatFields.map((f,i)=>{
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
         const identity=Number(f.IDRepeat)>0?Number(f.IDRepeat):Number(f.RuntimeRepeatID||0), options=Array.isArray(f.OptionList)?f.OptionList.join(';'):String(f.OptionList||'');
-        const title=cfg.IsCalculateVarMtd ? (i===0?'Start field':'Stop field') : (isObjects?'Object field '+(i+1):'Field '+(i+1));
+        const title=cfg.IsCalculateVarMtd ? (i===0?'Start field':(i===1?'Stop field':'Extra field '+(i+1))) : (isObjects?'Object field '+(i+1):'Field '+(i+1));
         const typeLabel=type==='RANGE'?'Numeric range':type==='OPTION'?'Option list':type==='TIME'?'Time (HH:mm)':type==='TEXT'?'Text':'Number';
         let html='<section class="repeat-field-card" data-field-id="'+identity+'" data-index="'+i+'">';
         html+='<div class="repeat-field-card-header">';
@@ -10039,15 +10049,38 @@ function renderRepeatEditor(item) {
     }).join('');
     host.querySelectorAll('[data-rfield="FieldType"]').forEach(el=>{el.value=item.RepeatFields[Number(el.dataset.index)].FieldType||'NUMBER';});
     host.querySelectorAll('.repeat-remove-field').forEach(el=>{el.style.display=(cfg.IsCalculateVarMtd && item.RepeatFields.length<=2)?'none':'';});
-    const syncConfig=()=>{cfg.RepeatMode=get('repeatMode').value;cfg.ColumnCount=Math.max(1,Math.min(6,Number(get('repeatColumnCount').value||3)));cfg.ObjectLabel=get('repeatObjectLabel').value||'Object';cfg.CountMode=get('repeatCountMode').value;cfg.FixedCount=cfg.CountMode==='FIXED'?Math.max(1,Number(get('repeatFixedCount').value||1)):null;cfg.MinCount=cfg.CountMode==='FLEX'?(get('repeatMinCount').value===''?null:Number(get('repeatMinCount').value)):null;cfg.MaxCount=cfg.CountMode==='FLEX'?(get('repeatMaxCount').value===''?null:Number(get('repeatMaxCount').value)):null;get('repeatObjectConfig').style.display=cfg.RepeatMode==='OBJECTS'?'':'none';const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;renderRepeatEditor(item);markCurrentVersionDirty();};
+    const syncConfig=()=>{
+        if(cfg.IsCalculateVarMtd){
+            cfg.RepeatMode='FIELDS';
+            cfg.ColumnCount=2;
+        }else{
+            cfg.RepeatMode=get('repeatMode').value;
+            cfg.ColumnCount=Math.max(1,Math.min(6,Number(get('repeatColumnCount').value||3)));
+        }
+        cfg.ObjectLabel=get('repeatObjectLabel').value||'Object';
+        cfg.CountMode=get('repeatCountMode').value;
+        cfg.FixedCount=cfg.CountMode==='FIXED'?Math.max(1,Number(get('repeatFixedCount').value||1)):null;
+        cfg.MinCount=cfg.CountMode==='FLEX'?(get('repeatMinCount').value===''?null:Number(get('repeatMinCount').value)):null;
+        cfg.MaxCount=cfg.CountMode==='FLEX'?(get('repeatMaxCount').value===''?null:Number(get('repeatMaxCount').value)):null;
+        const objectConfig=get('repeatObjectConfig');
+        if(objectConfig)objectConfig.style.display=!cfg.IsCalculateVarMtd&&cfg.RepeatMode==='OBJECTS'?'':'none';
+        const fixed=cfg.CountMode==='FIXED';
+        get('repeatFixedCount').disabled=isReadonlyMode||!fixed;
+        get('repeatMinCount').disabled=isReadonlyMode||fixed;
+        get('repeatMaxCount').disabled=isReadonlyMode||fixed;
+        renderRepeatEditor(item);
+        markCurrentVersionDirty();
+    };
     ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode','repeatFixedCount','repeatMinCount','repeatMaxCount'].forEach(id=>get(id).onchange=syncConfig);
     host.querySelectorAll('[data-rfield]').forEach(el=>el.addEventListener('change',()=>{const card=el.closest('.repeat-field-card');const identity=card&&Number(card.dataset.fieldId);const f=item.RepeatFields.find(x=>Number(x.IDRepeat)===identity || Number(x.RuntimeRepeatID)===identity);if(!f)return;const k=el.dataset.rfield;let v=el.type==='checkbox'?el.checked:el.value;if(k==='OptionList')v=v.split(';').map(x=>x.trim()).filter(Boolean);if(k==='MinValue'||k==='MaxValue')v=v===''?null:Number(v);f[k]=k==='IsRequired'?true:v;f.IsRequired=true;f.DisplayOrder=item.RepeatFields.indexOf(f)+1;if(k==='FieldType'){if(v!=='RANGE'){f.MinValue=null;f.MaxValue=null;f.MinInclusive=true;f.MaxInclusive=true;}if(v!=='OPTION')f.OptionList=[];if(v==='TIME')f.Unit='';renderRepeatEditor(item);}else if(k==='FieldLabel'){const summary=card.querySelector('.repeat-field-summary');if(summary)summary.textContent=v||'New Field';}markCurrentVersionDirty();}));
     get('addRepeatFieldBtn').onclick=()=>{if(isReadonlyMode)return;if(item.Repeat.IsCalculateVarMtd && item.RepeatFields.length>=2){showToast("Calculate Variance & MTD hanya mendukung tepat 2 child fields.","warning");return;}item.RepeatFields.push(createRepeatField());renderRepeatEditor(item);markCurrentVersionDirty();};
     host.querySelectorAll('.repeat-remove-field').forEach(el=>el.addEventListener('click',()=>{if(isReadonlyMode)return;if(item.RepeatFields.length<=2){showToast("REPEAT minimal 2 child fields.","warning");return;}item.RepeatFields.splice(Number(el.dataset.index),1);renderRepeatEditor(item);markCurrentVersionDirty();}));
     const fixed=cfg.CountMode==='FIXED';get('repeatFixedCount').disabled=isReadonlyMode||!fixed;get('repeatMinCount').disabled=isReadonlyMode||fixed;get('repeatMaxCount').disabled=isReadonlyMode||fixed;
-    ['repeatMode','repeatColumnCount','repeatObjectLabel','repeatCountMode'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode;});
+    ['repeatMode','repeatColumnCount'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode||!!cfg.IsCalculateVarMtd;});
+    ['repeatObjectLabel','repeatCountMode'].forEach(id=>{if(get(id))get(id).disabled=isReadonlyMode;});
     if(get('addRepeatFieldBtn')) { get('addRepeatFieldBtn').style.display=cfg.IsCalculateVarMtd?'none':''; get('addRepeatFieldBtn').disabled=isReadonlyMode||!!cfg.IsCalculateVarMtd; }
-    get('repeatObjectConfig').style.display=mode==='OBJECTS'?'':'none';
+    const objectConfig=get('repeatObjectConfig');
+    if(objectConfig)objectConfig.style.display=!cfg.IsCalculateVarMtd&&mode==='OBJECTS'?'':'none';
 }
 function addGroup()
 {
