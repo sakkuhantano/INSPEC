@@ -48,6 +48,12 @@
 <option value="ERROR">ERROR</option>
 </select>
 </div>
+<div class="meter-status-shortcuts" role="group" aria-label="Quick status filter">
+    <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
+    <button type="button" class="meter-status-chip" data-meter-status="NEW" aria-pressed="false">New</button>
+    <button type="button" class="meter-status-chip" data-meter-status="DRAFT" aria-pressed="false">Draft</button>
+    <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
+</div>
 <button type="button" class="btn btn-light border btn-sm" id="btnScanBarcode">
 <i class="bi bi-qr-code-scan"></i>
 </button>
