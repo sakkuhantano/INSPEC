@@ -1992,6 +1992,107 @@ WHERE InspectionID=@InspectionID",
         }
 
         [WebMethod]
+        public static object GetInspectionRepeatMtd(string employeeId, string companyId, string locationId,
+            int idItem, int startRepeatId, int stopRepeatId, string inspectionDate)
+        {
+            employeeId = GFC.RequireMenuEmployee("20021");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId) ||
+                idItem <= 0 || startRepeatId <= 0 || stopRepeatId <= 0 || startRepeatId == stopRepeatId)
+                throw new HttpException(400, "Invalid REPEAT MTD request.");
+
+            DateTime parsedInspectionDate = ParseDate(inspectionDate, DateTime.Today).Date;
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable configuredFields = br.EQueryP(@"
+SELECT F1.FieldType AS CalculationType
+FROM dbo.PIP_M_CheckListWOPM_ItemRepeat R
+INNER JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=R.IDItem AND I.ItemType='REPEAT'
+INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F1 ON F1.IDItem=R.IDItem AND F1.IDRepeat=@StartRepeatID
+INNER JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F2 ON F2.IDItem=R.IDItem AND F2.IDRepeat=@StopRepeatID
+WHERE R.IDItem=@IDItem
+  AND R.IsCalculateVarMtd=1
+  AND F1.DisplayOrder<F2.DisplayOrder
+  AND F1.FieldType=F2.FieldType
+  AND F1.FieldType IN ('NUMBER','TIME')",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDItem", idItem),
+                        new SqlParameter("@StartRepeatID", startRepeatId),
+                        new SqlParameter("@StopRepeatID", stopRepeatId)
+                    });
+                if (configuredFields == null || configuredFields.Rows.Count != 1)
+                    throw new HttpException(400, "REPEAT calculation configuration is invalid.");
+
+                string calculationType = Convert.ToString(configuredFields.Rows[0]["CalculationType"]).Trim().ToUpperInvariant();
+                string varianceExpression = calculationType == "TIME"
+                    ? @"CASE
+                            WHEN LEN(V.StartValue)=5 AND V.StartValue LIKE '[0-2][0-9]:[0-5][0-9]'
+                             AND LEFT(V.StartValue,2) BETWEEN '00' AND '23'
+                             AND LEN(V.StopValue)=5 AND V.StopValue LIKE '[0-2][0-9]:[0-5][0-9]'
+                             AND LEFT(V.StopValue,2) BETWEEN '00' AND '23'
+                            THEN CONVERT(DECIMAL(18,4),
+                                CASE WHEN (CONVERT(INT,LEFT(V.StopValue,2))*60+CONVERT(INT,RIGHT(V.StopValue,2))) >=
+                                          (CONVERT(INT,LEFT(V.StartValue,2))*60+CONVERT(INT,RIGHT(V.StartValue,2)))
+                                     THEN (CONVERT(INT,LEFT(V.StopValue,2))*60+CONVERT(INT,RIGHT(V.StopValue,2))) -
+                                          (CONVERT(INT,LEFT(V.StartValue,2))*60+CONVERT(INT,RIGHT(V.StartValue,2)))
+                                     ELSE (CONVERT(INT,LEFT(V.StopValue,2))*60+CONVERT(INT,RIGHT(V.StopValue,2))) + 1440 -
+                                          (CONVERT(INT,LEFT(V.StartValue,2))*60+CONVERT(INT,RIGHT(V.StartValue,2)))
+                                END)
+                        END"
+                    : @"CASE WHEN ISNUMERIC(V.StartValue)=1 AND ISNUMERIC(V.StopValue)=1
+                             THEN CONVERT(DECIMAL(18,4),V.StopValue)-CONVERT(DECIMAL(18,4),V.StartValue)
+                        END";
+
+                string sql = @"
+SELECT ISNULL(SUM(InspectionVariance.VarianceValue),CONVERT(DECIMAL(18,4),0)) AS MtdBase
+FROM
+(
+    SELECT R.InspectionID, SUM(" + varianceExpression + @") AS VarianceValue
+    FROM dbo.PIP_T_InspectionResult R
+    INNER JOIN dbo.PIP_T_Inspection H ON H.InspectionID=R.InspectionID
+    INNER JOIN dbo.PIP_T_InspectionResultValue SV
+        ON SV.InspectionID=R.InspectionID
+       AND SV.InspectionResultSeqNo=R.SeqNo
+       AND SV.FieldName=@StartFieldName
+    INNER JOIN dbo.PIP_T_InspectionResultValue EV
+        ON EV.InspectionID=R.InspectionID
+       AND EV.InspectionResultSeqNo=R.SeqNo
+       AND EV.ObjectIndex=SV.ObjectIndex
+       AND EV.FieldName=@StopFieldName
+    CROSS APPLY
+    (
+        SELECT LTRIM(RTRIM(ISNULL(SV.Value,''))) AS StartValue,
+               LTRIM(RTRIM(ISNULL(EV.Value,''))) AS StopValue
+    ) V
+    WHERE R.IDItem=@IDItem
+      AND H.CompanyID=@CompanyID
+      AND H.LocationID=@LocationID
+      AND ISNULL(H.IsActive,1)=1
+      AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,''))))='DONE'
+      AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),'')=''
+      AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),'')=''
+      AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),'')=''
+      AND H.InspectionDate>=@MonthStart
+      AND H.InspectionDate<@NextDay
+    GROUP BY R.InspectionID
+) InspectionVariance";
+                DataTable result = br.EQueryP(sql, new SqlParameter[] {
+                    new SqlParameter("@IDItem", idItem),
+                    new SqlParameter("@StartFieldName", startRepeatId.ToString(CultureInfo.InvariantCulture)),
+                    new SqlParameter("@StopFieldName", stopRepeatId.ToString(CultureInfo.InvariantCulture)),
+                    new SqlParameter("@CompanyID", companyId),
+                    new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@MonthStart", new DateTime(parsedInspectionDate.Year, parsedInspectionDate.Month, 1)),
+                    new SqlParameter("@NextDay", parsedInspectionDate.AddDays(1))
+                });
+                decimal mtdBase = result != null && result.Rows.Count > 0 && result.Rows[0]["MtdBase"] != DBNull.Value
+                    ? Convert.ToDecimal(result.Rows[0]["MtdBase"], CultureInfo.InvariantCulture)
+                    : 0m;
+                return new { success = true, mtdBase = mtdBase, calculationType = calculationType };
+            }
+        }
+
+        [WebMethod]
         public static object CheckInspectionDuplicate(string employeeId, string companyId, string locationId,
             string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode,
             string scheduledTime, int templateId, string inspectionDate, string tenantId, string suiteNo)
