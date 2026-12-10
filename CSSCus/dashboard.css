@@ -122,3 +122,179 @@
         padding: 7px 9px;
     }
 }
+
+
+/* INSPEC front-end dashboard experience */
+.inspec-mobile-dashboard {
+    --inspec-dash-ink:#193640;
+    --inspec-dash-muted:#71868d;
+    --inspec-dash-line:var(--bs-border-color, #e4ecee);
+    color:var(--bs-body-color);
+    padding:clamp(.15rem,1vw,.75rem) 0 1.5rem;
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero {
+    position:relative;isolation:isolate;overflow:hidden;
+    display:flex;align-items:center;justify-content:space-between;gap:1.25rem;
+    min-height:210px;padding:clamp(1.25rem,3.5vw,2.5rem);
+    border:0;border-radius:22px;
+    color:#f3fbfa;
+    background:linear-gradient(112deg,#102b38 0%,#174b55 56%,#087f80 100%);
+    box-shadow:0 14px 36px rgba(15,57,66,.14);
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero:before,
+.inspec-mobile-dashboard .inspec-dashboard-hero:after {
+    content:"";position:absolute;z-index:-1;pointer-events:none;
+    border:1px solid rgba(219,250,245,.13);border-radius:50%;
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero:before { width:390px;height:390px;right:2%;top:-245px; }
+.inspec-mobile-dashboard .inspec-dashboard-hero:after { width:550px;height:550px;right:-5%;top:-330px; }
+.inspec-mobile-dashboard .inspec-dashboard-hero-copy { position:relative;z-index:1;min-width:0; }
+.inspec-mobile-dashboard .inspec-dashboard-eyebrow {
+    display:flex;align-items:center;gap:.55rem;color:#a9dcd5;
+    font-size:.63rem;font-weight:850;letter-spacing:.16em;text-transform:uppercase;
+}
+.inspec-mobile-dashboard .inspec-dashboard-live {
+    width:7px;height:7px;flex:0 0 7px;border-radius:50%;
+    background:#7ce0bc;box-shadow:0 0 0 4px rgba(124,224,188,.13);
+}
+.inspec-mobile-dashboard .inspec-dashboard-eyebrow-divider { opacity:.45; }
+.inspec-mobile-dashboard .inspec-dashboard-title {
+    margin:.9rem 0 .55rem;color:#fff;font-size:clamp(1.9rem,4.8vw,3.1rem);
+    font-weight:850;line-height:1.03;letter-spacing:-.06em;
+}
+.inspec-mobile-dashboard .inspec-dashboard-title span { color:#82d9ca; }
+.inspec-mobile-dashboard .inspec-dashboard-description {
+    max-width:650px;margin:0;color:rgba(241,250,249,.78);
+    font-size:.83rem;line-height:1.65;
+}
+.inspec-mobile-dashboard .inspec-dashboard-description strong { color:#fff;font-weight:750; }
+.inspec-mobile-dashboard .inspec-dashboard-hero-tags {
+    display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1.1rem;
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero-tags span {
+    display:inline-flex;align-items:center;gap:.4rem;padding:.38rem .65rem;
+    border:1px solid rgba(224,250,247,.18);border-radius:999px;
+    background:rgba(232,255,251,.075);color:#e2f6f2;
+    font-size:.65rem;font-weight:700;
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero-mark {
+    display:flex;flex:0 0 82px;align-items:center;justify-content:center;
+    width:82px;height:82px;border:1px solid rgba(224,250,246,.22);
+    border-radius:23px;background:rgba(236,255,251,.08);
+    color:#a9e8dc;transform:rotate(3deg);
+}
+.inspec-mobile-dashboard .inspec-dashboard-hero-mark i { font-size:2.55rem; }
+.inspec-mobile-dashboard > section:not(.inspec-dashboard-hero) {
+    margin-bottom:1.65rem!important;
+}
+.inspec-mobile-dashboard > section:not(.inspec-dashboard-hero) > .d-flex {
+    margin-bottom:.8rem!important;
+}
+.inspec-mobile-dashboard > section:not(.inspec-dashboard-hero) > .d-flex h5 {
+    color:var(--bs-emphasis-color);font-size:1.12rem;font-weight:800;
+    letter-spacing:-.035em;
+}
+.inspec-mobile-dashboard > section:not(.inspec-dashboard-hero) > .d-flex span {
+    color:#07828a!important;font-size:.62rem!important;
+    font-weight:850!important;letter-spacing:.15em!important;
+}
+.inspec-mobile-dashboard .card-custom,
+.inspec-mobile-dashboard .dashboard-card {
+    position:relative;overflow:hidden;
+    border:1px solid var(--inspec-dash-line)!important;
+    border-radius:15px!important;
+    background:var(--bs-card-bg, var(--bs-body-bg))!important;
+    box-shadow:0 3px 13px rgba(23,57,66,.045)!important;
+    transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.inspec-mobile-dashboard .card-custom:hover,
+.inspec-mobile-dashboard .dashboard-card:hover {
+    transform:translateY(-2px);border-color:rgba(8,127,128,.35)!important;
+    box-shadow:0 10px 24px rgba(22,70,76,.09)!important;
+}
+.inspec-mobile-dashboard .meter-card-header {
+    padding:.9rem .95rem .75rem;
+    border-bottom:1px solid var(--inspec-dash-line);
+}
+.inspec-mobile-dashboard .meter-card-header .rounded {
+    width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+    border-radius:10px!important;
+}
+.inspec-mobile-dashboard .list-group-item {
+    background:transparent!important;border-color:var(--inspec-dash-line)!important;
+    padding:.65rem .95rem!important;
+}
+.inspec-mobile-dashboard .dashboard-card {
+    min-height:82px;padding:.9rem!important;gap:.8rem;
+}
+.inspec-mobile-dashboard .dashboard-icon {
+    width:42px;height:42px;border-radius:13px;
+    background:rgba(8,127,128,.09);color:#087f80;font-size:18px;
+}
+.inspec-mobile-dashboard .dashboard-title {
+    font-size:.7rem;line-height:1.3;font-weight:700;
+}
+.inspec-mobile-dashboard .dashboard-value {
+    margin-top:.25rem;font-size:1.45rem;line-height:1.05;
+    font-weight:850;letter-spacing:-.04em;
+}
+.inspec-mobile-dashboard .card-pending .dashboard-icon {
+    background:rgba(245,158,11,.13);color:#d18a16;
+}
+.inspec-mobile-dashboard .card-approved .dashboard-icon {
+    background:rgba(16,185,129,.13);color:#0b9d72;
+}
+.inspec-mobile-dashboard .card-void .dashboard-icon {
+    background:rgba(239,68,68,.12);color:#dc5555;
+}
+.inspec-mobile-dashboard .inspection-dashboard-card {
+    min-height:82px;height:100%;padding:.9rem!important;border-radius:15px!important;
+}
+.inspec-mobile-dashboard #inspectionDashboardCards .dashboard-card {
+    min-height:82px;padding:.85rem!important;gap:.7rem;
+}
+.inspec-mobile-dashboard #inspectionDashboardCards .dashboard-icon {
+    width:39px;height:39px;border-radius:12px;font-size:16px;
+}
+.inspec-mobile-dashboard #inspectionDashboardCards .dashboard-title { font-size:.68rem; }
+.inspec-mobile-dashboard #inspectionDashboardCards .dashboard-value { font-size:1.35rem; }
+@media (min-width:768px) {
+    .inspec-mobile-dashboard #inspectionDashboardCards > [class*="col-"] { min-width:0; }
+}
+@media (max-width:575.98px) {
+    .inspec-mobile-dashboard { padding-top:0; }
+    .inspec-mobile-dashboard .inspec-dashboard-hero {
+        min-height:0;padding:1.2rem 1.05rem;border-radius:18px;
+    }
+    .inspec-mobile-dashboard .inspec-dashboard-title { margin-top:.75rem;font-size:2rem; }
+    .inspec-mobile-dashboard .inspec-dashboard-description { font-size:.76rem; }
+    .inspec-mobile-dashboard .inspec-dashboard-hero-mark {
+        flex-basis:56px;width:56px;height:56px;border-radius:16px;
+    }
+    .inspec-mobile-dashboard .inspec-dashboard-hero-mark i { font-size:1.7rem; }
+    .inspec-mobile-dashboard .inspec-dashboard-hero-tags { gap:.32rem;margin-top:.85rem; }
+    .inspec-mobile-dashboard .inspec-dashboard-hero-tags span { padding:.32rem .5rem;font-size:.59rem; }
+    .inspec-mobile-dashboard > section:not(.inspec-dashboard-hero) > .d-flex h5 { font-size:1.02rem; }
+    .inspec-mobile-dashboard .dashboard-card { min-height:76px;padding:.78rem!important; }
+    .inspec-mobile-dashboard .dashboard-icon { width:38px;height:38px;font-size:16px; }
+    .inspec-mobile-dashboard .dashboard-value { font-size:1.3rem; }
+}
+@media (max-width:360px) {
+    .inspec-mobile-dashboard .inspec-dashboard-hero-mark { display:none; }
+}
+[data-bs-theme="dark"] .inspec-mobile-dashboard {
+    --inspec-dash-ink:#e5eff0;
+    --inspec-dash-muted:#a8b9bf;
+}
+[data-bs-theme="dark"] .inspec-mobile-dashboard .card-custom,
+[data-bs-theme="dark"] .inspec-mobile-dashboard .dashboard-card {
+    background:var(--bs-card-bg, #202d32)!important;
+    border-color:rgba(196,220,225,.14)!important;
+    box-shadow:0 3px 13px rgba(0,0,0,.12)!important;
+}
+[data-bs-theme="dark"] .inspec-mobile-dashboard .dashboard-icon {
+    background:rgba(32,180,170,.13);color:#80d7ca;
+}
+[data-bs-theme="dark"] .inspec-mobile-dashboard .inspec-dashboard-hero {
+    background:linear-gradient(112deg,#0b1c26 0%,#123640 56%,#075e62 100%);
+}
