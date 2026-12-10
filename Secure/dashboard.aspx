@@ -17,6 +17,7 @@
             </div>
         </div>
         <div class="inspec-dashboard-hero-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></div>
+        <div id="dashboardConnectionState" class="dashboard-connection-pill" role="status" aria-live="polite"><i class="bi bi-wifi" aria-hidden="true"></i><span>Checking connection</span></div>
     </section>
     <section id="dashboardQuickActionsSection" class="dashboard-quick-actions mb-4" aria-label="Quick actions" hidden>
         <div class="dashboard-section-heading"><div><span>GET STARTED</span><h2>Quick actions</h2></div><small>Jump straight into your next task</small></div>
