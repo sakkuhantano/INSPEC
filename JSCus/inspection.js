@@ -3232,47 +3232,63 @@ function updateInspectionRepeatCalculation(container) {
     if (!calculation) return;
     const varianceInput = calculation.querySelector('[data-role="repeat-variance"]');
     const mtdInput = calculation.querySelector('[data-role="repeat-mtd"]');
-    const object = container.querySelector(".inspection-repeat-object");
-    if (!object || !varianceInput || !mtdInput) return;
+    if (!varianceInput || !mtdInput) return;
+
     const startId = calculation.dataset.startRepeatId;
     const stopId = calculation.dataset.stopRepeatId;
-    const inputs = Array.from(object.querySelectorAll("[data-role='repeat-value']"));
-    const startInput = inputs.find(input => String(input.dataset.repeatId) === String(startId));
-    const stopInput = inputs.find(input => String(input.dataset.repeatId) === String(stopId));
-    if (!startInput || !stopInput || !String(startInput.value || "").trim() || !String(stopInput.value || "").trim()) {
-        varianceInput.value = "";
-        mtdInput.value = "";
-        return;
-    }
-    let variance = null;
-    if (calculation.dataset.calculationType === "TIME") {
-        const start = parseInspectionRepeatTimeMinutes(startInput.value);
-        const stop = parseInspectionRepeatTimeMinutes(stopInput.value);
-        if (start !== null && stop !== null) variance = stop >= start ? stop - start : stop + 1440 - start;
-        if (variance !== null) varianceInput.value = formatInspectionRepeatDuration(variance);
+    const objects = Array.from(container.querySelectorAll(".inspection-repeat-object"));
+    let varianceTotal = 0;
+    let completeObjectCount = 0;
+
+    objects.forEach(object => {
+        const inputs = Array.from(object.querySelectorAll("[data-role='repeat-value']"));
+        const startInput = inputs.find(input => String(input.dataset.repeatId) === String(startId));
+        const stopInput = inputs.find(input => String(input.dataset.repeatId) === String(stopId));
+        if (!startInput || !stopInput ||
+            !String(startInput.value || "").trim() || !String(stopInput.value || "").trim()) return;
+
+        let objectVariance = null;
+        if (calculation.dataset.calculationType === "TIME") {
+            const start = parseInspectionRepeatTimeMinutes(startInput.value);
+            const stop = parseInspectionRepeatTimeMinutes(stopInput.value);
+            if (start !== null && stop !== null)
+                objectVariance = stop >= start ? stop - start : stop + 1440 - start;
+        } else {
+            const start = Number(startInput.value);
+            const stop = Number(stopInput.value);
+            if (Number.isFinite(start) && Number.isFinite(stop))
+                objectVariance = stop - start;
+        }
+
+        if (objectVariance !== null && Number.isFinite(objectVariance)) {
+            varianceTotal += objectVariance;
+            completeObjectCount++;
+        }
+    });
+
+    // Do not show a misleading partial VAR if one of the REPEAT objects is incomplete.
+    if (objects.length > 0 && completeObjectCount === objects.length) {
+        varianceInput.value = calculation.dataset.calculationType === "TIME"
+            ? formatInspectionRepeatDuration(varianceTotal)
+            : formatInspectionRepeatNumber(varianceTotal);
     } else {
-        const start = Number(startInput.value), stop = Number(stopInput.value);
-        if (Number.isFinite(start) && Number.isFinite(stop)) variance = stop - start;
-        if (variance !== null) varianceInput.value = formatInspectionRepeatNumber(variance);
-    }
-    if (variance === null) {
         varianceInput.value = "";
-        mtdInput.value = "";
-        return;
     }
-    const base = Number(calculation.dataset.mtdBase);
+
+    // MTD is independent of the current input values. It is strictly the total
+    // returned by the server for persisted inspections where IsApproved1=1.
+    const base = calculation.dataset.mtdBase == null || calculation.dataset.mtdBase === ""
+        ? NaN : Number(calculation.dataset.mtdBase);
     if (!Number.isFinite(base)) {
         if (!calculation.dataset.mtdLoading)
-            mtdInput.value = calculation.dataset.mtdError === "1" ? "Unavailable" : (navigator.onLine ? "..." : "Offline");
+            mtdInput.value = calculation.dataset.mtdError === "1"
+                ? "Unavailable" : (navigator.onLine ? "..." : "Offline");
         return;
     }
-    // MTD is strictly the sum of persisted inspections with IsApproved1=1.
-    // The current inspection's VAR remains separate until that transaction is approved.
     mtdInput.value = calculation.dataset.calculationType === "TIME"
         ? formatInspectionRepeatDuration(base)
         : formatInspectionRepeatNumber(base);
 }
-
 async function requestInspectionRepeatMtdBase(container, calculation) {
     const record = currentInspectionRecord;
     const key = [
