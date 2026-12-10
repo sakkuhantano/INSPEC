@@ -1993,11 +1993,15 @@ WHERE InspectionID=@InspectionID",
 
         [WebMethod]
         public static object GetInspectionRepeatMtd(string employeeId, string companyId, string locationId,
+            string inspectionTypeCode, string inspectionTypeDetailCode,
             int idItem, int startRepeatId, int stopRepeatId, string inspectionDate, long inspectionId)
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            inspectionTypeCode = (inspectionTypeCode ?? String.Empty).Trim();
+            inspectionTypeDetailCode = (inspectionTypeDetailCode ?? String.Empty).Trim();
             if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId) ||
+                String.IsNullOrWhiteSpace(inspectionTypeCode) ||
                 idItem <= 0 || startRepeatId <= 0 || stopRepeatId <= 0 || startRepeatId == stopRepeatId ||
                 inspectionId < 0)
                 throw new HttpException(400, "Invalid REPEAT MTD request.");
@@ -2068,6 +2072,8 @@ FROM
     WHERE R.IDItem=@IDItem
       AND H.CompanyID=@CompanyID
       AND H.LocationID=@LocationID
+      AND ISNULL(LTRIM(RTRIM(H.InspectionTypeCode)),'')=@InspectionTypeCode
+      AND ISNULL(LTRIM(RTRIM(H.InspectionTypeDetailCode)),'')=@InspectionTypeDetailCode
       AND ISNULL(H.IsActive,1)=1
       AND ISNULL(H.IsApproved,0)=1
       AND (@CurrentInspectionID<=0 OR H.InspectionID<>@CurrentInspectionID)
@@ -2084,6 +2090,8 @@ FROM
                     new SqlParameter("@StopFieldName", stopRepeatId.ToString(CultureInfo.InvariantCulture)),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                     new SqlParameter("@CurrentInspectionID", inspectionId),
                     new SqlParameter("@MonthStart", new DateTime(parsedInspectionDate.Year, parsedInspectionDate.Month, 1)),
                     new SqlParameter("@NextDay", parsedInspectionDate.AddDays(1))
