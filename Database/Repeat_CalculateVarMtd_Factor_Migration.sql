@@ -1,6 +1,6 @@
-/* Add a multiplier for numeric REPEAT Variance / MTD calculations.
-   Existing REPEAT items retain factor 1, so their results do not change.
-   TIME calculations do not use this multiplier. SQL Server 2008 compatible. */
+/* Add a multiplier and optional label for a separate numeric REPEAT derived value.
+   VAR and MTD remain the unmultiplied Start/Stop difference and monthly sum.
+   Existing REPEAT items retain factor 1 and an empty optional label. SQL Server 2008 compatible. */
 IF COL_LENGTH('dbo.PIP_M_CheckListWOPM_ItemRepeat','VarianceFactor') IS NULL
 BEGIN
     ALTER TABLE dbo.PIP_M_CheckListWOPM_ItemRepeat
