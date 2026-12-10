@@ -61,3 +61,8 @@
 .meter-modern-detail .photo-placeholder img{max-width:100%;max-height:260px;object-fit:contain}
 .meter-modern-detail .photo-placeholder:focus-within{border-color:var(--bs-primary)}
 @media(max-width:767.98px){.meter-modern-detail .desktop-footer{padding:.55rem!important}.meter-modern-detail .desktop-footer #btnSaveBottom{width:100%}}
+
+.meter-modern-shell .meter-scan-action{flex:0 0 auto;min-height:40px;padding-inline:.85rem;border-radius:11px;font-weight:850;white-space:nowrap;background:#087f80;border-color:#087f80}
+.meter-modern-shell .meter-scan-action:hover,.meter-modern-shell .meter-scan-action:focus-visible{background:#066b6b;border-color:#066b6b}
+.meter-modern-shell .meter-scan-action i{font-size:.95rem}
+@media(max-width:575.98px){.meter-modern-shell .meter-scan-action{width:42px;padding:0}.meter-modern-shell .meter-scan-action i{font-size:1.05rem}}
