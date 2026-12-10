@@ -112,6 +112,8 @@
 <tbody id="tblMeterBody">
 </tbody>
 </table>
+</div>
+
 <div id="divLoadingMeter" class="text-center py-5" style="display:none;">
     <div class="spinner-border text-primary"></div>
     <div class="small text-muted mt-2">
@@ -127,7 +129,7 @@
         Try another keyword.
     </small>
 </div>
-</div>
+
 <div class="d-flex
             justify-content-between
             align-items-center
