@@ -15,15 +15,15 @@
         </div>
     </div>
 </div>
-<div class="card mb-2 border-0 shadow-sm">
+<div class="card meter-filter-panel mb-2 border-0 shadow-sm">
 <div class="card-body">
-<div class="row g-3 align-items-end">
+<div class="row g-3 align-items-end meter-filter-row">
 <div class="col-md-3">
 <label class="form-label small text-muted text-uppercase fw-bold mb-1">Period</label>
 <select class="form-select form-select-sm" id="ddlPeriod">
 </select>
 </div>
-<div class="col-md-9 d-flex gap-2">
+<div class="col-md-9 d-flex gap-2 meter-search-controls">
 <div class="input-group input-group-sm">
 <span class="input-group-text bg-white border-end-0">
 <i class="bi bi-search text-muted"></i>
@@ -91,7 +91,8 @@
         class="pagination pagination-sm mb-0">
     </ul>
 </div>
-<div class="table-responsive">
+<div id="mobileMeterCards" class="mobile-meter-list d-md-none" aria-live="polite"></div>
+<div class="table-responsive d-none d-md-block">
 <table class="table table-hover align-middle mb-0" id="tblMeter">
 <thead class="table-light">
 <tr>
@@ -415,29 +416,7 @@
 
 </div>
 
-<!-- BottomNavBar (Mobile Only) -->
-<nav class="d-md-none fixed-bottom bg-white border-top shadow d-flex justify-content-around align-items-center py-2 z-3">
-<a class="text-decoration-none text-muted text-center flex-grow-1" href="#">
-<i class="bi bi-house fs-5 d-block"></i>
-<small class="text-uppercase" style="font-size: 10px;">Home</small>
-</a>
-<a class="text-decoration-none text-muted text-center flex-grow-1" href="#">
-<i class="bi bi-clock-history fs-5 d-block"></i>
-<small class="text-uppercase" style="font-size: 10px;">History</small>
-</a>
-<a class="text-decoration-none text-primary text-center flex-grow-1 fw-bold" href="#">
-<i class="bi bi-qr-code-scan fs-4 d-block"></i>
-<small class="text-uppercase" style="font-size: 10px;">Scan</small>
-</a>
-<a class="text-decoration-none text-muted text-center flex-grow-1" href="#">
-<i class="bi bi-hourglass-split fs-5 d-block"></i>
-<small class="text-uppercase" style="font-size: 10px;">Pending</small>
-</a>
-<a class="text-decoration-none text-muted text-center flex-grow-1" href="#">
-<i class="bi bi-person fs-5 d-block"></i>
-<small class="text-uppercase" style="font-size: 10px;">Profile</small>
-</a>
-</nav>
+
 <!-- Desktop Sticky Footer Actions -->
 <div class="desktop-footer d-none d-md-flex position-fixed bottom-0 right-0 bg-white border-top shadow-sm w-100 py-3 px-4 justify-content-end gap-2" style="right: 0; width: auto;">
 <!--<button type="button" class="btn btn-light border px-4 fw-semibold" id="btnCancel">Cancel</button>-->
@@ -461,14 +440,15 @@
     </div>
 </div>
 <div class="modal fade" id="pnlBarcodeScan" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down meter-scanner-dialog">
+        <div class="modal-content meter-scanner-content">
             <div class="modal-header">
-                <h5 class="modal-title">Scan Meter Barcode</h5>
-                <button class="btn-close" data-bs-dismiss="modal"></button>
+                <div><div class="modal-title fw-bold">Scan Meter Barcode</div><small class="text-muted">Arahkan kamera ke barcode meter</small></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <div class="modal-body">
-                <div id="barcodeReader" style="width:100%;min-height:320px;"></div>
+            <div class="modal-body meter-scanner-body">
+                <div id="barcodeReader" class="meter-barcode-reader" style="width:100%;min-height:320px;"></div>
+                <div class="small text-muted text-center mt-3" id="barcodeScanHint">Menyiapkan kamera belakang...</div>
             </div>
         </div>
     </div>
