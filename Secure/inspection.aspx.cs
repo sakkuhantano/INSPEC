@@ -2068,7 +2068,7 @@ FROM
       AND H.CompanyID=@CompanyID
       AND H.LocationID=@LocationID
       AND ISNULL(H.IsActive,1)=1
-      AND UPPER(LTRIM(RTRIM(ISNULL(H.Status,''))))='DONE'
+      AND ISNULL(H.IsApproved1,0)=1
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),'')=''
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),'')=''
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid2)),'')=''
