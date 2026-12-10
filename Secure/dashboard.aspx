@@ -4,10 +4,20 @@
     <link rel="Stylesheet" type="text/css" href="../CSSCus/dashboard.css" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<div class="mb-4">
-<h3 class="display-6 fw-bold mb-1">Technician Overview</h3>
-<p class="text-muted small">Welcome back, <span id="lblUserNameDashboard"></span></p>
-</div>
+<main class="inspec-mobile-dashboard">
+    <section class="inspec-dashboard-hero mb-4" aria-label="INSPEC field workspace">
+        <div class="inspec-dashboard-hero-copy">
+            <div class="inspec-dashboard-eyebrow"><span class="inspec-dashboard-live"></span> INSPEC <span class="inspec-dashboard-eyebrow-divider">/</span> FIELD OPERATIONS</div>
+            <h1 class="inspec-dashboard-title">Your Field <span>Workspace</span></h1>
+            <p class="inspec-dashboard-description">Welcome back, <strong id="lblUserNameDashboard"></strong>. Your inspections, work orders, and utility activities in one place.</p>
+            <div class="inspec-dashboard-hero-tags">
+                <span><i class="bi bi-clipboard2-check"></i> Inspections</span>
+                <span><i class="bi bi-tools"></i> Work orders</span>
+                <span><i class="bi bi-arrow-repeat"></i> Offline ready</span>
+            </div>
+        </div>
+        <div class="inspec-dashboard-hero-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></div>
+    </section>
 <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
 
@@ -277,5 +287,6 @@ class="text-decoration-none text-dark card-custom air-shadow p-3 d-flex justify-
 </div>
 
 </section>
+</main>
 <script type="text/javascript" src="../JSCus/dashboard.js"></script>
 </asp:Content>
