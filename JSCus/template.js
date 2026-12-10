@@ -1562,7 +1562,7 @@ function createNewItem()
         MinValue:0,
         MaxValue:0,
         Groups:[],
-        Repeat:{RepeatMode:'FIELDS',ColumnCount:3,ObjectLabel:'Object',CountMode:'FLEX',FixedCount:null,MinCount:1,MaxCount:null,IsCalculateVarMtd:false},
+        Repeat:{RepeatMode:'FIELDS',ColumnCount:3,ObjectLabel:'Object',CountMode:'FLEX',FixedCount:null,MinCount:1,MaxCount:null,IsCalculateVarMtd:false,VarianceFactor:1},
         RepeatFields:[]
     };
 }
@@ -5668,6 +5668,14 @@ function showItemProperties(itemData)
                         ${itemData.Repeat && itemData.Repeat.IsCalculateVarMtd ? 'checked' : ''} ${isReadonlyMode ? 'disabled' : ''}>
                     <label class="form-check-label text-xs" for="repeatCalculateVarMtd">Calculate Variance &amp; MTD</label>
                     <div class="form-text">Requires exactly 2 child fields of the same type: NUMBER or TIME. Field 1 = Start; Field 2 = Stop.</div>
+                </div>
+                <div id="repeatVarianceFactorWrap" class="ms-4 mb-2" style="display:none;">
+                    <label class="form-label text-xs mb-1" for="repeatVarianceFactor">Variance multiplier (NUMBER only)</label>
+                    <div class="input-group input-group-sm" style="max-width:260px;">
+                        <input id="repeatVarianceFactor" class="form-control" type="number" min="0.000001" step="any" value="1" ${isReadonlyMode ? 'disabled' : ''}>
+                        <span class="input-group-text">×</span>
+                    </div>
+                    <div class="form-text">VAR = (Stop − Start) × multiplier. TIME calculations always use 1.</div>
                 </div>
 
                 <div class="form-check form-switch mb-2" style="${currentVersion && currentVersion.IsRemark1Required ? '' : 'display:none;'}">
@@ -9979,8 +9987,10 @@ function createRepeatField() {
     return { IDRepeat:0, RuntimeRepeatID:id, FieldLabel:'', FieldType:'NUMBER', OptionList:[], Unit:'', MinValue:null, MaxValue:null, MinInclusive:true, MaxInclusive:true, IsRequired:true, GroupName:'', DisplayOrder:1 };
 }
 function renderRepeatEditor(item) {
-    item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false };
+    item.Repeat = item.Repeat || { RepeatMode:'FIELDS', ColumnCount:3, ObjectLabel:'Object', CountMode:'FLEX', FixedCount:null, MinCount:1, MaxCount:null, IsCalculateVarMtd:false, VarianceFactor:1 };
     item.Repeat.IsCalculateVarMtd = item.Repeat.IsCalculateVarMtd === true || item.Repeat.IsCalculateVarMtd === 1 || item.Repeat.IsCalculateVarMtd === '1';
+    const configuredVarianceFactor = Number(item.Repeat.VarianceFactor == null ? 1 : item.Repeat.VarianceFactor);
+    item.Repeat.VarianceFactor = Number.isFinite(configuredVarianceFactor) && configuredVarianceFactor > 0 ? configuredVarianceFactor : 1;
     item.RepeatFields = Array.isArray(item.RepeatFields) ? item.RepeatFields : [];
     if (item.Repeat.IsCalculateVarMtd) {
         // Calculation mode requires exactly Start + Stop. Do not silently
@@ -10012,6 +10022,28 @@ function renderRepeatEditor(item) {
     }
     const layoutConfig=get('repeatLayoutConfig');
     if(layoutConfig)layoutConfig.style.display=cfg.IsCalculateVarMtd?'none':'';
+    const factorWrap=get('repeatVarianceFactorWrap');
+    const factorInput=get('repeatVarianceFactor');
+    const firstCalculationType=String(item.RepeatFields[0] && item.RepeatFields[0].FieldType || '').toUpperCase();
+    const secondCalculationType=String(item.RepeatFields[1] && item.RepeatFields[1].FieldType || '').toUpperCase();
+    const showVarianceFactor=!!cfg.IsCalculateVarMtd && item.RepeatFields.length===2 &&
+        firstCalculationType==='NUMBER' && secondCalculationType==='NUMBER';
+    if(cfg.IsCalculateVarMtd && firstCalculationType==='TIME') cfg.VarianceFactor=1;
+    if(factorWrap)factorWrap.style.display=showVarianceFactor?'':'none';
+    if(factorInput){
+        factorInput.value=String(cfg.VarianceFactor || 1);
+        factorInput.disabled=isReadonlyMode || !showVarianceFactor;
+        factorInput.onchange=function(){
+            const nextFactor=Number(factorInput.value);
+            if(!Number.isFinite(nextFactor) || nextFactor<=0){
+                factorInput.value=String(cfg.VarianceFactor || 1);
+                showToast('Variance multiplier must be greater than zero.','warning');
+                return;
+            }
+            cfg.VarianceFactor=nextFactor;
+            markCurrentVersionDirty();
+        };
+    }
     const mode=String(cfg.IsCalculateVarMtd?'FIELDS':(cfg.RepeatMode||'FIELDS')).toUpperCase();
     host.innerHTML=item.RepeatFields.map((f,i)=>{
         const type=String(f.FieldType||'NUMBER').toUpperCase(), isRange=type==='RANGE', isOption=type==='OPTION', isObjects=mode==='OBJECTS', dis=isReadonlyMode?'disabled':'';
@@ -11563,6 +11595,11 @@ async function validateCurrentTemplate() {
                         const secondType=String(fields[1].FieldType||"").toUpperCase();
                         if (firstType!==secondType || !["NUMBER","TIME"].includes(firstType))
                             addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"FieldType","Variance/MTD requires matching NUMBER/NUMBER or TIME/TIME fields. Field 1 is Start and field 2 is Stop.");
+                        if (firstType==="NUMBER") {
+                            const varianceFactor=Number(cfg.VarianceFactor == null ? 1 : cfg.VarianceFactor);
+                            if (!Number.isFinite(varianceFactor) || varianceFactor<=0)
+                                addValidationError(result,"ITEM",section.RuntimeSectionID,item.RuntimeItemID,null,"VarianceFactor","Numeric REPEAT variance multiplier must be greater than zero.");
+                        }
                     }
                 }
                 const identities = new Set();
