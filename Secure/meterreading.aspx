@@ -52,6 +52,7 @@
     <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
     <button type="button" class="meter-status-chip" data-meter-status="NEW" aria-pressed="false">New</button>
     <button type="button" class="meter-status-chip" data-meter-status="DRAFT" aria-pressed="false">Draft</button>
+    <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
     <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
 </div>
 <button type="button" class="btn btn-light border btn-sm" id="btnScanBarcode">
