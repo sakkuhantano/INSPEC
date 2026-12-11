@@ -1006,3 +1006,62 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         font-size: .69rem !important;
     }
 }
+
+ 
+/* Floating navigation for the meter grid.
+   Use explicit viewport positioning instead of relying on legacy CUS button classes. */
+#meterScrollTools.meter-scroll-tools {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 1090 !important;
+    display: none;
+    pointer-events: none !important;
+}
+#meterScrollTools .meter-scroll-button {
+    position: fixed !important;
+    right: max(14px, env(safe-area-inset-right)) !important;
+    z-index: 1091 !important;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 !important;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,.28) !important;
+    border-radius: 50% !important;
+    background: #087f80 !important;
+    color: #fff !important;
+    text-decoration: none !important;
+    opacity: .94;
+    box-shadow: 0 5px 16px rgba(12,45,48,.24);
+    pointer-events: auto !important;
+    -webkit-tap-highlight-color: transparent;
+}
+#meterScrollTools .meter-scroll-button:active {
+    transform: scale(.94);
+}
+#meterScrollTools .meter-scroll-button svg {
+    display: block;
+    width: 19px;
+    height: 19px;
+    margin: 0 !important;
+    flex: 0 0 auto;
+}
+#meter-lbtn_BackToTop {
+    bottom: calc(78px + env(safe-area-inset-bottom)) !important;
+}
+#meter-lbtn_BackToBottom {
+    bottom: calc(22px + env(safe-area-inset-bottom)) !important;
+}
+@media (min-width: 768px) {
+    #meterScrollTools .meter-scroll-button {
+        right: 24px !important;
+        width: 46px;
+        height: 46px;
+    }
+}
+[data-bs-theme="dark"] #meterScrollTools .meter-scroll-button {
+    border-color: rgba(255,255,255,.2) !important;
+    background: #159a97 !important;
+    color: #fff !important;
+}
