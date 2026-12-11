@@ -537,3 +537,120 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Utility cards now share the dashboard-card visual language with Inspection and Work Orders. */
+#meterRow > [class*="col-"] {
+    min-width: 0;
+}
+#meterRow .utility-dashboard-card {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-height: 68px;
+    height: 100%;
+    padding: .6rem .7rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 13px;
+    background: var(--bs-body-bg);
+    box-shadow: 0 1px 5px rgba(0,0,0,.045);
+}
+#meterRow .utility-dashboard-heading {
+    display: flex;
+    flex: 0 0 104px;
+    align-items: center;
+    min-width: 0;
+    gap: .5rem;
+    color: var(--bs-emphasis-color);
+}
+#meterRow .utility-dashboard-heading .dashboard-icon {
+    display: flex;
+    flex: 0 0 30px;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 14px;
+}
+#meterRow .utility-icon-water {
+    color: #1686b5;
+    background: rgba(22,134,181,.11);
+}
+#meterRow .utility-icon-electric {
+    color: #b47b00;
+    background: rgba(180,123,0,.12);
+}
+#meterRow .utility-icon-gas {
+    color: #c34d43;
+    background: rgba(195,77,67,.11);
+}
+#meterRow .utility-dashboard-heading .dashboard-title {
+    overflow-wrap: anywhere;
+    font-size: .72rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+#meterRow .utility-dashboard-metrics {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-width: 0;
+    gap: .45rem;
+}
+#meterRow .utility-dashboard-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-width: 0;
+    gap: .12rem;
+}
+#meterRow .utility-dashboard-metric span {
+    color: var(--bs-secondary-color);
+    font-size: .59rem;
+    font-weight: 600;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+#meterRow .utility-dashboard-metric strong {
+    color: var(--bs-emphasis-color);
+    font-size: 1.05rem;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+@media (max-width: 991.98px) {
+    #meterRow .utility-dashboard-card {
+        gap: .5rem;
+        padding: .6rem;
+    }
+    #meterRow .utility-dashboard-heading {
+        flex-basis: 98px;
+        gap: .4rem;
+    }
+    #meterRow .utility-dashboard-metric span {
+        font-size: .56rem;
+    }
+}
+@media (max-width: 575.98px) {
+    #meterRow .utility-dashboard-card {
+        min-height: 64px;
+        padding: .55rem .65rem;
+    }
+    #meterRow .utility-dashboard-heading {
+        flex-basis: 112px;
+    }
+    #meterRow .utility-dashboard-heading .dashboard-title {
+        font-size: .72rem;
+    }
+    #meterRow .utility-dashboard-metric strong {
+        font-size: 1rem;
+    }
+}
+[data-bs-theme="dark"] #meterRow .utility-dashboard-card {
+    border-color: rgba(196,220,225,.14);
+    box-shadow: 0 1px 5px rgba(0,0,0,.12);
+}
+[data-bs-theme="dark"] #meterRow .utility-dashboard-metric strong {
+    color: var(--bs-emphasis-color);
+}
