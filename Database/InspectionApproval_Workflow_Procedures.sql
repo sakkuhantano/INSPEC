@@ -31,7 +31,8 @@ BEGIN
          @SPVEmail VARCHAR(4000),@TechEmail VARCHAR(320),@ChiefEmail VARCHAR(4000),
          @SPVName NVARCHAR(4000),@TechName NVARCHAR(200),@ChiefName NVARCHAR(200),
          @ConfigScope VARCHAR(30),@EmailSPV BIT,@EmailChief BIT,@OldStatus VARCHAR(30),
-         @Action VARCHAR(20),@EventID BIGINT,@LastActionCode VARCHAR(20),@IsChiefWorkflow BIT,@IsActorSPV BIT=0;
+         @Action VARCHAR(20),@EventID BIGINT,@LastActionCode VARCHAR(20),@IsChiefWorkflow BIT,@IsActorSPV BIT=0,
+         @AutoApproveSPV BIT=0,@IsSPVApproved BIT=0;
  SELECT @C=I.CompanyID,@L=I.LocationID,@S=I.SectionID,@Owner=I.OwnerEmployeeID,@No=I.InspectionNo,
         @TypeName=I.InspectionTypeName,@DetailName=I.InspectionTypeDetailName,
         @Mode=ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -51,6 +52,12 @@ BEGIN
  SET @WorkflowKey=CASE WHEN @Mode='STANDARD' THEN 'STANDARD' ELSE 'BATCH;PARAM' END;
  SET @ChiefRole=CASE WHEN @Mode='BATCH' AND @ScheduleMode='PARAM' THEN dbo.fnINSPEC_ChiefRoleForSection(@S) ELSE '' END;
  SET @IsChiefWorkflow=CASE WHEN @Mode='BATCH' AND @ScheduleMode='PARAM' THEN 1 ELSE 0 END;
+ /* Auto approval is intentionally limited to Motor STANDARD and BATCH/PARAM.
+    Missing or invalid tokens retain the normal manual SPV approval stage. */
+ SELECT @AutoApproveSPV=CASE WHEN CHARINDEX('[SPV_AUTO_APPROVE][TRUE]',UPPER(ISNULL(C.Description,'')))>0 THEN 1 ELSE 0 END
+ FROM dbo.SysWebCommonValue C
+ WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+   AND C.ID=@ConfigScope+';'+@WorkflowKey;
  IF @IsChiefWorkflow=1 AND ISNULL(@ChiefRole,'')=''
  BEGIN RAISERROR('BATCH/PARAM Section has no supported ProfitCenterNo mapping (PENG/PSEC/PHKP).',16,1); RETURN; END;
  SET @EmailSPV=dbo.fnINSPEC_ApprovalEmailEnabled(@C,@L,@WorkflowKey,'SPV');
@@ -74,6 +81,7 @@ BEGIN
      SELECT 1 FROM dbo.SplitStringConvertToTable(@SPV,';') X
      WHERE LTRIM(RTRIM(X.val))=@Owner
  ) SET @IsActorSPV=1;
+ SET @IsSPVApproved=CASE WHEN @IsActorSPV=1 OR @AutoApproveSPV=1 THEN 1 ELSE 0 END;
 
 
     DECLARE @SPVValidationDetail VARCHAR(1800);
@@ -237,9 +245,9 @@ BEGIN
  BEGIN TRY
   UPDATE dbo.PIP_T_Inspection
   SET Status='DONE',IsSubmitted=1,SubmittedBy=@p_ActorEmployeeID,SubmittedDate=GETDATE(),
-      IsApproved=CASE WHEN @IsActorSPV=1 THEN 1 ELSE 0 END,
-      ApprovedBy=CASE WHEN @IsActorSPV=1 THEN @p_ActorEmployeeID ELSE '' END,
-      ApprovedDate=CASE WHEN @IsActorSPV=1 THEN GETDATE() ELSE CONVERT(DATETIME,'19000101',112) END,
+      IsApproved=CASE WHEN @IsSPVApproved=1 THEN 1 ELSE 0 END,
+      ApprovedBy=CASE WHEN @IsActorSPV=1 THEN @p_ActorEmployeeID WHEN @AutoApproveSPV=1 THEN 'SYSTEM' ELSE '' END,
+      ApprovedDate=CASE WHEN @IsSPVApproved=1 THEN GETDATE() ELSE CONVERT(DATETIME,'19000101',112) END,
       IsApproved1=0,Approved1By='',Approved1Date=CONVERT(DATETIME,'19000101',112),
       IsApproved2=0,Approved2By='',Approved2Date=CONVERT(DATETIME,'19000101',112),
       ApprovalRemark='',ReasonVoid='',ReasonVoid1='',ReasonVoid2='',
@@ -255,7 +263,7 @@ BEGIN
   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'TECHNICIAN',@Action,@p_ActorEmployeeID,GETDATE(),NULL);
   COMMIT TRANSACTION;
 
-  IF @IsActorSPV=1
+  IF @IsSPVApproved=1
   BEGIN
    BEGIN TRANSACTION;
    SELECT @EventID=ISNULL(MAX(SeqNo),0)+1
@@ -263,12 +271,15 @@ BEGIN
   WHERE InspectionID=@p_InspectionID;
    INSERT dbo.PIP_T_InspectionApprovalHistory
     (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
-   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'SPV','APPROVED',@p_ActorEmployeeID,GETDATE(),
-          N'Auto-approved: inspection owner is a configured SPV.');
+   VALUES(@EventID,'INSPECTION',@p_InspectionID,@C,@L,@S,'SPV','APPROVED',
+          CASE WHEN @IsActorSPV=1 THEN @p_ActorEmployeeID ELSE 'SYSTEM' END,GETDATE(),
+          CASE WHEN @IsActorSPV=1
+               THEN N'Auto-approved: inspection owner is a configured SPV.'
+               ELSE N'Auto-approved: SPV auto-approval is enabled in the Section COMVAL configuration.' END);
    COMMIT TRANSACTION;
   END;
 
-  IF @EmailSPV=1 AND @IsActorSPV=0
+  IF @EmailSPV=1 AND @IsSPVApproved=0
   BEGIN
    INSERT dbo.PIP_T_InspectionEmailOutbox
    (NotificationKey,ApprovalSeqNo,EntityType,InspectionID,RecipientType,RecipientEmployeeID,RecipientEmail,
