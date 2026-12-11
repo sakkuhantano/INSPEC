@@ -521,7 +521,7 @@
 <div id="meterScrollTools" class="meter-scroll-tools" aria-label="Meter list navigation">
     <a id="meter-lbtn_BackToTop"
        href="#"
-       class="meter-scroll-button"
+       class="btn CUS-btn-PColor-3 CUS-lbtnBackTo meter-scroll-button shadow"
        role="button"
        aria-label="Scroll to top"
        title="Scroll to top"
