@@ -1415,6 +1415,7 @@ async function refreshDashboardCounts(summary = null) {
             const uploadItems = batch.map(function(m) {
                 const item = Object.assign({}, m);
                 delete item.Blob; delete item.BlobBefore; delete item.BlobAfter;
+                delete item.SyncAction; // client-only hold flag; never send it to UTL1
                 item.Base64Before = photoMap[String(m.Type) + "|" + String(m.MeterNo) + "|BEFORE"] || "";
                 item.Base64After = photoMap[String(m.Type) + "|" + String(m.MeterNo) + "|AFTER"] || "";
                 // Legacy property is not sent; server accepts Base64 as BEFORE from older clients.
@@ -1904,6 +1905,7 @@ async function reconcileLocalMeterRecords(companyId, locationId, state) {
                     local.Terminated = false;
                     local.SyncErrorCode = "";
                     local.SyncErrorMessage = "";
+                    local.SyncAction = "";
                     changed = true;
                 }
             }
