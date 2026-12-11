@@ -45,20 +45,14 @@
         <option value="ERROR">ERROR</option>
     </select>
 </div>
-<div class="meter-status-shortcuts" role="group" aria-label="Quick status filter">
-    <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
-    <button type="button" class="meter-status-chip" data-meter-status="NEW" aria-pressed="false">New</button>
-    <button type="button" class="meter-status-chip" data-meter-status="DRAFT" aria-pressed="false">Draft</button>
-    <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
-    <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
+
 </div>
 </div>
-</div>
-<div class="d-flex justify-content-between align-items-center mt-3" id="divRecordInfo">
+<div class="d-flex justify-content-between align-items-center mt-2 meter-filter-summary-row" id="divRecordInfo">
 <div id="divRecordSummary" class="d-flex flex-wrap gap-2">
     <span id="lblRecordCount"
           class="badge bg-secondary">
-        0 Meter
+        0 Records
     </span>
 
     <span id="lblNewCount"
@@ -80,6 +74,13 @@
           class="badge bg-danger">
         ERROR 0
     </span>
+</div>
+<div class="meter-status-shortcuts" role="group" aria-label="Quick status filter">
+    <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
+    <button type="button" class="meter-status-chip" data-meter-status="NEW" aria-pressed="false">New</button>
+    <button type="button" class="meter-status-chip" data-meter-status="DRAFT" aria-pressed="false">Draft</button>
+    <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
+    <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
 </div>
 </div>
 </div>
