@@ -10,13 +10,7 @@
         <h1 class="h4 fw-bold mb-1">Welcome back, <span id="lblUserNameDashboard"></span></h1>
         <p class="text-muted small mb-0">Inspection, work order, and utility activity overview.</p>
     </div>
-    <nav class="dashboard-workspace-nav" aria-label="Dashboard sections">
-        <a class="dashboard-workspace-link active" href="#dashboardTop" data-dashboard-target="dashboardTop"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
-        <a class="dashboard-workspace-link" href="#sectionMeter" data-dashboard-target="sectionMeter"><i class="bi bi-speedometer2"></i><span>Utilities</span></a>
-        <a class="dashboard-workspace-link" href="#sectionInspectionDashboard" data-dashboard-target="sectionInspectionDashboard"><i class="bi bi-clipboard2-check"></i><span>Inspections</span></a>
-        <a class="dashboard-workspace-link" href="#sectionWO" data-dashboard-target="sectionWO"><i class="bi bi-tools"></i><span>Work Orders</span></a>
-    </nav>
-<!-- Meter Readings -->
+    <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
 
 <div class="dashboard-section-heading mb-3">
