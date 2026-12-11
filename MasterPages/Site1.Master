@@ -221,7 +221,7 @@ type="button">
 <div id="connectionStatus">
 <%--<div class="vr d-none d-md-block mx-2" style="height: 16px;"></div>--%>
 
-<div class="d-none d-md-flex align-items-center text-muted small flex-shrink-0">
+<div class="d-flex align-items-center text-muted small flex-shrink-0">
 <i class="bi bi-circle-fill text-success me-1"
 style="font-size: 8px;"></i>
 <span id="lblConnection"></span>
