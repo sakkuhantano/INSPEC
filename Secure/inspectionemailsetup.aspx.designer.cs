@@ -30,7 +30,9 @@ namespace INSPEC.Secure
         protected global::System.Web.UI.WebControls.Button btnCancelSPV;
         protected global::System.Web.UI.WebControls.GridView gvSPV;
         protected global::System.Web.UI.WebControls.CheckBox chkStandardSPV;
+        protected global::System.Web.UI.WebControls.CheckBox chkStandardAutoApproveSPV;
         protected global::System.Web.UI.WebControls.CheckBox chkBatchParamSPV;
+        protected global::System.Web.UI.WebControls.CheckBox chkBatchParamAutoApproveSPV;
         protected global::System.Web.UI.WebControls.CheckBox chkBatchParamChief;
         protected global::System.Web.UI.WebControls.CheckBox chkBatchInspectSPV;
         protected global::System.Web.UI.WebControls.CheckBox chkBatchInspectChiefSec;
