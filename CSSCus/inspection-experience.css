@@ -57,3 +57,27 @@
 .inspection-modern-shell #inspectionChecklistHost{scroll-margin-top:5rem}
 @media(max-width:767.98px){.inspection-modern-shell #inspectionStartPanel{padding:.75rem!important}.inspection-modern-shell #inspectionStartPanel .inspection-step{align-items:flex-start;flex-direction:column;gap:.15rem;padding:.55rem .65rem}.inspection-modern-shell #inspectionStartPanel .inspection-step .inspection-muted{margin-left:0;text-align:left}.inspection-modern-shell #inspectionStartButtonRow{bottom:calc(.35rem + env(safe-area-inset-bottom));margin-inline:-.15rem}}
 @media(prefers-reduced-transparency:reduce){.inspection-modern-shell #inspectionStartButtonRow{backdrop-filter:none;background:var(--bs-body-bg)}}
+
+/* Chief batch and inspection table headers are interactive sort controls. */
+#chiefBatchQueueGrid th[data-chief-batch-sort],
+#chiefBatchInspectionGrid th[data-chief-inspection-sort] {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+#chiefBatchQueueGrid th[data-chief-batch-sort]:hover,
+#chiefBatchInspectionGrid th[data-chief-inspection-sort]:hover {
+    color: var(--bs-primary);
+    background: var(--bs-tertiary-bg);
+}
+.chief-batch-sort-indicator,
+.chief-inspection-sort-indicator {
+    display: inline-block;
+    min-width: .8em;
+    margin-left: .12rem;
+    color: var(--bs-primary);
+    font-size: .78em;
+}
+#chiefBatchInspectionGrid th[data-chief-inspection-sort="InspectionNo"] {
+    min-width: 112px;
+}
