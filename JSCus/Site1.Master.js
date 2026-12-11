@@ -1872,9 +1872,20 @@ async function reconcileLocalMeterRecords(companyId, locationId, state) {
             const isTerminated = terminatedKeys.has(key);
             let changed = false;
 
-            if (localPeriodKey === activePeriodKey && status === "DRAFT" && isTerminated) {
-                markMeterTerminated(local);
-                changed = true;
+            if (localPeriodKey === activePeriodKey && status === "DRAFT") {
+                if (isTerminated) {
+                    markMeterTerminated(local);
+                    changed = true;
+                } else if (serverKeys.has(key)) {
+                    // The server row may have been inserted even though the browser
+                    // did not persist its local SYNCED flag (for example, a lost response).
+                    // Do not retry an INSERT that would only return "Has been uploaded".
+                    local.Status = "SYNCED";
+                    local.Terminated = false;
+                    local.SyncErrorCode = "";
+                    local.SyncErrorMessage = "";
+                    changed = true;
+                }
             }
             else if (localPeriodKey === activePeriodKey && status === "SYNCED" && !serverKeys.has(key)) {
                 if (isTerminated) {
