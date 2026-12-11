@@ -1446,7 +1446,7 @@ async function refreshDashboardCounts(summary = null) {
                         const errorMessage = String(failedItem.ErrorMessage || "Meter upload was rejected.");
                         m.SyncErrorMessage = errorMessage;
 
-                        if (/meter\\s+terminated/i.test(errorMessage)) {
+                        if (/meter\s+terminated/i.test(errorMessage)) {
                             markMeterTerminated(m);
                         } else {
                             m.SyncErrorCode = "SYNC_FAILED";
