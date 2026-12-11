@@ -81,3 +81,148 @@
 .meter-modern-detail .card-header{padding:.6rem .8rem!important}
 .meter-modern-detail .card-body{padding:.75rem!important}
 @media(min-width:992px){.meter-modern-shell .meter-filter-row{align-items:end}.meter-modern-content #tblMeter{font-size:.78rem}.meter-modern-detail{max-width:1500px}}
+
+
+/* Compact desktop Meter Reading header and filter layout. */
+#pageStickyBar > .meter-modern-shell {
+    display: block;
+    width: 100%;
+    max-width: 1600px;
+    min-width: 0;
+    margin-inline: auto;
+    padding: 0 !important;
+    box-sizing: border-box;
+}
+#pageStickyBar .meter-modern-shell .sticky-bar-wrapper {
+    position: relative;
+    z-index: auto;
+    width: 100%;
+    min-width: 0;
+    padding: 0 !important;
+    box-sizing: border-box;
+}
+#pageStickyBar .meter-modern-shell .meter-title-strip {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 .45rem !important;
+    padding: .45rem .75rem !important;
+    border-radius: 10px !important;
+    box-sizing: border-box;
+}
+#pageStickyBar .meter-modern-shell .meter-title-strip h1 {
+    margin: 0 !important;
+    font-size: 1rem !important;
+    line-height: 1.25;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    box-sizing: border-box;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-panel .card-body {
+    padding: .65rem .75rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row {
+    display: grid;
+    grid-template-columns: minmax(145px, 190px) minmax(0, 1fr);
+    align-items: center;
+    gap: .55rem .75rem;
+    margin: 0 !important;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3,
+#pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-9 {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row .form-label {
+    margin-bottom: .25rem !important;
+    font-size: .62rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row .form-select,
+#pageStickyBar .meter-modern-shell .meter-filter-row .form-control,
+#pageStickyBar .meter-modern-shell .meter-filter-row .btn {
+    min-height: 34px !important;
+    font-size: .76rem;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem !important;
+    min-width: 0;
+    width: 100%;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls > .input-group {
+    flex: 1 1 230px;
+    min-width: 190px;
+    width: auto;
+}
+#pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .25rem;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-status-chip {
+    min-height: 29px !important;
+    padding: .25rem .52rem;
+    font-size: .62rem;
+}
+#pageStickyBar .meter-modern-shell .meter-scan-action {
+    min-height: 34px !important;
+    padding-inline: .65rem;
+    font-size: .72rem;
+}
+#pageStickyBar .meter-modern-shell #divRecordInfo {
+    margin-top: .45rem !important;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell #divRecordSummary {
+    gap: .3rem !important;
+}
+#pageStickyBar .meter-modern-shell #divRecordSummary .badge {
+    padding: .28rem .48rem;
+    font-size: .58rem;
+}
+@media (max-width: 991.98px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(130px, 165px) minmax(0, 1fr);
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls > .input-group {
+        flex-basis: 200px;
+    }
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar > .meter-modern-shell {
+        max-width: 100%;
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .5rem;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls {
+        display: flex;
+        flex-wrap: wrap;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls > .input-group {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    #pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+        flex: 1 1 100%;
+    }
+    #pageStickyBar .meter-modern-shell .meter-scan-action {
+        width: auto;
+        flex: 0 0 auto;
+    }
+}
