@@ -394,13 +394,20 @@ function updateMeterScrollTools() {
     const topButton = document.getElementById("meter-lbtn_BackToTop");
     const bottomButton = document.getElementById("meter-lbtn_BackToBottom");
 
-    if (topButton)
-        topButton.style.display = scrollTop > 50 ? "block" : "none";
+    if (topButton) {
+        const showTop = scrollTop > 50;
+        topButton.style.display = showTop ? "flex" : "none";
+        topButton.setAttribute("aria-hidden", showTop ? "false" : "true");
+        topButton.tabIndex = showTop ? 0 : -1;
+    }
 
     if (bottomButton) {
         const canScrollDown = documentHeight > viewportHeight + 50;
         const isNearBottom = scrollTop + viewportHeight >= documentHeight - 50;
-        bottomButton.style.display = canScrollDown && !isNearBottom ? "block" : "none";
+        const showBottom = canScrollDown && !isNearBottom;
+        bottomButton.style.display = showBottom ? "flex" : "none";
+        bottomButton.setAttribute("aria-hidden", showBottom ? "false" : "true");
+        bottomButton.tabIndex = showBottom ? 0 : -1;
     }
 }
 function scheduleMeterScrollToolsUpdate() {
