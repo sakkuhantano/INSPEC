@@ -1931,7 +1931,8 @@ async function reconcileLocalMeterRecords(companyId, locationId, state) {
                     Status: local.Status,
                     Terminated: local.Terminated === true,
                     SyncErrorCode: local.SyncErrorCode || "",
-                    SyncErrorMessage: local.SyncErrorMessage || ""
+                    SyncErrorMessage: local.SyncErrorMessage || "",
+                    SyncAction: local.SyncAction || ""
                 });
             }
             cursor.continue();
