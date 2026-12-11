@@ -3117,6 +3117,60 @@
     background:rgba(25,32,36,.94);
 }
 
+
+    /* SPV approval desktop: four readable filter columns and a single horizontal action row. */
+    @media (min-width: 768px) {
+        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            display:grid !important;
+            grid-template-columns:repeat(4,minmax(155px,1fr));
+            align-items:end;
+            gap:.7rem .8rem !important;
+            margin-bottom:.75rem !important;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control,
+        #inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control {
+            width:100%; min-width:0; flex:none;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar .form-label {
+            display:block; min-height:1.15rem; line-height:1.15;
+            white-space:normal; overflow-wrap:normal; word-break:normal;
+            font-size:.72rem; font-weight:750;
+        }
+        #inspectionApprovalListView .inspection-approval-toolbar select.form-select,
+        #inspectionApprovalListView .inspection-approval-toolbar .form-control {
+            min-height:42px; font-size:.82rem;
+        }
+        #inspectionApprovalDateFilters:not(.d-none) {
+            display:contents !important;
+        }
+        #inspectionApprovalListView #inspectionApprovalBatchActions {
+            display:flex !important; align-items:center; justify-content:flex-end;
+            flex-wrap:wrap; gap:.5rem; padding:.55rem .65rem;
+            border:1px solid var(--bs-border-color); border-radius:12px;
+            background:var(--bs-tertiary-bg);
+        }
+        #inspectionApprovalListView #inspectionApprovalSelectedCount { font-variant-numeric:tabular-nums; }
+        #inspectionApprovalListView #inspectionApprovalBatchActions .small { margin-right:auto !important; }
+        #inspectionApprovalListView #inspectionApprovalBatchActions .btn {
+            min-height:38px; padding-inline:.9rem; white-space:nowrap;
+        }
+        #inspectionApprovalListView .inspection-approval-tab-row { margin-top:.25rem; }
+        #inspectionApprovalListView #inspectionApprovalQueueTabs { flex-wrap:wrap; }
+    }
+    @media (min-width:768px) and (max-width:1100px) {
+        #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            grid-template-columns:repeat(3,minmax(150px,1fr));
+        }
+    }
+    @media (max-width:767.98px) {
+        #inspectionApprovalListView #inspectionApprovalBatchActions {
+            display:flex; flex-wrap:wrap; align-items:center; gap:.45rem;
+        }
+        #inspectionApprovalListView #inspectionApprovalBatchActions .small { flex:1 1 100%; }
+    }
+    .inspection-modern-shell { padding-top:.15rem; }
+    .inspection-modern-shell .inspection-experience-hero { display:none !important; }
+
 </style>
 <link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
@@ -3127,26 +3181,6 @@
 
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <div class="container-fluid px-2 px-md-3 pb-4 inspection-modern-shell">
-    <header class="inspection-experience-hero" aria-label="Inspection workspace">
-        <div class="inspection-hero-orbit inspection-hero-orbit-one" aria-hidden="true"></div>
-        <div class="inspection-hero-orbit inspection-hero-orbit-two" aria-hidden="true"></div>
-        <div class="inspection-hero-content">
-            <div class="inspection-hero-kicker"><span class="inspection-hero-live-dot"></span> FIELD OPERATIONS <span class="inspection-hero-kicker-separator">/</span> INSPECTION CONTROL</div>
-            <div class="inspection-hero-main">
-                <div>
-                    <h1>Inspection <span>Workspace</span></h1>
-                    <p>One workspace for field execution, operational review, and inspection assurance.</p>
-                </div>
-                <div class="inspection-hero-mark" aria-hidden="true"><i class="bi bi-clipboard2-pulse"></i><span>INSPEC</span></div>
-            </div>
-            <div class="inspection-hero-capabilities" aria-label="Inspection capabilities">
-                <span><i class="bi bi-ui-checks"></i> Standard</span>
-                <span><i class="bi bi-map"></i> Map Based</span>
-                <span><i class="bi bi-grid-3x3-gap"></i> Batch</span>
-                <span><i class="bi bi-shield-check"></i> Approval</span>
-            </div>
-        </div>
-    </header>
     <div id="inspectionApprovalPanel" class="inspection-card p-3 mb-3 d-none">
         <div id="inspectionApprovalListView">
         <div id="inspectionApprovalListHeader" class="d-flex justify-content-between align-items-center mb-3">
