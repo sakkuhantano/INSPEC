@@ -1591,13 +1591,9 @@ async function refreshDashboardCounts(summary = null) {
                 request.onsuccess = function () {
                     const local = request.result;
                     const localStatus = String(local && local.Status || "").trim().toUpperCase();
-                    const localTerminated = local &&
-                        (local.Terminated === true ||
-                         String(local.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
-
                     // Keep locally entered readings after a failed upload. A full master
                     // refresh must not overwrite a draft for the same meter key.
-                    if (local && (localStatus === "DRAFT" || (localStatus === "ERROR" && localTerminated)))
+                    if (local && localStatus === "DRAFT")
                         return;
 
                     meter.BarcodeNo = getBarcodeNo(meter.MeterNo);
@@ -1634,13 +1630,10 @@ else {
             request.onsuccess = function () {
                 const local = request.result;
                 const localStatus = String(local && local.Status || "").trim().toUpperCase();
-                const localTerminated = local &&
-                    (local.Terminated === true ||
-                     String(local.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
-
-                // Do not replace an offline draft or a terminal meter error with a
-                // fresh master row while processing the server delta.
-                if (local && (localStatus === "DRAFT" || (localStatus === "ERROR" && localTerminated)))
+                // Do not replace an offline draft while processing the server delta.
+                // A new active master row does replace an earlier terminal error because
+                // it proves that the meter has been reactivated in UTL1.
+                if (local && localStatus === "DRAFT")
                     return;
 
                 meter.BarcodeNo = getBarcodeNo(meter.MeterNo);
