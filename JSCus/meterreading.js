@@ -29,6 +29,7 @@ let lastOpenedMeter=null;
 let isProcessingBarcode = false;
 let scannerSession = 0;
 let isScannerActive = false;
+let meterScrollToolsScheduled = false;
 // let html5QrCode=null;
 
 function getMeterListItem(meterNo) {
@@ -81,6 +82,8 @@ function showListMode() {
     showPageSticky(true);
 
     syncMeterStickyHeaderOffset();
+    $("#meterScrollTools").show();
+    scheduleMeterScrollToolsUpdate();
 
     if (!lastOpenedMeter)
         return;
@@ -102,6 +105,7 @@ function showDetailMode() {
     $("#pnlMeterList").hide();
     $("#pnlMeterDetail").show();
     showPageSticky(false);
+    $("#meterScrollTools").hide();
     setTimeout(function () {
 
         window.scrollTo({
@@ -365,6 +369,78 @@ function scrollToListTop() {
     if (emptyState.length)
         scrollToMeterRow(emptyState);
 }
+function updateMeterScrollTools() {
+    const tools = document.getElementById("meterScrollTools");
+    if (!tools)
+        return;
+
+    if (isDetailMode || !$("#pnlMeterList").is(":visible")) {
+        tools.style.display = "none";
+        return;
+    }
+
+    tools.style.display = "block";
+
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const scrollTop = Math.max(0, scrollRoot.scrollTop || window.pageYOffset || 0);
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const documentHeight = Math.max(
+        scrollRoot.scrollHeight || 0,
+        document.documentElement.scrollHeight || 0,
+        document.body ? document.body.scrollHeight : 0
+    );
+
+    const topButton = document.getElementById("meter-lbtn_BackToTop");
+    const bottomButton = document.getElementById("meter-lbtn_BackToBottom");
+
+    if (topButton)
+        topButton.style.display = scrollTop > 50 ? "block" : "none";
+
+    if (bottomButton) {
+        const canScrollDown = documentHeight > viewportHeight + 50;
+        const isNearBottom = scrollTop + viewportHeight >= documentHeight - 50;
+        bottomButton.style.display = canScrollDown && !isNearBottom ? "block" : "none";
+    }
+}
+function scheduleMeterScrollToolsUpdate() {
+    if (meterScrollToolsScheduled)
+        return;
+
+    meterScrollToolsScheduled = true;
+    const update = function () {
+        meterScrollToolsScheduled = false;
+        updateMeterScrollTools();
+    };
+
+    if (window.requestAnimationFrame)
+        window.requestAnimationFrame(update);
+    else
+        window.setTimeout(update, 40);
+}
+function scrollMeterListTo(edge) {
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    const maxScroll = Math.max(0, scrollRoot.scrollHeight - viewportHeight);
+    const target = edge === "bottom" ? maxScroll : 0;
+
+    $(scrollRoot).stop(true).animate({ scrollTop: target }, 240, scheduleMeterScrollToolsUpdate);
+}
+$(window)
+    .off("scroll.meterScrollTools resize.meterScrollTools")
+    .on("scroll.meterScrollTools resize.meterScrollTools", scheduleMeterScrollToolsUpdate);
+
+$("#meter-lbtn_BackToTop")
+    .off("click.meterScrollTools")
+    .on("click.meterScrollTools", function (e) {
+        e.preventDefault();
+        scrollMeterListTo("top");
+    });
+$("#meter-lbtn_BackToBottom")
+    .off("click.meterScrollTools")
+    .on("click.meterScrollTools", function (e) {
+        e.preventDefault();
+        scrollMeterListTo("bottom");
+    });
 function highlightCurrentRow() {
     if (highlightedMeter < 0)
         return;
@@ -462,6 +538,7 @@ function renderMeterList() {
 
         $("#divNoMeter").show();
         renderPager();
+        scheduleMeterScrollToolsUpdate();
         return;
 
     }
@@ -483,6 +560,7 @@ function renderMeterList() {
         mobileCards.append(buildMobileMeterCard(m, i));
     }
     renderPager();
+    scheduleMeterScrollToolsUpdate();
     highlightedMeter=
         filteredMeter.length
             ?0
