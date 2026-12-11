@@ -654,3 +654,30 @@
 [data-bs-theme="dark"] #meterRow .utility-dashboard-metric strong {
     color: var(--bs-emphasis-color);
 }
+
+/* Center the dashboard panels as a single content column on desktop. */
+.dashboard-page {
+    width: 100%;
+    max-width: 1240px;
+    box-sizing: border-box;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+/* Match the Work Order card start position to the Bootstrap-gutter panels above. */
+#dashboardCards {
+    margin-top: -.75rem;
+}
+
+@media (max-width: 767.98px) {
+    .dashboard-page {
+        max-width: 100%;
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+    #dashboardCards {
+        margin-top: -.55rem;
+    }
+}
