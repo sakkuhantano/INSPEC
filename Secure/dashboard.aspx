@@ -5,10 +5,8 @@
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <main id="dashboardTop" class="dashboard-page">
-    <div class="dashboard-welcome-strip mb-3">
-        <div class="text-uppercase text-primary fw-bold small">INSPEC · FIELD OPERATIONS</div>
-        <h1 class="h4 fw-bold mb-1">Welcome back, <span id="lblUserNameDashboard"></span></h1>
-        <p class="text-muted small mb-0">Inspection, work order, and utility activity overview.</p>
+    <div class="dashboard-welcome-strip">
+        <h1 class="mb-0">Welcome back, <span id="lblUserNameDashboard"></span></h1>
     </div>
     <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
