@@ -41,8 +41,43 @@ namespace INSPEC.Secure
 
             try
             {
-                JArray arrMeters = JArray.FromObject(meterList);
-                DataTable dtMeter = GFC.JsonToDataTable(arrMeters);
+                // WebMethod object parameters are already deserialized by ASP.NET.
+                // Normalize through the .NET 4.5 built-in serializer so this page does
+                // not depend on the unavailable INSPEC.Json / Newtonsoft JArray types.
+                var serializer = new JavaScriptSerializer();
+                object parsedMeters = serializer.DeserializeObject(serializer.Serialize(meterList));
+                var meterRows = parsedMeters as IEnumerable;
+                if (meterRows == null || parsedMeters is string)
+                    throw new HttpException(400, "Invalid meter upload data.");
+
+                DataTable dtMeter = new DataTable();
+                var rowDictionaries = new List<IDictionary>();
+                foreach (object rowObject in meterRows)
+                {
+                    IDictionary rowDictionary = rowObject as IDictionary;
+                    if (rowDictionary == null)
+                        throw new HttpException(400, "Invalid meter upload row.");
+
+                    rowDictionaries.Add(rowDictionary);
+                    foreach (object keyObject in rowDictionary.Keys)
+                    {
+                        string columnName = Convert.ToString(keyObject);
+                        if (!dtMeter.Columns.Contains(columnName))
+                            dtMeter.Columns.Add(columnName, typeof(object));
+                    }
+                }
+
+                foreach (IDictionary rowDictionary in rowDictionaries)
+                {
+                    DataRow dataRow = dtMeter.NewRow();
+                    foreach (object keyObject in rowDictionary.Keys)
+                    {
+                        string columnName = Convert.ToString(keyObject);
+                        if (dtMeter.Columns.Contains(columnName))
+                            dataRow[columnName] = rowDictionary[keyObject] ?? DBNull.Value;
+                    }
+                    dtMeter.Rows.Add(dataRow);
+                }
                 if (!dtMeter.Columns.Contains("Type"))
                     throw new HttpException(400, "Meter type is required for authorization.");
                 if (dtMeter.Columns.Contains("Type"))
