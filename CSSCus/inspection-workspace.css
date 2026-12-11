@@ -489,8 +489,7 @@
   .inspection-modern-shell .inspection-hero-capabilities{gap:.35rem;margin-top:1rem}
   .inspection-modern-shell .inspection-hero-capabilities span{font-size:.61rem;padding:.36rem .55rem}
   .inspection-modern-shell #inspectionApprovalTable,
-  .inspection-modern-shell #chiefBatchTable,
-  .inspection-modern-shell #inspectionRecordsPanel table{min-width:760px}
+  .inspection-modern-shell #chiefBatchTable{min-width:760px}
   .inspection-modern-shell #inspectionRecordsPanel .inspection-record-tabbar{align-items:stretch!important}
   .inspection-modern-shell #inspectionRecordTabs{width:100%}
   .inspection-modern-shell #inspectionRecordTabs .nav-item{flex:1}
@@ -682,5 +681,39 @@
     }
     #chiefBatchDetailView .chief-batch-detail-primary-actions #btnBackToChiefBatchList {
         grid-column: 1 / -1;
+    }
+}
+
+
+/* Technician Draft / Submitted tables become full-width cards on narrow phones.
+   Do not inherit the 760px minimum used by the approval and Chief data grids. */
+@media (max-width: 575.98px) {
+    .inspection-modern-shell #inspectionRecordsPanel,
+    .inspection-modern-shell #inspectionDraftList,
+    .inspection-modern-shell #inspectionSubmittedList,
+    .inspection-modern-shell .inspection-record-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0 !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-record-table {
+        display: block;
+        width: 100% !important;
+        max-width: 100%;
+        min-width: 0 !important;
+        table-layout: fixed;
+        box-sizing: border-box;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-record-table tbody,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-record-table tbody tr.inspection-record-main-row {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-record-table tbody tr.inspection-record-main-row td {
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
     }
 }
