@@ -2112,8 +2112,12 @@ async function backToMeterList() {
             return;
     }
 
+    // The full meter list is already held in memory. Re-querying IndexedDB
+    // here can return an empty result on some return paths and clear the cards.
+    // Rebuild the visible page from the existing cache instead, preserving the
+    // active keyword, status filter, sort order and current page.
     resetForm();
-    await loadMeterList(false);
+    applyFilter(true);
     showListMode();
 }
 $("#btnBackToList, #btnBackToListBottom")
