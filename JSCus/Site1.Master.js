@@ -1923,53 +1923,55 @@ async function reconcileLocalMeterRecords(companyId, locationId, state) {
 async function deleteAllMeterByType(type, keepDraft){
 
 const login=getLoginData();
-
-const [companyId,locationId]=login.curcompany.split(";");
+const companyLocation=String(login.curcompany || "").split(";");
+const companyId=companyLocation[0];
+const locationId=companyLocation[1];
+const removedMeters=[];
 
 return new Promise((resolve,reject)=>{
 
 const tx=db.transaction("meter","readwrite");
 const store=tx.objectStore("meter");
-
 const index=store.index("by_company_location");
-
-const req=index.openCursor(
-    IDBKeyRange.only([companyId,locationId])
-);
+const req=index.openCursor(IDBKeyRange.only([companyId,locationId]));
 
 req.onsuccess=function(e){
-
     const cursor=e.target.result;
+    if(!cursor) return;
 
-    if(!cursor){
-        return;
-}
-
-    if(cursor.value.Type!=type){
+    const local=cursor.value;
+    if(local.Type!=type){
         cursor.continue();
         return;
-}
+    }
 
-    const localStatus = String(cursor.value.Status || "").trim().toUpperCase();
+    const localStatus = String(local.Status || "").trim().toUpperCase();
     const isTerminatedError = localStatus === "ERROR" &&
-        (cursor.value.Terminated === true ||
-         String(cursor.value.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
+        (local.Terminated === true ||
+         String(local.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
     if (keepDraft && (localStatus === "DRAFT" || isTerminatedError)) {
         cursor.continue();
         return;
-}
+    }
 
+    removedMeters.push({
+        Type: local.Type,
+        MeterNo: local.MeterNo,
+        Period: local.Period,
+        Status: "REMOVED"
+    });
     cursor.delete();
     cursor.continue();
-
 };
 
-tx.oncomplete=()=>resolve();
-
+tx.oncomplete=()=>{
+    dispatchMeterLocalStateChanged(companyId,locationId,removedMeters);
+    resolve();
+};
 tx.onerror=e=>reject(e.target.error);
+tx.onabort=()=>reject(tx.error || new Error("Meter cache refresh aborted."));
 
 });
-
 }
 function resetMeterReading(m){
     m.Ending1="";
