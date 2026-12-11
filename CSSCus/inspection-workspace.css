@@ -503,3 +503,126 @@
   .inspection-modern-shell .inspection-hero-main p{max-width:100%}
   .inspection-modern-shell .inspection-hero-kicker{font-size:.55rem;letter-spacing:.12em}
 }
+
+
+/* SPV approval layout correction:
+   filters, bulk actions and queue tabs are separate rows; do not flex them
+   as siblings inside the outer toolbar (which previously forced one long row). */
+#inspectionApprovalListView .inspection-approval-toolbar {
+    display: block !important;
+    width: 100%;
+    min-width: 0;
+    padding: .75rem !important;
+    overflow: visible !important;
+}
+#inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: end !important;
+    width: 100%;
+    min-width: 0;
+    gap: .55rem !important;
+    margin: 0 0 .7rem !important;
+}
+#inspectionApprovalListView .inspection-approval-toolbar .inspection-filter-control,
+#inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    max-width: none;
+    flex: none !important;
+}
+#inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control .input-group {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+}
+#inspectionApprovalListView .inspection-approval-toolbar .inspection-date-control .input-group > .form-control {
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 0;
+}
+#inspectionApprovalDateFilters:not(.d-none) {
+    display: contents !important;
+}
+#inspectionApprovalListView #inspectionApprovalBatchActions {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: .45rem !important;
+    width: 100%;
+    min-width: 0;
+    margin: 0 0 .7rem !important;
+    padding: .55rem .65rem;
+    border: 1px solid var(--inspec-line, var(--bs-border-color));
+    border-radius: 10px;
+    background: var(--bs-body-bg);
+}
+#inspectionApprovalListView #inspectionApprovalBatchActions > span {
+    flex: 0 0 auto;
+    margin-right: .25rem;
+}
+#inspectionApprovalListView #inspectionApprovalBatchActions .btn {
+    flex: 0 0 auto;
+    min-height: 34px;
+    white-space: nowrap;
+}
+#inspectionApprovalListView .inspection-approval-tab-row {
+    display: block !important;
+    width: 100%;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0;
+    overflow: visible !important;
+}
+#inspectionApprovalListView #inspectionApprovalQueueTabs {
+    display: flex !important;
+    align-items: stretch;
+    flex-wrap: wrap !important;
+    gap: .25rem;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+}
+#inspectionApprovalListView #inspectionApprovalQueueTabs .nav-item {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+#inspectionApprovalListView #inspectionApprovalQueueTabs .nav-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: .42rem .7rem;
+    white-space: nowrap;
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+}
+@media (max-width: 767.98px) {
+    #inspectionApprovalListView .inspection-approval-toolbar {
+        padding: .65rem !important;
+    }
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: .5rem !important;
+    }
+    #inspectionApprovalListView #inspectionApprovalQueueTabs {
+        flex-wrap: nowrap !important;
+        width: max-content !important;
+        min-width: 100% !important;
+    }
+    #inspectionApprovalListView .inspection-approval-tab-row {
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        scrollbar-width: thin;
+    }
+}
+@media (max-width: 420px) {
+    #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
