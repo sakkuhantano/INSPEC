@@ -122,6 +122,7 @@
         </div>
       </div>
       <div class="form-text mt-2">Jika ComVal workflow tidak ditemukan, notifikasi email untuk seluruh level dianggap OFF. Tahap approval tetap berjalan sesuai workflow.</div>
+      <div class="form-text mt-1">Auto Approve SPV diatur per Section pada SPV Mapping dan hanya berlaku untuk Motor STANDARD serta BATCH/PARAM. Lightning BATCH/INSPECT tidak terpengaruh. Jika token COMVAL tidak tersedia, approval SPV tetap manual.</div>
     </div>
   </div>
   <div class="card border-0 shadow-sm mb-3">
