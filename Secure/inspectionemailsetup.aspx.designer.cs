@@ -37,6 +37,5 @@ namespace INSPEC.Secure
         protected global::System.Web.UI.WebControls.CheckBox chkBatchInspectChiefSec;
         protected global::System.Web.UI.WebControls.CheckBox chkBatchInspectChiefEng;
         protected global::System.Web.UI.WebControls.CheckBox chkEmailWO;
-        protected global::System.Web.UI.WebControls.CheckBox chkSPVAutoApprove;
     }
 }
