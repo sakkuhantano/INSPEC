@@ -87,7 +87,11 @@
             <asp:CheckBox ID="chkStandardChief" runat="server" CssClass="form-check-input" />
             <label class="form-check-label" for="<%= chkStandardChief.ClientID %>">Chief (STANDARD Approval Batch)</label>
           </div>
-          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE]</div>
+          <div class="form-check mt-2">
+            <asp:CheckBox ID="chkStandardAutoApproveSPV" runat="server" CssClass="form-check-input" />
+            <label class="form-check-label" for="<%= chkStandardAutoApproveSPV.ClientID %>">Auto Approve SPV</label>
+          </div>
+          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE];[SPV_AUTO_APPROVE][TRUE/FALSE]</div>
         </div>
         <div class="col-lg-4">
           <div class="fw-semibold mb-2">BATCH / PARAM</div>
@@ -99,7 +103,11 @@
             <asp:CheckBox ID="chkBatchParamChief" runat="server" CssClass="form-check-input" />
             <label class="form-check-label" for="<%= chkBatchParamChief.ClientID %>">Chief Engineering (CHIEF)</label>
           </div>
-          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE]</div>
+          <div class="form-check mt-2">
+            <asp:CheckBox ID="chkBatchParamAutoApproveSPV" runat="server" CssClass="form-check-input" />
+            <label class="form-check-label" for="<%= chkBatchParamAutoApproveSPV.ClientID %>">Auto Approve SPV</label>
+          </div>
+          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE];[SPV_AUTO_APPROVE][TRUE/FALSE]</div>
         </div>
         <div class="col-lg-4">
           <div class="fw-semibold mb-2">BATCH / INSPECT</div>
