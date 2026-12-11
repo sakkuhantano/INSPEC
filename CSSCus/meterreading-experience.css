@@ -964,3 +964,45 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         font-size: .82rem !important;
     }
 }
+
+
+/* Local meter draft deletion action shares the sticky footer with Back and Save. */
+.meter-modern-detail .desktop-footer #btnDeleteMeterDraft {
+    min-height: 42px;
+    padding: .4rem .8rem;
+    font-size: .82rem;
+    border-radius: 11px;
+    justify-content: center;
+    white-space: nowrap;
+}
+@media (max-width: 767.98px) {
+    body.meter-detail-active .desktop-footer.has-delete-draft #btnBackToListBottom {
+        flex: 0 0 30% !important;
+        width: 30% !important;
+        min-width: 0 !important;
+        padding: .35rem .2rem !important;
+        font-size: .75rem !important;
+    }
+    body.meter-detail-active .desktop-footer.has-delete-draft #btnDeleteMeterDraft {
+        flex: 0 0 32% !important;
+        width: 32% !important;
+        min-width: 0 !important;
+        padding: .35rem .2rem !important;
+        font-size: .72rem !important;
+    }
+    body.meter-detail-active .desktop-footer.has-delete-draft #btnSaveBottom {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+        padding: .35rem .25rem !important;
+        font-size: .78rem !important;
+    }
+}
+@media (max-width: 380px) {
+    body.meter-detail-active .desktop-footer.has-delete-draft #btnDeleteMeterDraft {
+        font-size: .66rem !important;
+    }
+    body.meter-detail-active .desktop-footer.has-delete-draft #btnBackToListBottom {
+        font-size: .69rem !important;
+    }
+}
