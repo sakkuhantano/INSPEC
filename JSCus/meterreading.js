@@ -72,7 +72,8 @@ function highlightLastOpenedMeter() {
     if (!item.length || !item.is(":visible"))
         return;
 
-    scrollToMeterRow(item);
+    // Returning from detail must not auto-scroll the list past the filter
+    // summary cards and status badges above the grid.
     highlightMeterListItem(item);
 }
 function showListMode() {
