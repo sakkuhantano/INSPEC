@@ -1432,15 +1432,43 @@ async function refreshDashboardCounts(summary = null) {
             if (!response.ok || !result || result.Success !== true)
                 throw new Error((result && result.Message) || ("Upload meter gagal (HTTP " + response.status + ")."));
 
-            const failed = new Set((result.FailedItems || []).map(function(x){ return String(x.Type) + "|" + String(x.MeterNo); }));
+            const failedByKey = new Map((result.FailedItems || []).map(function(x) {
+                return [String(x.Type) + "|" + String(x.MeterNo), x];
+            }));
+            const localStateChanges = [];
             await new Promise(function(resolve,reject) {
                 const tx = db.transaction("meter","readwrite");
                 const store = tx.objectStore("meter");
                 batch.forEach(function(m) {
-                    if (failed.has(String(m.Type) + "|" + String(m.MeterNo))) return;
+                    const key = String(m.Type) + "|" + String(m.MeterNo);
+                    const failedItem = failedByKey.get(key);
+                    if (failedItem) {
+                        const errorMessage = String(failedItem.ErrorMessage || "Meter upload was rejected.");
+                        m.SyncErrorMessage = errorMessage;
+
+                        if (/meter\\s+terminated/i.test(errorMessage)) {
+                            markMeterTerminated(m);
+                        } else {
+                            m.SyncErrorCode = "SYNC_FAILED";
+                        }
+
+                        store.put(m);
+                        localStateChanges.push({
+                            Type: m.Type,
+                            MeterNo: m.MeterNo,
+                            Period: m.Period,
+                            Status: m.Status,
+                            Terminated: m.Terminated === true,
+                            SyncErrorCode: m.SyncErrorCode || "",
+                            SyncErrorMessage: m.SyncErrorMessage || ""
+                        });
+                        return;
+                    }
+
                     m.Status = "SYNCED";
                     m.SyncErrorCode = "";
                     m.SyncErrorMessage = "";
+                    m.Terminated = false;
                     store.put(m);
                     successMeterNos.push(m.MeterNo);
                 });
@@ -1448,6 +1476,7 @@ async function refreshDashboardCounts(summary = null) {
                 tx.onerror = function(){ reject(tx.error); };
                 tx.onabort = function(){ reject(tx.error || new Error("Meter status update aborted.")); };
             });
+            dispatchMeterLocalStateChanged(companyId, locationId, localStateChanges);
             uploadedCount += batch.length;
             updateSyncProgress(uploadedCount, pendingList.length, "Upload Meter");
         }
