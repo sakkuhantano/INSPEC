@@ -3522,17 +3522,19 @@
             <div id="chiefBatchQueueCards" class="d-none" aria-label="Chief approval batches"></div>
         </div>
         <div id="chiefBatchDetailView" class="d-none">
-            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+            <div class="chief-batch-detail-heading mb-2">
                 <div>
                     <div class="text-uppercase text-success fw-bold inspection-muted">CHIEF BATCH DETAIL</div>
                     <h5 class="mb-1" id="chiefBatchDetailTitle">Approval Batch</h5>
                     <div id="chiefBatchDetailSubtitle" class="inspection-muted"></div>
                 </div>
-                <button type="button" id="btnBackToChiefBatchList" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Batches</button>
             </div>
-            <div class="d-flex flex-wrap gap-2 mb-3">
+            <div class="chief-batch-detail-primary-actions mb-2">
+                <button type="button" id="btnBackToChiefBatchList" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Batches</button>
                 <button type="button" id="btnPreviewChiefBatchReports" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-excel me-1"></i>Preview Reports</button>
-                <button type="button" id="btnRecoverChiefBatchReports" class="btn btn-sm btn-outline-warning d-none"><i class="bi bi-arrow-repeat me-1"></i>Repair Missing XLSX</button>
+                <button type="button" id="btnRecoverChiefBatchReports" class="btn btn-sm btn-outline-warning d-none" title="Repair missing inspection reports"><i class="bi bi-arrow-repeat me-1"></i>Repair Missing Reports</button>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3 chief-batch-detail-bulk-actions">
                 <span class="small text-muted align-self-center">Selected: <strong id="chiefBatchVoidSelectionCount">0</strong></span>
                 <button type="button" id="btnVoidSelectedChiefBatch" class="btn btn-sm btn-outline-danger d-none"><i class="bi bi-x-circle me-1"></i>Void Selected</button>
                 <button type="button" id="btnVoidAllChiefBatch" class="btn btn-sm btn-danger d-none"><i class="bi bi-trash3 me-1"></i>Void All</button>
