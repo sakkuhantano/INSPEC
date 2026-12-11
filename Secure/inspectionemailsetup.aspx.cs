@@ -382,7 +382,7 @@ namespace INSPEC.Secure
                 {
                     string token = (part ?? "").Trim();
                     if (!token.StartsWith("[SPV_AUTO_APPROVE:", StringComparison.OrdinalIgnoreCase)) continue;
-                    if (!tokens.Contains(token, StringComparer.OrdinalIgnoreCase)) tokens.Add(token);
+                    if (!tokens.Exists(delegate(string existing) { return String.Equals(existing, token, StringComparison.OrdinalIgnoreCase); })) tokens.Add(token);
                 }
             };
             collect(standardDescription);
