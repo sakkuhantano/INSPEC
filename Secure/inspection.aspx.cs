@@ -7388,7 +7388,7 @@ GROUP BY B.BatchNo,B.InspectionDate,B.ProfitCenterNo,B.EmailStatus",
                             new SqlParameter("@BatchID", approvalBatchId),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId)
-                        });
+                        }, false, false);
                     if (rows == null || rows.Rows.Count != 1)
                         throw new HttpException(404, "Approval batch tidak ditemukan.");
                     batch = rows.Rows[0];
@@ -7419,7 +7419,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                             new SqlParameter("@BatchID", approvalBatchId),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId)
-                        });
+                        }, false, false);
                     if (folder != null && folder.Rows.Count > 0)
                         snapshotFolder = Convert.ToString(folder.Rows[0]["ReportSnapshotFolder"]).Trim();
                 }
