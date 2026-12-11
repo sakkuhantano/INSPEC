@@ -1992,7 +1992,34 @@ async function saveMeter() {
         // COPY FORM -> OBJECT
         //------------------------------------------------
 
+        const isRestoredAfterUTLDelete =
+            String(currentMeter.SyncAction || "").toUpperCase() === "UTL1_DELETED";
+        const originalEnding1 = currentMeter.Ending1;
+        const originalEnding2 = currentMeter.Ending2;
+
         updateCurrentMeter();
+
+        if (isRestoredAfterUTLDelete) {
+            const normalizeReading = function (value) {
+                if (value === null || value === undefined || String(value).trim() === "")
+                    return "";
+                const numeric = Number(value);
+                return isNaN(numeric) ? String(value).trim() : String(numeric);
+            };
+            const ending1Changed =
+                normalizeReading(currentMeter.Ending1) !== normalizeReading(originalEnding1);
+            const ending2Changed =
+                String(currentMeter.Flag || "").toUpperCase() === "Y" &&
+                normalizeReading(currentMeter.Ending2) !== normalizeReading(originalEnding2);
+
+            if (!ending1Changed && !ending2Changed) {
+                showToast("Meter ini sudah dihapus dari UTL1. Ubah minimal satu angka ending, lalu Save Draft sebelum Sync ulang.", "warning");
+                return;
+            }
+
+            // Explicitly saved correction is now allowed to enter the next upload cycle.
+            currentMeter.SyncAction = "";
+        }
 
         //------------------------------------------------
         // PREPARE STATUS
