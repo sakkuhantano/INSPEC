@@ -1688,15 +1688,15 @@ function meterPeriodKey(value) {
     const raw = String(value).trim();
     if (!raw) return "";
 
-    const iso = raw.match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})(?:$|[T\\s])/);
+    const iso = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
     if (iso)
         return iso[1] + "-" + String(iso[2]).padStart(2, "0") + "-" + String(iso[3]).padStart(2, "0");
 
-    const jsonDate = raw.match(/^\\\\?\\/?Date\\((-?\\d+)(?:[+-]\\d+)?\\)\\\\?\\/?$/i);
+    const jsonDate = raw.match(/Date\((-?\d+)(?:[+-]\d+)?\)/i);
     let date = null;
     if (jsonDate)
         date = new Date(Number(jsonDate[1]));
-    else if (/^-?\\d{10,13}$/.test(raw)) {
+    else if (/^-?\d{10,13}$/.test(raw)) {
         const numeric = Number(raw);
         date = new Date(raw.replace("-", "").length <= 10 ? numeric * 1000 : numeric);
     } else {
