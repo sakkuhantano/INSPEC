@@ -92,12 +92,17 @@
 <div class="container-fluid p-2">
 <div class="card border-0 shadow-sm">
 <div class="card-body p-0">
-<div class="d-flex justify-content-between align-items-center mb-2">
-    <div id="pagerInfoTop"></div>
-    <ul
-        id="meterPagerTop"
-        class="pagination pagination-sm mb-0">
-    </ul>
+<div class="meter-pagination-toolbar meter-pagination-toolbar-top mb-2">
+    <div id="pagerInfoTop" class="meter-pagination-info"></div>
+    <div class="meter-pagination-navigation">
+        <div class="meter-go-to-page">
+            <label for="txtMeterGoToPageTop">Go to page</label>
+            <input type="number" id="txtMeterGoToPageTop" class="form-control form-control-sm" min="1" step="1" inputmode="numeric" aria-label="Go to page" />
+            <span id="meterPageCountTop" class="meter-page-count"></span>
+            <button type="button" id="btnMeterGoToPageTop" class="btn btn-sm btn-outline-primary">Go</button>
+        </div>
+        <ul id="meterPagerTop" class="pagination pagination-sm mb-0"></ul>
+    </div>
 </div>
 <div id="mobileMeterCards" class="mobile-meter-list d-md-none" aria-live="polite"></div>
 <div class="table-responsive d-none d-md-block">
@@ -138,15 +143,17 @@
     </small>
 </div>
 
-<div class="d-flex
-            justify-content-between
-            align-items-center
-            border-top
-            p-2">
-    <div id="pagerInfo"></div>
-    <ul class="pagination pagination-sm mb-0"
-        id="meterPager">
-    </ul>
+<div class="meter-pagination-toolbar meter-pagination-toolbar-bottom border-top">
+    <div id="pagerInfo" class="meter-pagination-info"></div>
+    <div class="meter-pagination-navigation">
+        <div class="meter-go-to-page">
+            <label for="txtMeterGoToPageBottom">Go to page</label>
+            <input type="number" id="txtMeterGoToPageBottom" class="form-control form-control-sm" min="1" step="1" inputmode="numeric" aria-label="Go to page" />
+            <span id="meterPageCountBottom" class="meter-page-count"></span>
+            <button type="button" id="btnMeterGoToPageBottom" class="btn btn-sm btn-outline-primary">Go</button>
+        </div>
+        <ul id="meterPager" class="pagination pagination-sm mb-0"></ul>
+    </div>
 </div>
 
 </div>
