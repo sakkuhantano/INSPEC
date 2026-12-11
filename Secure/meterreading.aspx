@@ -5,12 +5,11 @@
 <link rel="Stylesheet" type="text/css" href="../CSSCus/meterreading-experience.css" />
 </asp:Content>
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">
-<div class="sticky-bar-wrapper w-100 meter-modern-shell" style="font-size:14px;">
-<div class="d-flex align-items-center w-100 justify-content-between px-2">
-    </div>
-    <div class="d-flex align-items-center gap-2 w-100 p-2 mt-2 shadow-sm overflow-hidden meter-title-strip">
+<div class="meter-modern-shell" style="font-size:14px;">
+<div class="sticky-bar-wrapper w-100">
+    <div class="d-flex align-items-center gap-2 w-100 p-2 shadow-sm overflow-hidden meter-title-strip">
         <div class="d-flex align-items-center gap-2 gap-sm-3 flex-grow-1 overflow-hidden">
-            <h1 class="h4 mb-1 fw-bold d-flex align-items-center gap-2">
+            <h1 class="h4 mb-0 fw-bold d-flex align-items-center gap-2">
                 <span id="pageTitle">Meter Reading</span>
 				<span id="lblTotalMeter" class="badge bg-primary">0</span>
             </h1>
