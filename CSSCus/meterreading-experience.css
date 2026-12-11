@@ -686,3 +686,13 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
 #pnlMeterDetail>.row.g-2>.col-xl-8>.card:first-child .row.g-4{grid-template-columns:repeat(2,minmax(0,1fr))}
 #pnlMeterDetail #div_lwbp label,#pnlMeterDetail #div_wbp label,#pnlMeterDetail #div_singleMeter label{font-size:.51rem!important}
 }
+
+
+/* Selected meter highlight works consistently for desktop rows and mobile cards. */
+#mobileMeterCards .mobile-meter-card.meter-return-highlight {
+    border-color: rgba(8,127,128,.72) !important;
+    box-shadow: 0 0 0 2px rgba(8,127,128,.12), 0 8px 20px rgba(8,127,128,.1) !important;
+}
+#tblMeterBody tr.meter-return-highlight > td {
+    background-color: rgba(8,127,128,.10) !important;
+}
