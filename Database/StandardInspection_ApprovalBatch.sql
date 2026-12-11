@@ -349,28 +349,11 @@ BEGIN
             RAISERROR('Selected inspections are outside the logged-in Company/Location.',16,1);
         END;
 
-        /* Manual Send to CHIEF must consume the complete eligible Section/ApprovedDate
-           group. This prevents users from creating multiple partial batches for one group. */
-        IF ISNULL(@p_IsScheduled,0)=0 AND
-        (
-            SELECT COUNT(*)
-            FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
-            JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-            WHERE I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
-              AND I.ApprovedDate>=@InspectionDate
-              AND I.ApprovedDate<DATEADD(DAY,1,@InspectionDate)
-              AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
-              AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
-              AND I.ApprovalBatchID IS NULL
-              AND NOT (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
-              AND ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
-                   OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-                       AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0))
-              AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
-        )<>@SelectedCount
-        BEGIN
-            RAISERROR('Send to CHIEF must include all eligible inspections for the same Section and ApprovedDate. Use Select All before creating the batch.',16,1);
-        END;
+        /* Manual Send to CHIEF supports intentional partial batches.
+           The selected inspections are still constrained above to one Company,
+           Location, Section and ApprovedDate, and each selected row must be eligible.
+           This allows a SPV/administrator to route one incorrect inspection to CHIEF
+           for an individual Void without sending unrelated inspections. */
 
         SELECT @HasStandard=CASE WHEN EXISTS
                (SELECT 1 FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID
