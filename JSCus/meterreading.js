@@ -4,6 +4,7 @@ let companyId = "";
 let locationId = "";
 let currentType = "";
 let currentMeter = null;
+let currentMeterFormSnapshot = null;
 let currentMeterIndex = -1;
 let currentSort = "MeterNo";
 let formDirty = false;
@@ -1089,6 +1090,7 @@ function resetForm() {
     txtRemarks.value = "";
     readingState.LWBP.isRolloverConfirmed = false; readingState.WBP.isRolloverConfirmed = false;
     btnSaveBottom.disabled = true;
+    currentMeterFormSnapshot = null;
     if (currentPhotoBeforeUrl) { URL.revokeObjectURL(currentPhotoBeforeUrl); currentPhotoBeforeUrl = null; }
     if (currentPhotoAfterUrl) { URL.revokeObjectURL(currentPhotoAfterUrl); currentPhotoAfterUrl = null; }
     setDetailReadOnly(false);
@@ -1234,6 +1236,11 @@ function openMeter(meterNo) {
     resetForm();
 
     currentMeter = meter;
+    currentMeterFormSnapshot = {
+        Remark: meter.Remark,
+        Ending1: meter.Ending1,
+        Ending2: meter.Ending2
+    };
 
     bindMeterToForm(currentMeter);
 
@@ -2112,10 +2119,16 @@ async function backToMeterList() {
             return;
     }
 
-    // The full meter list is already held in memory. Re-querying IndexedDB
-    // here can return an empty result on some return paths and clear the cards.
-    // Rebuild the visible page from the existing cache instead, preserving the
-    // active keyword, status filter, sort order and current page.
+    // Restore only the fields changed directly while typing. Keep the cached
+    // meter list intact, including any status changes received from sync.
+    if (currentMeter && currentMeterFormSnapshot) {
+        currentMeter.Remark = currentMeterFormSnapshot.Remark;
+        currentMeter.Ending1 = currentMeterFormSnapshot.Ending1;
+        currentMeter.Ending2 = currentMeterFormSnapshot.Ending2;
+    }
+
+    // Rebuild from the in-memory list so the grid/cards are not lost by a
+    // full IndexedDB reload. Active search, status and page are preserved.
     resetForm();
     applyFilter(true);
     showListMode();
