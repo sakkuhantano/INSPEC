@@ -8489,7 +8489,6 @@ function wireInspectionApprovalEvents() {
     });
     addInspectionApprovalListener("btnPreviewChiefBatchReports", "click", previewChiefApprovalBatchReports);
     addInspectionApprovalListener("btnRecoverChiefBatchReports", "click", recoverChiefApprovalBatchReports);
-    addInspectionApprovalListener("btnRecoverChiefBatchReports", "click", recoverChiefApprovalBatchReports);
     addInspectionApprovalListener("btnApproveChiefBatch", "click", approveChiefApprovalBatch);
     addInspectionApprovalListener("btnVoidSelectedChiefBatch", "click", function () {
         const ids = Array.from(chiefBatchVoidSelectedIDs);
@@ -10651,10 +10650,6 @@ async function openChiefApprovalBatchDetail(batchId) {
             String(currentChiefApprovalBatch.EmailStatus || "").toUpperCase() === "SENT" &&
             chiefApprovalBatchRows.length > 0;
         document.getElementById("btnRecoverChiefBatchReports").classList.toggle("d-none", !canRecoverChiefBatchReports);
-        const canRecoverChiefBatchReports =
-            String(currentChiefApprovalBatch.EmailStatus || "").toUpperCase() === "SENT" &&
-            chiefApprovalBatchRows.length > 0;
-        document.getElementById("btnRecoverChiefBatchReports").classList.toggle("d-none", !canRecoverChiefBatchReports);
         document.getElementById("btnApproveChiefBatch").classList.toggle("d-none", status !== "PENDING");
         document.getElementById("btnVoidSelectedChiefBatch").classList.toggle("d-none", status !== "PENDING");
         document.getElementById("btnVoidAllChiefBatch").classList.toggle("d-none", status !== "PENDING");
@@ -10695,53 +10690,6 @@ async function previewChiefApprovalBatchReports() {
         window.location.href = result.downloadUrl;
     } catch (error) {
         showToast(error.message || "Gagal membuat report batch.", "warning");
-    } finally {
-        delete button.dataset.processing;
-        button.disabled = false;
-        button.innerHTML = original;
-    }
-}
-
-async function recoverChiefApprovalBatchReports() {
-    if (!currentChiefApprovalBatchID || !currentChiefApprovalBatch) return;
-    const confirmed = await showConfirmation({
-        title: "Repair Missing XLSX Reports",
-        message: "Generate report XLSX yang belum ada ke snapshot batch ini? File yang sudah berhasil akan dipakai kembali. Email Chief tidak akan dikirim ulang dan batch approval tidak dibuat ulang.",
-        yesText: "Repair Reports"
-    });
-    if (!confirmed) return;
-
-    const button = document.getElementById("btnRecoverChiefBatchReports");
-    if (!button || button.dataset.processing === "1") return;
-    button.dataset.processing = "1";
-    button.disabled = true;
-    const original = button.innerHTML;
-    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Repairing...';
-    try {
-        const result = await inspectionApprovalPost("RecoverChiefApprovalBatchReportSnapshots", {
-            approvalBatchId: currentChiefApprovalBatchID,
-            employeeId: inspectionLogin.employeeid,
-            companyId: inspectionCompanyID,
-            locationId: inspectionLocationID
-        });
-        if (!result) throw new Error("Server tidak mengembalikan status pemulihan report.");
-        if (result.totalReportTypes === undefined)
-            throw new Error(result.message || "Gagal memulihkan XLSX report batch.");
-
-        const summary = Number(result.availableReportTypes || 0) + "/" +
-            Number(result.totalReportTypes || 0) + " report type tersedia; " +
-            Number(result.snapshotFileCount || 0) + " file XLSX ada di snapshot batch." +
-            (result.dailyLogIncluded ? " Daily Log tersedia." : "");
-        if (result.success === true) {
-            showToast(summary + " Email Chief tidak dikirim ulang. Link Download Reports lama sudah membaca snapshot yang diperbarui.", "success");
-        } else {
-            const failed = (result.failures || []).map(item =>
-                (item.InspectionTypeCode || "REPORT") + ": " + (item.Error || "gagal")
-            ).join(" | ");
-            showToast(summary + " Masih ada report gagal. " + (failed || result.message || ""), "warning");
-        }
-    } catch (error) {
-        showToast(error.message || "Gagal memulihkan XLSX report batch.", "warning");
     } finally {
         delete button.dataset.processing;
         button.disabled = false;
