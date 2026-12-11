@@ -1471,9 +1471,10 @@ async function refreshDashboardCounts(summary = null) {
                (!appFeatures.GAS && type=="AIR") ||
                (!appFeatures.GAS && !appFeatures.WTR && type=="ELC")){
 
-                login.lastMeterSync=meterSyncCache.ServerTime;
-                if (meterSyncCache.FullDownload && meterSyncCache.Insert.length > 0)
-                    login.lastMeterPeriod=meterSyncCache.ActivePeriod;
+                login.lastMeterSync = meterSyncCache.ServerTime || login.lastMeterSync || "";
+                const activeMeterPeriod = String(meterSyncCache.ActivePeriod || "").trim();
+                if (activeMeterPeriod)
+                    login.lastMeterPeriod = activeMeterPeriod;
 
                 setLoginData(login);
 
