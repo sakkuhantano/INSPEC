@@ -4,31 +4,18 @@
     <link rel="Stylesheet" type="text/css" href="../CSSCus/dashboard.css" />
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
-<main id="dashboardTop" class="inspec-mobile-dashboard dashboard-command-center">
-    <section class="inspec-dashboard-hero mb-4" aria-label="INSPEC field workspace">
-        <div class="inspec-dashboard-hero-copy">
-            <div class="inspec-dashboard-eyebrow"><span class="inspec-dashboard-live"></span> INSPEC <span class="inspec-dashboard-eyebrow-divider">/</span> FIELD OPERATIONS</div>
-            <h1 class="inspec-dashboard-title">Your Field <span>Workspace</span></h1>
-            <p class="inspec-dashboard-description">Welcome back, <strong id="lblUserNameDashboard"></strong>. Your inspections, work orders, and utility activities in one place.</p>
-            <div class="inspec-dashboard-hero-tags">
-                <span><i class="bi bi-clipboard2-check"></i> Inspections</span>
-                <span><i class="bi bi-tools"></i> Work orders</span>
-                <span><i class="bi bi-arrow-repeat"></i> Offline ready</span>
-            </div>
-        </div>
-        <div class="inspec-dashboard-hero-mark" aria-hidden="true"><i class="bi bi-shield-check"></i></div>
-        <div id="dashboardConnectionState" class="dashboard-connection-pill" role="status" aria-live="polite"><i class="bi bi-wifi" aria-hidden="true"></i><span>Checking connection</span></div>
-    </section>
+<main id="dashboardTop" class="dashboard-page">
+    <div class="dashboard-welcome-strip mb-3">
+        <div class="text-uppercase text-primary fw-bold small">INSPEC · FIELD OPERATIONS</div>
+        <h1 class="h4 fw-bold mb-1">Welcome back, <span id="lblUserNameDashboard"></span></h1>
+        <p class="text-muted small mb-0">Inspection, work order, and utility activity overview.</p>
+    </div>
     <nav class="dashboard-workspace-nav" aria-label="Dashboard sections">
         <a class="dashboard-workspace-link active" href="#dashboardTop" data-dashboard-target="dashboardTop"><i class="bi bi-grid-1x2"></i><span>Overview</span></a>
         <a class="dashboard-workspace-link" href="#sectionMeter" data-dashboard-target="sectionMeter"><i class="bi bi-speedometer2"></i><span>Utilities</span></a>
         <a class="dashboard-workspace-link" href="#sectionInspectionDashboard" data-dashboard-target="sectionInspectionDashboard"><i class="bi bi-clipboard2-check"></i><span>Inspections</span></a>
         <a class="dashboard-workspace-link" href="#sectionWO" data-dashboard-target="sectionWO"><i class="bi bi-tools"></i><span>Work Orders</span></a>
     </nav>
-    <section id="dashboardQuickActionsSection" class="dashboard-quick-actions mb-4" aria-label="Quick actions" hidden>
-        <div class="dashboard-section-heading"><div><span>GET STARTED</span><h2>Quick actions</h2></div><small>Jump straight into your next task</small></div>
-        <div id="dashboardQuickActions" class="dashboard-quick-actions-grid"></div>
-    </section>
 <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
 
