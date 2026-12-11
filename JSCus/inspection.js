@@ -10640,8 +10640,7 @@ function renderChiefBatchQueue() {
                 '</article>';
             }).join("");
         }
-        setQueueMessage("", "hidden");
-}
+    }
 async function openChiefApprovalBatchDetail(batchId) {
     if (!batchId) return;
     const host = document.getElementById("chiefBatchInspectionRows");
