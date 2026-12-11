@@ -1367,13 +1367,27 @@ async function refreshDashboardCounts(summary = null) {
         const login = getLoginData();
         const [companyId, locationId] = login.curcompany.split(";");
         const userId = login.employeeid;
-        const pendingList = await new Promise(function(resolve,reject) {
+        const allPendingList = await new Promise(function(resolve,reject) {
             const tx = db.transaction("meter","readonly");
             const req = tx.objectStore("meter").index("by_company_location_status")
                 .getAll(IDBKeyRange.only([companyId,locationId,"DRAFT"]));
             req.onsuccess = function(){ resolve(req.result || []); };
             req.onerror = function(){ reject(req.error); };
         });
+
+        // A record restored from UTL1 deletion must remain available for correction.
+        // Do not immediately re-upload its old ending in the same Sync cycle (or a later
+        // cycle) until the technician changes an ending value and explicitly saves it.
+        const waitingRevisionList = allPendingList.filter(function(m) {
+            return String(m.SyncAction || "").toUpperCase() === "UTL1_DELETED";
+        });
+        const pendingList = allPendingList.filter(function(m) {
+            return String(m.SyncAction || "").toUpperCase() !== "UTL1_DELETED";
+        });
+        if (waitingRevisionList.length) {
+            showToast(waitingRevisionList.length +
+                " meter yang dihapus dari UTL1 tetap DRAFT dan menunggu revisi ending sebelum di-upload.", "info");
+        }
         if (!pendingList.length) return;
 
         const successMeterNos = [];
@@ -1469,6 +1483,7 @@ async function refreshDashboardCounts(summary = null) {
                     m.SyncErrorCode = "";
                     m.SyncErrorMessage = "";
                     m.Terminated = false;
+                    m.SyncAction = "";
                     store.put(m);
                     successMeterNos.push(m.MeterNo);
                 });
