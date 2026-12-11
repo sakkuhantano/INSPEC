@@ -85,15 +85,13 @@ function showListMode() {
 
     // Let the list and sticky master header finish their visibility/layout
     // updates before measuring the selected row.
-    const restoreSelectedMeter = function () {
+    if (window.requestAnimationFrame) {
         window.requestAnimationFrame(function () {
             window.requestAnimationFrame(highlightLastOpenedMeter);
         });
-    };
-    if (window.requestAnimationFrame)
-        restoreSelectedMeter();
-    else
-        window.setTimeout(restoreSelectedMeter, 60);
+    } else {
+        window.setTimeout(highlightLastOpenedMeter, 60);
+    }
 }
 
 function showDetailMode() {
@@ -1004,16 +1002,19 @@ async function loadMeterList(resetPage = true) {
     try {
         meterList = await getMeterList();
         refreshMeterPeriodDisplay(meterList);
-        filteredMeter = meterList.slice();
-        if(resetPage)
+        if (resetPage)
             currentPage = 1;
-        renderMeterList();
+
+        // Reapply the active search/status filters after returning from detail.
+        // Keep the selected page when possible so the last-opened item remains
+        // in the rendered grid instead of silently jumping back to page one.
+        applyFilter(!resetPage);
     }
     finally {
         $("#divLoadingMeter").hide();
     }
 }
-function applyFilter() {
+function applyFilter(preservePage) {
 
     const keyword =
         currentKeyword.trim().toLowerCase();
@@ -1073,7 +1074,15 @@ function applyFilter() {
 
     });
 
-    currentPage = 1;
+    if (preservePage) {
+        const totalPages = Math.ceil(filteredMeter.length / pageSize);
+        currentPage = Math.min(
+            Math.max(currentPage, 1),
+            Math.max(totalPages, 1)
+        );
+    } else {
+        currentPage = 1;
+    }
 
     renderMeterList();
     refreshSummary();
