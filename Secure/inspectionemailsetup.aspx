@@ -192,6 +192,9 @@
               <label class="form-check-label" for="<%= chkSPVAutoApprove.ClientID %>">Auto Approve SPV untuk Motor STANDARD &amp; BATCH/PARAM</label>
             </div>
           </div>
+          <div class="col-12">
+            <div class="form-text">Disimpan pada Description COMVAL STANDARD dan BATCH;PARAM sebagai token per Section, contoh: [SPV_AUTO_APPROVE:PHKP][TRUE]. Token yang tidak ada berarti FALSE.</div>
+          </div>
         </div>
         <div class="row mt-1">
           <div class="col-md-12">
