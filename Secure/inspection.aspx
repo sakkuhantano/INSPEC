@@ -3513,8 +3513,14 @@
             <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <thead><tr>
-                        <th class="text-center" style="width:44px">No.</th><th>Batch</th><th>Section</th><th>SPV Approved</th>
-                        <th class="text-end">Inspection</th><th class="text-end">Total Records</th><th>Sent</th><th>Status</th>
+                        <th class="text-center" style="width:44px">No.</th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="BatchNo" aria-sort="none">Batch <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="SectionID" aria-sort="none">Section <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="SPVApprovedDate" aria-sort="descending">SPV Approved <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="InspectionCount" aria-sort="none" class="text-end">Inspection <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="TotalRecordCount" aria-sort="none" class="text-end">Total Records <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="SentDate" aria-sort="none">Sent <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="BatchStatus" aria-sort="none">Status <span class="chief-batch-sort-indicator">↕</span></th>
                     </tr></thead>
                     <tbody id="chiefBatchQueue"><tr><td colspan="8" class="text-muted text-center py-3">Loading...</td></tr></tbody>
                 </table>
@@ -3552,7 +3558,16 @@
             </div>
             <div id="chiefBatchInspectionGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
-                    <thead><tr><th class="chief-batch-void-select-col"><input type="checkbox" id="chkSelectAllChiefBatchVoid" aria-label="Select all inspections on this page" /></th><th>No.</th><th>Inspection No.</th><th>Inspection Type</th><th>Detail</th><th>Template</th><th>Technician</th><th>SPV Approved</th></tr></thead>
+                    <thead><tr>
+                        <th class="chief-batch-void-select-col"><input type="checkbox" id="chkSelectAllChiefBatchVoid" aria-label="Select all inspections on this page" /></th>
+                        <th>No.</th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionNo" aria-sort="ascending">Inspect No. <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeName" aria-sort="none">Inspection Type <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeDetailName" aria-sort="none">Detail <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="TemplateNo" aria-sort="none">Template <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="TechnicianName" aria-sort="none">Technician <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="ApprovedDate" aria-sort="none">SPV Approved <span class="chief-inspection-sort-indicator">↕</span></th>
+                    </tr></thead>
                     <tbody id="chiefBatchInspectionRows"><tr><td colspan="8" class="text-muted text-center py-3">Select a batch.</td></tr></tbody>
                 </table>
             </div>
