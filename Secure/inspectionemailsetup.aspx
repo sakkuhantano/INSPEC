@@ -122,7 +122,6 @@
         </div>
       </div>
       <div class="form-text mt-2">Jika ComVal workflow tidak ditemukan, notifikasi email untuk seluruh level dianggap OFF. Tahap approval tetap berjalan sesuai workflow.</div>
-      <div class="form-text mt-1">Auto Approve SPV diatur per Section pada SPV Mapping dan hanya berlaku untuk Motor STANDARD serta BATCH/PARAM. Lightning BATCH/INSPECT tidak terpengaruh. Jika token COMVAL tidak tersedia, approval SPV tetap manual.</div>
     </div>
   </div>
   <div class="card border-0 shadow-sm mb-3">
@@ -185,15 +184,6 @@
             <asp:HiddenField ID="hidSPVEmployees" runat="server" />
             <div id="divSPVEmployees" runat="server" class="employee-badges"></div>
             <asp:Label ID="lblSPVName" runat="server" CssClass="form-text text-body-secondary" /><div class="form-text text-body-secondary">Bisa lebih dari satu NIK, pisahkan dengan titik koma (;).</div>
-          </div>
-          <div class="col-md-3 d-flex align-items-end">
-            <div class="form-check mb-2">
-              <asp:CheckBox ID="chkSPVAutoApprove" runat="server" CssClass="form-check-input" />
-              <label class="form-check-label" for="<%= chkSPVAutoApprove.ClientID %>">Auto Approve SPV untuk Motor STANDARD &amp; BATCH/PARAM</label>
-            </div>
-          </div>
-          <div class="col-12">
-            <div class="form-text">Disimpan pada Description COMVAL STANDARD dan BATCH;PARAM sebagai token per Section, contoh: [SPV_AUTO_APPROVE:PHKP][TRUE]. Token yang tidak ada berarti FALSE.</div>
           </div>
         </div>
         <div class="row mt-1">
