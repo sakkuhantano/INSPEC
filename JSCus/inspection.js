@@ -6392,7 +6392,7 @@ function renderInspectionRecordTable(records, host, submitted) {
         const result = value(a).localeCompare(value(b), undefined, { numeric: true, sensitivity: "base" });
         return inspectionGridSort.direction === "asc" ? result : -result;
     });
-    const rows = sortedRecords.map(record => {
+    const renderedRecords = sortedRecords.map(record => {
         const localId = record.LocalInspectionID || record.ClientInspectionID || "";
         const number = record.InspectionNo ||
             (localId ? "TEMP-" + String(localId).substring(0, 8).toUpperCase() : "—");
@@ -6452,24 +6452,61 @@ function renderInspectionRecordTable(records, host, submitted) {
         const gridStatus = getInspectionRecordGridStatus(record, submitted);
         const statusHtml = '<span class="badge rounded-pill ' + gridStatus.badge + '">' +
             escInspection(gridStatus.label) + '</span>';
+        const locationHtml = escInspection(record.InspectionTypeDetailName || "—") +
+            (record.TenantID && record.SuiteNo
+                ? '<div class="small text-muted">Tenant: ' + escInspection(record.TenantID) +
+                    ' / Suite ' + escInspection(record.SuiteNo) + '</div>'
+                : '');
+        const technicianHtml = escInspection(technicianName || "—") + deleteHtml;
         const mainRow = '<tr class="inspection-record-main-row">' +
             '<td data-label="Inspection No.">' + numberHtml + '</td>' +
             '<td data-label="Inspection Date/Time">' + escInspection(inspectionDateTime) + '</td>' +
             '<td data-label="Start/End">' + escInspection(startEnd) + '</td>' +
             '<td data-label="Inspection Type">' + escInspection(record.InspectionTypeName || "—") + '</td>' +
-            '<td data-label="Location/Area">' + escInspection(record.InspectionTypeDetailName || "—") +
-                (record.TenantID && record.SuiteNo ? '<div class="small text-muted">Tenant: ' + escInspection(record.TenantID) +
-                    ' / Suite ' + escInspection(record.SuiteNo) + '</div>' : '') + '</td>' +
-            '<td data-label="Technician">' + escInspection(technicianName || "—") + deleteHtml + '</td>' +
+            '<td data-label="Location/Area">' + locationHtml + '</td>' +
+            '<td data-label="Technician">' + technicianHtml + '</td>' +
             '<td data-label="Status">' + statusHtml + '</td>' +
             '</tr>';
-        const messageRow = conflictHtml || returnedHtml || syncFailureHtml
-            ? '<tr class="inspection-grid-message-row"><td colspan="7" class="small" style="white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding-top:0.25rem;padding-bottom:0.5rem;">' + conflictHtml + returnedHtml + syncFailureHtml + '</td></tr>'
+        const messageHtml = conflictHtml + returnedHtml + syncFailureHtml;
+        const messageRow = messageHtml
+            ? '<tr class="inspection-grid-message-row"><td colspan="7" class="small" style="white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding-top:0.25rem;padding-bottom:0.5rem;">' + messageHtml + '</td></tr>'
             : "";
-        return mainRow + messageRow;
-    }).join("");
-    host.innerHTML = '<div class="table-responsive inspection-record-table-wrap"><table class="table table-sm table-hover align-middle mb-0 inspection-record-table">' +
-        header + '<tbody>' + rows + '</tbody></table></div>';
+
+        // Mobile uses real block cards rather than forcing semantic table rows
+        // into cards. This avoids intrinsic table/min-content widths on phones.
+        const mobileFields = [
+            ["Inspection Date/Time", escInspection(inspectionDateTime)],
+            ["Start / End", escInspection(startEnd)],
+            ["Inspection Type", escInspection(record.InspectionTypeName || "—")],
+            ["Location / Area", locationHtml],
+            ["Technician", technicianHtml]
+        ].map(field =>
+            '<div class="inspection-record-mobile-field">' +
+                '<span class="inspection-record-mobile-label">' + field[0] + '</span>' +
+                '<div class="inspection-record-mobile-value">' + field[1] + '</div>' +
+            '</div>'
+        ).join("");
+        const mobileCard = '<article class="inspection-record-mobile-card">' +
+            '<div class="inspection-record-mobile-card-head">' +
+                '<div class="inspection-record-mobile-card-number">' + numberHtml + '</div>' +
+                '<div class="inspection-record-mobile-card-status">' + statusHtml + '</div>' +
+            '</div>' +
+            '<div class="inspection-record-mobile-card-fields">' + mobileFields + '</div>' +
+            (messageHtml ? '<div class="inspection-record-mobile-message">' + messageHtml + '</div>' : '') +
+            '</article>';
+        return { desktop: mainRow + messageRow, mobile: mobileCard };
+    });
+    const rows = renderedRecords.map(item => item.desktop).join("");
+    const mobileCards = renderedRecords.map(item => item.mobile).join("");
+    host.innerHTML =
+        '<div class="table-responsive inspection-record-table-wrap inspection-record-desktop-grid">' +
+            '<table class="table table-sm table-hover align-middle mb-0 inspection-record-table">' +
+                header + '<tbody>' + rows + '</tbody>' +
+            '</table>' +
+        '</div>' +
+        '<div class="inspection-record-mobile-cards" aria-label="Daftar inspeksi">' +
+            mobileCards +
+        '</div>';
     if (!host.dataset.sortWired) {
         host.dataset.sortWired = "1";
         const sortFromEvent = event => {
