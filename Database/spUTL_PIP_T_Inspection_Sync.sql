@@ -337,19 +337,43 @@ BEGIN
 
     IF EXISTS
     (
-        SELECT 1 FROM @tbl_ItemValues V
-        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=V.IDItem AND CONVERT(VARCHAR(11),F.IDRepeat)=V.FieldName
-        WHERE F.MinValue IS NOT NULL AND ISNULL(LTRIM(RTRIM(V.Value)),'')<>''
-          AND (CONVERT(FLOAT,V.Value)<F.MinValue OR (F.MinInclusive=0 AND CONVERT(FLOAT,V.Value)=F.MinValue))
+        SELECT 1
+        FROM @tbl_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=V.IDItem AND CONVERT(VARCHAR(11),F.IDRepeat)=V.FieldName
+        CROSS APPLY
+        (
+            SELECT CASE
+                     WHEN F.FieldType IN ('NUMBER','RANGE') AND ISNUMERIC(V.Value)=1
+                     THEN CONVERT(FLOAT,V.Value)
+                     ELSE NULL
+                   END AS NumericValue
+        ) N
+        WHERE F.FieldType IN ('NUMBER','RANGE')
+          AND F.MinValue IS NOT NULL
+          AND ISNULL(LTRIM(RTRIM(V.Value)),'')<>''
+          AND (N.NumericValue<F.MinValue OR (F.MinInclusive=0 AND N.NumericValue=F.MinValue))
     )
     BEGIN RAISERROR('A REPEAT numeric value is below its minimum.',16,1); RETURN; END;
 
     IF EXISTS
     (
-        SELECT 1 FROM @tbl_ItemValues V
-        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=V.IDItem AND CONVERT(VARCHAR(11),F.IDRepeat)=V.FieldName
-        WHERE F.MaxValue IS NOT NULL AND ISNULL(LTRIM(RTRIM(V.Value)),'')<>''
-          AND (CONVERT(FLOAT,V.Value)>F.MaxValue OR (F.MaxInclusive=0 AND CONVERT(FLOAT,V.Value)=F.MaxValue))
+        SELECT 1
+        FROM @tbl_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=V.IDItem AND CONVERT(VARCHAR(11),F.IDRepeat)=V.FieldName
+        CROSS APPLY
+        (
+            SELECT CASE
+                     WHEN F.FieldType IN ('NUMBER','RANGE') AND ISNUMERIC(V.Value)=1
+                     THEN CONVERT(FLOAT,V.Value)
+                     ELSE NULL
+                   END AS NumericValue
+        ) N
+        WHERE F.FieldType IN ('NUMBER','RANGE')
+          AND F.MaxValue IS NOT NULL
+          AND ISNULL(LTRIM(RTRIM(V.Value)),'')<>''
+          AND (N.NumericValue>F.MaxValue OR (F.MaxInclusive=0 AND N.NumericValue=F.MaxValue))
     )
     BEGIN RAISERROR('A REPEAT numeric value exceeds its maximum.',16,1); RETURN; END;
 
