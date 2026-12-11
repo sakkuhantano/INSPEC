@@ -8334,6 +8334,9 @@ let inspectionApprovalPage = 1;
 let inspectionApprovalPageSize = INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE;
 let currentChiefApprovalBatchID = 0;
 let currentChiefBatchStatus = "PENDING";
+let chiefBatchQueueRows = [];
+let chiefBatchQueueSort = { key: "SPVApprovedDate", direction: "desc" };
+let chiefBatchInspectionSort = { key: "InspectionNo", direction: "asc" };
 let spvApprovalSections = [];
 let chiefApprovalSections = [];
 let currentChiefApprovalBatch = null;
@@ -8443,6 +8446,37 @@ function wireInspectionApprovalEvents() {
     };
     addInspectionApprovalListener("chiefBatchQueue", "click", handleChiefBatchQueueClick);
     addInspectionApprovalListener("chiefBatchQueueCards", "click", handleChiefBatchQueueClick);
+    addInspectionApprovalListener("chiefBatchQueueGrid", "click", function (event) {
+        const header = event.target.closest("[data-chief-batch-sort]");
+        if (!header) return;
+        const key = header.getAttribute("data-chief-batch-sort");
+        chiefBatchQueueSort.direction = chiefBatchQueueSort.key === key && chiefBatchQueueSort.direction === "asc" ? "desc" : "asc";
+        chiefBatchQueueSort.key = key;
+        renderChiefBatchQueue();
+    });
+    addInspectionApprovalListener("chiefBatchQueueGrid", "keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const header = event.target.closest("[data-chief-batch-sort]");
+        if (!header) return;
+        event.preventDefault();
+        header.click();
+    });
+    addInspectionApprovalListener("chiefBatchInspectionGrid", "click", function (event) {
+        const header = event.target.closest("[data-chief-inspection-sort]");
+        if (!header) return;
+        const key = header.getAttribute("data-chief-inspection-sort");
+        chiefBatchInspectionSort.direction = chiefBatchInspectionSort.key === key && chiefBatchInspectionSort.direction === "asc" ? "desc" : "asc";
+        chiefBatchInspectionSort.key = key;
+        chiefBatchInspectionPage = 1;
+        renderChiefBatchInspectionRows();
+    });
+    addInspectionApprovalListener("chiefBatchInspectionGrid", "keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const header = event.target.closest("[data-chief-inspection-sort]");
+        if (!header) return;
+        event.preventDefault();
+        header.click();
+    });
     addInspectionApprovalListener("selChiefBatchInspectionType", "change", function () {
         populateChiefBatchInspectionDetailFilter();
         chiefBatchInspectionPage = 1;
@@ -10515,11 +10549,46 @@ async function loadChiefApprovalBatchQueue() {
             dateThru: parseInspectionDateFilter(document.getElementById("txtChiefBatchDateThru").value),
             batchStatus: currentChiefBatchStatus
         });
-        const rows = Array.isArray(result.data) ? result.data : [];
+        chiefBatchQueueRows = Array.isArray(result.data) ? result.data : [];
+        const rows = chiefBatchQueueRows;
         if (!rows.length) {
             setQueueMessage("Tidak ada batch approval pada tab ini.", "empty");
             return;
         }
+        renderChiefBatchQueue();
+        setQueueMessage("", "hidden");
+    } catch (error) {
+        setQueueMessage(error.message || "Gagal memuat batch Chief.", "error");
+    }
+}
+function renderChiefBatchQueue() {
+    const host = document.getElementById("chiefBatchQueue");
+    const cardsHost = document.getElementById("chiefBatchQueueCards");
+    if (!host) return;
+    const value = function (row, key) {
+        switch (key) {
+            case "BatchNo": return String(row.BatchNo || row.ApprovalBatchID || "");
+            case "SectionID": return String(row.SectionID || "");
+            case "SPVApprovedDate": return String(row.SPVApprovedDate || "");
+            case "InspectionCount": return Number(row.InspectionCount || 0);
+            case "TotalRecordCount": return Number(row.TotalRecordCount || 0);
+            case "SentDate": return String(row.SentDate || row.EmailStatus || "");
+            case "BatchStatus": return String(row.BatchStatus || "");
+            default: return "";
+        }
+    };
+    const rows = chiefBatchQueueRows.slice().sort(function (a,b) {
+        const av = value(a, chiefBatchQueueSort.key), bv = value(b, chiefBatchQueueSort.key);
+        const cmp = typeof av === "number" && typeof bv === "number"
+            ? av - bv : String(av).localeCompare(String(bv), undefined, {numeric:true,sensitivity:"base"});
+        return chiefBatchQueueSort.direction === "asc" ? cmp : -cmp;
+    });
+    document.querySelectorAll("#chiefBatchQueueGrid [data-chief-batch-sort]").forEach(function (th) {
+        const active = th.getAttribute("data-chief-batch-sort") === chiefBatchQueueSort.key;
+        const indicator = th.querySelector(".chief-batch-sort-indicator");
+        if (indicator) indicator.textContent = active ? (chiefBatchQueueSort.direction === "asc" ? " ▲" : " ▼") : " ↕";
+        th.setAttribute("aria-sort", active ? (chiefBatchQueueSort.direction === "asc" ? "ascending" : "descending") : "none");
+    });
         host.innerHTML = rows.map((row, index) => {
             const id = Number(row.ApprovalBatchID || 0);
             const status = String(row.BatchStatus || "PENDING").toUpperCase();
@@ -10572,9 +10641,6 @@ async function loadChiefApprovalBatchQueue() {
             }).join("");
         }
         setQueueMessage("", "hidden");
-    } catch (error) {
-        setQueueMessage(error.message || "Gagal memuat batch Chief.", "error");
-    }
 }
 async function openChiefApprovalBatchDetail(batchId) {
     if (!batchId) return;
@@ -10806,7 +10872,25 @@ function getChiefBatchFilteredInspectionRows() {
     const detailValue = detail ? detail.value : "";
     return chiefApprovalBatchRows.filter(row =>
         (!typeValue || String(row.InspectionTypeCode || "") === typeValue) &&
-        (!detailValue || String(row.InspectionTypeDetailCode || "") === detailValue));
+        (!detailValue || String(row.InspectionTypeDetailCode || "") === detailValue))
+        .slice().sort(function (a,b) {
+            const key = chiefBatchInspectionSort.key;
+            const getValue = function (row) {
+                switch (key) {
+                    case "InspectionNo": return String(row.InspectionNo || row.InspectionID || "");
+                    case "InspectionTypeName": return String(row.InspectionTypeName || row.InspectionTypeCode || "");
+                    case "InspectionTypeDetailName": return String(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "");
+                    case "TemplateNo": return String(row.TemplateNo || "");
+                    case "TechnicianName": return String(row.TechnicianName || row.OwnerEmployeeID || "");
+                    case "SubmittedDate": return String(row.SubmittedDate || "");
+                    case "ApprovedByName": return String(row.ApprovedByName || row.ApprovedBy || "");
+                    case "ApprovedDate": return String(row.ApprovedDate || "");
+                    default: return "";
+                }
+            };
+            const cmp = getValue(a).localeCompare(getValue(b), undefined, {numeric:true,sensitivity:"base"});
+            return chiefBatchInspectionSort.direction === "asc" ? cmp : -cmp;
+        });
 }
 
 function populateChiefBatchInspectionDetailFilter() {
@@ -10979,6 +11063,12 @@ function renderChiefBatchInspectionRows() {
     if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
     const pageSizeSelect = document.getElementById("selChiefBatchPageSize");
     if (pageSizeSelect) pageSizeSelect.value = String(chiefBatchInspectionPageSize);
+    document.querySelectorAll("#chiefBatchInspectionGrid [data-chief-inspection-sort]").forEach(function (th) {
+        const active = th.getAttribute("data-chief-inspection-sort") === chiefBatchInspectionSort.key;
+        const indicator = th.querySelector(".chief-inspection-sort-indicator");
+        if (indicator) indicator.textContent = active ? (chiefBatchInspectionSort.direction === "asc" ? " ▲" : " ▼") : " ↕";
+        th.setAttribute("aria-sort", active ? (chiefBatchInspectionSort.direction === "asc" ? "ascending" : "descending") : "none");
+    });
     const pager = document.getElementById("chiefBatchInspectionPager");
     if (pager) pager.classList.toggle("d-none", filteredRows.length === 0);
     const voidSelectedButton = document.getElementById("btnVoidSelectedChiefBatch");
@@ -11196,8 +11286,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
             "inspectionApprovalWorkflowPanelDetail",
             "inspectionApprovalWorkflowCardsDetail"
         );
-        const approvalTabButton = document.getElementById(isBatchApproval
-            ? "inspectionApprovalChecklistTab" : "inspectionApprovalParamTab");
+        const approvalTabButton = document.getElementById("inspectionApprovalChecklistTab");
         if (approvalTabButton && window.bootstrap && bootstrap.Tab)
             bootstrap.Tab.getOrCreateInstance(approvalTabButton).show();
         window.currentInspectionApprovalPhotos = photos;
