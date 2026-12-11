@@ -205,7 +205,10 @@ function renderCards() {
 			</div>
 		`;
 		}
-		document.getElementById("dashboardCards").innerHTML = _cardsHTML;
+		var dashboardCardsHost = document.getElementById("dashboardCards");
+		dashboardCardsHost.innerHTML = _cardsHTML;
+		// Keep the Work Order layout responsive to the cards granted to this user.
+		dashboardCardsHost.setAttribute("data-card-count", String(dashboardCardsHost.children.length));
 	}
     
 }
