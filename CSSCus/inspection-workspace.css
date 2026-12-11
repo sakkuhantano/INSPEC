@@ -626,3 +626,61 @@
         grid-template-columns: minmax(0, 1fr) !important;
     }
 }
+
+
+/* Chief batch detail: keep navigation/report actions together on one compact
+   desktop row instead of splitting Back and report controls across two rows. */
+#chiefBatchDetailView .chief-batch-detail-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-width: 0;
+}
+#chiefBatchDetailView .chief-batch-detail-primary-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    gap: .45rem;
+    width: 100%;
+    min-width: 0;
+    white-space: nowrap;
+}
+#chiefBatchDetailView .chief-batch-detail-primary-actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: .38rem .7rem;
+    white-space: nowrap;
+}
+#chiefBatchDetailView .chief-batch-detail-bulk-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .45rem;
+}
+@media (max-width: 767.98px) {
+    #chiefBatchDetailView .chief-batch-detail-primary-actions {
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+    #chiefBatchDetailView .chief-batch-detail-primary-actions .btn {
+        flex: 0 0 auto;
+    }
+}
+@media (max-width: 420px) {
+    #chiefBatchDetailView .chief-batch-detail-primary-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    #chiefBatchDetailView .chief-batch-detail-primary-actions .btn {
+        width: 100%;
+        padding-inline: .45rem;
+        font-size: .75rem;
+    }
+    #chiefBatchDetailView .chief-batch-detail-primary-actions #btnBackToChiefBatchList {
+        grid-column: 1 / -1;
+    }
+}
