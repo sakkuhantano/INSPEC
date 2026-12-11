@@ -10,203 +10,77 @@
     </div>
     <!-- Meter Readings -->
 <section id="sectionMeter" class="mb-4">
-
-<div class="dashboard-section-heading mb-3">
-
-<div>
-<span class="text-uppercase fw-bold text-primary d-block mb-1"
-style="font-size: 10px; letter-spacing: 0.2em;">
-Utility Metrics
-</span>
-
-<h5 id="titleMeter"
-class="fw-bold mb-0">
-Meter Readings
-</h5>
-
-</div>
-
-<%--<a class="text-decoration-none fw-bold small text-primary d-flex align-items-center gap-1"
-href="endingmeter.aspx"
-style="font-size: 12px;">
-View All
-<i class="bi bi-arrow-right"></i>
-</a>--%>
-
-</div>
-
-<div id="meterRow" class="row g-3">
-
-<!-- WATER -->
-<div id="cardWater"
-class="col-12 col-md-4">
-
-<div class="card-custom air-shadow">
-<a href="meterreading.aspx?type=WTR" class="text-decoration-none">
-<div class="meter-card-header d-flex align-items-center gap-2">
-
-<div class="bg-primary bg-opacity-10 rounded p-1 text-primary">
-<i class="bi bi-droplet-fill fs-6"></i>
-</div>
-
-<span class="fw-bold small">
-Water
-</span>
-
-</div>
-</a>
-<div class="list-group list-group-flush border-0">
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0 border-bottom">
-
-<span class="text-muted small">
-Pending Entry
-</span>
-
-<span id="pendingWater"
-class="fw-bold cursor-pointer">
-
-00
-
-</span>
-
-</div>
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0">
-
-<span class="text-muted small">
-Pending Sync
-</span>
-
-<span id="syncWater"
-class="fw-bold">
-
-00
-
-</span>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-<!-- ELECTRIC -->
-<div id="cardElectric"
-class="col-12 col-md-4">
-
-<div class="card-custom air-shadow">
-<a href="meterreading.aspx?type=ELC" class="text-decoration-none">
-<div class="meter-card-header d-flex align-items-center gap-2">
-
-<div class="bg-warning bg-opacity-10 rounded p-1 text-warning">
-<i class="bi bi-lightning-fill fs-6"></i>
-</div>
-
-<span class="fw-bold small">
-Electricity
-</span>
-
-</div>
-</a>
-<div class="list-group list-group-flush border-0">
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0 border-bottom">
-
-<span class="text-muted small">
-Pending Entry
-</span>
-
-<span id="pendingElectric"
-class="fw-bold">
-
-00
-
-</span>
-
-</div>
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0">
-
-<span class="text-muted small">
-Pending Sync
-</span>
-
-<span id="syncElectric"
-class="fw-bold">
-
-00
-
-</span>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-<!-- GAS -->
-<div id="cardGas"
-class="col-12 col-md-4">
-
-<div class="card-custom air-shadow">
-<a href="meterreading.aspx?type=GAS" class="text-decoration-none">
-<div class="meter-card-header d-flex align-items-center gap-2">
-
-<div class="bg-danger bg-opacity-10 rounded p-1 text-danger">
-<i class="bi bi-fire fs-6"></i>
-</div>
-
-<span class="fw-bold small">
-Gas
-</span>
-
-</div>
-</a>
-<div class="list-group list-group-flush border-0">
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0 border-bottom">
-
-<span class="text-muted small">
-Pending Entry
-</span>
-
-<span id="pendingGas"
-class="fw-bold">
-
-00
-
-</span>
-
-</div>
-
-<div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2 border-0">
-
-<span class="text-muted small">
-Pending Sync
-</span>
-
-<span id="syncGas"
-class="fw-bold">
-
-00
-
-</span>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
-</div>
-
+    <div class="dashboard-section-heading mb-3">
+        <h5 id="titleMeter" class="fw-bold mb-0">Meter Readings</h5>
+    </div>
+
+    <div id="meterRow" class="row g-3">
+        <!-- WATER -->
+        <div id="cardWater" class="col-12 col-sm-6 col-lg-4">
+            <div class="dashboard-card utility-dashboard-card">
+                <a href="meterreading.aspx?type=WTR" class="utility-dashboard-heading text-decoration-none">
+                    <div class="dashboard-icon utility-icon-water">
+                        <i class="bi bi-droplet-fill"></i>
+                    </div>
+                    <div class="dashboard-title">Water</div>
+                </a>
+                <div class="utility-dashboard-metrics">
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Entry</span>
+                        <strong id="pendingWater" class="cursor-pointer">00</strong>
+                    </div>
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Sync</span>
+                        <strong id="syncWater">00</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ELECTRIC -->
+        <div id="cardElectric" class="col-12 col-sm-6 col-lg-4">
+            <div class="dashboard-card utility-dashboard-card">
+                <a href="meterreading.aspx?type=ELC" class="utility-dashboard-heading text-decoration-none">
+                    <div class="dashboard-icon utility-icon-electric">
+                        <i class="bi bi-lightning-fill"></i>
+                    </div>
+                    <div class="dashboard-title">Electricity</div>
+                </a>
+                <div class="utility-dashboard-metrics">
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Entry</span>
+                        <strong id="pendingElectric">00</strong>
+                    </div>
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Sync</span>
+                        <strong id="syncElectric">00</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- GAS -->
+        <div id="cardGas" class="col-12 col-sm-6 col-lg-4">
+            <div class="dashboard-card utility-dashboard-card">
+                <a href="meterreading.aspx?type=GAS" class="utility-dashboard-heading text-decoration-none">
+                    <div class="dashboard-icon utility-icon-gas">
+                        <i class="bi bi-fire"></i>
+                    </div>
+                    <div class="dashboard-title">Gas</div>
+                </a>
+                <div class="utility-dashboard-metrics">
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Entry</span>
+                        <strong id="pendingGas">00</strong>
+                    </div>
+                    <div class="utility-dashboard-metric">
+                        <span>Pending Sync</span>
+                        <strong id="syncGas">00</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 
 
@@ -215,7 +89,6 @@ class="fw-bold">
 <section id="sectionInspectionDashboard" class="mb-4">
     <div class="dashboard-section-heading mb-3">
         <div>
-            <span class="text-uppercase fw-bold text-primary d-block mb-1" style="font-size:10px;letter-spacing:.2em;">Field Operations</span>
             <h5 class="fw-bold mb-0">Inspections</h5>
         </div>
     </div>
@@ -227,7 +100,6 @@ class="fw-bold">
 
 <div class="dashboard-section-heading mb-3">
 <div>
-<span class="text-uppercase fw-bold text-primary d-block mb-1" style="font-size: 10px; letter-spacing: 0.2em;">Execution Pipeline</span>
 <h5 class="fw-bold mb-0">Work Orders</h5>
 </div>
 <%--<a class="text-decoration-none fw-bold small text-primary d-flex align-items-center gap-1" href="#" style="font-size: 12px;">
