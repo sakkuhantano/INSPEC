@@ -1538,6 +1538,7 @@ async function refreshDashboardCounts(summary = null) {
         const inserts = (result.Insert || []).filter(x => x.Type == type);
         const updates = (result.Update || []).filter(x => x.Type == type);
         const deletes = (result.Delete || []).filter(x => x.Type == type);
+        const localStateChanges = [];
 
         // ===============================
         // FULL DOWNLOAD
@@ -1567,7 +1568,6 @@ else {
     // Apply the entire delta in one IndexedDB transaction. Every lookup and
     // corresponding write stays in this transaction, avoiding a round-trip
     // transaction per meter while preserving draft/reopened behavior.
-    const localStateChanges = [];
     await new Promise((resolve, reject) => {
         const tx = db.transaction(["meter"], "readwrite");
         const store = tx.objectStore("meter");
@@ -1654,12 +1654,14 @@ else {
             };
         });
     });
-    dispatchMeterLocalStateChanged(
-        login && login.curcompany ? login.curcompany.split(";")[0] : "",
-        login && login.curcompany ? login.curcompany.split(";")[1] : "",
-        localStateChanges
-    );
 }
+const loginForMeterState = getLoginData() || {};
+const meterCompanyLocation = String(loginForMeterState.curcompany || "").split(";");
+dispatchMeterLocalStateChanged(
+    meterCompanyLocation[0] || "",
+    meterCompanyLocation[1] || "",
+    localStateChanges
+);
 
 await refreshMeterUI();
 
