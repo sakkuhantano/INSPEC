@@ -7474,10 +7474,21 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
 
                 int snapshotFileCount = Directory.GetFiles(
                     snapshotFolder, "*.xlsx", SearchOption.TopDirectoryOnly).Length;
+                string downloadUrl = "";
+                if (snapshotFileCount > 0)
+                {
+                    string downloadToken = CreateScheduledChiefActionToken(
+                        approvalBatchId, "DOWNLOAD", DateTime.UtcNow.AddDays(30));
+                    string appRoot = (HttpContext.Current.Request.ApplicationPath ?? "").TrimEnd('/');
+                    string origin = HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority);
+                    downloadUrl = origin + appRoot + "/Secure/inspection.aspx?chiefAction=download&token=" +
+                        HttpUtility.UrlEncode(downloadToken);
+                }
 
                 return new
                 {
                     success = failedReports.Count == 0 && dailyLogFailures.Count == 0,
+                    downloadUrl = downloadUrl,
                     approvalBatchId = approvalBatchId,
                     batchNo = Convert.ToString(batch["BatchNo"]),
                     totalReportTypes = reports.Count,
