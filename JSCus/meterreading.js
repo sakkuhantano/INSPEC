@@ -294,6 +294,7 @@ function renderMeterList() {
     if (filteredMeter.length == 0) {
 
         $("#divNoMeter").show();
+        renderPager();
         return;
 
     }
@@ -330,8 +331,19 @@ function renderPager() {
 
     pagers.empty();
 
-    if (totalPage <= 1)
+    $("#txtMeterGoToPageTop,#txtMeterGoToPageBottom")
+        .attr("min", 1)
+        .attr("max", totalPage)
+        .val(totalPage > 0 ? currentPage : "")
+        .removeClass("is-invalid")
+        .attr("aria-invalid", "false");
+    $("#meterPageCountTop,#meterPageCountBottom").text(totalPage > 1 ? "of " + totalPage : "");
+    $(".meter-go-to-page").toggle(totalPage > 1);
+
+    if (totalPage <= 1) {
+        renderPagerInfo();
         return;
+    }
 
     function add(page, text, active, disabled) {
 
@@ -1913,6 +1925,41 @@ $("#txtSearch").on("input", function () {
 
     },180);
 });
+function goToMeterPage(inputId) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+
+    const totalPage = Math.ceil(filteredMeter.length / pageSize);
+    const requestedPage = Number(input.value);
+
+    if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > totalPage) {
+        input.classList.add("is-invalid");
+        input.setAttribute("aria-invalid", "true");
+        showToast("Masukkan nomor halaman antara 1 dan " + totalPage + ".", "warning");
+        input.focus();
+        return;
+    }
+
+    input.classList.remove("is-invalid");
+    input.setAttribute("aria-invalid", "false");
+    currentPage = requestedPage;
+    renderMeterList();
+    scrollToListTop();
+}
+
+$("#btnMeterGoToPageTop").on("click", function () {
+    goToMeterPage("txtMeterGoToPageTop");
+});
+$("#btnMeterGoToPageBottom").on("click", function () {
+    goToMeterPage("txtMeterGoToPageBottom");
+});
+$("#txtMeterGoToPageTop,#txtMeterGoToPageBottom").on("keydown", function (e) {
+    if (e.key === "Enter") {
+        e.preventDefault();
+        goToMeterPage(this.id);
+    }
+});
+
 $("#meterPager,#meterPagerTop").off("click",".meter-page").on("click",".meter-page",function(e){
     e.preventDefault();
 
