@@ -165,12 +165,13 @@
 </div>
 
 <div id="pnlMeterDetail" class="meter-detail-page meter-modern-detail" style="display:none;">
-<div class="row g-2">
-<div class="mb-3">
-<button type="button" class="btn btn-outline-secondary btn-sm" id="btnBackToList">
-<i class="bi bi-arrow-left"></i>Back to List
-</button>
+<div class="meter-detail-toolbar">
+    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnBackToList">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to List</span>
+    </button>
+    <span class="meter-detail-toolbar-label">Meter Reading Detail</span>
 </div>
+<div class="row g-2">
 <div class="col-xl-8 d-flex flex-column gap-2">
 <!-- Meter Information Card -->
 <div class="card border-0 shadow-sm">
@@ -438,7 +439,9 @@
 
 <!-- Desktop Sticky Footer Actions -->
 <div class="desktop-footer d-none d-md-flex position-fixed bottom-0 right-0 bg-white border-top shadow-sm w-100 py-3 px-4 justify-content-end gap-2" style="right: 0; width: auto;">
-<!--<button type="button" class="btn btn-light border px-4 fw-semibold" id="btnCancel">Cancel</button>-->
+<button type="button" class="btn btn-outline-secondary px-3 fw-semibold d-flex align-items-center gap-2" id="btnBackToListBottom">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to List</span>
+</button>
 <button type="button" class="btn btn-primary px-4 fw-semibold d-flex align-items-center gap-2" id="btnSaveBottom" disabled>
 <i class="bi bi-save"></i> Save Draft
     </button>
