@@ -1226,7 +1226,7 @@ async function refreshDashboardCounts(summary = null) {
             let totalSteps = 0;
             const hasMeterRole = role.ELC || role.WTR || role.GAS;
 
-            if (hasMeterRole) totalSteps++; // upload meter
+            if (hasMeterRole) totalSteps += 3; // period preflight, upload meter, post-upload reconciliation
             if (role.canMyWorkOrder || role.canApproveWorkOrder) totalSteps++; // upload WO / SPV actions
             if (role.canApproveInspection) totalSteps++; // sync SPV inspection approvals and prepare offline cache
             if (role.ELC) totalSteps++;
@@ -1237,8 +1237,21 @@ async function refreshDashboardCounts(summary = null) {
 
             let step = 0;
 
+            // METER PERIOD PREFLIGHT
+            if (hasMeterRole) {
+                const companyLocation = login.curcompany.split(";");
+                const companyId = companyLocation[0];
+                const locationId = companyLocation[1];
+
+                step++;
+                updateSyncProgress(step, totalSteps, "Checking active meter period");
+                const meterState = await fetchMeterSyncState(companyId, locationId);
+                await cleanupOldMeterPeriods(companyId, locationId, meterState.ActivePeriod);
+                await reconcileLocalMeterRecords(companyId, locationId, meterState);
+            }
+
             // UPLOAD METER
-            if (role.ELC || role.WTR || role.GAS) {
+            if (hasMeterRole) {
                 step++;
                 updateSyncProgress(step,totalSteps,"Uploading meter");
                 await uploadPendingMeter();
@@ -1287,6 +1300,30 @@ async function refreshDashboardCounts(summary = null) {
                 updateSyncProgress(step,totalSteps,"Downloading meter GAS");
                 await downloadMeter("GAS");
             }
+
+            // RECONCILE METER STATE AFTER ALL SERVER DOWNLOADS AND UPLOADS
+            if (hasMeterRole) {
+                step++;
+                updateSyncProgress(step, totalSteps, "Reconciling meter records");
+                try {
+                    const companyLocation = login.curcompany.split(";");
+                    const companyId = companyLocation[0];
+                    const locationId = companyLocation[1];
+                    const meterState = await fetchMeterSyncState(companyId, locationId);
+                    await cleanupOldMeterPeriods(companyId, locationId, meterState.ActivePeriod);
+                    await reconcileLocalMeterRecords(companyId, locationId, meterState);
+
+                    const latestLogin = getLoginData() || login;
+                    latestLogin.lastMeterPeriod = meterState.ActivePeriod;
+                    setLoginData(latestLogin);
+                }
+                catch (meterReconcileError) {
+                    console.error("Meter state reconciliation failed:", meterReconcileError);
+                    showToast("Meter sudah di-upload/download, tetapi pemeriksaan ulang data meter belum berhasil: " +
+                        (meterReconcileError.message || meterReconcileError), "warning");
+                }
+            }
+
             // DOWNLOAD WO
             if (role.canMyWorkOrder || role.canApproveWorkOrder) {
                 step++;
@@ -1530,6 +1567,7 @@ else {
     // Apply the entire delta in one IndexedDB transaction. Every lookup and
     // corresponding write stays in this transaction, avoiding a round-trip
     // transaction per meter while preserving draft/reopened behavior.
+    const localStateChanges = [];
     await new Promise((resolve, reject) => {
         const tx = db.transaction(["meter"], "readwrite");
         const store = tx.objectStore("meter");
@@ -1584,21 +1622,43 @@ else {
                 const local = request.result;
                 if (!local) return;
 
-                if (local.Status === "DRAFT") {
-                    store.put(markMeterTerminated(local));
+                if (local.Status === "DRAFT" ||
+                    (local.Status === "ERROR" &&
+                     (local.Terminated === true || local.SyncErrorCode === "TERMINATED"))) {
+                    const terminated = markMeterTerminated(local);
+                    store.put(terminated);
+                    localStateChanges.push({
+                        Type: local.Type,
+                        MeterNo: local.MeterNo,
+                        Period: local.Period,
+                        Status: terminated.Status,
+                        Terminated: true,
+                        SyncErrorCode: terminated.SyncErrorCode,
+                        SyncErrorMessage: terminated.SyncErrorMessage
+                    });
                     return;
                 }
 
-                // IndexedDB meter keyPath is [CompanyID, LocationID, Type, MeterNo].
+                // A server-terminated meter no longer belongs in the local active list.
                 store.delete([
                     meter.CompanyID,
                     meter.LocationID,
                     meter.Type,
                     meter.MeterNo
                 ]);
+                localStateChanges.push({
+                    Type: meter.Type,
+                    MeterNo: meter.MeterNo,
+                    Status: "REMOVED"
+                });
             };
         });
     });
+    dispatchMeterLocalStateChanged(
+        login && login.curcompany ? login.curcompany.split(";")[0] : "",
+        login && login.curcompany ? login.curcompany.split(";")[1] : "",
+        localStateChanges
+    );
 }
 
 await refreshMeterUI();
@@ -1608,9 +1668,196 @@ function markMeterTerminated(m){
 m.Status="ERROR";
 m.Terminated=true;
 m.SyncErrorCode="TERMINATED";
-m.SyncErrorMessage=
-"Meter has been terminated.";
+m.SyncErrorMessage =
+    String(m.SyncErrorMessage || "Meter has been terminated.");
 return m;
+}
+function meterPeriodKey(value) {
+    if (value === null || value === undefined || value === "")
+        return "";
+
+    if (value instanceof Date) {
+        if (isNaN(value.getTime())) return "";
+        return value.getFullYear() + "-" +
+            String(value.getMonth() + 1).padStart(2, "0") + "-" +
+            String(value.getDate()).padStart(2, "0");
+    }
+
+    const raw = String(value).trim();
+    if (!raw) return "";
+
+    const iso = raw.match(/^(\\d{4})[-/](\\d{1,2})[-/](\\d{1,2})(?:$|[T\\s])/);
+    if (iso)
+        return iso[1] + "-" + String(iso[2]).padStart(2, "0") + "-" + String(iso[3]).padStart(2, "0");
+
+    const jsonDate = raw.match(/^\\\\?\\/?Date\\((-?\\d+)(?:[+-]\\d+)?\\)\\\\?\\/?$/i);
+    let date = null;
+    if (jsonDate)
+        date = new Date(Number(jsonDate[1]));
+    else if (/^-?\\d{10,13}$/.test(raw)) {
+        const numeric = Number(raw);
+        date = new Date(raw.replace("-", "").length <= 10 ? numeric * 1000 : numeric);
+    } else {
+        date = new Date(raw);
+    }
+
+    if (!date || isNaN(date.getTime())) return "";
+    return date.getFullYear() + "-" +
+        String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+}
+function meterStateKey(type, meterNo) {
+    return String(type || "").trim().toUpperCase() + "|" +
+        String(meterNo || "").trim();
+}
+async function fetchMeterSyncState(companyId, locationId) {
+    const response = await fetch("meterreading.aspx/getMeterSyncState", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId: companyId, locationId: locationId })
+    });
+    const responseText = await response.text();
+    let envelope;
+    try {
+        envelope = JSON.parse(responseText);
+    } catch (_) {
+        throw new Error("Respons pemeriksaan meter bukan JSON (HTTP " + response.status + ").");
+    }
+
+    const state = envelope && envelope.d ? envelope.d : envelope;
+    if (!response.ok || !state || !state.ActivePeriod)
+        throw new Error((state && state.Message) || ("Gagal membaca Active Period meter (HTTP " + response.status + ")."));
+
+    state.ServerSyncedMeters = Array.isArray(state.ServerSyncedMeters) ? state.ServerSyncedMeters : [];
+    state.TerminatedMeters = Array.isArray(state.TerminatedMeters) ? state.TerminatedMeters : [];
+    return state;
+}
+function dispatchMeterLocalStateChanged(companyId, locationId, meters) {
+    if (!meters || !meters.length) return;
+    document.dispatchEvent(new CustomEvent("meterLocalStateChanged", {
+        detail: {
+            companyId: companyId,
+            locationId: locationId,
+            meters: meters
+        }
+    }));
+}
+async function cleanupOldMeterPeriods(companyId, locationId, activePeriod) {
+    const activePeriodKey = meterPeriodKey(activePeriod);
+    if (!activePeriodKey)
+        throw new Error("Active Period meter dari server tidak valid.");
+
+    const deletedMeters = [];
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(["meter"], "readwrite");
+        const store = tx.objectStore("meter");
+        const index = store.index("by_company_location");
+        const request = index.openCursor(IDBKeyRange.only([companyId, locationId]));
+
+        request.onsuccess = function (event) {
+            const cursor = event.target.result;
+            if (!cursor) return;
+
+            const local = cursor.value;
+            const localPeriodKey = meterPeriodKey(local.Period);
+            if (localPeriodKey && localPeriodKey !== activePeriodKey) {
+                deletedMeters.push({
+                    Type: local.Type,
+                    MeterNo: local.MeterNo,
+                    Period: local.Period,
+                    Status: "REMOVED"
+                });
+                cursor.delete();
+            }
+            cursor.continue();
+        };
+        request.onerror = function () { reject(request.error || new Error("Gagal membaca cache meter lokal.")); };
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error || new Error("Gagal membersihkan cache meter periode lama.")); };
+        tx.onabort = function () { reject(tx.error || new Error("Pembersihan cache meter dibatalkan.")); };
+    });
+
+    dispatchMeterLocalStateChanged(companyId, locationId, deletedMeters);
+    if (deletedMeters.length) {
+        showToast(deletedMeters.length + " data meter dari periode lama dibersihkan dari perangkat.", "info");
+    }
+    return deletedMeters.length;
+}
+async function reconcileLocalMeterRecords(companyId, locationId, state) {
+    const activePeriodKey = meterPeriodKey(state && state.ActivePeriod);
+    if (!activePeriodKey)
+        throw new Error("Active Period meter tidak tersedia untuk rekonsiliasi.");
+
+    const serverKeys = new Set((state.ServerSyncedMeters || []).map(item =>
+        meterStateKey(item.Type, item.MeterNo)));
+    const terminatedKeys = new Set((state.TerminatedMeters || []).map(item =>
+        meterStateKey(item.Type, item.MeterNo)));
+    const changedMeters = [];
+
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(["meter"], "readwrite");
+        const store = tx.objectStore("meter");
+        const index = store.index("by_company_location");
+        const request = index.openCursor(IDBKeyRange.only([companyId, locationId]));
+
+        request.onsuccess = function (event) {
+            const cursor = event.target.result;
+            if (!cursor) return;
+
+            const local = cursor.value;
+            const localPeriodKey = meterPeriodKey(local.Period);
+            const status = String(local.Status || "").trim().toUpperCase();
+            const key = meterStateKey(local.Type, local.MeterNo);
+            const isTerminated = terminatedKeys.has(key);
+            let changed = false;
+
+            if (localPeriodKey === activePeriodKey && status === "DRAFT" && isTerminated) {
+                markMeterTerminated(local);
+                changed = true;
+            }
+            else if (localPeriodKey === activePeriodKey && status === "SYNCED" && !serverKeys.has(key)) {
+                if (isTerminated) {
+                    markMeterTerminated(local);
+                } else {
+                    local.Status = "DRAFT";
+                    local.Terminated = false;
+                    local.SyncErrorCode = "";
+                    local.SyncErrorMessage = "";
+                    local.SyncAction = "UTL1_DELETED";
+                }
+                changed = true;
+            }
+
+            if (changed) {
+                cursor.update(local);
+                changedMeters.push({
+                    Type: local.Type,
+                    MeterNo: local.MeterNo,
+                    Period: local.Period,
+                    Status: local.Status,
+                    Terminated: local.Terminated === true,
+                    SyncErrorCode: local.SyncErrorCode || "",
+                    SyncErrorMessage: local.SyncErrorMessage || ""
+                });
+            }
+            cursor.continue();
+        };
+        request.onerror = function () { reject(request.error || new Error("Gagal membaca cache meter untuk rekonsiliasi.")); };
+        tx.oncomplete = resolve;
+        tx.onerror = function () { reject(tx.error || new Error("Gagal merekonsiliasi cache meter.")); };
+        tx.onabort = function () { reject(tx.error || new Error("Rekonsiliasi cache meter dibatalkan.")); };
+    });
+
+    dispatchMeterLocalStateChanged(companyId, locationId, changedMeters);
+
+    const redrafted = changedMeters.filter(item => item.Status === "DRAFT").length;
+    const terminated = changedMeters.filter(item => item.SyncErrorCode === "TERMINATED").length;
+    if (redrafted)
+        showToast(redrafted + " meter yang sudah dihapus dari UTL1 dibuka kembali sebagai DRAFT.", "info");
+    if (terminated)
+        showToast(terminated + " meter sudah TERMINATED di UTL1 dan tidak akan di-upload lagi.", "warning");
+
+    return changedMeters;
 }
 async function deleteAllMeterByType(type, keepDraft){
 
