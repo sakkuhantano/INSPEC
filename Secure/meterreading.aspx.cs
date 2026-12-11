@@ -177,5 +177,120 @@ namespace INSPEC.Secure
 
             }
         }
+
+        [WebMethod]
+        public static object getMeterSyncState(string companyId, string locationId)
+        {
+            string employeeID = GFC.RequireAnyMenuEmployee("20041", "20042", "20043");
+            GFC.RequireCompanyLocation(employeeID, companyId, locationId);
+
+            bool isELC = GFC.HasMenu(employeeID, "20041");
+            bool isWTR = GFC.HasMenu(employeeID, "20042");
+            bool isGAS = GFC.HasMenu(employeeID, "20043");
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable dtPeriod = br.EQueryP(
+                    "SELECT ActivePeriod FROM M_Active_Period WHERE AutoNum=@AutoNum",
+                    new SqlParameter[]
+                    {
+                        new SqlParameter("@AutoNum", "UTL" + companyId + locationId)
+                    },
+                    false);
+
+                if (dtPeriod.Rows.Count == 0 || dtPeriod.Rows[0]["ActivePeriod"] == DBNull.Value)
+                    throw new InvalidOperationException("Active Period UTL belum tersedia untuk company/location ini.");
+
+                DateTime activePeriod = Convert.ToDateTime(dtPeriod.Rows[0]["ActivePeriod"]);
+
+                List<string> consumptionQueries = new List<string>();
+                List<string> terminatedQueries = new List<string>();
+
+                if (isELC)
+                {
+                    consumptionQueries.Add(
+                        "SELECT 'ELC' AS [Type], MeterNo FROM dbo.UTL_T_ELC_Consumption " +
+                        "WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND [Period]=@Period");
+                    terminatedQueries.Add(
+                        "SELECT 'ELC' AS [Type], a.MeterNo FROM dbo.UTL_M_ELC_Meter a " +
+                        "WHERE a.CompanyID=@CompanyID AND a.LocationID=@LocationID AND a.Terminated='Y' " +
+                        "AND NOT EXISTS (SELECT 1 FROM dbo.UTL_M_ELC_Meter x " +
+                        "WHERE x.CompanyID=a.CompanyID AND x.LocationID=a.LocationID " +
+                        "AND x.MeterNo=a.MeterNo AND x.Terminated='N')");
+                }
+                if (isWTR)
+                {
+                    consumptionQueries.Add(
+                        "SELECT 'AIR' AS [Type], MeterNo FROM dbo.UTL_T_WTR_Consumption " +
+                        "WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND [Period]=@Period");
+                    terminatedQueries.Add(
+                        "SELECT 'AIR' AS [Type], a.MeterNo FROM dbo.UTL_M_WTR_Meter a " +
+                        "WHERE a.CompanyID=@CompanyID AND a.LocationID=@LocationID AND a.Terminated='Y' " +
+                        "AND NOT EXISTS (SELECT 1 FROM dbo.UTL_M_WTR_Meter x " +
+                        "WHERE x.CompanyID=a.CompanyID AND x.LocationID=a.LocationID " +
+                        "AND x.MeterNo=a.MeterNo AND x.Terminated='N')");
+                }
+                if (isGAS)
+                {
+                    consumptionQueries.Add(
+                        "SELECT 'GAS' AS [Type], MeterNo FROM dbo.UTL_T_GAS_Consumption " +
+                        "WHERE CompanyID=@CompanyID AND LocationID=@LocationID AND [Period]=@Period");
+                    terminatedQueries.Add(
+                        "SELECT 'GAS' AS [Type], a.MeterNo FROM dbo.UTL_M_GAS_Meter a " +
+                        "WHERE a.CompanyID=@CompanyID AND a.LocationID=@LocationID AND a.Terminated='Y' " +
+                        "AND NOT EXISTS (SELECT 1 FROM dbo.UTL_M_GAS_Meter x " +
+                        "WHERE x.CompanyID=a.CompanyID AND x.LocationID=a.LocationID " +
+                        "AND x.MeterNo=a.MeterNo AND x.Terminated='N')");
+                }
+
+                SqlParameter[] stateParams = new SqlParameter[]
+                {
+                    new SqlParameter("@CompanyID", companyId),
+                    new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@Period", activePeriod)
+                };
+
+                DataTable dtSynced = br.EQueryP(
+                    String.Join(" UNION ALL ", consumptionQueries.ToArray()),
+                    stateParams,
+                    false);
+
+                DataTable dtTerminated = br.EQueryP(
+                    String.Join(" UNION ALL ", terminatedQueries.ToArray()),
+                    new SqlParameter[]
+                    {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    },
+                    false);
+
+                List<Dictionary<string, string>> syncedMeters = new List<Dictionary<string, string>>();
+                foreach (DataRow row in dtSynced.Rows)
+                {
+                    syncedMeters.Add(new Dictionary<string, string>
+                    {
+                        { "Type", Convert.ToString(row["Type"]) },
+                        { "MeterNo", Convert.ToString(row["MeterNo"]) }
+                    });
+                }
+
+                List<Dictionary<string, string>> terminatedMeters = new List<Dictionary<string, string>>();
+                foreach (DataRow row in dtTerminated.Rows)
+                {
+                    terminatedMeters.Add(new Dictionary<string, string>
+                    {
+                        { "Type", Convert.ToString(row["Type"]) },
+                        { "MeterNo", Convert.ToString(row["MeterNo"]) }
+                    });
+                }
+
+                return new Dictionary<string, object>
+                {
+                    { "ActivePeriod", activePeriod.ToString("yyyy-MM-dd") },
+                    { "ServerSyncedMeters", syncedMeters },
+                    { "TerminatedMeters", terminatedMeters }
+                };
+            }
+        }
     }
 }
