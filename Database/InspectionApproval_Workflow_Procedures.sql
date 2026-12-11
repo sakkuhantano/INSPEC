@@ -54,7 +54,7 @@ BEGIN
  SET @IsChiefWorkflow=CASE WHEN @Mode='BATCH' AND @ScheduleMode='PARAM' THEN 1 ELSE 0 END;
  /* Auto approval is intentionally limited to Motor STANDARD and BATCH/PARAM.
     Missing or invalid tokens retain the normal manual SPV approval stage. */
- SELECT @AutoApproveSPV=CASE WHEN CHARINDEX('[SPV_AUTO_APPROVE][TRUE]',UPPER(ISNULL(C.Description,'')))>0 THEN 1 ELSE 0 END
+ SELECT @AutoApproveSPV=CASE WHEN CHARINDEX('[SPV_AUTO_APPROVE:'+UPPER(@S)+'][TRUE]',UPPER(ISNULL(C.Description,'')))>0 THEN 1 ELSE 0 END
  FROM dbo.SysWebCommonValue C
  WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
    AND C.ID=@ConfigScope+';'+@WorkflowKey;
