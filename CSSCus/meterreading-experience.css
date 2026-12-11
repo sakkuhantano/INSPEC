@@ -417,3 +417,143 @@
         padding-inline: .35rem;
     }
 }
+
+
+/* Final Meter Reading filter layout audit:
+   Search + Scan form one dedicated row; quick status filters are a separate
+   full-width row. No grid column can make Scan overlap the status buttons. */
+#pageStickyBar .meter-modern-shell .meter-search-controls {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    flex-wrap: nowrap !important;
+    gap: .45rem !important;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: .45rem;
+    width: 100%;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+    display: flex;
+    grid-column: 1;
+    grid-row: 1;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #txtSearch {
+    min-width: 0;
+    width: 1%;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    display: inline-flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+    flex: 0 0 44px;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 42px;
+    min-height: 42px !important;
+    margin: 0;
+    padding: 0 !important;
+    position: static !important;
+    white-space: nowrap;
+    overflow: visible;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode .bi {
+    display: inline-block;
+    line-height: 1;
+    font-size: 1.1rem;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode span {
+    display: none !important;
+}
+#pageStickyBar .meter-modern-shell .meter-status-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+#pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-start;
+    flex: 0 0 auto !important;
+    flex-wrap: wrap !important;
+    gap: .3rem !important;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 !important;
+    margin: 0;
+    overflow: visible;
+}
+#pageStickyBar .meter-modern-shell .meter-status-shortcuts .meter-status-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-height: 30px !important;
+    padding: .28rem .58rem;
+    white-space: nowrap;
+    line-height: 1.1;
+}
+@container meter-workspace (max-width: 980px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(130px, 160px) minmax(0, 1fr);
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        grid-template-columns: minmax(0, 1fr) 42px;
+        gap: .35rem;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        flex-basis: 42px;
+        width: 42px !important;
+        min-width: 42px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+        gap: .25rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-status-shortcuts .meter-status-chip {
+        min-height: 29px !important;
+        padding-inline: .48rem;
+        font-size: .61rem;
+    }
+}
+@container meter-workspace (max-width: 680px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3,
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-9 {
+        width: 100%;
+        min-width: 0;
+    }
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        grid-template-columns: minmax(0, 1fr) 44px;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        width: 44px !important;
+        min-width: 44px !important;
+        height: 42px;
+    }
+}
