@@ -31,26 +31,47 @@ let scannerSession = 0;
 let isScannerActive = false;
 // let html5QrCode=null;
 
-function highlightLastOpenedMeter(){
+function getMeterListItem(meterNo) {
+    const target = String(meterNo == null ? "" : meterNo).trim();
+    if (!target)
+        return $();
 
-    if(!lastOpenedMeter)
+    const matchesMeter = function () {
+        return String($(this).attr("data-meter") || "").trim() === target;
+    };
+
+    const desktopRow = $("#tblMeterBody .meter-row").filter(matchesMeter).first();
+    if (desktopRow.length && desktopRow.is(":visible"))
+        return desktopRow;
+
+    const mobileCard = $("#mobileMeterCards .mobile-meter-card").filter(matchesMeter).first();
+    if (mobileCard.length && mobileCard.is(":visible"))
+        return mobileCard;
+
+    return desktopRow.length ? desktopRow : mobileCard;
+}
+function highlightMeterListItem(item) {
+    if (!item || !item.length)
         return;
 
-    const row=$("#row_"+lastOpenedMeter);
+    $("#tblMeterBody .meter-row, #mobileMeterCards .mobile-meter-card")
+        .removeClass("table-primary flash-row meter-return-highlight");
 
-    if(!row.length)
+    item.addClass("table-primary flash-row meter-return-highlight");
+    setTimeout(function () {
+        item.removeClass("table-primary flash-row meter-return-highlight");
+    }, 1800);
+}
+function highlightLastOpenedMeter() {
+    if (!lastOpenedMeter)
         return;
 
-    scrollToMeterRow(row);
+    const item = getMeterListItem(lastOpenedMeter);
+    if (!item.length || !item.is(":visible"))
+        return;
 
-    row.addClass("table-primary flash-row");
-
-    setTimeout(function(){
-
-        row.removeClass("table-primary flash-row");
-
-    },2000);
-
+    scrollToMeterRow(item);
+    highlightMeterListItem(item);
 }
 function showListMode() {
     isDetailMode = false;
@@ -58,11 +79,21 @@ function showListMode() {
     $("#pnlMeterList").show();
     $("#pnlMeterDetail").hide();
     showPageSticky(true);
-    if(!lastOpenedMeter)
+
+    if (!lastOpenedMeter)
         return;
 
-    const row=$("#row_"+lastOpenedMeter);
-    highlightLastOpenedMeter();
+    // Let the list and sticky master header finish their visibility/layout
+    // updates before measuring the selected row.
+    const restoreSelectedMeter = function () {
+        window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(highlightLastOpenedMeter);
+        });
+    };
+    if (window.requestAnimationFrame)
+        restoreSelectedMeter();
+    else
+        window.setTimeout(restoreSelectedMeter, 60);
 }
 
 function showDetailMode() {
@@ -240,64 +271,97 @@ document.addEventListener("DOMContentLoaded",function () {
     resetForm();
     // showListMode();
 });
-function getTopFixedHeight(){
+function getVisibleStickyTopInset() {
+    // Count only elements that are actually pinned against the viewport top.
+    // The page's .sticky-bar-wrapper has top:auto, so its full height must
+    // never be subtracted as though it were a fixed header.
+    const selectors = [
+        "#masterHeader",
+        ".top-navbar",
+        "#pageStickyBar",
+        "#pageStickyBar .sticky-bar-wrapper"
+    ];
+    const candidates = document.querySelectorAll(selectors.join(","));
+    let bottom = 0;
 
-    let h = 0;
+    candidates.forEach(function (element) {
+        if (!element || !element.getClientRects().length)
+            return;
 
-    h += $(".navbar.fixed-top").outerHeight(true) || 0;
-    h += $(".sticky-bar-wrapper:visible").outerHeight(true) || 0;
+        const style = window.getComputedStyle(element);
+        if (style.position !== "fixed" && style.position !== "sticky")
+            return;
 
-    return h;
+        const stickyTop = parseFloat(style.top);
+        if (!isFinite(stickyTop))
+            return;
+
+        const rect = element.getBoundingClientRect();
+        if (rect.height <= 0 || rect.bottom <= 0)
+            return;
+
+        // A sticky element contributes only while it is at its sticky edge.
+        if (rect.top <= stickyTop + 2)
+            bottom = Math.max(bottom, rect.bottom);
+    });
+
+    return Math.ceil(bottom);
 }
-function scrollToListTop(){
-
-    const sticky =
-        $(".sticky-bar-wrapper").outerHeight(true) || 0;
-
-    $("html,body").animate({
-
-        scrollTop:
-            $("#meterListTop").offset().top
-            - sticky
-            - 8
-
-    },250);
-
-}
-function scrollToMeterRow(row){
-
-    const top =
-        row.offset().top
-        - getTopFixedHeight()
-        - 60;
-
-    $("html, body").animate({
-        scrollTop: top
-    },300);
-
-}
-function highlightCurrentRow(){
-
-    $("#tblMeterBody tr")
-        .removeClass("table-primary flash-row");
-
-    if(highlightedMeter<0)
+function scrollToMeterRow(row, duration) {
+    const element = row && row.jquery ? row[0] : row;
+    if (!element || !document.documentElement.contains(element))
         return;
 
-    const meter=filteredMeter[highlightedMeter];
+    const rect = element.getBoundingClientRect();
+    const targetViewportTop = getVisibleStickyTopInset() + 12;
+    const delta = rect.top - targetViewportTop;
 
-    if(!meter)
+    // Avoid tiny corrective animations while preserving an exact top alignment.
+    if (Math.abs(delta) < 4)
         return;
 
-    const row=$("#row_"+meter.MeterNo);
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const currentTop = window.pageYOffset ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop || 0;
+    const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
+    const targetTop = Math.min(maxTop, Math.max(0, currentTop + delta));
 
-    if(!row.length)
+    $("html, body").stop(true).animate({
+        scrollTop: targetTop
+    }, duration == null ? 260 : duration);
+}
+function scrollToListTop() {
+    const desktopFirst = $("#tblMeterBody .meter-row:visible").first();
+    if (desktopFirst.length) {
+        scrollToMeterRow(desktopFirst);
+        return;
+    }
+
+    const mobileFirst = $("#mobileMeterCards .mobile-meter-card:visible").first();
+    if (mobileFirst.length) {
+        scrollToMeterRow(mobileFirst);
+        return;
+    }
+
+    const emptyState = $("#divNoMeter:visible");
+    if (emptyState.length)
+        scrollToMeterRow(emptyState);
+}
+function highlightCurrentRow() {
+    if (highlightedMeter < 0)
         return;
 
-    scrollToMeterRow(row);
+    const meter = filteredMeter[highlightedMeter];
+    if (!meter)
+        return;
 
-    row.addClass("table-primary flash-row");
+    const item = getMeterListItem(meter.MeterNo);
+    if (!item.length || !item.is(":visible"))
+        return;
 
+    scrollToMeterRow(item);
+    highlightMeterListItem(item);
 }
 function refreshMeterStatusBadge(status) {
 
@@ -2006,6 +2070,11 @@ $("#txtSearch").on("input", function () {
             $("#txtSearch").val();
 
         applyFilter();
+
+        // Keep the first live search result aligned just below the visible
+        // sticky header; ArrowUp/ArrowDown then moves this same anchor.
+        if (filteredMeter.length > 0)
+            highlightCurrentRow();
 
     },180);
 });
