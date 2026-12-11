@@ -3151,6 +3151,24 @@
         }
         #inspectionApprovalListView #inspectionApprovalSelectedCount { font-variant-numeric:tabular-nums; }
         #inspectionApprovalListView #inspectionApprovalBatchActions .small { margin-right:auto !important; }
+        #inspectionApprovalListView #inspectionApprovalBatchActions { flex-direction:row !important; }
+        #inspectionApprovalListView .table-responsive { width:100%; overflow-x:auto; }
+        #inspectionApprovalTable { min-width:1120px; width:100%; table-layout:fixed; }
+        #inspectionApprovalTable th,#inspectionApprovalTable td { vertical-align:middle; }
+        #inspectionApprovalTable th { white-space:nowrap; font-size:.69rem; letter-spacing:.025em; }
+        #inspectionApprovalTable td { font-size:.78rem; overflow-wrap:anywhere; }
+        #inspectionApprovalTable th:nth-child(1),#inspectionApprovalTable td:nth-child(1) { width:42px; }
+        #inspectionApprovalTable th:nth-child(2),#inspectionApprovalTable td:nth-child(2) { width:38px; }
+        #inspectionApprovalTable th:nth-child(3),#inspectionApprovalTable td:nth-child(3) { width:125px; }
+        #inspectionApprovalTable th:nth-child(4),#inspectionApprovalTable td:nth-child(4) { width:135px; }
+        #inspectionApprovalTable th:nth-child(5),#inspectionApprovalTable td:nth-child(5) { width:130px; }
+        #inspectionApprovalTable th:nth-child(6),#inspectionApprovalTable td:nth-child(6) { width:105px; }
+        #inspectionApprovalTable th:nth-child(7),#inspectionApprovalTable td:nth-child(7) { width:65px; }
+        #inspectionApprovalTable th:nth-child(8),#inspectionApprovalTable td:nth-child(8) { width:125px; }
+        #inspectionApprovalTable th:nth-child(9),#inspectionApprovalTable td:nth-child(9) { width:145px; }
+        #inspectionApprovalTable th:nth-child(10),#inspectionApprovalTable td:nth-child(10) { width:130px; }
+        #inspectionApprovalTable th:nth-child(11),#inspectionApprovalTable td:nth-child(11) { width:100px; }
+
         #inspectionApprovalListView #inspectionApprovalBatchActions .btn {
             min-height:38px; padding-inline:.9rem; white-space:nowrap;
         }
