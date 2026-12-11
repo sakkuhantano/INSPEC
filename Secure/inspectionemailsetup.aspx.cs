@@ -373,8 +373,10 @@ namespace INSPEC.Secure
 
             chkStandardSPV.Checked = HasWorkflowEmailFlag(standard, "SPV");
             chkStandardChief.Checked = HasWorkflowEmailFlag(standard, "CHIEF");
+            chkStandardAutoApproveSPV.Checked = HasWorkflowEmailFlag(standard, "SPV_AUTO_APPROVE");
             chkBatchParamSPV.Checked = HasWorkflowEmailFlag(batchParam, "SPV");
             chkBatchParamChief.Checked = HasWorkflowEmailFlag(batchParam, "CHIEF");
+            chkBatchParamAutoApproveSPV.Checked = HasWorkflowEmailFlag(batchParam, "SPV_AUTO_APPROVE");
             chkBatchInspectSPV.Checked = HasWorkflowEmailFlag(batchInspect, "SPV");
             chkBatchInspectChiefSec.Checked = HasWorkflowEmailFlag(batchInspect, "CHIEF_SEC");
             chkBatchInspectChiefEng.Checked = HasWorkflowEmailFlag(batchInspect, "CHIEF_ENG");
@@ -465,11 +467,13 @@ namespace INSPEC.Secure
                 SaveCommonValue(Scope + ";STANDARD",
                     BuildWorkflowEmailDescription(
                         WorkflowEmailToken("SPV", chkStandardSPV.Checked),
-                        WorkflowEmailToken("CHIEF", chkStandardChief.Checked)));
+                        WorkflowEmailToken("CHIEF", chkStandardChief.Checked),
+                        WorkflowEmailToken("SPV_AUTO_APPROVE", chkStandardAutoApproveSPV.Checked)));
                 SaveCommonValue(Scope + ";BATCH;PARAM",
                     BuildWorkflowEmailDescription(
                         WorkflowEmailToken("SPV", chkBatchParamSPV.Checked),
-                        WorkflowEmailToken("CHIEF", chkBatchParamChief.Checked)));
+                        WorkflowEmailToken("CHIEF", chkBatchParamChief.Checked),
+                        WorkflowEmailToken("SPV_AUTO_APPROVE", chkBatchParamAutoApproveSPV.Checked)));
                 SaveCommonValue(Scope + ";BATCH;INSPECT",
                     BuildWorkflowEmailDescription(
                         WorkflowEmailToken("SPV", chkBatchInspectSPV.Checked),
