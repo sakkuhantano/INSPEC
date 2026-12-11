@@ -81,3 +81,71 @@
 #chiefBatchInspectionGrid th[data-chief-inspection-sort="InspectionNo"] {
     min-width: 112px;
 }
+
+
+/* Technician Draft / Submitted mobile cards:
+   Bootstrap's table-responsive wrapper and intrinsic table sizing can retain a
+   wider min-content width even after rows are switched to block cards. Constrain
+   every flex/grid child and let long labels/IDs wrap inside the card. */
+@media (max-width: 575.98px) {
+    .inspection-modern-shell #inspectionRecordsPanel,
+    .inspection-modern-shell #inspectionDraftList,
+    .inspection-modern-shell #inspectionSubmittedList,
+    .inspection-modern-shell .inspection-record-table-wrap,
+    .inspection-modern-shell .inspection-record-table {
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        box-sizing: border-box !important;
+    }
+
+    .inspection-modern-shell #inspectionRecordsPanel,
+    .inspection-modern-shell .inspection-record-table-wrap {
+        overflow-x: hidden !important;
+    }
+
+    .inspection-modern-shell .inspection-record-table {
+        display: block;
+        table-layout: fixed;
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row,
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-grid-message-row {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row {
+        overflow: hidden;
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row td,
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-grid-message-row td,
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row td * {
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row td:not(:first-child) {
+        grid-template-columns: minmax(5.25rem, 34%) minmax(0, 1fr);
+    }
+
+    .inspection-modern-shell .inspection-record-table tbody tr.inspection-record-main-row td:first-child button {
+        white-space: normal !important;
+    }
+}
