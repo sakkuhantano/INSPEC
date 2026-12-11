@@ -226,3 +226,194 @@
         flex: 0 0 auto;
     }
 }
+
+
+/* Responsive layout follows actual Site1 content width, not viewport width.
+   Opening the fixed sidebar narrows #content; container queries reflow the
+   header automatically and restore the wide layout when the sidebar collapses. */
+#pageStickyBar > .meter-modern-shell {
+    container-name: meter-workspace;
+    container-type: inline-size;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row {
+    grid-template-columns: minmax(155px, 185px) minmax(0, 1fr);
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls {
+    display: grid !important;
+    grid-template-columns: minmax(190px, 1fr) auto 44px;
+    align-items: center;
+    gap: .4rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls > .input-group {
+    grid-column: 1;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls .meter-status-shortcuts {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls .meter-status-chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls #btnScanBarcode {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+}
+#pageStickyBar .meter-modern-shell .meter-search-controls > div[style*="width"] {
+    grid-column: 1;
+    grid-row: 1;
+}
+@container meter-workspace (max-width: 980px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(135px, 165px) minmax(0, 1fr);
+        gap: .5rem .65rem;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls {
+        grid-template-columns: minmax(150px, 1fr) 44px;
+        gap: .35rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls > .input-group {
+        grid-column: 1;
+        grid-row: 1;
+        min-width: 0;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls .meter-status-shortcuts {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        flex-wrap: wrap;
+        padding-top: .1rem;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls #btnScanBarcode {
+        grid-column: 2;
+        grid-row: 1;
+    }
+}
+@container meter-workspace (max-width: 680px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .5rem;
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3,
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-9 {
+        width: 100%;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls {
+        grid-template-columns: minmax(0, 1fr) 44px;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-controls .meter-status-shortcuts {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        flex-wrap: wrap;
+    }
+}
+
+/* Meter list pagination: readable left inset and shared Go-to-page affordance. */
+#pnlMeterList .meter-pagination-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    width: 100%;
+    min-width: 0;
+    padding: .55rem .9rem;
+    box-sizing: border-box;
+}
+#pnlMeterList .meter-pagination-toolbar-top {
+    padding: .65rem .9rem .55rem;
+}
+#pnlMeterList .meter-pagination-toolbar-bottom {
+    padding: .6rem .9rem;
+}
+#pnlMeterList .meter-pagination-info {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-left: .25rem;
+    color: var(--bs-secondary-color);
+    font-size: .72rem;
+    line-height: 1.35;
+}
+#pnlMeterList .meter-pagination-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    gap: .6rem;
+    min-width: 0;
+}
+#pnlMeterList .meter-go-to-page {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    gap: .3rem;
+    white-space: nowrap;
+}
+#pnlMeterList .meter-go-to-page label {
+    margin: 0;
+    color: var(--bs-secondary-color);
+    font-size: .66rem;
+    font-weight: 650;
+}
+#pnlMeterList .meter-go-to-page input {
+    width: 54px;
+    min-height: 30px;
+    padding: .2rem .35rem;
+    border-radius: 8px;
+    text-align: center;
+    font-size: .72rem;
+    font-variant-numeric: tabular-nums;
+}
+#pnlMeterList .meter-go-to-page .btn {
+    min-height: 30px;
+    padding: .2rem .55rem;
+    border-radius: 8px;
+    font-size: .68rem;
+    font-weight: 750;
+}
+#pnlMeterList .meter-page-count {
+    color: var(--bs-secondary-color);
+    font-size: .66rem;
+    font-variant-numeric: tabular-nums;
+}
+#pnlMeterList .meter-pagination-toolbar .pagination {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+}
+@media (max-width: 767.98px) {
+    #pnlMeterList .meter-pagination-toolbar {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .35rem .6rem;
+        padding: .55rem .65rem;
+    }
+    #pnlMeterList .meter-pagination-info {
+        flex: 1 1 100%;
+        padding-left: .2rem;
+    }
+    #pnlMeterList .meter-pagination-navigation {
+        justify-content: space-between;
+        flex: 1 1 100%;
+        width: 100%;
+        gap: .35rem;
+    }
+    #pnlMeterList .meter-go-to-page label {
+        font-size: .62rem;
+    }
+    #pnlMeterList .meter-go-to-page input {
+        width: 48px;
+    }
+}
+@media (max-width: 380px) {
+    #pnlMeterList .meter-pagination-navigation {
+        flex-wrap: wrap;
+    }
+    #pnlMeterList .meter-pagination-toolbar .pagination .page-link {
+        min-width: 26px;
+        padding-inline: .35rem;
+    }
+}
