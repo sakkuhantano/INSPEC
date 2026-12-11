@@ -5934,6 +5934,33 @@ async function refreshSavedInspectionList() {
         if (!local || local.SyncStatus === "CONFLICT" || local.SyncStatus === "DELETE_PENDING") continue;
         local.InspectionID = Number(serverRecord.InspectionID || local.InspectionID || 0);
         local.ServerInspectionID = Number(serverRecord.InspectionID || local.ServerInspectionID || 0);
+
+        // A returned server draft is authoritative, but unsynced technician edits
+        // must not be marked SYNCED or overwritten by the next list refresh.
+        if (String(local.SyncStatus || "").toUpperCase() !== "SYNCED") {
+            local.Status = "DRAFT";
+            local.IsSubmitted = false;
+            local.IsApproved = false;
+            local.IsApproved1 = false;
+            local.IsApproved2 = false;
+            local.ApprovalBatchID = null;
+            local.SubmittedBy = serverRecord.SubmittedBy || local.SubmittedBy || "";
+            local.SubmittedDate = serverRecord.SubmittedDate || local.SubmittedDate || null;
+            local.ApprovedBy = serverRecord.ApprovedBy || local.ApprovedBy || "";
+            local.ApprovedDate = serverRecord.ApprovedDate || local.ApprovedDate || null;
+            local.Approved1By = serverRecord.Approved1By || local.Approved1By || "";
+            local.Approved1Date = serverRecord.Approved1Date || local.Approved1Date || null;
+            local.Approved2By = serverRecord.Approved2By || local.Approved2By || "";
+            local.Approved2Date = serverRecord.Approved2Date || local.Approved2Date || null;
+            local.ReasonVoid = serverRecord.ReasonVoid || serverRecord.ReasonVoid1 || serverRecord.ReasonVoid2 || "";
+            local.ReasonVoid1 = serverRecord.ReasonVoid1 || "";
+            local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
+            local.VoidedServerInspection = true;
+            local.UpdatedAt = serverRecord.UpdateDate || local.UpdatedAt || new Date().toISOString();
+            await persistInspectionRecord(local);
+            continue;
+        }
+
         local.Status = "DRAFT";
         local.SyncStatus = "SYNCED";
         local.IsSubmitted = false;
@@ -6093,25 +6120,99 @@ async function populateTechnicianSubmittedFilters(records) {
     document.getElementById("selSubmittedDetail").disabled = !currentType;
 }
 
-async function openServerReturnedInspection(inspectionId) {
+async function openServerReturnedInspection(inspectionId, knownServerRecord) {
     if (!inspectionId || !navigator.onLine) {
         showToast("Koneksi diperlukan untuk membuka inspeksi yang dikembalikan.", "warning");
         return;
     }
     try {
-        const returnedResult = await inspectionApprovalPost("GetReturnedInspections", {
-            employeeId: inspectionLogin.employeeid,
-            companyId: inspectionCompanyID,
-            locationId: inspectionLocationID
-        });
-        const serverRecord = (returnedResult.data || []).find(item => Number(item.InspectionID) === Number(inspectionId));
+        let serverRecord = knownServerRecord || null;
+        if (!serverRecord) {
+            const returnedResult = await inspectionApprovalPost("GetReturnedInspections", {
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            });
+            serverRecord = (returnedResult.data || []).find(item => Number(item.InspectionID) === Number(inspectionId));
+        }
         if (!serverRecord) throw new Error("Inspeksi yang dikembalikan tidak ditemukan atau sudah berubah status.");
 
         const local = inspectionRecords.find(item =>
             (serverRecord.ClientInspectionID && String(item.ClientInspectionID || "") === String(serverRecord.ClientInspectionID)) ||
             Number(item.ServerInspectionID || item.InspectionID || 0) === Number(inspectionId));
-        if (local && local.SyncStatus !== "SYNCED") {
+        const localSyncStatus = String(local && local.SyncStatus || "").toUpperCase();
+        if (local && (localSyncStatus === "CONFLICT" || localSyncStatus === "DELETE_PENDING")) {
             await openSavedInspection(local.LocalInspectionID);
+            return;
+        }
+        if (local && localSyncStatus !== "SYNCED") {
+            const photoResult = await inspectionApprovalPost("GetReturnedInspectionPhotos", {
+                clientInspectionId: serverRecord.ClientInspectionID,
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            });
+            const serverPhotos = photoResult.data || [];
+            const localPhotos = await new Promise((resolve, reject) => {
+                const tx = db.transaction("inspection_photos", "readonly");
+                const req = tx.objectStore("inspection_photos").index("LocalInspectionID")
+                    .getAll(IDBKeyRange.only(local.LocalInspectionID));
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+            const photoKey = photo => [
+                String(photo.Type || photo.PhotoType || "").toUpperCase(),
+                String(photo.PointID || ""),
+                String(photo.SeqNo || 0),
+                String(photo.FileName || "").toLowerCase()
+            ].join("|");
+            const existingPhotoKeys = new Set(localPhotos.map(photoKey));
+            let restoredPhotoCount = 0;
+            let maxServerPhotoSeqNo = 0;
+            for (const photo of serverPhotos) {
+                const key = photoKey(photo);
+                maxServerPhotoSeqNo = Math.max(maxServerPhotoSeqNo, Number(photo.SeqNo || 0));
+                if (!photo.Data || existingPhotoKeys.has(key)) continue;
+                const blob = await (await fetch(photo.Data)).blob();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction("inspection_photos", "readwrite");
+                    tx.objectStore("inspection_photos").add({
+                        LocalInspectionID: local.LocalInspectionID,
+                        PointID: String(photo.PointID || ""),
+                        Type: String(photo.Type || photo.PhotoType || "").toUpperCase(),
+                        FileName: String(photo.FileName || "inspection.jpg"),
+                        Blob: blob,
+                        SeqNo: Number(photo.SeqNo || 1),
+                        CreatedAt: new Date().toISOString()
+                    });
+                    tx.oncomplete = resolve;
+                    tx.onerror = () => reject(tx.error || new Error("Gagal memulihkan foto server."));
+                    tx.onabort = () => reject(tx.error || new Error("Pemulihan foto server dibatalkan."));
+                });
+                existingPhotoKeys.add(key);
+                restoredPhotoCount++;
+            }
+            local.InspectionID = Number(serverRecord.InspectionID || local.InspectionID || 0);
+            local.ServerInspectionID = Number(serverRecord.InspectionID || local.ServerInspectionID || 0);
+            local.Status = "DRAFT";
+            local.IsSubmitted = false;
+            local.IsApproved = false;
+            local.IsApproved1 = false;
+            local.IsApproved2 = false;
+            local.ApprovalBatchID = null;
+            local.ReasonVoid = String(serverRecord.ReasonVoid || serverRecord.ReasonVoid1 || serverRecord.ReasonVoid2 || "");
+            local.ReasonVoid1 = String(serverRecord.ReasonVoid1 || "");
+            local.ReasonVoid2 = String(serverRecord.ReasonVoid2 || "");
+            local.VoidedServerInspection = true;
+            local.NextPhotoSeqNo = Math.max(Number(local.NextPhotoSeqNo || 1), maxServerPhotoSeqNo + 1);
+            await persistInspectionRecord(local);
+            await openSavedInspection(local.LocalInspectionID);
+            showToast(
+                restoredPhotoCount
+                    ? restoredPhotoCount + " foto dari server berhasil dipulihkan. Koreksi checklist lalu Submit ulang."
+                    : "Draft lokal tetap dipertahankan, tetapi foto server tidak tersedia untuk dipulihkan. Periksa foto wajib sebelum Submit ulang.",
+                restoredPhotoCount ? "success" : "warning"
+            );
             return;
         }
 
@@ -6294,7 +6395,14 @@ function renderInspectionRecordTable(records, host, submitted) {
         const startEnd = (start || "—") + " - " + end;
         const localExists = !!inspectionRecords.find(item => item.LocalInspectionID === localId);
         const serverId = record.InspectionID || record.ServerInspectionID || "";
-        const numberHtml = record.ReturnedServerOnly && serverId
+        const isReturnedServerDraft = !!serverId && (
+            !!record.ReturnedServerOnly ||
+            !!record.VoidedServerInspection ||
+            (String(record.Status || "").toUpperCase() === "DRAFT" &&
+                [record.ReasonVoid, record.ReasonVoid1, record.ReasonVoid2]
+                    .some(reason => String(reason || "").trim() !== ""))
+        );
+        const numberHtml = isReturnedServerDraft
             ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-returned-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
             : (localExists
                 ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-inspection="' + escInspection(localId) + '">' + escInspection(number) + '</button>'
@@ -6411,6 +6519,22 @@ async function openServerSubmittedInspection(inspectionId) {
     const host = document.getElementById("inspectionChecklistHost");
     if (!host) return;
     try {
+        try {
+            const returnedResult = await inspectionApprovalPost("GetReturnedInspections", {
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            });
+            const returnedRecord = (returnedResult.data || []).find(item =>
+                Number(item.InspectionID) === Number(inspectionId));
+            if (returnedRecord) {
+                await openServerReturnedInspection(Number(inspectionId), returnedRecord);
+                return;
+            }
+        } catch (returnedLookupError) {
+            console.warn("Returned inspection lookup before submitted detail failed:", returnedLookupError);
+        }
+
         showToast("Memuat detail checklist dari server...", "info");
         const result = await inspectionApprovalPost("GetTechnicianSubmittedInspectionDetail", {
             inspectionId: Number(inspectionId), employeeId: inspectionLogin.employeeid
