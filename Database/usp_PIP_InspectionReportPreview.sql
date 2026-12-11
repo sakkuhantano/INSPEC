@@ -570,7 +570,7 @@ BEGIN
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid1)),N'')=N''
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid2)),N'')=N''
     GROUP BY CurrentDuration.InspectionID,CurrentDuration.IDItem,
-             CurrentDuration.DurationMinutes;
+             CurrentDuration.DurationMinutes,CurrentHeader.IsApproved;
 
     /* REPEAT NUMERIC variance / MTD: enabled explicitly on parent REPEAT.
        Child 1 (DisplayOrder) = Start; child 2 = Stop; aggregate per inspection and item. */
@@ -708,7 +708,7 @@ BEGIN
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid1)),N'')=N''
        AND ISNULL(LTRIM(RTRIM(HistoryHeader.ReasonVoid2)),N'')=N''
     GROUP BY CurrentValue.InspectionID,CurrentValue.IDItem,CurrentValue.VarianceValue,
-             Pair.VarianceFactorLabel,Pair.VarianceFactor;
+             Pair.VarianceFactorLabel,Pair.VarianceFactor,CurrentHeader.IsApproved;
 
     -- Resultset 1: header transaksi yang DIPILIH saja.  
     -- Resultset 1 mengembalikan seluruh kolom header transaksi, plus  
