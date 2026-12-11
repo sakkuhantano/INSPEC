@@ -80,6 +80,8 @@ function showListMode() {
     $("#pnlMeterDetail").hide();
     showPageSticky(true);
 
+    syncMeterStickyHeaderOffset();
+
     if (!lastOpenedMeter)
         return;
 
@@ -269,39 +271,44 @@ document.addEventListener("DOMContentLoaded",function () {
     resetForm();
     // showListMode();
 });
+function syncMeterStickyHeaderOffset() {
+    const header = document.getElementById("masterHeader");
+    const headerHeight = header && header.getClientRects().length
+        ? header.getBoundingClientRect().height
+        : 0;
+
+    // The title strip is sticky below (not underneath) the fixed master header.
+    document.documentElement.style.setProperty(
+        "--meter-master-header-height",
+        Math.ceil(headerHeight) + "px"
+    );
+    return Math.ceil(headerHeight);
+}
 function getVisibleStickyTopInset() {
-    // Count only elements that are actually pinned against the viewport top.
-    // The page's .sticky-bar-wrapper has top:auto, so its full height must
-    // never be subtracted as though it were a fixed header.
-    const selectors = [
-        "#masterHeader",
-        ".top-navbar",
-        "#pageStickyBar",
-        "#pageStickyBar .sticky-bar-wrapper"
-    ];
-    const candidates = document.querySelectorAll(selectors.join(","));
+    const masterHeader = document.getElementById("masterHeader");
+    const meterTitleStrip = document.querySelector(
+        "#pageStickyBar .meter-modern-shell > .sticky-bar-wrapper"
+    );
     let bottom = 0;
 
-    candidates.forEach(function (element) {
-        if (!element || !element.getClientRects().length)
-            return;
+    if (masterHeader && masterHeader.getClientRects().length) {
+        const headerRect = masterHeader.getBoundingClientRect();
+        if (headerRect.height > 0 && headerRect.top <= 2 && headerRect.bottom > 0)
+            bottom = Math.max(bottom, headerRect.bottom);
+    }
 
-        const style = window.getComputedStyle(element);
-        if (style.position !== "fixed" && style.position !== "sticky")
-            return;
-
+    if (meterTitleStrip && meterTitleStrip.getClientRects().length) {
+        const style = window.getComputedStyle(meterTitleStrip);
+        const rect = meterTitleStrip.getBoundingClientRect();
         const stickyTop = parseFloat(style.top);
-        if (!isFinite(stickyTop))
-            return;
-
-        const rect = element.getBoundingClientRect();
-        if (rect.height <= 0 || rect.bottom <= 0)
-            return;
-
-        // A sticky element contributes only while it is at its sticky edge.
-        if (rect.top <= stickyTop + 2)
+        if (style.position === "sticky" &&
+            isFinite(stickyTop) &&
+            rect.height > 0 &&
+            rect.bottom > 0 &&
+            rect.top <= stickyTop + 3) {
             bottom = Math.max(bottom, rect.bottom);
-    });
+        }
+    }
 
     return Math.ceil(bottom);
 }
@@ -310,24 +317,36 @@ function scrollToMeterRow(row, duration) {
     if (!element || !document.documentElement.contains(element))
         return;
 
-    const rect = element.getBoundingClientRect();
-    const targetViewportTop = getVisibleStickyTopInset() + 12;
-    const delta = rect.top - targetViewportTop;
-
-    // Avoid tiny corrective animations while preserving an exact top alignment.
-    if (Math.abs(delta) < 4)
-        return;
+    syncMeterStickyHeaderOffset();
 
     const scrollRoot = document.scrollingElement || document.documentElement;
-    const currentTop = window.pageYOffset ||
-        document.documentElement.scrollTop ||
-        document.body.scrollTop || 0;
-    const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
-    const targetTop = Math.min(maxTop, Math.max(0, currentTop + delta));
+    const targetGap = 12;
+    const getCorrection = function () {
+        return element.getBoundingClientRect().top -
+            (getVisibleStickyTopInset() + targetGap);
+    };
 
-    $("html, body").stop(true).animate({
+    const initialCorrection = getCorrection();
+    if (Math.abs(initialCorrection) < 3)
+        return;
+
+    const currentTop = scrollRoot.scrollTop || window.pageYOffset || 0;
+    const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
+    const targetTop = Math.min(maxTop, Math.max(0, currentTop + initialCorrection));
+
+    // Animate the actual document scrolling element, then correct once against
+    // the final measured sticky geometry to absorb layout/animation rounding.
+    $(scrollRoot).stop(true).animate({
         scrollTop: targetTop
-    }, duration == null ? 260 : duration);
+    }, duration == null ? 260 : duration, function () {
+        const correction = getCorrection();
+        if (Math.abs(correction) >= 3) {
+            scrollRoot.scrollTop = Math.min(
+                maxTop,
+                Math.max(0, scrollRoot.scrollTop + correction)
+            );
+        }
+    });
 }
 function scrollToListTop() {
     const desktopFirst = $("#tblMeterBody .meter-row:visible").first();
@@ -2082,6 +2101,7 @@ $("#txtSearch").on("input", function () {
 
         // Keep the first live search result aligned just below the visible
         // sticky header; ArrowUp/ArrowDown then moves this same anchor.
+        syncMeterStickyHeaderOffset();
         if (filteredMeter.length > 0)
             highlightCurrentRow();
 
