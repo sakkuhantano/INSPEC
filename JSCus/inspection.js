@@ -10700,7 +10700,7 @@ async function previewChiefApprovalBatchReports() {
 async function recoverChiefApprovalBatchReports() {
     if (!currentChiefApprovalBatchID || !currentChiefApprovalBatch) return;
     const confirmed = await showConfirmation({
-        title: "Repair Missing XLSX Reports",
+        title: "Repair Missing Reports",
         message: "Generate report XLSX yang belum ada ke snapshot batch ini? File yang sudah berhasil akan dipakai kembali. Email Chief tidak akan dikirim ulang dan batch approval tidak dibuat ulang.",
         yesText: "Repair Reports"
     });
