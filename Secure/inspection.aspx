@@ -3189,6 +3189,85 @@
     .inspection-modern-shell { padding-top:.15rem; }
     .inspection-modern-shell .inspection-experience-hero { display:none !important; }
 
+    /* SPV approval: keep filters, bulk actions and status tabs in separate rows.
+       The workspace stylesheet sets the toolbar to display:flex; override that
+       container so its three direct children cannot compete for one line. */
+    #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar {
+        display:block !important;
+        width:100% !important;
+        min-width:0 !important;
+        overflow:visible !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+        display:grid !important;
+        width:100% !important;
+        grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+        align-items:end !important;
+        gap:.7rem .8rem !important;
+        margin:0 0 .85rem !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar > #inspectionApprovalBatchActions {
+        display:flex !important;
+        width:100% !important;
+        min-width:0 !important;
+        flex-direction:row !important;
+        flex-wrap:wrap !important;
+        justify-content:flex-start !important;
+        align-items:center !important;
+        gap:.5rem !important;
+        clear:both;
+        margin:0 0 .65rem !important;
+        padding:.65rem .75rem !important;
+        overflow:visible !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalBatchActions .small {
+        margin-right:auto !important;
+        flex:0 0 auto !important;
+        white-space:nowrap;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-tab-row {
+        display:block !important;
+        width:100% !important;
+        min-width:0 !important;
+        clear:both;
+        margin:0 0 .8rem !important;
+        overflow:visible !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs {
+        display:flex !important;
+        width:100% !important;
+        flex-wrap:wrap !important;
+        gap:.25rem .35rem !important;
+        overflow:visible !important;
+        white-space:normal !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-item {
+        flex:0 0 auto !important;
+    }
+    #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-link {
+        white-space:nowrap !important;
+        padding:.55rem .8rem !important;
+    }
+    @media (min-width:768px) and (max-width:1100px) {
+        #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+        }
+    }
+    @media (max-width:767.98px) {
+        #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+        }
+        #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs {
+            flex-wrap:wrap !important;
+        }
+    }
+    @media (max-width:420px) {
+        #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-toolbar > .d-flex:first-child {
+            grid-template-columns:minmax(0,1fr) !important;
+        }
+    }
+
+
 </style>
 <link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
