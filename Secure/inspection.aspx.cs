@@ -7355,6 +7355,157 @@ GROUP BY B.BatchNo,B.InspectionDate,B.ProfitCenterNo",
             }
         }
 
+        [WebMethod(EnableSession = true)]
+        public static object RecoverChiefApprovalBatchReportSnapshots(long approvalBatchId, string employeeId,
+            string companyId, string locationId)
+        {
+            RequireSameOriginPost();
+            employeeId = GFC.CurrentEmployeeID();
+            bool isAdministrator = IsInspectionAdministrator(employeeId);
+            if (!isAdministrator)
+                employeeId = GFC.RequireMenuEmployee("20022");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            GetChiefApprovalBatchDetail(approvalBatchId, employeeId, companyId, locationId);
+
+            if (approvalBatchId <= 0)
+                throw new HttpException(400, "ApprovalBatchID tidak valid.");
+
+            try
+            {
+                DataRow batch;
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable rows = br.EQueryP(@"
+SELECT B.BatchNo,B.InspectionDate,B.ProfitCenterNo,
+       ISNULL(MIN(I.SectionID),'') AS SectionID,
+       B.EmailStatus
+FROM dbo.PIP_T_Inspection_ApprovalBatch B
+LEFT JOIN dbo.PIP_T_Inspection I ON I.ApprovalBatchID=B.ApprovalBatchID
+WHERE B.ApprovalBatchID=@BatchID
+  AND B.CompanyID=@CompanyID AND B.LocationID=@LocationID
+GROUP BY B.BatchNo,B.InspectionDate,B.ProfitCenterNo,B.EmailStatus",
+                        new SqlParameter[] {
+                            new SqlParameter("@BatchID", approvalBatchId),
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId)
+                        });
+                    if (rows == null || rows.Rows.Count != 1)
+                        throw new HttpException(404, "Approval batch tidak ditemukan.");
+                    batch = rows.Rows[0];
+                }
+
+                if (!String.Equals(Convert.ToString(batch["EmailStatus"]).Trim(), "SENT",
+                    StringComparison.OrdinalIgnoreCase))
+                    return new
+                    {
+                        success = false,
+                        message = "Pemulihan snapshot hanya tersedia untuk batch dengan EmailStatus SENT. Email Chief tidak diubah atau dikirim ulang."
+                    };
+
+                // Reuse successful immutable snapshots and generate only missing Inspection Type XLSX files.
+                // This path deliberately does not call SendStandardBatchEmail and does not change EmailStatus.
+                List<Dictionary<string, string>> reports = GenerateStandardBatchReports(
+                    approvalBatchId, employeeId, companyId, locationId, true,
+                    "CHIEF_BATCH_REPORT_RECOVERY");
+
+                string snapshotFolder = "";
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable folder = br.EQueryP(@"
+SELECT TOP 1 ReportSnapshotFolder
+FROM dbo.PIP_T_Inspection_ApprovalBatch
+WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@LocationID",
+                        new SqlParameter[] {
+                            new SqlParameter("@BatchID", approvalBatchId),
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId)
+                        });
+                    if (folder != null && folder.Rows.Count > 0)
+                        snapshotFolder = Convert.ToString(folder.Rows[0]["ReportSnapshotFolder"]).Trim();
+                }
+
+                if (String.IsNullOrWhiteSpace(snapshotFolder) || !Directory.Exists(snapshotFolder))
+                    throw new DirectoryNotFoundException("Folder snapshot batch tidak tersedia setelah proses generate.");
+
+                var dailyLogFailures = new List<ScheduledChiefFailure>();
+                bool dailyLogIncluded = Directory.GetFiles(
+                    snapshotFolder, "DAILYLOG_*", SearchOption.TopDirectoryOnly).Length > 0;
+
+                // Generate/copy Daily Log only when the scheduled snapshot does not already contain one.
+                if (!dailyLogIncluded)
+                {
+                    dailyLogIncluded = AddScheduledDailyLogSnapshot(
+                        new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase),
+                        approvalBatchId, employeeId, companyId, locationId,
+                        batch, dailyLogFailures);
+                }
+
+                List<Dictionary<string, string>> availableReports = reports
+                    .Where(report =>
+                        !String.IsNullOrWhiteSpace(report["StoragePath"]) &&
+                        String.IsNullOrWhiteSpace(report["Error"]) &&
+                        File.Exists(report["StoragePath"]))
+                    .ToList();
+
+                List<Dictionary<string, string>> failedReports = reports
+                    .Where(report =>
+                        String.IsNullOrWhiteSpace(report["StoragePath"]) ||
+                        !String.IsNullOrWhiteSpace(report["Error"]) ||
+                        !File.Exists(report["StoragePath"]))
+                    .ToList();
+
+                var failures = new List<Dictionary<string, string>>();
+                foreach (Dictionary<string, string> report in failedReports)
+                {
+                    failures.Add(new Dictionary<string, string>
+                    {
+                        { "InspectionTypeCode", Convert.ToString(report["InspectionTypeCode"]) },
+                        { "Error", Convert.ToString(report["Error"]) }
+                    });
+                }
+                foreach (ScheduledChiefFailure failure in dailyLogFailures)
+                {
+                    failures.Add(new Dictionary<string, string>
+                    {
+                        { "InspectionTypeCode", "DAILY LOG" },
+                        { "Error", Convert.ToString(failure.ErrorMessage) }
+                    });
+                }
+
+                int snapshotFileCount = Directory.GetFiles(
+                    snapshotFolder, "*.xlsx", SearchOption.TopDirectoryOnly).Length;
+
+                return new
+                {
+                    success = failedReports.Count == 0 && dailyLogFailures.Count == 0,
+                    approvalBatchId = approvalBatchId,
+                    batchNo = Convert.ToString(batch["BatchNo"]),
+                    totalReportTypes = reports.Count,
+                    availableReportTypes = availableReports.Count,
+                    failedReportTypes = failedReports.Count,
+                    dailyLogIncluded = dailyLogIncluded,
+                    dailyLogFailureCount = dailyLogFailures.Count,
+                    snapshotFileCount = snapshotFileCount,
+                    failures = failures,
+                    message = "Pemulihan XLSX selesai. Email Chief tidak dikirim ulang; link Download Reports pada email lama membaca folder snapshot batch ini."
+                };
+            }
+            catch (Exception ex)
+            {
+                WriteReportErrorsLog("CHIEF_BATCH_REPORT_RECOVERY", approvalBatchId, "", "", "", ex);
+                System.Diagnostics.Trace.TraceError(
+                    "RecoverChiefApprovalBatchReportSnapshots failed. ApprovalBatchID={0}; Error={1}",
+                    approvalBatchId, ex);
+                return new
+                {
+                    success = false,
+                    message = HttpContext.Current.IsDebuggingEnabled
+                        ? ex.GetBaseException().Message
+                        : "Gagal memulihkan XLSX report batch. Periksa App_Data/reporterrors.log."
+                };
+            }
+        }
+
         private static string CreateScheduledChiefApprovalToken(
             long approvalBatchId, string employeeId, DateTime expiresUtc)
         {
