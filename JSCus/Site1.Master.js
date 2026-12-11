@@ -1673,6 +1673,11 @@ else {
                     return;
                 }
 
+                // A locally saved reading (including a record restored after UTL1 deletion)
+                // must not be reset by a master-data delta before the technician reviews it.
+                if (String(local.Status || "").trim().toUpperCase() === "DRAFT")
+                    return;
+
                 if (meter.Status === "REOPENED") {
                     store.put(meter);
                     return;
