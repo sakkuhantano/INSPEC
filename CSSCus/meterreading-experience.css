@@ -696,3 +696,12 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
 #tblMeterBody tr.meter-return-highlight > td {
     background-color: rgba(8,127,128,.10) !important;
 }
+
+
+/* Meter Reading's title strip must stick immediately below Site1's live header. */
+#pageStickyBar .meter-modern-shell > .sticky-bar-wrapper {
+    position: sticky !important;
+    top: var(--meter-master-header-height, 48px) !important;
+    z-index: 1085 !important;
+    background: var(--bs-body-bg, #fff);
+}
