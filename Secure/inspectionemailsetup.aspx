@@ -87,11 +87,7 @@
             <asp:CheckBox ID="chkStandardChief" runat="server" CssClass="form-check-input" />
             <label class="form-check-label" for="<%= chkStandardChief.ClientID %>">Chief (STANDARD Approval Batch)</label>
           </div>
-          <div class="form-check mt-2">
-            <asp:CheckBox ID="chkStandardAutoApproveSPV" runat="server" CssClass="form-check-input" />
-            <label class="form-check-label" for="<%= chkStandardAutoApproveSPV.ClientID %>">Auto Approve SPV</label>
-          </div>
-          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE];[SPV_AUTO_APPROVE][TRUE/FALSE]</div>
+          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE]</div>
         </div>
         <div class="col-lg-4">
           <div class="fw-semibold mb-2">BATCH / PARAM</div>
@@ -103,11 +99,7 @@
             <asp:CheckBox ID="chkBatchParamChief" runat="server" CssClass="form-check-input" />
             <label class="form-check-label" for="<%= chkBatchParamChief.ClientID %>">Chief Engineering (CHIEF)</label>
           </div>
-          <div class="form-check mt-2">
-            <asp:CheckBox ID="chkBatchParamAutoApproveSPV" runat="server" CssClass="form-check-input" />
-            <label class="form-check-label" for="<%= chkBatchParamAutoApproveSPV.ClientID %>">Auto Approve SPV</label>
-          </div>
-          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE];[SPV_AUTO_APPROVE][TRUE/FALSE]</div>
+          <div class="form-text">ComVal: [SPV][TRUE/FALSE];[CHIEF][TRUE/FALSE]</div>
         </div>
         <div class="col-lg-4">
           <div class="fw-semibold mb-2">BATCH / INSPECT</div>
@@ -192,6 +184,12 @@
             <asp:HiddenField ID="hidSPVEmployees" runat="server" />
             <div id="divSPVEmployees" runat="server" class="employee-badges"></div>
             <asp:Label ID="lblSPVName" runat="server" CssClass="form-text text-body-secondary" /><div class="form-text text-body-secondary">Bisa lebih dari satu NIK, pisahkan dengan titik koma (;).</div>
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <div class="form-check mb-2">
+              <asp:CheckBox ID="chkSPVAutoApprove" runat="server" CssClass="form-check-input" />
+              <label class="form-check-label" for="<%= chkSPVAutoApprove.ClientID %>">Auto Approve SPV untuk Motor STANDARD &amp; BATCH/PARAM</label>
+            </div>
           </div>
         </div>
         <div class="row mt-1">
