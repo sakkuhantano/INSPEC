@@ -2938,7 +2938,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND NOT (
       I.Status='DRAFT'
       AND ISNULL(I.IsSubmitted,0)=0
-      AND ISNULL(I.ReasonVoid,'')<>''
+      AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   )
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
 ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.InspectionID DESC",
@@ -5174,7 +5174,7 @@ LEFT JOIN dbo.THD_M_GeneralInformation TG
        ON TG.CompanyID=I.CompanyID AND TG.LocationID=I.LocationID AND TG.TenantID=I.TenantID
 WHERE I.OwnerEmployeeID=@EmployeeID AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND ISNULL(I.IsActive,1)=1
-  AND I.Status='DRAFT' AND I.IsApproved=0
+  AND I.Status='DRAFT'
   AND ISNULL(I.IsSubmitted,0)=0 AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
   AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU
 
