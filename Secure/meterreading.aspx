@@ -443,6 +443,9 @@
 <button type="button" class="btn btn-outline-secondary px-3 fw-semibold d-flex align-items-center gap-2" id="btnBackToListBottom">
     <i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to List</span>
 </button>
+<button type="button" class="btn btn-outline-danger px-3 fw-semibold align-items-center gap-2" id="btnDeleteMeterDraft">
+    <i class="bi bi-trash3" aria-hidden="true"></i><span>Delete Draft</span>
+</button>
 <button type="button" class="btn btn-primary px-4 fw-semibold d-flex align-items-center gap-2" id="btnSaveBottom" disabled>
 <i class="bi bi-save"></i> Save Draft
     </button>
