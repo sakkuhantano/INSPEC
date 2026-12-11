@@ -22,7 +22,6 @@ async function initializeDashboardPage() {
     }
     updateDashboardConnectionState();
     renderCards();
-    renderDashboardQuickActions();
     await renderInspectionDashboardCards();
     syncDashboardWorkspaceNav();
 
@@ -107,40 +106,17 @@ document.addEventListener("click", function (event) {
 });
 
 function updateDashboardConnectionState() {
-    var host = document.getElementById("dashboardConnectionState");
-    if (!host) return;
     var online = navigator.onLine;
-    host.classList.toggle("is-online", online);
-    host.classList.toggle("is-offline", !online);
-    var icon = host.querySelector("i");
-    var label = host.querySelector("span");
-    if (icon) icon.className = online ? "bi bi-wifi" : "bi bi-wifi-off";
-    if (label) label.textContent = online ? "Connection online" : "Offline · local workspace";
+    var label = document.getElementById("lblConnection");
+    var footer = document.getElementById("footerConnection");
+    var icon = document.querySelector("#connectionStatus i");
+    if (label) label.textContent = online ? "Online" : "Offline · local data available";
+    if (footer) footer.textContent = online ? "Online" : "Offline";
+    if (icon) icon.className = online ? "bi bi-circle-fill text-success me-1" : "bi bi-circle-fill text-warning me-1";
 }
 
+window.addEventListener("online", updateDashboardConnectionState);
 window.addEventListener("offline", updateDashboardConnectionState);
-
-function renderDashboardQuickActions() {
-    var section = document.getElementById("dashboardQuickActionsSection");
-    var host = document.getElementById("dashboardQuickActions");
-    if (!section || !host) return;
-
-    var features = getAuthorizedAppFeatures() || {};
-    var actions = [];
-    if (features.canInputInspection) actions.push({ href: "inspection.aspx", icon: "bi-clipboard2-check", title: "New inspection", detail: "Start a field inspection", tone: "inspection" });
-    if (features.canMyWorkOrder) actions.push({ href: "workorder.aspx", icon: "bi-tools", title: "My work orders", detail: "Continue assigned work", tone: "workorder" });
-    if (features.WTR) actions.push({ href: "meterreading.aspx?type=WTR", icon: "bi-droplet", title: "Water reading", detail: "Capture water meter", tone: "water" });
-    if (features.ELC) actions.push({ href: "meterreading.aspx?type=ELC", icon: "bi-lightning-charge", title: "Electric reading", detail: "Capture electricity meter", tone: "electric" });
-    if (features.GAS) actions.push({ href: "meterreading.aspx?type=GAS", icon: "bi-fire", title: "Gas reading", detail: "Capture gas meter", tone: "gas" });
-
-    host.innerHTML = actions.map(function (action) {
-        return '<a class="dashboard-quick-action dashboard-quick-action-' + action.tone + '" href="' + action.href + '">' +
-            '<span class="dashboard-quick-action-icon"><i class="bi ' + action.icon + '" aria-hidden="true"></i></span>' +
-            '<span class="dashboard-quick-action-copy"><strong>' + action.title + '</strong><small>' + action.detail + '</small></span>' +
-            '<i class="bi bi-arrow-up-right dashboard-quick-action-arrow" aria-hidden="true"></i></a>';
-    }).join("");
-    section.hidden = actions.length === 0;
-}
 
 function renderCards() {
 	let _cardsHTML = "";
