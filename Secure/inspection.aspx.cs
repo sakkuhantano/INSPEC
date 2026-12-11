@@ -225,6 +225,9 @@ WHERE AppID='INSPEC'
             string mode = (Request.QueryString["type"] ?? String.Empty)
                 .Trim()
                 .ToLowerInvariant();
+            // Legacy dashboard/menu shortcuts without a type are treated as field entry.
+            // Approval remains explicit and continues through the separate authorization check.
+            if (String.IsNullOrWhiteSpace(mode)) mode = "entry";
 
             if (mode == "entry")
                 GFC.RequireMenuEmployee("20021");
