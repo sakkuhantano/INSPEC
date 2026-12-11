@@ -8263,74 +8263,111 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 !Int32.TryParse(ConfigurationManager.AppSettings["smtpPort"], out port) || port <= 0)
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
-            var body = new StringBuilder();
-            body.Append("<p>Scheduled Chief Batch INSPEC menemukan kegagalan.</p>")
-                .Append("<p><b>Job Run ID:</b> ").Append(HttpUtility.HtmlEncode(runId.ToString("D")))
-                .Append("<br/><b>Approved Date:</b> ")
-                .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
-                .Append("<br/><b>Jumlah kegagalan:</b> ").Append(failures.Count.ToString(CultureInfo.InvariantCulture))
-                .Append("</p><table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse\">")
-                .Append("<tr><th>Company</th><th>Location</th><th>ProfitCenter</th><th>Section</th>")
-                .Append("<th>Batch</th><th>Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th>")
-                .Append("<th>Tahap</th><th>Detail Teknis Kegagalan</th></tr>");
-
-            foreach (ScheduledChiefFailure failure in failures)
+            string attachmentPath = Path.Combine(Path.GetTempPath(),
+                "INSPEC_ChiefBatchFailure_" + runId.ToString("N") + ".xlsx");
+            try
             {
-                string[] sections = (failure.SectionIDs ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
-                    .Select(section => section.Trim())
-                    .Where(section => section.Length > 0)
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToArray();
-                if (sections.Length == 0)
-                    sections = new[] { "(tidak teridentifikasi)" };
-
-                foreach (string section in sections)
+                using (var package = new OfficeOpenXml.ExcelPackage())
                 {
-                    body.Append("<tr><td>").Append(HttpUtility.HtmlEncode(failure.CompanyID))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.LocationID))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ProfitCenterNo))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(section))
-                        .Append("</td><td>")
-                        .Append(HttpUtility.HtmlEncode(String.IsNullOrWhiteSpace(failure.BatchNo)
-                            ? (failure.ApprovalBatchID > 0 ? failure.ApprovalBatchID.ToString(CultureInfo.InvariantCulture) : "-")
-                            : failure.BatchNo))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.InspectionTypeCode))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.InspectionTypeName))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.TemplateNo))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.TemplateName))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.FailureStage))
-                        .Append("</td><td>").Append(HttpUtility.HtmlEncode(failure.ErrorMessage))
-                        .Append("</td></tr>");
+                    OfficeOpenXml.ExcelWorksheet sheet =
+                        package.Workbook.Worksheets.Add("Failure Details");
+                    string[] headers = {
+                        "Company", "Location", "Profit Center", "Section", "Inspection Date",
+                        "Approval Batch ID", "Batch No", "Inspection Type Code",
+                        "Inspection Type Name", "Template No", "Template Name",
+                        "Failure Stage", "Technical Error"
+                    };
+                    for (int col = 0; col < headers.Length; col++)
+                    {
+                        sheet.Cells[1, col + 1].Value = headers[col];
+                        sheet.Cells[1, col + 1].Style.Font.Bold = true;
+                    }
+
+                    int rowNo = 2;
+                    foreach (ScheduledChiefFailure failure in failures)
+                    {
+                        string[] sections = (failure.SectionIDs ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Select(section => section.Trim())
+                            .Where(section => section.Length > 0)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .ToArray();
+                        if (sections.Length == 0)
+                            sections = new[] { "(tidak teridentifikasi)" };
+
+                        foreach (string section in sections)
+                        {
+                            object[] values = {
+                                failure.CompanyID, failure.LocationID, failure.ProfitCenterNo, section,
+                                failure.InspectionDate, failure.ApprovalBatchID > 0
+                                    ? (object)failure.ApprovalBatchID : "",
+                                String.IsNullOrWhiteSpace(failure.BatchNo) ? "-" : failure.BatchNo,
+                                failure.InspectionTypeCode, failure.InspectionTypeName,
+                                failure.TemplateNo, failure.TemplateName, failure.FailureStage,
+                                failure.ErrorMessage
+                            };
+                            for (int col = 0; col < values.Length; col++)
+                                sheet.Cells[rowNo, col + 1].Value = values[col];
+                            rowNo++;
+                        }
+                    }
+
+                    sheet.View.FreezePanes(2, 1);
+                    sheet.Cells[1, 1, Math.Max(1, rowNo - 1), headers.Length].AutoFilter = true;
+                    sheet.Cells[1, 1, Math.Max(1, rowNo - 1), headers.Length].AutoFitColumns();
+                    sheet.Column(13).Width = 80;
+                    sheet.Column(13).Style.WrapText = true;
+                    package.SaveAs(new FileInfo(attachmentPath));
+                }
+
+                var body = new StringBuilder();
+                body.Append("<p>Scheduled Chief Batch INSPEC menemukan ")
+                    .Append("<b>").Append(failures.Count.ToString(CultureInfo.InvariantCulture))
+                    .Append("</b> kegagalan.</p>")
+                    .Append("<p><b>Job Run ID:</b> ").Append(HttpUtility.HtmlEncode(runId.ToString("D")))
+                    .Append("<br/><b>Approved Date:</b> ")
+                    .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
+                    .Append("</p><p>Rincian kegagalan terlampir dalam file Excel.</p>")
+                    .Append("<p>Best Regards,<br/>IT Software</p>");
+
+                string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
+                string smtpUseSSL = ConfigurationManager.AppSettings["smtpUseSSL"];
+                string smtpHost = ConfigurationManager.AppSettings["smtpHost"];
+                string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
+                string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
+
+                if (!GF.SendEmail(
+                        fromAddress,
+                        fromName,
+                        String.Join(";", emailAddresses),
+                        "INSPEC - Scheduled Chief Batch Failure - " +
+                            inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                        body.ToString(),
+                        "",
+                        String.Join(";", failureBccAddresses),
+                        "",
+                        attachmentPath,
+                        MailPriority.Normal,
+                        smtpPort,
+                        smtpUseSSL,
+                        smtpHost,
+                        smtpUser,
+                        smtpPassword))
+                    throw new InvalidOperationException("GF.SendEmail returned false.");
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(attachmentPath))
+                        File.Delete(attachmentPath);
+                }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Unable to delete temporary Chief Batch failure attachment {0}: {1}",
+                        attachmentPath, cleanupError.Message);
                 }
             }
-            body.Append("</table>")
-                .Append("<p>Batch yang sudah terbentuk tetap tersimpan. Periksa EmailStatus/EmailError pada approval batch sebelum melakukan pengiriman ulang.</p>")
-                .Append("<p>Best Regards,<br/>IT Software</p>");
-
-            string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
-            string smtpUseSSL = ConfigurationManager.AppSettings["smtpUseSSL"];
-            string smtpHost = ConfigurationManager.AppSettings["smtpHost"];
-            string smtpUser = ConfigurationManager.AppSettings["smtpUser"];
-            string smtpPassword = ConfigurationManager.AppSettings["smtpPassword"];
-
-            if (!GF.SendEmail(
-                    fromAddress,
-                    fromName,
-                    String.Join(";", emailAddresses),
-                    "INSPEC - Scheduled Chief Batch Failure - " +
-                        inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
-                    body.ToString(),
-                    "",
-                    String.Join(";", failureBccAddresses),
-                    "",
-                    "",
-                    MailPriority.Normal,
-                    smtpPort,
-                    smtpUseSSL,
-                    smtpHost,
-                    smtpUser,
-                    smtpPassword))
-                throw new InvalidOperationException("GF.SendEmail returned false.");
         }
 
         // Sends a monitoring-only Chief email when a ProfitCenter has active Inspection (TemplateType I)
