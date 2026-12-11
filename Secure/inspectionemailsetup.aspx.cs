@@ -365,6 +365,58 @@ namespace INSPEC.Secure
             return "[" + level.Trim().ToUpperInvariant() + "][" + (enabled ? "TRUE" : "FALSE") + "]";
         }
 
+        private static bool HasSectionAutoApprove(string description, string section)
+        {
+            if (String.IsNullOrWhiteSpace(description) || String.IsNullOrWhiteSpace(section)) return false;
+            string token = "[SPV_AUTO_APPROVE:" + section.Trim().ToUpperInvariant() + "][TRUE]";
+            return description.IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static string MergeSectionAutoApproveTokens(string baseDescription, string standardDescription,
+            string batchDescription, string sectionToUpdate, string oldSection, bool enabled, bool updateSection)
+        {
+            var tokens = new System.Collections.Generic.List<string>();
+            Action<string> collect = delegate(string source)
+            {
+                foreach (string part in (source ?? "").Split(';'))
+                {
+                    string token = (part ?? "").Trim();
+                    if (!token.StartsWith("[SPV_AUTO_APPROVE:", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!tokens.Contains(token, StringComparer.OrdinalIgnoreCase)) tokens.Add(token);
+                }
+            };
+            collect(standardDescription);
+            collect(batchDescription);
+
+            if (updateSection)
+            {
+                string[] sectionsToReplace = new string[] { oldSection, sectionToUpdate };
+                foreach (string target in sectionsToReplace)
+                {
+                    if (String.IsNullOrWhiteSpace(target)) continue;
+                    string prefix = "[SPV_AUTO_APPROVE:" + target.Trim() + "]";
+                    tokens.RemoveAll(delegate(string token)
+                    {
+                        return token.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+                    });
+                }
+                if (!String.IsNullOrWhiteSpace(sectionToUpdate))
+                    tokens.Add("[SPV_AUTO_APPROVE:" + sectionToUpdate.Trim().ToUpperInvariant() + "][" + (enabled ? "TRUE" : "FALSE") + "]");
+            }
+
+            string result = baseDescription ?? "";
+            foreach (string token in tokens) result += (result == "" ? "" : ";") + token;
+            return result;
+        }
+
+        private void LoadSectionAutoApprove(string section)
+        {
+            string standard = GetCommonValue(Scope + ";STANDARD");
+            string batchParam = GetCommonValue(Scope + ";BATCH;PARAM");
+            chkSPVAutoApprove.Checked = HasSectionAutoApprove(standard, section) ||
+                HasSectionAutoApprove(batchParam, section);
+        }
+
         private void LoadEmailModeSettings()
         {
             string standard = GetCommonValue(Scope + ";STANDARD");
@@ -373,10 +425,8 @@ namespace INSPEC.Secure
 
             chkStandardSPV.Checked = HasWorkflowEmailFlag(standard, "SPV");
             chkStandardChief.Checked = HasWorkflowEmailFlag(standard, "CHIEF");
-            chkStandardAutoApproveSPV.Checked = HasWorkflowEmailFlag(standard, "SPV_AUTO_APPROVE");
             chkBatchParamSPV.Checked = HasWorkflowEmailFlag(batchParam, "SPV");
             chkBatchParamChief.Checked = HasWorkflowEmailFlag(batchParam, "CHIEF");
-            chkBatchParamAutoApproveSPV.Checked = HasWorkflowEmailFlag(batchParam, "SPV_AUTO_APPROVE");
             chkBatchInspectSPV.Checked = HasWorkflowEmailFlag(batchInspect, "SPV");
             chkBatchInspectChiefSec.Checked = HasWorkflowEmailFlag(batchInspect, "CHIEF_SEC");
             chkBatchInspectChiefEng.Checked = HasWorkflowEmailFlag(batchInspect, "CHIEF_ENG");
@@ -464,16 +514,22 @@ namespace INSPEC.Secure
                 SaveCommonValue(Scope + ";CHIEF_ENG", ce);
                 SaveCommonValue(Scope + ";CHIEF_SEC", chiefSec);
                 SaveCommonValue(Scope + ";CHIEF_HK", chiefHK);
-                SaveCommonValue(Scope + ";STANDARD",
-                    BuildWorkflowEmailDescription(
-                        WorkflowEmailToken("SPV", chkStandardSPV.Checked),
-                        WorkflowEmailToken("CHIEF", chkStandardChief.Checked),
-                        WorkflowEmailToken("SPV_AUTO_APPROVE", chkStandardAutoApproveSPV.Checked)));
-                SaveCommonValue(Scope + ";BATCH;PARAM",
-                    BuildWorkflowEmailDescription(
-                        WorkflowEmailToken("SPV", chkBatchParamSPV.Checked),
-                        WorkflowEmailToken("CHIEF", chkBatchParamChief.Checked),
-                        WorkflowEmailToken("SPV_AUTO_APPROVE", chkBatchParamAutoApproveSPV.Checked)));
+                string standardDescription = BuildWorkflowEmailDescription(
+                    WorkflowEmailToken("SPV", chkStandardSPV.Checked),
+                    WorkflowEmailToken("CHIEF", chkStandardChief.Checked));
+                string batchParamDescription = BuildWorkflowEmailDescription(
+                    WorkflowEmailToken("SPV", chkBatchParamSPV.Checked),
+                    WorkflowEmailToken("CHIEF", chkBatchParamChief.Checked));
+                string existingStandardDescription = GetCommonValue(Scope + ";STANDARD");
+                string existingBatchParamDescription = GetCommonValue(Scope + ";BATCH;PARAM");
+                standardDescription = MergeSectionAutoApproveTokens(standardDescription,
+                    existingStandardDescription, existingBatchParamDescription,
+                    section, oldSection, chkSPVAutoApprove.Checked, pnlSPVEditor.Visible);
+                batchParamDescription = MergeSectionAutoApproveTokens(batchParamDescription,
+                    existingStandardDescription, existingBatchParamDescription,
+                    section, oldSection, chkSPVAutoApprove.Checked, pnlSPVEditor.Visible);
+                SaveCommonValue(Scope + ";STANDARD", standardDescription);
+                SaveCommonValue(Scope + ";BATCH;PARAM", batchParamDescription);
                 SaveCommonValue(Scope + ";BATCH;INSPECT",
                     BuildWorkflowEmailDescription(
                         WorkflowEmailToken("SPV", chkBatchInspectSPV.Checked),
@@ -510,6 +566,22 @@ namespace INSPEC.Secure
                 GF.MsgBox(this, ex.Message, "BS-5.3.0");
             }
         }
+        private void RemoveSectionAutoApprove(string section)
+        {
+            string standard = GetCommonValue(Scope + ";STANDARD");
+            string batchParam = GetCommonValue(Scope + ";BATCH;PARAM");
+            string baseStandard = BuildWorkflowEmailDescription(
+                WorkflowEmailToken("SPV", HasWorkflowEmailFlag(standard, "SPV")),
+                WorkflowEmailToken("CHIEF", HasWorkflowEmailFlag(standard, "CHIEF")));
+            string baseBatch = BuildWorkflowEmailDescription(
+                WorkflowEmailToken("SPV", HasWorkflowEmailFlag(batchParam, "SPV")),
+                WorkflowEmailToken("CHIEF", HasWorkflowEmailFlag(batchParam, "CHIEF")));
+            SaveCommonValue(Scope + ";STANDARD",
+                MergeSectionAutoApproveTokens(baseStandard, standard, batchParam, "", section, false, true));
+            SaveCommonValue(Scope + ";BATCH;PARAM",
+                MergeSectionAutoApproveTokens(baseBatch, standard, batchParam, "", section, false, true));
+        }
+
         private void BindSPVGrid()
         {
             using (var br = new WAL.BR.CF())
@@ -546,6 +618,7 @@ namespace INSPEC.Secure
                     txtSPV.Text = "";
                     string spvName = GetEmployeeNames(hidSPVEmployees.Value, "ProfitCenterNo IN (SELECT ProfitCenterNo FROM dbo.PIP_M_Section WHERE SectionID=@S)", sec);
                     lblSPVName.Text = String.IsNullOrWhiteSpace(spvName) ? "" : "Approver: " + spvName;
+                    LoadSectionAutoApprove(sec);
                     hidSPVOriginalSection.Value = sec;
                     pnlSPVEditor.Visible = true;
                     btnNewSPV.Visible = false;
@@ -561,6 +634,7 @@ namespace INSPEC.Secure
                                 new SqlParameter("@ID", Scope + ";SPV;" + sec)
                             }
                         );
+                    RemoveSectionAutoApprove(sec);
                     ClearSPVEditor();
                     pnlSPVEditor.Visible = false;
                     btnNewSPV.Visible = true;
@@ -579,6 +653,7 @@ namespace INSPEC.Secure
             ClearSPVEditor();
             pnlSPVEditor.Visible = true;
             btnNewSPV.Visible = false;
+            LoadSectionAutoApprove(ddlSection.SelectedValue);
             PrepareEmployeeSearch();
         }
         protected void btnCancelSPV_Click(object sender, EventArgs e)
@@ -594,11 +669,13 @@ namespace INSPEC.Secure
             hidSPVEmployees.Value = "";
             lblSPVName.Text = "";
             hidSPVOriginalSection.Value = "";
+            LoadSectionAutoApprove(ddlSection.SelectedValue);
             PrepareEmployeeSearch();
         }
         private void ClearSPVEditor()
         {
             hidSPVOriginalSection.Value = "";
+            chkSPVAutoApprove.Checked = false;
             txtSPV.Text = "";
             hidSPVEmployees.Value = "";
             lblSPVName.Text = "";
