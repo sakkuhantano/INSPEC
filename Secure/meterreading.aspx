@@ -518,26 +518,26 @@
 <input type="hidden" id="hdnStatus"/>
 
 <!-- Floating list navigation: visible only while the meter grid is active. -->
-<div id="meterScrollTools" style="z-index:999; position:fixed; display:none;">
+<div id="meterScrollTools" class="meter-scroll-tools" aria-label="Meter list navigation">
     <a id="meter-lbtn_BackToTop"
        href="#"
-       class="btn CUS-btn-PColor-3 CUS-lbtnBackTo shadow"
+       class="meter-scroll-button"
        role="button"
        aria-label="Scroll to top"
        title="Scroll to top"
-       style="border-radius:25px;padding:9px 13px;opacity:0.8;bottom:72px;display:none;">
-        <svg xmlns="http://www.w3.org/2000/svg" style="font-weight:bold;margin-bottom:3px;" width="18" height="18" fill="currentColor" class="bi bi-chevron-up" viewBox="0 0 16 16" aria-hidden="true">
+       style="display:none;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-chevron-up" viewBox="0 0 16 16" aria-hidden="true">
             <path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708l6-6z"/>
         </svg>
     </a>
     <a id="meter-lbtn_BackToBottom"
        href="#"
-       class="btn CUS-btn-PColor-3 CUS-lbtnBackTo shadow"
+       class="meter-scroll-button"
        role="button"
        aria-label="Scroll to bottom"
        title="Scroll to bottom"
-       style="border-radius:25px;padding:9px 13px;opacity:0.8;bottom:25px;display:none;">
-        <svg xmlns="http://www.w3.org/2000/svg" style="font-weight:bold;margin-bottom:3px;" width="18" height="18" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16" aria-hidden="true">
+       style="display:none;">
+        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-chevron-down" viewBox="0 0 16 16" aria-hidden="true">
             <path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z"/>
         </svg>
     </a>
