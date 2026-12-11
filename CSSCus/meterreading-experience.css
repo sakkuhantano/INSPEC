@@ -1027,10 +1027,7 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     padding: 0 !important;
     align-items: center;
     justify-content: center;
-    border: 1px solid rgba(255,255,255,.28) !important;
     border-radius: 50% !important;
-    background: #087f80 !important;
-    color: #fff !important;
     text-decoration: none !important;
     opacity: .94;
     box-shadow: 0 5px 16px rgba(12,45,48,.24);
@@ -1060,8 +1057,4 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         height: 46px;
     }
 }
-[data-bs-theme="dark"] #meterScrollTools .meter-scroll-button {
-    border-color: rgba(255,255,255,.2) !important;
-    background: #159a97 !important;
-    color: #fff !important;
-}
+
