@@ -1149,3 +1149,28 @@ width: min(290px, calc(100vw - 24px));
  #sidebar .sidebar-logo-container > .dropdown > button {padding:.55rem!important;}
  #sidebarMenu .nav-link-custom {margin-left:.5rem;margin-right:.5rem;}
 }
+
+
+/* Site1 desktop content sizing:
+   #content is a flex item beside a fixed sidebar. width:100% plus the sidebar
+   margin made its effective width exceed the available viewport on desktop. */
+#content {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+#contentbody,
+#pageStickyBar {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+#content .top-navbar,
+#pageStickyBar > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
