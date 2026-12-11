@@ -471,19 +471,43 @@ BEGIN
 
     IF EXISTS
     (
-        SELECT 1 FROM @p_ItemValues V
-        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=CAST(V.C2 AS INT) AND CONVERT(VARCHAR(11),F.IDRepeat)=V.C3
-        WHERE F.MinValue IS NOT NULL AND ISNULL(LTRIM(RTRIM(V.C4)),'')<>''
-          AND (CONVERT(FLOAT,V.C4)<F.MinValue OR (F.MinInclusive=0 AND CONVERT(FLOAT,V.C4)=F.MinValue))
+        SELECT 1
+        FROM @p_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=CAST(V.C2 AS INT) AND CONVERT(VARCHAR(11),F.IDRepeat)=V.C3
+        CROSS APPLY
+        (
+            SELECT CASE
+                     WHEN F.FieldType IN ('NUMBER','RANGE') AND ISNUMERIC(V.C4)=1
+                     THEN CONVERT(FLOAT,V.C4)
+                     ELSE NULL
+                   END AS NumericValue
+        ) N
+        WHERE F.FieldType IN ('NUMBER','RANGE')
+          AND F.MinValue IS NOT NULL
+          AND ISNULL(LTRIM(RTRIM(V.C4)),'')<>''
+          AND (N.NumericValue<F.MinValue OR (F.MinInclusive=0 AND N.NumericValue=F.MinValue))
     )
     BEGIN RAISERROR('A BATCH REPEAT numeric value is below its minimum.',16,1); RETURN; END;
 
     IF EXISTS
     (
-        SELECT 1 FROM @p_ItemValues V
-        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=CAST(V.C2 AS INT) AND CONVERT(VARCHAR(11),F.IDRepeat)=V.C3
-        WHERE F.MaxValue IS NOT NULL AND ISNULL(LTRIM(RTRIM(V.C4)),'')<>''
-          AND (CONVERT(FLOAT,V.C4)>F.MaxValue OR (F.MaxInclusive=0 AND CONVERT(FLOAT,V.C4)=F.MaxValue))
+        SELECT 1
+        FROM @p_ItemValues V
+        JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F
+          ON F.IDItem=CAST(V.C2 AS INT) AND CONVERT(VARCHAR(11),F.IDRepeat)=V.C3
+        CROSS APPLY
+        (
+            SELECT CASE
+                     WHEN F.FieldType IN ('NUMBER','RANGE') AND ISNUMERIC(V.C4)=1
+                     THEN CONVERT(FLOAT,V.C4)
+                     ELSE NULL
+                   END AS NumericValue
+        ) N
+        WHERE F.FieldType IN ('NUMBER','RANGE')
+          AND F.MaxValue IS NOT NULL
+          AND ISNULL(LTRIM(RTRIM(V.C4)),'')<>''
+          AND (N.NumericValue>F.MaxValue OR (F.MaxInclusive=0 AND N.NumericValue=F.MaxValue))
     )
     BEGIN RAISERROR('A BATCH REPEAT numeric value exceeds its maximum.',16,1); RETURN; END;
 
