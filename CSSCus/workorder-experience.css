@@ -65,3 +65,15 @@
 .wo-task-card-open{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:var(--bs-tertiary-bg);color:#087f80}
 @media(min-width:992px){.wo-modern-shell .wo-task-card{display:grid;grid-template-columns:minmax(160px,.7fr) minmax(320px,1.2fr) minmax(220px,1fr);align-items:center;gap:1rem;padding:1rem 1.2rem}.wo-task-card-main{height:100%;padding:0;border:0}.wo-task-card-details{padding:0}.wo-task-card-footer{height:100%;padding:0;border:0}}
 @media(max-width:575.98px){.wo-modern-shell .wo-task-card{padding:.85rem;border-radius:14px!important}.wo-task-card-details{gap:.4rem}.wo-task-card-meta{gap:.4rem}.wo-task-card-meta-icon{flex-basis:30px;width:30px;height:30px}.wo-task-card-meta-copy strong{font-size:.69rem}.wo-task-card-date{font-size:.64rem}}
+
+
+/* Compact task-first workspace: hero panel removed from markup. */
+.wo-modern-shell{padding-top:.15rem!important}
+#woListPage{margin-top:.1rem}
+#woListPage .wo-modern-toolbar{margin-top:0!important}
+#woDetailPage{max-width:1500px;margin-inline:auto}
+#woDetailPage #containerCheckList{max-width:none;padding:clamp(.65rem,1.2vw,1rem)}
+#woDetailPage .card,#woDetailPage .wo-detail-section{margin-bottom:.7rem}
+#woDetailPage .card-header{padding:.65rem .85rem!important}
+#woDetailPage .card-body{padding:.8rem}
+@media(min-width:1200px){#woDetailPage .wo-detail-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}}
