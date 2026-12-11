@@ -6519,22 +6519,6 @@ async function openServerSubmittedInspection(inspectionId) {
     const host = document.getElementById("inspectionChecklistHost");
     if (!host) return;
     try {
-        try {
-            const returnedResult = await inspectionApprovalPost("GetReturnedInspections", {
-                employeeId: inspectionLogin.employeeid,
-                companyId: inspectionCompanyID,
-                locationId: inspectionLocationID
-            });
-            const returnedRecord = (returnedResult.data || []).find(item =>
-                Number(item.InspectionID) === Number(inspectionId));
-            if (returnedRecord) {
-                await openServerReturnedInspection(Number(inspectionId), returnedRecord);
-                return;
-            }
-        } catch (returnedLookupError) {
-            console.warn("Returned inspection lookup before submitted detail failed:", returnedLookupError);
-        }
-
         showToast("Memuat detail checklist dari server...", "info");
         const result = await inspectionApprovalPost("GetTechnicianSubmittedInspectionDetail", {
             inspectionId: Number(inspectionId), employeeId: inspectionLogin.employeeid
@@ -6785,6 +6769,23 @@ async function openServerSubmittedInspection(inspectionId) {
         showInspectionEditorTab("checklist");
         showToast("Detail checklist berhasil dimuat dari server (read-only).", "success");
     } catch (err) {
+        // A returned/voided DRAFT is intentionally rejected by the read-only
+        // submitted-detail endpoint. Route that case to the editable Returned flow.
+        try {
+            const returnedResult = await inspectionApprovalPost("GetReturnedInspections", {
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            });
+            const returnedRecord = (returnedResult.data || []).find(item =>
+                Number(item.InspectionID) === Number(inspectionId));
+            if (returnedRecord) {
+                await openServerReturnedInspection(Number(inspectionId), returnedRecord);
+                return;
+            }
+        } catch (returnedLookupError) {
+            console.warn("Returned inspection fallback lookup failed:", returnedLookupError);
+        }
         showToast((err && err.message) || "Gagal membuka detail inspeksi dari server.", "warning");
         console.warn("Open server inspection detail failed:", err);
     }
