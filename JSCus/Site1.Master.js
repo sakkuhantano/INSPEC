@@ -1581,11 +1581,29 @@ async function refreshDashboardCounts(summary = null) {
                 const tx = db.transaction(["meter"], "readwrite");
             const store = tx.objectStore("meter");
 
-            inserts.forEach(m => {
-                // m.Status = "NEW";
-                m.BarcodeNo = getBarcodeNo(m.MeterNo);
-            store.put(m);
-        });
+            inserts.forEach(function (meter) {
+                const request = store.get([
+                    meter.CompanyID,
+                    meter.LocationID,
+                    meter.Type,
+                    meter.MeterNo
+                ]);
+                request.onsuccess = function () {
+                    const local = request.result;
+                    const localStatus = String(local && local.Status || "").trim().toUpperCase();
+                    const localTerminated = local &&
+                        (local.Terminated === true ||
+                         String(local.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
+
+                    // Keep locally entered readings after a failed upload. A full master
+                    // refresh must not overwrite a draft for the same meter key.
+                    if (local && (localStatus === "DRAFT" || (localStatus === "ERROR" && localTerminated)))
+                        return;
+
+                    meter.BarcodeNo = getBarcodeNo(meter.MeterNo);
+                    store.put(normalizeMeter(meter));
+                };
+            });
 
         tx.oncomplete=resolve;
         tx.onerror=reject;
@@ -1607,8 +1625,27 @@ else {
 
         // INSERT
         inserts.forEach(function (meter) {
-            meter.BarcodeNo = getBarcodeNo(meter.MeterNo);
-            store.put(normalizeMeter(meter));
+            const request = store.get([
+                meter.CompanyID,
+                meter.LocationID,
+                meter.Type,
+                meter.MeterNo
+            ]);
+            request.onsuccess = function () {
+                const local = request.result;
+                const localStatus = String(local && local.Status || "").trim().toUpperCase();
+                const localTerminated = local &&
+                    (local.Terminated === true ||
+                     String(local.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
+
+                // Do not replace an offline draft or a terminal meter error with a
+                // fresh master row while processing the server delta.
+                if (local && (localStatus === "DRAFT" || (localStatus === "ERROR" && localTerminated)))
+                    return;
+
+                meter.BarcodeNo = getBarcodeNo(meter.MeterNo);
+                store.put(normalizeMeter(meter));
+            };
         });
 
         // UPDATE
@@ -1920,10 +1957,11 @@ req.onsuccess=function(e){
         return;
 }
 
-    if(
-        keepDraft &&
-        cursor.value.Status=="DRAFT"
-    ){
+    const localStatus = String(cursor.value.Status || "").trim().toUpperCase();
+    const isTerminatedError = localStatus === "ERROR" &&
+        (cursor.value.Terminated === true ||
+         String(cursor.value.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED");
+    if (keepDraft && (localStatus === "DRAFT" || isTerminatedError)) {
         cursor.continue();
         return;
 }
