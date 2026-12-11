@@ -24,21 +24,26 @@
 <select class="form-select form-select-sm" id="ddlPeriod">
 </select>
 </div>
-<div class="col-md-9 d-flex gap-2 meter-search-controls">
-<div class="input-group input-group-sm">
-<span class="input-group-text bg-white border-end-0">
-<i class="bi bi-search text-muted"></i>
-</span>
-<input class="form-control border-start-0 ps-0" placeholder="Search by Tenant or Meter No..." type="text" id="txtSearch"/>
+<div class="col-md-9 meter-search-controls">
+<div class="meter-search-main">
+    <div class="input-group input-group-sm">
+        <span class="input-group-text bg-white border-end-0">
+            <i class="bi bi-search text-muted"></i>
+        </span>
+        <input class="form-control border-start-0 ps-0" placeholder="Search by Tenant or Meter No..." type="text" id="txtSearch"/>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm meter-scan-action" id="btnScanBarcode" aria-label="Scan meter barcode" title="Scan meter barcode">
+        <i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Scan meter</span>
+    </button>
 </div>
-<div style="width:180px">
-<select id="ddlStatusFilter" class="form-select form-select-sm" aria-label="Filter meter status">
-<option value="">ALL</option>
-<option value="NEW">NEW</option>
-<option value="DRAFT">DRAFT</option>
-<option value="SYNCED">SYNCED</option>
-<option value="ERROR">ERROR</option>
-</select>
+<div class="meter-status-native" aria-hidden="true">
+    <select id="ddlStatusFilter" class="form-select form-select-sm" tabindex="-1" aria-label="Filter meter status">
+        <option value="">ALL</option>
+        <option value="NEW">NEW</option>
+        <option value="DRAFT">DRAFT</option>
+        <option value="SYNCED">SYNCED</option>
+        <option value="ERROR">ERROR</option>
+    </select>
 </div>
 <div class="meter-status-shortcuts" role="group" aria-label="Quick status filter">
     <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
@@ -47,9 +52,6 @@
     <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
     <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
 </div>
-<button type="button" class="btn btn-primary btn-sm meter-scan-action" id="btnScanBarcode" aria-label="Scan meter barcode" title="Scan meter barcode">
-<i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Scan meter</span>
-</button>
 </div>
 </div>
 <div class="d-flex justify-content-between align-items-center mt-3" id="divRecordInfo">
