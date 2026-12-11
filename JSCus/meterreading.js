@@ -1638,7 +1638,7 @@ function refreshSummary(){
 
     });
 
-    $("#lblRecordCount").text(filteredMeter.length+" Meter");
+    $("#lblRecordCount").text(filteredMeter.length+" Records");
     $("#lblNewCount").text("NEW "+n);
     $("#lblDraftCount").text("DRAFT "+d);
     $("#lblSyncedCount").text("SYNCED "+s);
