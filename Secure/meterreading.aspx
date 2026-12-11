@@ -532,7 +532,7 @@
     </a>
     <a id="meter-lbtn_BackToBottom"
        href="#"
-       class="meter-scroll-button"
+       class="btn CUS-btn-PColor-3 CUS-lbtnBackTo meter-scroll-button shadow"
        role="button"
        aria-label="Scroll to bottom"
        title="Scroll to bottom"
