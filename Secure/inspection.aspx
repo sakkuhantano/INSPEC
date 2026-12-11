@@ -3401,6 +3401,7 @@
             </div>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <button type="button" id="btnPreviewChiefBatchReports" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-excel me-1"></i>Preview Reports</button>
+                <button type="button" id="btnRecoverChiefBatchReports" class="btn btn-sm btn-outline-warning d-none"><i class="bi bi-arrow-repeat me-1"></i>Repair Missing XLSX</button>
                 <span class="small text-muted align-self-center">Selected: <strong id="chiefBatchVoidSelectionCount">0</strong></span>
                 <button type="button" id="btnVoidSelectedChiefBatch" class="btn btn-sm btn-outline-danger d-none"><i class="bi bi-x-circle me-1"></i>Void Selected</button>
                 <button type="button" id="btnVoidAllChiefBatch" class="btn btn-sm btn-danger d-none"><i class="bi bi-trash3 me-1"></i>Void All</button>
