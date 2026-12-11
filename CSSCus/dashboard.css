@@ -681,3 +681,13 @@
         margin-top: -.55rem;
     }
 }
+
+/* One consistent numeric scale for Utility, Inspection and Work Order counters. */
+#meterRow .utility-dashboard-metric strong,
+#inspectionDashboardCards .dashboard-value,
+#dashboardCards .dashboard-value {
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
