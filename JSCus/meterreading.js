@@ -87,6 +87,96 @@ function showDetailMode() {
     //     });
 }
 
+function parseMeterPeriod(value) {
+    if (value === null || value === undefined || value === "")
+        return null;
+
+    if (value instanceof Date)
+        return isNaN(value.getTime()) ? null : value;
+
+    if (typeof value === "number") {
+        const numericDate = new Date(value);
+        return isNaN(numericDate.getTime()) ? null : numericDate;
+    }
+
+    const raw = String(value).trim();
+    if (!raw)
+        return null;
+
+    // ASP.NET JSON date: /Date(1764547200000)/
+    const msMatch = raw.match(/^\\?\/?Date\((-?\d+)(?:[+-]\d+)?\)\\?\/?$/i);
+    if (msMatch) {
+        const msDate = new Date(Number(msMatch[1]));
+        return isNaN(msDate.getTime()) ? null : msDate;
+    }
+
+    // The server's ActivePeriod is yyyy-MM-dd. Parse the calendar date
+    // directly so it is not mistaken for a millisecond timestamp.
+    const isoDateMatch = raw.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/);
+    if (isoDateMatch) {
+        const calendarDate = new Date(
+            Number(isoDateMatch[1]),
+            Number(isoDateMatch[2]) - 1,
+            Number(isoDateMatch[3])
+        );
+        return isNaN(calendarDate.getTime()) ? null : calendarDate;
+    }
+
+    if (/^-?\d{10,13}$/.test(raw)) {
+        const numericValue = Number(raw);
+        const timestamp = raw.replace("-", "").length <= 10
+            ? numericValue * 1000
+            : numericValue;
+        const timestampDate = new Date(timestamp);
+        return isNaN(timestampDate.getTime()) ? null : timestampDate;
+    }
+
+    const parsedDate = new Date(raw);
+    return isNaN(parsedDate.getTime()) ? null : parsedDate;
+}
+function meterPeriodIsoDate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+}
+function meterPeriodLabel(date) {
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return String(date.getDate()).padStart(2, "0") + "-" +
+        months[date.getMonth()] + "-" + date.getFullYear();
+}
+function refreshMeterPeriodDisplay(rows) {
+    const loginData = getLoginData() || {};
+    let bestDate = parseMeterPeriod(loginData.lastMeterPeriod);
+    let bestFromLocal = false;
+
+    (rows || []).forEach(function (meter) {
+        const localDate = parseMeterPeriod(meter && meter.Period);
+        if (localDate && (!bestDate || localDate.getTime() > bestDate.getTime())) {
+            bestDate = localDate;
+            bestFromLocal = true;
+        }
+    });
+
+    ddlPeriod.innerHTML = "";
+    const option = document.createElement("option");
+    if (!bestDate) {
+        option.value = "";
+        option.textContent = "Period unavailable";
+    } else {
+        option.value = meterPeriodIsoDate(bestDate);
+        option.textContent = meterPeriodLabel(bestDate);
+
+        // Restore a missing/stale login cache from the period already stored
+        // with the local meter records. Do not overwrite a newer server value.
+        if (bestFromLocal && typeof setLoginData === "function") {
+            loginData.lastMeterPeriod = option.value;
+            setLoginData(loginData);
+        }
+    }
+    ddlPeriod.appendChild(option);
+}
+
 // State management for multiple inputs
 const readingState = {
     'LWBP': {
@@ -137,12 +227,8 @@ document.addEventListener("DOMContentLoaded",function () {
         // } else {
         //     ddlPeriod.innerHTML = `<option value=""></option>`;
         // }
-        $("#ddlPeriod").html(
-        '<option>'+
-        formatMsDate(new Date(getLoginData().lastMeterPeriod))+
-        '</option>'
-        );        
-        [companyId, locationId] = getLoginData().curcompany.split(";");
+        const loginData = getLoginData() || {};
+        [companyId, locationId] = String(loginData.curcompany || "").split(";");
         ddlPeriod.disabled = true;
         await loadMeterList();
     }, { once:true });
@@ -853,6 +939,7 @@ async function loadMeterList(resetPage = true) {
     $("#divNoMeter").hide();
     try {
         meterList = await getMeterList();
+        refreshMeterPeriodDisplay(meterList);
         filteredMeter = meterList.slice();
         if(resetPage)
             currentPage = 1;
@@ -1844,27 +1931,24 @@ $(document).on("click", ".meter-status-chip", function () {
     var status = String($(this).attr("data-meter-status") || "");
     $("#ddlStatusFilter").val(status).trigger("change");
 });
-$("#btnBackToList").on("click", async function () {
-    if(formDirty){
-        const ok=
-        await showConfirmation(
-        {
-            title:
-                "Unsave changes",
-
-            message:
-                "Discard unsaved changes ?"
+async function backToMeterList() {
+    if (formDirty) {
+        const ok = await showConfirmation({
+            title: "Unsave changes",
+            message: "Discard unsaved changes and return to the meter list?",
+            yesText: "Discard & Back"
         });
-        if(!ok)
+        if (!ok)
             return;
-
-        // if(!confirm("Discard unsaved changes?"))
-        //     return;
     }
+
     resetForm();
     await loadMeterList(false);
     showListMode();
-});
+}
+$("#btnBackToList, #btnBackToListBottom")
+    .off("click.meterBack")
+    .on("click.meterBack", backToMeterList);
 $("#tblMeterBody").off("click",".meter-row").on("click",".meter-row",function(){
     openMeter($(this).data("meter"));
 });
