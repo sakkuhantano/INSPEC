@@ -1067,6 +1067,7 @@ function validatePageAccess(type) {
 
 function resetForm() {
     clearDirty(); currentMeter = null;
+    refreshDeleteMeterDraftButton();
     currentPhotoBeforeBlob = null; currentPhotoBeforeFileName = "";
     currentPhotoAfterBlob = null; currentPhotoAfterFileName = "";
     currentMeterIndex = -1;
@@ -1338,6 +1339,7 @@ function bindMeterToForm(meter) {
     //------------------------------------
 
     refreshMeterStatusBadge(meter.Status);
+    refreshDeleteMeterDraftButton();
 
     //------------------------------------
     // PHOTO
@@ -1398,6 +1400,7 @@ function bindMeterToForm(meter) {
     },100);
 }
 function refreshSaveButton() {
+    refreshDeleteMeterDraftButton();
 
     if (!currentMeter) {
 
@@ -1494,6 +1497,82 @@ function isMeterReadOnly(meter) {
         status === "SYNCED" ||
         terminated
     );
+}
+function canDeleteLocalMeterDraft(meter) {
+    if (!meter) return false;
+    const status = String(meter.Status || "").trim().toUpperCase();
+    return status === "DRAFT" ||
+        (status === "ERROR" &&
+         (meter.Terminated === true ||
+          String(meter.SyncErrorCode || "").trim().toUpperCase() === "TERMINATED"));
+}
+function refreshDeleteMeterDraftButton() {
+    const canDelete = canDeleteLocalMeterDraft(currentMeter);
+    $("#btnDeleteMeterDraft").toggleClass("d-none", !canDelete);
+    $("#pnlMeterDetail .desktop-footer").toggleClass("has-delete-draft", canDelete);
+}
+async function deleteLocalMeterDraft() {
+    if (!canDeleteLocalMeterDraft(currentMeter)) {
+        showToast("Delete Draft hanya tersedia untuk meter yang belum berhasil di-Sync.", "warning");
+        return;
+    }
+
+    const record = currentMeter;
+    const meterLabel = String(record.MeterNo || "");
+    const message = "Hapus draft meter " + meterLabel +
+        " beserta foto BEFORE/AFTER dari perangkat? Data ini belum tersimpan sebagai transaksi di server.";
+
+    let confirmed = false;
+    if (typeof showConfirmation === "function") {
+        confirmed = await showConfirmation({
+            title: "Hapus Draft Meter Reading",
+            message: message,
+            yesText: "Hapus Draft",
+            noText: "Batal"
+        });
+    } else {
+        confirmed = window.confirm(message);
+    }
+    if (!confirmed) return;
+
+    const key = [
+        record.CompanyID,
+        record.LocationID,
+        record.Type,
+        record.MeterNo
+    ];
+
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction(["meter"], "readwrite");
+        tx.objectStore("meter").delete(key);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Gagal menghapus draft meter."));
+        tx.onabort = () => reject(tx.error || new Error("Penghapusan draft meter dibatalkan."));
+    });
+
+    const isSameRecord = function (item) {
+        return item &&
+            String(item.CompanyID) === String(record.CompanyID) &&
+            String(item.LocationID) === String(record.LocationID) &&
+            String(item.Type) === String(record.Type) &&
+            String(item.MeterNo) === String(record.MeterNo);
+    };
+    meterList = meterList.filter(item => !isSameRecord(item));
+    filteredMeter = filteredMeter.filter(item => !isSameRecord(item));
+
+    lastOpenedMeter = null;
+    resetForm();
+    showListMode();
+    applyFilter();
+
+    try {
+        if (typeof updateTotalPendingSync === "function")
+            await updateTotalPendingSync();
+    } catch (error) {
+        console.warn("Unable to refresh pending meter count after local delete:", error);
+    }
+
+    showToast("Draft meter " + meterLabel + " beserta fotonya sudah dihapus dari perangkat.", "success");
 }
 function updateCurrentMeter() {
     currentMeter.Remark = txtRemarks.value.trim();
@@ -2184,6 +2263,9 @@ $("#txtCurrentReadingWBP").on("input", function () {
 $("#btnSaveBottom").on("click", async function () {
     await saveMeter();
 });
+$("#btnDeleteMeterDraft").off("click.meterDeleteDraft").on("click.meterDeleteDraft", async function () {
+    await deleteLocalMeterDraft();
+});
 
 let searchTimer = null;
 $("#txtSearch").on("input", function () {
@@ -2570,3 +2652,52 @@ document.addEventListener(
 
     }
 );
+document.addEventListener("meterLocalStateChanged", function (e) {
+    if (!e.detail ||
+        companyId != e.detail.companyId ||
+        locationId != e.detail.locationId) return;
+
+    const changes = e.detail.meters || [];
+    if (!changes.length) return;
+
+    let currentWasRemoved = false;
+    let currentWasUpdated = false;
+
+    changes.forEach(function (change) {
+        const sameKey = function (item) {
+            return item &&
+                String(item.CompanyID) === String(companyId) &&
+                String(item.LocationID) === String(locationId) &&
+                String(item.Type).trim().toUpperCase() === String(change.Type).trim().toUpperCase() &&
+                String(item.MeterNo).trim() === String(change.MeterNo).trim();
+        };
+
+        if (change.Status === "REMOVED") {
+            meterList = meterList.filter(item => !sameKey(item));
+            if (currentMeter && sameKey(currentMeter))
+                currentWasRemoved = true;
+            return;
+        }
+
+        meterList.forEach(function (item) {
+            if (sameKey(item)) Object.assign(item, change);
+        });
+        if (currentMeter && sameKey(currentMeter)) {
+            Object.assign(currentMeter, change);
+            currentWasUpdated = true;
+        }
+    });
+
+    if (currentWasRemoved) {
+        lastOpenedMeter = null;
+        resetForm();
+        showListMode();
+    } else if (currentWasUpdated && currentMeter) {
+        txtRemarks.disabled = isMeterReadOnly(currentMeter);
+        refreshMeterStatusBadge(currentMeter.Status);
+        refreshPhotoUI();
+        refreshSaveButton();
+    }
+
+    applyFilter();
+});
