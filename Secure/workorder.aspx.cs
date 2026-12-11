@@ -48,6 +48,8 @@ namespace INSPEC.Secure
         protected void Page_Load(object sender, EventArgs e)
         {
             string mode = Convert.ToString(Request.QueryString["type"]).Trim().ToLowerInvariant();
+            // Legacy dashboard/menu shortcuts without a type open the technician entry queue.
+            if (String.IsNullOrWhiteSpace(mode)) mode = "entry";
             if (mode == "entry")
                 GFC.RequireMenuEmployee("20011");
             else if (mode == "approval")
