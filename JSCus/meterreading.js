@@ -76,6 +76,26 @@ function highlightLastOpenedMeter() {
     // summary cards and status badges above the grid.
     highlightMeterListItem(item);
 }
+function resetMeterListViewport() {
+    // The filters and record badges are located above the grid. Returning from
+    // the detail form must restore the page to that header area, not the last
+    // scroll position used inside the form.
+    const scrollRoot = document.scrollingElement || document.documentElement;
+
+    $(scrollRoot).stop(true);
+    if (document.body)
+        $(document.body).stop(true);
+
+    scrollRoot.scrollTop = 0;
+    document.documentElement.scrollTop = 0;
+    if (document.body)
+        document.body.scrollTop = 0;
+
+    // Keep the legacy scroll API for older Android/Chrome WebViews.
+    window.scrollTo(0, 0);
+    scheduleMeterScrollToolsUpdate();
+}
+
 function showListMode() {
     isDetailMode = false;
     document.body.classList.remove("meter-detail-active");
@@ -87,17 +107,19 @@ function showListMode() {
     $("#meterScrollTools").show();
     scheduleMeterScrollToolsUpdate();
 
-    if (!lastOpenedMeter)
-        return;
+    // Wait for the list and master sticky header to finish their layout
+    // changes, then restore the filter/badge area at the top of the page.
+    const finishListRestore = function () {
+        resetMeterListViewport();
+        highlightLastOpenedMeter();
+    };
 
-    // Let the list and sticky master header finish their visibility/layout
-    // updates before measuring the selected row.
     if (window.requestAnimationFrame) {
         window.requestAnimationFrame(function () {
-            window.requestAnimationFrame(highlightLastOpenedMeter);
+            window.requestAnimationFrame(finishListRestore);
         });
     } else {
-        window.setTimeout(highlightLastOpenedMeter, 60);
+        window.setTimeout(finishListRestore, 60);
     }
 }
 
