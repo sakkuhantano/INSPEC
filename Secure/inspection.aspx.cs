@@ -8263,8 +8263,9 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 !Int32.TryParse(ConfigurationManager.AppSettings["smtpPort"], out port) || port <= 0)
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
-            string attachmentPath = Path.Combine(Path.GetTempPath(),
+            string excelPath = Path.Combine(Path.GetTempPath(),
                 "INSPEC_ChiefBatchFailure_" + runId.ToString("N") + ".xlsx");
+            string attachmentPath = Path.ChangeExtension(excelPath, ".zip");
             try
             {
                 using (var package = new OfficeOpenXml.ExcelPackage())
@@ -8316,7 +8317,21 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     sheet.Cells[1, 1, Math.Max(1, rowNo - 1), headers.Length].AutoFitColumns();
                     sheet.Column(13).Width = 80;
                     sheet.Column(13).Style.WrapText = true;
-                    package.SaveAs(new FileInfo(attachmentPath));
+                    package.SaveAs(new FileInfo(excelPath));
+                }
+
+                // Send the workbook inside a ZIP archive so SMTP gateways that
+                // block direct .xlsx attachments can accept the notification.
+                using (FileStream zipFile = new FileStream(attachmentPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+                using (ZipArchive archive = new ZipArchive(zipFile, ZipArchiveMode.Create, false))
+                {
+                    ZipArchiveEntry entry = archive.CreateEntry(
+                        Path.GetFileName(excelPath), CompressionLevel.Optimal);
+                    using (Stream entryStream = entry.Open())
+                    using (FileStream excelFile = new FileStream(excelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                    {
+                        excelFile.CopyTo(entryStream);
+                    }
                 }
 
                 var body = new StringBuilder();
@@ -8326,7 +8341,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     .Append("<p><b>Job Run ID:</b> ").Append(HttpUtility.HtmlEncode(runId.ToString("D")))
                     .Append("<br/><b>Approved Date:</b> ")
                     .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
-                    .Append("</p><p>Rincian kegagalan terlampir dalam file Excel.</p>")
+                    .Append("</p><p>Rincian kegagalan terlampir dalam file ZIP yang berisi file Excel (.xlsx).</p>")
                     .Append("<p>Best Regards,<br/>IT Software</p>");
 
                 string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
@@ -8360,6 +8375,8 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 {
                     if (File.Exists(attachmentPath))
                         File.Delete(attachmentPath);
+                    if (File.Exists(excelPath))
+                        File.Delete(excelPath);
                 }
                 catch (Exception cleanupError)
                 {
