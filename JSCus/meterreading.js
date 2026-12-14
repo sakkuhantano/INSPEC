@@ -2297,7 +2297,7 @@ $("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", functio
     currentPage = 1;
     applyFilter(false);
 });
-async function backToMeterList() {
+async async function backToMeterList() {
     if (formDirty) {
         const ok = await showConfirmation({
             title: "Unsave changes",
@@ -2308,42 +2308,8 @@ async function backToMeterList() {
             return;
     }
 
-    // Remember the selected meter before resetForm clears the detail controls.
-    var meterToHighlight = currentMeter
-        ? String(currentMeter.MeterNo || "")
-        : String(lastOpenedMeter || "");
-    if (meterToHighlight)
-        lastOpenedMeter = meterToHighlight;
-
-    // Restore only the fields changed directly while typing. Keep the cached
-    // meter list intact, including any status changes received from sync.
-    if (currentMeter && currentMeterFormSnapshot) {
-        currentMeter.Remark = currentMeterFormSnapshot.Remark;
-        currentMeter.Ending1 = currentMeterFormSnapshot.Ending1;
-        currentMeter.Ending2 = currentMeterFormSnapshot.Ending2;
-    }
-
-    // Clear the search text when returning, then locate the previously opened
-    // meter in the unfiltered list and turn to its page before highlighting it.
-    if (typeof searchTimer !== "undefined")
-        clearTimeout(searchTimer);
-    currentKeyword = "";
-    $("#txtSearch").val("");
     resetForm();
-    currentPage = 1;
-    applyFilter(false);
-
-    if (lastOpenedMeter) {
-        var restoredIndex = filteredMeter.findIndex(function (item) {
-            return String(item.Type || "").trim().toUpperCase() === String(currentType || "").trim().toUpperCase() &&
-                String(item.MeterNo || "").trim() === String(lastOpenedMeter).trim();
-        });
-        if (restoredIndex >= 0) {
-            currentPage = Math.floor(restoredIndex / pageSize) + 1;
-            renderMeterList();
-        }
-    }
-
+    await loadMeterList(false);
     showListMode();
 }
 $("#btnBackToList, #btnBackToListBottom")
