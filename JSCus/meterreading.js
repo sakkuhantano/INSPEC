@@ -191,6 +191,8 @@ function showListMode() {
     // Let the list and sticky master header finish their visibility/layout
     // updates before measuring the selected row.
     const restoreSelectedMeter = function () {
+        // Recalculate after the sticky page shell has been made visible.
+        syncMeterStickyHeaderOffset();
         window.requestAnimationFrame(function () {
             window.requestAnimationFrame(highlightLastOpenedMeter);
         });
@@ -367,6 +369,7 @@ document.addEventListener("DOMContentLoaded",function () {
         const loginData = getLoginData() || {};
         [companyId, locationId] = String(loginData.curcompany || "").split(";");
         ddlPeriod.disabled = true;
+        syncMeterStickyHeaderOffset();
         await loadMeterList();
     }, { once:true });
     // Add event listeners for both inputs
@@ -379,36 +382,37 @@ document.addEventListener("DOMContentLoaded",function () {
 });
 function syncMeterStickyHeaderOffset() {
     const header = document.getElementById("masterHeader");
-    // #masterHeader contains both the actual top navigation and #pageStickyBar.
-    // The title strip is itself inside #pageStickyBar, so using the full header
-    // height here creates a circular offset and pushes the title below Period/Search
-    // after returning from a meter detail. Measure only the top navigation row.
     const topNavigation = header ? header.firstElementChild : null;
-    const measuredElement = topNavigation || header;
-    const headerHeight = measuredElement && measuredElement.getClientRects().length
-        ? measuredElement.getBoundingClientRect().height
+    const navigationHeight = topNavigation && topNavigation.getClientRects().length
+        ? topNavigation.getBoundingClientRect().height
         : 0;
+    const stickyHeaderHeight = header && header.getClientRects().length
+        ? header.getBoundingClientRect().height
+        : navigationHeight;
 
+    // Keep the legacy navigation-only variable unchanged for other page styles.
     document.documentElement.style.setProperty(
         "--meter-master-header-height",
-        Math.ceil(headerHeight) + "px"
+        Math.ceil(navigationHeight) + "px"
     );
+
+    // The complete master header is sticky and contains #pageStickyBar,
+    // including Meter Reading's .meter-modern-shell title and filter controls.
+    // The list pagination must stick below that entire visible shell.
     document.documentElement.style.setProperty(
         "--meter-list-pager-sticky-top",
-        Math.ceil(headerHeight) + "px"
+        Math.ceil(stickyHeaderHeight) + "px"
     );
-    return Math.ceil(headerHeight);
+    return Math.ceil(stickyHeaderHeight);
 }
 function getVisibleStickyTopInset() {
     const masterHeader = document.getElementById("masterHeader");
-    // Only the first child is the real sticky top navigation. #masterHeader
-    // also contains #pageStickyBar (Meter title + filters), which scrolls with
-    // the document and must never be included in the fixed pagination offset.
-    const topNavigation = masterHeader ? masterHeader.firstElementChild : null;
-    if (!topNavigation || !topNavigation.getClientRects().length)
+    if (!masterHeader || !masterHeader.getClientRects().length)
         return 0;
 
-    const rect = topNavigation.getBoundingClientRect();
+    // #masterHeader itself is position:sticky. Its bottom edge therefore
+    // includes the visible Meter modern shell inside #pageStickyBar.
+    const rect = masterHeader.getBoundingClientRect();
     if (rect.height <= 0 || rect.bottom <= 0 || rect.top > 2)
         return 0;
 
