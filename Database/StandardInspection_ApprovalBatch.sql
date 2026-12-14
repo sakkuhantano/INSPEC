@@ -337,14 +337,13 @@ BEGIN
         (
             SELECT 1 FROM dbo.PIP_T_Inspection I
             JOIN @Ids X ON X.InspectionID=I.InspectionID
-            WHERE I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S
-               OR I.InspectionDate IS NULL
-               OR CONVERT(VARCHAR(10),I.InspectionDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
+            WHERE I.CompanyID<>@C OR I.LocationID<>@L
+               OR (@p_IsScheduled=0 AND I.SectionID<>@S)
                OR I.ApprovedDate IS NULL
                OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@ApprovedDate,120)
         )
         BEGIN
-            RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, Inspection Date, and Approved Date.',16,1);
+            RAISERROR('Manual batches require one Company, Location, Section, and SPV Approved Date. Scheduled batches require one Company, Location, Profit Center, and SPV Approved Date.',16,1);
         END;
 
         IF @C<>@p_CompanyID OR @L<>@p_LocationID
@@ -362,8 +361,6 @@ BEGIN
                FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
                JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
                WHERE I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
-                 AND I.InspectionDate>=@InspectionDate
-                 AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
                  AND I.ApprovedDate>=@ApprovedDate
                  AND I.ApprovedDate<DATEADD(DAY,1,@ApprovedDate)
                  AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
@@ -376,7 +373,7 @@ BEGIN
                  AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
            )<>@SelectedCount
         BEGIN
-            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the same Section, InspectionDate, and ApprovedDate. Use Select All or send one inspection for targeted correction.',16,1);
+            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the same Section and SPV Approved Date. Use Select All or send one inspection for targeted correction.',16,1);
         END;
 
         SELECT @HasStandard=CASE WHEN EXISTS
@@ -445,6 +442,15 @@ BEGIN
         SELECT @ProfitCenterNo=UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
         FROM dbo.PIP_M_Section S
         WHERE S.SectionID=@S;
+
+        IF @p_IsScheduled=1 AND EXISTS
+        (
+            SELECT 1 FROM dbo.PIP_T_Inspection I
+            JOIN @Ids X ON X.InspectionID=I.InspectionID
+            JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+            WHERE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))<>@ProfitCenterNo
+        )
+            RAISERROR('Scheduled batches must contain inspections from one Profit Center.',16,1);
 
         SET @ChiefRole=CASE @ProfitCenterNo WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END;
         IF ISNULL(@ChiefRole,'')=''
