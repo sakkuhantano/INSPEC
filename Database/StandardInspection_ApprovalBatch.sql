@@ -248,7 +248,7 @@ BEGIN
         RETURN;
     END;
 
-    DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@InspectionDate DATETIME,
+    DECLARE @C VARCHAR(10),@L VARCHAR(3),@S VARCHAR(10),@InspectionDate DATETIME,@ApprovedDate DATETIME,
             @ProfitCenterNo VARCHAR(20),@ChiefRole VARCHAR(20),@Chief VARCHAR(4000),
             @EmailEnabled BIT,@BatchID BIGINT,@SelectedCount INT,@WorkflowKey VARCHAR(30),
             @HasStandard BIT,@HasBatchParam BIT,@BatchParamCount INT,
@@ -328,7 +328,8 @@ BEGIN
         END;
 
         SELECT @C=MIN(I.CompanyID),@L=MIN(I.LocationID),@S=MIN(I.SectionID),
-               @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
+               @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.InspectionDate,120),120)),
+               @ApprovedDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
         FROM dbo.PIP_T_Inspection I
         JOIN @Ids X ON X.InspectionID=I.InspectionID;
 
@@ -337,11 +338,13 @@ BEGIN
             SELECT 1 FROM dbo.PIP_T_Inspection I
             JOIN @Ids X ON X.InspectionID=I.InspectionID
             WHERE I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S
+               OR I.InspectionDate IS NULL
+               OR CONVERT(VARCHAR(10),I.InspectionDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
                OR I.ApprovedDate IS NULL
-               OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
+               OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@ApprovedDate,120)
         )
         BEGIN
-            RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, and Approved Date.',16,1);
+            RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, Inspection Date, and Approved Date.',16,1);
         END;
 
         IF @C<>@p_CompanyID OR @L<>@p_LocationID
@@ -359,8 +362,10 @@ BEGIN
                FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
                JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
                WHERE I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
-                 AND I.ApprovedDate>=@InspectionDate
-                 AND I.ApprovedDate<DATEADD(DAY,1,@InspectionDate)
+                 AND I.InspectionDate>=@InspectionDate
+                 AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
+                 AND I.ApprovedDate>=@ApprovedDate
+                 AND I.ApprovedDate<DATEADD(DAY,1,@ApprovedDate)
                  AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
                  AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
                  AND I.ApprovalBatchID IS NULL
@@ -371,7 +376,7 @@ BEGIN
                  AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
            )<>@SelectedCount
         BEGIN
-            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the same Section and ApprovedDate. Use Select All or send one inspection for targeted correction.',16,1);
+            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the same Section, InspectionDate, and ApprovedDate. Use Select All or send one inspection for targeted correction.',16,1);
         END;
 
         SELECT @HasStandard=CASE WHEN EXISTS
