@@ -36,15 +36,7 @@
         <i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Scan meter</span>
     </button>
 </div>
-<div class="meter-status-native" aria-hidden="true">
-    <select id="ddlStatusFilter" class="form-select form-select-sm" tabindex="-1" aria-label="Filter meter status">
-        <option value="">ALL</option>
-        <option value="NEW">NEW</option>
-        <option value="DRAFT">DRAFT</option>
-        <option value="SYNCED">SYNCED</option>
-        <option value="ERROR">ERROR</option>
-    </select>
-</div>
+
 
 </div>
 </div>
@@ -75,12 +67,14 @@
         ERROR 0
     </span>
 </div>
-<div class="meter-status-shortcuts" role="group" aria-label="Quick status filter">
-    <button type="button" class="meter-status-chip active" data-meter-status="" aria-pressed="true">All</button>
-    <button type="button" class="meter-status-chip" data-meter-status="NEW" aria-pressed="false">New</button>
-    <button type="button" class="meter-status-chip" data-meter-status="DRAFT" aria-pressed="false">Draft</button>
-    <button type="button" class="meter-status-chip" data-meter-status="SYNCED" aria-pressed="false">Synced</button>
-    <button type="button" class="meter-status-chip" data-meter-status="ERROR" aria-pressed="false">Error</button>
+<div class="meter-status-shortcuts">
+    <select id="ddlStatusFilter" class="form-select form-select-sm" aria-label="Filter meter status">
+        <option value="">All Statuses</option>
+        <option value="NEW">New</option>
+        <option value="DRAFT">Draft</option>
+        <option value="SYNCED">Synced</option>
+        <option value="ERROR">Error</option>
+    </select>
 </div>
 </div>
 </div>
