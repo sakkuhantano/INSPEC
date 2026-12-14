@@ -1267,6 +1267,7 @@ function openMeter(meterNo) {
     resetForm();
 
     currentMeter = meter;
+    lastOpenedMeter = String(meter.MeterNo);
     currentMeterFormSnapshot = {
         Remark: meter.Remark,
         Ending1: meter.Ending1,
@@ -1323,11 +1324,6 @@ function openMeter(meterNo) {
 
     refreshSaveButton();
 
-    //------------------------------------
-    // Remember last opened meter
-    //------------------------------------
-
-    lastOpenedMeter = meterNo;
 }
 function focusAndSelect(ctrl) {
     if (!ctrl)
@@ -2234,15 +2230,10 @@ async function processPhoto(file, slot) {
 // ------------------------------------
 // EVENTS
 // ------------------------------------
-$("#ddlStatusFilter").on("change", function () {
-    currentStatus = $(this).val();
-    $(".meter-status-chip").removeClass("active").attr("aria-pressed", "false");
-    $(".meter-status-chip[data-meter-status]").filter(function () { return String($(this).attr("data-meter-status")) === String(currentStatus); }).addClass("active").attr("aria-pressed", "true");
-    applyFilter();
-});
-$(document).on("click", ".meter-status-chip", function () {
-    var status = String($(this).attr("data-meter-status") || "");
-    $("#ddlStatusFilter").val(status).trigger("change");
+$("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", function () {
+    currentStatus = String($(this).val() || "");
+    currentPage = 1;
+    applyFilter(false);
 });
 async function backToMeterList() {
     if (formDirty) {
@@ -2255,6 +2246,13 @@ async function backToMeterList() {
             return;
     }
 
+    // Remember the selected meter before resetForm clears the detail controls.
+    var meterToHighlight = currentMeter
+        ? String(currentMeter.MeterNo || "")
+        : String(lastOpenedMeter || "");
+    if (meterToHighlight)
+        lastOpenedMeter = meterToHighlight;
+
     // Restore only the fields changed directly while typing. Keep the cached
     // meter list intact, including any status changes received from sync.
     if (currentMeter && currentMeterFormSnapshot) {
@@ -2263,10 +2261,27 @@ async function backToMeterList() {
         currentMeter.Ending2 = currentMeterFormSnapshot.Ending2;
     }
 
-    // Rebuild from the in-memory list so the grid/cards are not lost by a
-    // full IndexedDB reload. Active search, status and page are preserved.
+    // Clear the search text when returning, then locate the previously opened
+    // meter in the unfiltered list and turn to its page before highlighting it.
+    if (typeof searchTimer !== "undefined")
+        clearTimeout(searchTimer);
+    currentKeyword = "";
+    $("#txtSearch").val("");
     resetForm();
-    applyFilter(true);
+    currentPage = 1;
+    applyFilter(false);
+
+    if (lastOpenedMeter) {
+        var restoredIndex = filteredMeter.findIndex(function (item) {
+            return item.Type === currentType &&
+                String(item.MeterNo).trim() === String(lastOpenedMeter).trim();
+        });
+        if (restoredIndex >= 0) {
+            currentPage = Math.floor(restoredIndex / pageSize) + 1;
+            renderMeterList();
+        }
+    }
+
     showListMode();
 }
 $("#btnBackToList, #btnBackToListBottom")
