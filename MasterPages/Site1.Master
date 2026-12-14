@@ -6,7 +6,7 @@
 <html lang="id-ID">
 
 <head runat="server">
-<title><asp:Literal ID="lit_Title" runat="server" Text="Global Utility Services" /></title>
+<title><asp:Literal ID="lit_Title" runat="server" Text="Mobile Inspection" /></title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" type="text/css" href="/WebFolder/bootstrap-5.3.8-dist/css/bootstrap.min.css" />
 <link rel="stylesheet" href="/WebFolder/bootstrap-icons-1.11.3/font/bootstrap-icons.min.css"/>
