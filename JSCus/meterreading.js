@@ -338,35 +338,26 @@ function syncMeterStickyHeaderOffset() {
         "--meter-master-header-height",
         Math.ceil(headerHeight) + "px"
     );
+    document.documentElement.style.setProperty(
+        "--meter-list-pager-sticky-top",
+        Math.ceil(headerHeight) + "px"
+    );
     return Math.ceil(headerHeight);
 }
 function getVisibleStickyTopInset() {
     const masterHeader = document.getElementById("masterHeader");
-    const meterTitleStrip = document.querySelector(
-        "#pageStickyBar .meter-modern-shell > .sticky-bar-wrapper"
-    );
-    let bottom = 0;
+    // Only the first child is the real sticky top navigation. #masterHeader
+    // also contains #pageStickyBar (Meter title + filters), which scrolls with
+    // the document and must never be included in the fixed pagination offset.
+    const topNavigation = masterHeader ? masterHeader.firstElementChild : null;
+    if (!topNavigation || !topNavigation.getClientRects().length)
+        return 0;
 
-    if (masterHeader && masterHeader.getClientRects().length) {
-        const headerRect = masterHeader.getBoundingClientRect();
-        if (headerRect.height > 0 && headerRect.top <= 2 && headerRect.bottom > 0)
-            bottom = Math.max(bottom, headerRect.bottom);
-    }
+    const rect = topNavigation.getBoundingClientRect();
+    if (rect.height <= 0 || rect.bottom <= 0 || rect.top > 2)
+        return 0;
 
-    if (meterTitleStrip && meterTitleStrip.getClientRects().length) {
-        const style = window.getComputedStyle(meterTitleStrip);
-        const rect = meterTitleStrip.getBoundingClientRect();
-        const stickyTop = parseFloat(style.top);
-        if (style.position === "sticky" &&
-            isFinite(stickyTop) &&
-            rect.height > 0 &&
-            rect.bottom > 0 &&
-            rect.top <= stickyTop + 3) {
-            bottom = Math.max(bottom, rect.bottom);
-        }
-    }
-
-    return Math.ceil(bottom);
+    return Math.ceil(rect.bottom);
 }
 function scrollToMeterRow(row, duration, extraTopOffset) {
     const element = row && row.jquery ? row[0] : row;
