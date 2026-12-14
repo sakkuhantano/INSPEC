@@ -305,9 +305,7 @@ function syncMeterStickyHeaderOffset() {
     // The title strip is itself inside #pageStickyBar, so using the full header
     // height here creates a circular offset and pushes the title below Period/Search
     // after returning from a meter detail. Measure only the top navigation row.
-    const topNavigation = header
-        ? header.querySelector(":scope > .container-fluid")
-        : null;
+    const topNavigation = header ? header.firstElementChild : null;
     const measuredElement = topNavigation || header;
     const headerHeight = measuredElement && measuredElement.getClientRects().length
         ? measuredElement.getBoundingClientRect().height
