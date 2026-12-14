@@ -1196,3 +1196,29 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         max-width: 180px;
     }
 }
+
+
+/* The top pager keeps its page controls sticky, but the record summary is
+   shown only once at the bottom so it cannot cover the meter rows. */
+#pnlMeterList .meter-pagination-toolbar-top .meter-pagination-info {
+    display: none !important;
+}
+#pnlMeterList .meter-pagination-toolbar-top {
+    justify-content: flex-end;
+}
+
+/* Briefly blink the meter that was opened before returning to the list. */
+#mobileMeterCards .mobile-meter-card.meter-return-blink {
+    animation: meter-return-card-blink .72s ease-in-out 7;
+}
+#tblMeterBody tr.meter-return-blink > td {
+    animation: meter-return-row-blink .72s ease-in-out 7;
+}
+@keyframes meter-return-card-blink {
+    0%, 100% { background-color: rgba(8,127,128,.16); box-shadow: 0 0 0 3px rgba(8,127,128,.14), 0 8px 20px rgba(8,127,128,.16); }
+    50% { background-color: rgba(255,193,7,.34); box-shadow: 0 0 0 4px rgba(255,193,7,.28), 0 8px 20px rgba(8,127,128,.12); }
+}
+@keyframes meter-return-row-blink {
+    0%, 100% { background-color: rgba(8,127,128,.22); }
+    50% { background-color: rgba(255,193,7,.38); }
+}
