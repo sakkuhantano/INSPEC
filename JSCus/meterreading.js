@@ -2574,9 +2574,11 @@ $("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meter
         meterScannerInstance.hide();
         showToast(err && err.message ? err.message : String(err || "Camera could not be started."), "danger");
     }, function (viewfinderWidth, viewfinderHeight) {
-        var edge = Math.min(viewfinderWidth, viewfinderHeight);
-        var size = Math.max(180, Math.min(320, Math.floor(edge * 0.72)));
-        return { width: size, height: size };
+        // Wide horizontal scan window: supports long 1D meter barcodes
+        // while still allowing QR codes to be detected inside the same area.
+        var width = Math.max(180, Math.min(520, Math.floor(viewfinderWidth * 0.90)));
+        var height = Math.max(110, Math.min(190, Math.floor(viewfinderHeight * 0.42)));
+        return { width: width, height: height };
     });
 });
 $("#pnlBarcodeScan").off("hidden.bs.modal.meterScanner").on("hidden.bs.modal.meterScanner", function () {
