@@ -69,7 +69,7 @@
 </div>
 <div class="meter-status-shortcuts">
     <select id="ddlStatusFilter" class="form-select form-select-sm" aria-label="Filter meter status">
-        <option value="">All Statuses</option>
+        <option value="">All Status</option>
         <option value="NEW">New</option>
         <option value="DRAFT">Draft</option>
         <option value="SYNCED">Synced</option>
