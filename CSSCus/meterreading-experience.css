@@ -1603,3 +1603,150 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     }
 }
 
+
+
+/* Mobile Meter Reading toolbar: keep the period/search row and status row
+   inside the viewport instead of clipping the status dropdown horizontally. */
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-panel .card-body {
+        padding: .55rem .65rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row {
+        display: grid !important;
+        grid-template-columns: minmax(88px, 108px) minmax(0, 1fr) !important;
+        gap: .45rem !important;
+        align-items: end !important;
+        width: 100% !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3,
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .meter-search-controls {
+        min-width: 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        padding: 0 !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) 34px 36px !important;
+        gap: .22rem !important;
+        width: 100% !important;
+        min-width: 0 !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+        min-width: 0 !important;
+        width: 100% !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch {
+        width: 34px !important;
+        min-width: 34px !important;
+        max-width: 34px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        width: 36px !important;
+        min-width: 36px !important;
+        max-width: 36px !important;
+    }
+    #pageStickyBar .meter-modern-shell #divRecordInfo {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        gap: .45rem !important;
+        width: 100% !important;
+        overflow: visible !important;
+        padding: 0 !important;
+        margin-top: .5rem !important;
+    }
+    #pageStickyBar .meter-modern-shell #divRecordSummary {
+        display: flex !important;
+        flex: 0 0 auto !important;
+        flex-wrap: wrap !important;
+        justify-content: flex-start !important;
+        gap: .28rem !important;
+        width: 100% !important;
+        overflow: visible !important;
+    }
+    #pageStickyBar .meter-modern-shell #divRecordSummary .badge {
+        flex: 0 0 auto !important;
+        font-size: .58rem !important;
+        padding: .28rem .42rem !important;
+    }
+    #pageStickyBar .meter-modern-shell #divRecordInfo .meter-status-shortcuts {
+        display: flex !important;
+        flex: 0 0 auto !important;
+        justify-content: flex-start !important;
+        align-items: center !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        margin: 0 !important;
+    }
+    #pageStickyBar .meter-modern-shell #ddlStatusFilter {
+        display: block !important;
+        flex: 0 1 100% !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        font-size: .82rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-sticky-pagination {
+        display: none !important;
+    }
+}
+
+/* Center the live camera and its viewfinder in the scanner modal. */
+#pnlBarcodeScan .meter-scanner-dialog {
+    max-width: 760px;
+}
+#pnlBarcodeScan .meter-scanner-content {
+    overflow: hidden;
+    border-radius: 16px;
+}
+#pnlBarcodeScan .meter-scanner-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .75rem;
+    padding: 1rem;
+}
+#pnlBarcodeScan .meter-barcode-reader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 auto;
+    overflow: hidden;
+}
+#pnlBarcodeScan .meter-barcode-reader video {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    object-fit: cover;
+}
+#pnlBarcodeScan #barcodeScanHint {
+    width: 100%;
+    margin: 0 !important;
+}
+@media (max-width: 575.98px) {
+    #pnlBarcodeScan .meter-scanner-dialog {
+        margin: 0;
+        width: 100%;
+        max-width: none;
+        height: 100%;
+    }
+    #pnlBarcodeScan .meter-scanner-content {
+        min-height: 100%;
+        border: 0;
+        border-radius: 0;
+    }
+    #pnlBarcodeScan .meter-scanner-body {
+        flex: 1 1 auto;
+        justify-content: center;
+        padding: .75rem;
+    }
+}
