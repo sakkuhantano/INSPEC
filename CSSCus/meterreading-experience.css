@@ -1229,3 +1229,21 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
 #pnlMeterList > .main-content > .container-fluid.p-2 {
     padding-top: 0 !important;
 }
+
+
+/* Allow the top pagination bar to stick to the viewport. The list card used
+   overflow:hidden for rounded corners, but that traps position:sticky inside
+   the card instead of the document scroll area. */
+#pnlMeterList > .main-content > .container-fluid > .card {
+    overflow: visible !important;
+}
+#pnlMeterList > .main-content > .container-fluid > .card > .card-body {
+    overflow: visible !important;
+}
+#pnlMeterList .meter-pagination-toolbar-top {
+    position: -webkit-sticky !important;
+    position: sticky !important;
+    top: var(--meter-list-pager-sticky-top, 48px) !important;
+    z-index: 1082 !important;
+    margin-top: 0 !important;
+}
