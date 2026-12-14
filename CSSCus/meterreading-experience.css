@@ -1373,3 +1373,63 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     }
 }
 
+/* Search actions: input first, Reset second, barcode scanner last. */
+#pageStickyBar .meter-modern-shell .meter-search-main {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 42px 44px !important;
+    align-items: center;
+    gap: .4rem !important;
+    width: 100%;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch {
+    display: inline-flex !important;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    justify-self: stretch;
+    width: 42px !important;
+    min-width: 42px !important;
+    height: 42px;
+    min-height: 42px !important;
+    margin: 0;
+    padding: 0 !important;
+    border-radius: 10px;
+    font-size: 1rem;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch .bi {
+    display: inline-block;
+    line-height: 1;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    justify-self: end;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 42px;
+    min-height: 42px !important;
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        grid-template-columns: minmax(0, 1fr) 40px 42px !important;
+        gap: .32rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch {
+        width: 40px !important;
+        min-width: 40px !important;
+        height: 42px;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        width: 42px !important;
+        min-width: 42px !important;
+        height: 42px;
+    }
+}
+
