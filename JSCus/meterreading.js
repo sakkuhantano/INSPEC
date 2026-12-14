@@ -42,16 +42,14 @@ function getMeterListItem(meterNo) {
         return String($(this).attr("data-meter") || "").trim() === target;
     };
 
-    const desktopRow = $("#tblMeterBody .meter-row").filter(matchesMeter).first();
-    if (desktopRow.length && desktopRow.is(":visible"))
-        return desktopRow;
-
-    const mobileCard = $("#mobileMeterCards .mobile-meter-card").filter(matchesMeter).first();
-    if (mobileCard.length && mobileCard.is(":visible"))
-        return mobileCard;
-
-    return desktopRow.length ? desktopRow : mobileCard;
+    // Desktop table rows and mobile cards are rendered separately. Prefer the
+    // currently visible representation, but retain a fallback during transitions.
+    const matches = $("#tblMeterBody .meter-row, #mobileMeterCards .mobile-meter-card")
+        .filter(matchesMeter);
+    const visibleMatch = matches.filter(":visible").first();
+    return visibleMatch.length ? visibleMatch : matches.first();
 }
+let meterHighlightTimer = null;
 function highlightMeterListItem(item) {
     if (!item || !item.length)
         return;
@@ -59,22 +57,36 @@ function highlightMeterListItem(item) {
     $("#tblMeterBody .meter-row, #mobileMeterCards .mobile-meter-card")
         .removeClass("table-primary flash-row meter-return-highlight");
 
+    if (meterHighlightTimer)
+        clearTimeout(meterHighlightTimer);
+
     item.addClass("table-primary flash-row meter-return-highlight");
-    setTimeout(function () {
+
+    // Use an inline tint as a reliable fallback against Bootstrap table styles.
+    if (item.is("tr"))
+        item.children("td").css("background-color", "rgba(8,127,128,.22)");
+    else
+        item.css("background-color", "rgba(8,127,128,.16)");
+
+    meterHighlightTimer = setTimeout(function () {
         item.removeClass("table-primary flash-row meter-return-highlight");
-    }, 2600);
+        if (item.is("tr"))
+            item.children("td").css("background-color", "");
+        else
+            item.css("background-color", "");
+        meterHighlightTimer = null;
+    }, 5000);
 }
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
-        return;
+        return false;
 
     const item = getMeterListItem(lastOpenedMeter);
-    if (!item.length || !item.is(":visible"))
-        return;
+    if (!item.length)
+        return false;
 
-    // Keep the selected row highlighted without scrolling it over the pager.
-    // The list navigation toolbar is positioned separately on Back to List.
     highlightMeterListItem(item);
+    return true;
 }
 function resetMeterListViewport() {
     // The filters and record badges are located above the grid. Returning from
@@ -114,7 +126,18 @@ function showListMode() {
         syncMeterStickyHeaderOffset();
         resetMeterListViewport();
         scrollToListTop(180);
+
+        // The scroll animation and responsive list layout can finish after the
+        // first paint. Apply again once the visible row/card is fully rendered.
         highlightLastOpenedMeter();
+        window.setTimeout(function () {
+            if (!isDetailMode)
+                highlightLastOpenedMeter();
+        }, 300);
+        window.setTimeout(function () {
+            if (!isDetailMode)
+                highlightLastOpenedMeter();
+        }, 650);
         scheduleMeterScrollToolsUpdate();
     };
 
