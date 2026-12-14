@@ -29,7 +29,10 @@
 <button aria-expanded="false" class="btn btn-link p-0 text-start text-decoration-none dropdown-toggle w-100" data-bs-toggle="dropdown" type="button">
 <img alt="Global Utility Services Logo" class="sidebar-logo mb-2" src="/WebFolder/Images/muliaLogo.png" />
 <div class="d-flex align-items-center justify-content-between">
-<small class="text-uppercase fw-bold text-muted" style="font-size: 10px; letter-spacing: 0.1em;"><span id="lblCompanySidebar"></span><span id="lblCompanyLocation" class="d-none"></span></small>
+<div class="sidebar-company-labels">
+    <small class="text-uppercase fw-bold text-muted"><span id="lblCompanySidebar"></span><span id="lblCompanyLocation" class="d-none"></span></small>
+    <small id="lblCompanyFullNameSidebar" class="sidebar-company-full-name"></small>
+</div>
 <i class="bi bi-buildings text-muted small ms-2"></i>
 </div>
 </button>
