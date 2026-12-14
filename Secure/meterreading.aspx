@@ -32,6 +32,9 @@
         </span>
         <input class="form-control border-start-0 ps-0" placeholder="Search by Tenant or Meter No..." type="text" id="txtSearch"/>
     </div>
+    <button type="button" class="btn btn-outline-secondary btn-sm meter-reset-action" id="btnResetSearch" aria-label="Reset search and refresh meter list" title="Reset search">
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+    </button>
     <button type="button" class="btn btn-primary btn-sm meter-scan-action" id="btnScanBarcode" aria-label="Scan meter barcode" title="Scan meter barcode">
         <i class="bi bi-qr-code-scan" aria-hidden="true"></i><span class="d-none d-sm-inline ms-1">Scan meter</span>
     </button>
