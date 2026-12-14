@@ -84,6 +84,7 @@ function alignReturnedMeterRow(item) {
 
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     const originalScrollMarginTop = element.style.scrollMarginTop;
+    let appliedScrollMarginTop = "";
 
     const getRowTopOffset = function () {
         const navigationBottom = getVisibleStickyTopInset();
@@ -111,7 +112,8 @@ function alignReturnedMeterRow(item) {
         // Let the browser choose the actual scrolling ancestor. This avoids
         // assumptions about whether the page, body, or a nested container owns
         // the scroll position on desktop and mobile.
-        element.style.scrollMarginTop = getRowTopOffset() + "px";
+        appliedScrollMarginTop = getRowTopOffset() + "px";
+        element.style.scrollMarginTop = appliedScrollMarginTop;
         element.scrollIntoView({
             block: "start",
             inline: "nearest",
@@ -133,7 +135,7 @@ function alignReturnedMeterRow(item) {
     }
 
     window.setTimeout(function () {
-        if (element.style.scrollMarginTop === getRowTopOffset() + "px")
+        if (element.style.scrollMarginTop === appliedScrollMarginTop)
             element.style.scrollMarginTop = originalScrollMarginTop;
     }, 700);
 }
