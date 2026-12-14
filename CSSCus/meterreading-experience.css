@@ -1433,3 +1433,90 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     }
 }
 
+/* Final alignment pass: Period, Search, Reset and Scan share one control height. */
+#pageStickyBar .meter-modern-shell .meter-filter-row {
+    align-items: end !important;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3 {
+    align-self: end !important;
+}
+#pageStickyBar .meter-modern-shell #ddlPeriod {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 34px !important;
+    min-height: 34px !important;
+    line-height: 1.25;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main {
+    align-items: end !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+    box-sizing: border-box;
+    height: 34px !important;
+    min-height: 34px !important;
+    align-self: end;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group .input-group-text,
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group #txtSearch {
+    box-sizing: border-box;
+    height: 32px !important;
+    min-height: 32px !important;
+    align-self: center;
+    padding-top: .2rem !important;
+    padding-bottom: .2rem !important;
+    line-height: 1.25;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch,
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    box-sizing: border-box;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    align-self: end;
+    border-radius: 8px !important;
+    padding: 0 !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch {
+    width: 36px !important;
+    min-width: 36px !important;
+    max-width: 36px !important;
+    font-size: .85rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode .bi {
+    font-size: 1rem !important;
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell #ddlPeriod,
+    #pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+        height: 33px !important;
+        min-height: 33px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main > .input-group .input-group-text,
+    #pageStickyBar .meter-modern-shell .meter-search-main > .input-group #txtSearch {
+        height: 31px !important;
+        min-height: 31px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch,
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        height: 33px !important;
+        min-height: 33px !important;
+        max-height: 33px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch {
+        width: 36px !important;
+        min-width: 36px !important;
+        max-width: 36px !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+        width: 38px !important;
+        min-width: 38px !important;
+        max-width: 38px !important;
+    }
+}
+
