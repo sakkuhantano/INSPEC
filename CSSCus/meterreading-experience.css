@@ -1222,3 +1222,10 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     0%, 100% { background-color: rgba(8,127,128,.22); }
     50% { background-color: rgba(255,193,7,.38); }
 }
+
+
+/* Lift the first pagination toolbar to the top edge of the meter list card.
+   Keep its sticky behavior and Back-to-List scroll handling unchanged. */
+#pnlMeterList > .main-content > .container-fluid.p-2 {
+    padding-top: 0 !important;
+}
