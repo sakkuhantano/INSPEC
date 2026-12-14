@@ -339,6 +339,7 @@ BEGIN
             JOIN @Ids X ON X.InspectionID=I.InspectionID
             WHERE I.CompanyID<>@C OR I.LocationID<>@L
                OR (@p_IsScheduled=0 AND I.SectionID<>@S)
+               OR I.InspectionDate IS NULL
                OR I.ApprovedDate IS NULL
                OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@ApprovedDate,120)
         )
