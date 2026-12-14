@@ -211,34 +211,33 @@ function showDetailMode() {
     showPageSticky(false);
     $("#meterScrollTools").hide();
 
-    // The detail toolbar is sticky. Align that toolbar below Site1's sticky
-    // master header so it cannot cover the Meter Information card underneath.
-    // Aligning the card itself to viewport y=0 causes the sticky toolbar to
-    // overlap its heading, which was the source of the previous positioning bug.
-    const scrollDetailToolbarBelowHeader = function () {
-        const toolbar = $("#pnlMeterDetail .meter-detail-toolbar").first();
-        if (!toolbar.length || !$("#pnlMeterDetail").is(":visible"))
+    // Site1.Master hides #pageStickyBar in detail mode, leaving only the top
+    // navigation sticky. Keep the detail label in normal flow and align the
+    // first Meter Information card below that remaining navigation.
+    const alignMeterInformationCard = function () {
+        const card = $("#pnlMeterDetail > .row.g-2 > .col-xl-8 > .card").first();
+        if (!card.length || !$("#pnlMeterDetail").is(":visible"))
             return;
 
-        const masterHeader = document.getElementById("masterHeader");
-        const headerRect = masterHeader && masterHeader.getClientRects().length
-            ? masterHeader.getBoundingClientRect()
+        const header = document.getElementById("masterHeader");
+        const headerRect = header && header.getClientRects().length
+            ? header.getBoundingClientRect()
             : null;
         const headerBottom = headerRect && headerRect.height > 0 &&
             headerRect.bottom > 0 && headerRect.top <= 2
             ? Math.ceil(headerRect.bottom)
-            : syncMeterStickyHeaderOffset();
+            : 0;
 
-        const desiredTop = Math.max(0, headerBottom) + 8;
         const scrollRoot = document.scrollingElement || document.documentElement;
-        const pageTop = window.pageYOffset ||
+        const currentTop = window.pageYOffset ||
             document.documentElement.scrollTop ||
             (document.body ? document.body.scrollTop : 0) ||
             scrollRoot.scrollTop || 0;
-        const toolbarTop = toolbar[0].getBoundingClientRect().top;
-        const nextTop = Math.max(0, pageTop + toolbarTop - desiredTop);
+        const cardTop = card[0].getBoundingClientRect().top;
+        const desiredCardTop = headerBottom + 8;
+        const nextTop = Math.max(0, currentTop + cardTop - desiredCardTop);
 
-        if (Math.abs(toolbarTop - desiredTop) < 3)
+        if (Math.abs(cardTop - desiredCardTop) < 3)
             return;
 
         $(scrollRoot).stop(true);
@@ -251,17 +250,17 @@ function showDetailMode() {
         window.scrollTo(0, nextTop);
     };
 
-    // showPageSticky(false) changes the master-header height. Recalculate
-    // after each layout pass, then align the sticky toolbar to the real header.
+    // Wait until showPageSticky(false) has removed the extra sticky controls,
+    // then correct against the final position of the first detail card.
     window.setTimeout(function () {
-        scrollDetailToolbarBelowHeader();
+        alignMeterInformationCard();
         if (window.requestAnimationFrame) {
             window.requestAnimationFrame(function () {
-                scrollDetailToolbarBelowHeader();
-                window.requestAnimationFrame(scrollDetailToolbarBelowHeader);
+                alignMeterInformationCard();
+                window.requestAnimationFrame(alignMeterInformationCard);
             });
         }
-        window.setTimeout(scrollDetailToolbarBelowHeader, 180);
+        window.setTimeout(alignMeterInformationCard, 180);
     }, 80);
 }
 
