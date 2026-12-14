@@ -1536,3 +1536,68 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     }
 }
 
+/* Final compact sticky toolbar: keep pagination visible beside status filter. */
+#pageStickyBar .meter-modern-shell #divRecordInfo {
+    flex-wrap: nowrap !important;
+    justify-content: flex-start !important;
+    overflow-x: auto !important;
+}
+#pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: max-content !important;
+    margin-left: auto !important;
+    overflow: visible !important;
+}
+#pageStickyBar .meter-modern-shell #meterStickyPagination {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    visibility: visible !important;
+    width: max-content !important;
+    min-width: max-content !important;
+    overflow: visible !important;
+}
+#pageStickyBar .meter-modern-shell #meterStickyPagination .meter-go-to-page {
+    display: inline-flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    visibility: visible !important;
+}
+#pageStickyBar .meter-modern-shell #meterPagerTop {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    visibility: visible !important;
+    width: max-content !important;
+}
+#pageStickyBar .meter-modern-shell #meterPagerTop .page-item {
+    display: list-item !important;
+    flex: 0 0 auto !important;
+}
+#pageStickyBar .meter-modern-shell .meter-filter-row .col-md-3 > .form-label {
+    display: none !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main {
+    grid-template-columns: minmax(0, 1fr) 36px 38px !important;
+    column-gap: .08rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch,
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    justify-self: stretch !important;
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .col-md-3 {
+        flex: 0 0 28% !important;
+        width: 28% !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-filter-row > .meter-search-controls {
+        flex: 0 0 72% !important;
+        width: 72% !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        grid-template-columns: minmax(0, 1fr) 36px 38px !important;
+        column-gap: .06rem !important;
+    }
+}
+
