@@ -707,3 +707,16 @@
     #meterRow{grid-template-columns:minmax(0,1fr)}
     #meterRow .utility-dashboard-heading{flex-basis:104px}
 }
+
+/* Electricity is longer than Water/Gas; reserve enough room for its full label. */
+@container inspec-dashboard (max-width: 1050px){
+    #cardElectric .utility-dashboard-heading{flex-basis:104px;gap:.32rem}
+    #cardElectric .utility-dashboard-heading .dashboard-icon{flex-basis:30px}
+    #cardElectric .utility-dashboard-heading .dashboard-title{
+        white-space:nowrap;
+        overflow-wrap:normal;
+        font-size:.66rem;
+        letter-spacing:-.02em;
+    }
+}
+
