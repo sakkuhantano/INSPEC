@@ -6583,7 +6583,54 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     ? "STANDARD & BATCH" : "STANDARD");
             string sectionId = Convert.ToString(batch["SectionID"]);
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
-            string dateText = Convert.ToDateTime(batch["InspectionDate"]).ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+
+            // A manual batch is grouped by both InspectionDate and SPV ApprovedDate.
+            // Read the actual dates from its member inspections so the Chief email
+            // never presents InspectionDate as though it were the approval/send date.
+            DateTime minInspectionDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
+            DateTime maxInspectionDate = minInspectionDate;
+            DateTime minApprovedDate = minInspectionDate;
+            DateTime maxApprovedDate = minInspectionDate;
+            using (var dateBr = new WAL.BR.CF())
+            {
+                DataTable batchDates = dateBr.EQueryP(@"
+SELECT MIN(I.InspectionDate) MinInspectionDate,
+       MAX(I.InspectionDate) MaxInspectionDate,
+       MIN(I.ApprovedDate) MinApprovedDate,
+       MAX(I.ApprovedDate) MaxApprovedDate
+FROM dbo.PIP_T_Inspection I
+WHERE I.ApprovalBatchID=@BatchID
+  AND I.CompanyID=@CompanyID
+  AND I.LocationID=@LocationID",
+                    new SqlParameter[] {
+                        new SqlParameter("@BatchID", approvalBatchId),
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+                if (batchDates != null && batchDates.Rows.Count > 0)
+                {
+                    DataRow dateRow = batchDates.Rows[0];
+                    if (dateRow["MinInspectionDate"] != DBNull.Value)
+                        minInspectionDate = Convert.ToDateTime(dateRow["MinInspectionDate"]).Date;
+                    if (dateRow["MaxInspectionDate"] != DBNull.Value)
+                        maxInspectionDate = Convert.ToDateTime(dateRow["MaxInspectionDate"]).Date;
+                    if (dateRow["MinApprovedDate"] != DBNull.Value)
+                        minApprovedDate = Convert.ToDateTime(dateRow["MinApprovedDate"]).Date;
+                    if (dateRow["MaxApprovedDate"] != DBNull.Value)
+                        maxApprovedDate = Convert.ToDateTime(dateRow["MaxApprovedDate"]).Date;
+                }
+            }
+
+            string inspectionDateText = minInspectionDate == maxInspectionDate
+                ? minInspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)
+                : minInspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture) + " to " +
+                    maxInspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+            string approvedDateText = minApprovedDate == maxApprovedDate
+                ? minApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)
+                : minApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture) + " to " +
+                    maxApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+            // Keep the email subject date tied to the SPV approval date.
+            string dateText = approvedDateText;
             string batchNo = Convert.ToString(batch["BatchNo"]);
             if (String.IsNullOrWhiteSpace(batchNo))
                 batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
@@ -6790,7 +6837,8 @@ WHERE I.ApprovalBatchID=@BatchID
                     .Append("<p>").Append(HttpUtility.HtmlEncode(workflowLabel)).Append(" inspection approval batch menunggu pemeriksaan dan approval.</p>")
                     .Append("<p><b>Batch No:</b> ").Append(HttpUtility.HtmlEncode(batchNo))
                     .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
-                    .Append("<br/><b>Batch Date:</b> ").Append(HttpUtility.HtmlEncode(dateText))
+                    .Append("<br/><b>Inspection Date:</b> ").Append(HttpUtility.HtmlEncode(inspectionDateText))
+                    .Append("<br/><b>SPV Approved Date:</b> ").Append(HttpUtility.HtmlEncode(approvedDateText))
                     .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
                     .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
 
