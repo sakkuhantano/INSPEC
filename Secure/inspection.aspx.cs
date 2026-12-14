@@ -6625,8 +6625,8 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
             string sectionId = Convert.ToString(batch["SectionID"]);
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
 
-            // A manual batch is grouped by both InspectionDate and SPV ApprovedDate.
-            // Read the actual dates from its member inspections so the Chief email
+            // A batch is grouped by SPV ApprovedDate; member InspectionDates may differ.
+            // Read the actual date ranges from member inspections so the Chief email
             // never presents InspectionDate as though it were the approval/send date.
             DateTime minInspectionDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
             DateTime maxInspectionDate = minInspectionDate;
