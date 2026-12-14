@@ -72,9 +72,8 @@ function highlightLastOpenedMeter() {
     if (!item.length || !item.is(":visible"))
         return;
 
-    // Bring the exact meter opened from detail to the first visible position
-    // in the grid, below the sticky master header and filter area.
-    scrollToMeterRow(item, 180);
+    // Keep the selected row highlighted without scrolling it over the pager.
+    // The list navigation toolbar is positioned separately on Back to List.
     highlightMeterListItem(item);
 }
 function resetMeterListViewport() {
@@ -114,6 +113,7 @@ function showListMode() {
         // Re-measure after the sticky content has been shown and laid out.
         syncMeterStickyHeaderOffset();
         resetMeterListViewport();
+        scrollToListTop(180);
         highlightLastOpenedMeter();
         scheduleMeterScrollToolsUpdate();
     };
@@ -385,22 +385,30 @@ function scrollToMeterRow(row, duration) {
         }
     });
 }
-function scrollToListTop() {
+function scrollToListTop(duration) {
+    // The pagination controls sit immediately above the grid. Align this
+    // toolbar below the sticky master header so page buttons stay visible.
+    const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
+    if (topPager.length) {
+        scrollToMeterRow(topPager, duration == null ? 220 : duration);
+        return;
+    }
+
     const desktopFirst = $("#tblMeterBody .meter-row:visible").first();
     if (desktopFirst.length) {
-        scrollToMeterRow(desktopFirst);
+        scrollToMeterRow(desktopFirst, duration);
         return;
     }
 
     const mobileFirst = $("#mobileMeterCards .mobile-meter-card:visible").first();
     if (mobileFirst.length) {
-        scrollToMeterRow(mobileFirst);
+        scrollToMeterRow(mobileFirst, duration);
         return;
     }
 
     const emptyState = $("#divNoMeter:visible");
     if (emptyState.length)
-        scrollToMeterRow(emptyState);
+        scrollToMeterRow(emptyState, duration);
 }
 function updateMeterScrollTools() {
     const tools = document.getElementById("meterScrollTools");
