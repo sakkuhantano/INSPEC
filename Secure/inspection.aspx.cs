@@ -7896,11 +7896,12 @@ WHERE ApprovalBatchID=@BatchID",
                 normalized.Contains("configured chief approvers are inactive"))
                 return "Penerima persetujuan Chief untuk bagian ini belum diatur dengan benar. Silakan hubungi Admin.";
 
-            if (normalized.Contains("all inspections in one batch must have the same"))
-                return "Inspeksi yang dipilih harus berasal dari Section, Inspection Date, dan ApprovedDate yang sama. Periksa pilihan Anda, lalu coba lagi.";
+            if (normalized.Contains("manual batches require one company") ||
+                normalized.Contains("all inspections in one batch must have the same"))
+                return "Batch manual harus berasal dari satu Section dan satu SPV Approved Date. Inspection Date boleh berbeda.";
 
             if (normalized.Contains("must include all eligible inspections"))
-                return "Pilih seluruh inspeksi yang memenuhi syarat pada Section, Inspection Date, dan ApprovedDate tersebut (gunakan Select All), lalu kirim kembali.";
+                return "Pilih seluruh inspeksi yang memenuhi syarat pada Section dan SPV Approved Date tersebut (gunakan Select All), lalu kirim kembali.";
 
             if (normalized.Contains("every selected inspection must be active"))
                 return "Sebagian inspeksi yang dipilih sudah berubah atau belum memenuhi syarat untuk dikirim. Muat ulang daftar, lalu coba lagi.";
