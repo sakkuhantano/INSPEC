@@ -674,30 +674,25 @@ function renderMeterList() {
     // highlightCurrentRow();    
 }
 function renderPager() {
-
     const totalPage = Math.ceil(filteredMeter.length / pageSize);
+    const pager = $("#meterPagerTop");
 
-    const pagers=$("#meterPager,#meterPagerTop");
-
-    pagers.empty();
-
-    $("#txtMeterGoToPageTop,#txtMeterGoToPageBottom")
+    pager.empty();
+    $("#meterStickyPagination").toggle(totalPage > 1);
+    $("#txtMeterGoToPageTop")
         .attr("min", 1)
         .attr("max", totalPage)
         .val(totalPage > 0 ? currentPage : "")
         .removeClass("is-invalid")
         .attr("aria-invalid", "false");
-    $("#meterPageCountTop,#meterPageCountBottom").text(totalPage > 1 ? "of " + totalPage : "");
+    $("#meterPageCountTop").text(totalPage > 1 ? "of " + totalPage : "");
     $(".meter-go-to-page").toggle(totalPage > 1);
 
-    if (totalPage <= 1) {
-        renderPagerInfo();
+    if (totalPage <= 1)
         return;
-    }
 
     function add(page, text, active, disabled) {
-
-        pagers.append(`
+        pager.append(`
 <li class="page-item ${active ? "active" : ""} ${disabled ? "disabled" : ""}">
     <a href="#"
        class="page-link meter-page"
@@ -705,119 +700,40 @@ function renderPager() {
         ${text}
     </a>
 </li>`);
-
     }
 
-    //---------------------------------------
-    // FIRST
-    //---------------------------------------
-
-    add(1,"«",false,currentPage==1);
-
-    //---------------------------------------
-    // PREV
-    //---------------------------------------
-
-    add(currentPage-1,"‹",false,currentPage==1);
-
-    //---------------------------------------
-    // PAGE WINDOW
-    //---------------------------------------
+    add(1, "«", false, currentPage === 1);
+    add(currentPage - 1, "‹", false, currentPage === 1);
 
     const windowSize = 2;
+    const startPage = Math.max(1, currentPage - windowSize);
+    const endPage = Math.min(totalPage, currentPage + windowSize);
 
-    let start =
-        Math.max(
-            1,
-            currentPage-windowSize
-        );
-
-    let end =
-        Math.min(
-            totalPage,
-            currentPage+windowSize
-        );
-
-    //---------------------------------------
-    // leading ...
-    //---------------------------------------
-
-    if(start>1){
-
-        add(1,"1");
-
-        if(start>2){
-
-            pagers.append(`
+    if (startPage > 1) {
+        add(1, "1", currentPage === 1, false);
+        if (startPage > 2) {
+            pager.append(`
 <li class="page-item disabled">
-<span class="page-link">...</span>
+    <span class="page-link">...</span>
 </li>`);
-
         }
-
     }
 
-    //---------------------------------------
-    // page
-    //---------------------------------------
+    for (let i = startPage; i <= endPage; i++)
+        add(i, i, i === currentPage, false);
 
-    for(let i=start;i<=end;i++){
-
-        add(
-            i,
-            i,
-            i==currentPage,
-            false
-        );
-
-    }
-
-    //---------------------------------------
-    // trailing ...
-    //---------------------------------------
-
-    if(end<totalPage){
-
-        if(end<totalPage-1){
-
-            pagers.append(`
+    if (endPage < totalPage) {
+        if (endPage < totalPage - 1) {
+            pager.append(`
 <li class="page-item disabled">
-<span class="page-link">...</span>
+    <span class="page-link">...</span>
 </li>`);
-
         }
-
-        add(
-            totalPage,
-            totalPage
-        );
-
+        add(totalPage, totalPage, currentPage === totalPage, false);
     }
 
-    //---------------------------------------
-    // NEXT
-    //---------------------------------------
-
-    add(
-        currentPage+1,
-        "›",
-        false,
-        currentPage==totalPage
-    );
-
-    //---------------------------------------
-    // LAST
-    //---------------------------------------
-
-    add(
-        totalPage,
-        "»",
-        false,
-        currentPage==totalPage
-    );
-
-    renderPagerInfo();
-
+    add(currentPage + 1, "›", false, currentPage === totalPage);
+    add(totalPage, "»", false, currentPage === totalPage);
 }
 function sortMeter(){
     meterList.sort(function(a,b){
@@ -834,46 +750,7 @@ function sortMeter(){
 
     });
 }
-function renderPagerInfo() {
 
-    if(filteredMeter.length==0){
-
-        $("#pagerInfo,#pagerInfoTop").text(
-            "No record"
-        );
-
-        return;
-
-    }
-
-    const from =
-        (currentPage-1)*pageSize+1;
-
-    const to =
-        Math.min(
-            currentPage*pageSize,
-            filteredMeter.length
-        );
-
-    $("#pagerInfo,#pagerInfoTop").text(
-
-        "Showing "
-
-        + from
-
-        + " - "
-
-        + to
-
-        + " of "
-
-        + filteredMeter.length
-
-        + " meter(s)"
-
-    );
-
-}
 function buildMeterRow(m, index) {
 const rowNo =
     (currentPage-1)*pageSize
@@ -2430,20 +2307,17 @@ function goToMeterPage(inputId) {
     renderMeterList();
 }
 
-$("#btnMeterGoToPageTop").on("click", function () {
+$("#btnMeterGoToPageTop").off("click.meterGoToPage").on("click.meterGoToPage", function () {
     goToMeterPage("txtMeterGoToPageTop");
 });
-$("#btnMeterGoToPageBottom").on("click", function () {
-    goToMeterPage("txtMeterGoToPageBottom");
-});
-$("#txtMeterGoToPageTop,#txtMeterGoToPageBottom").on("keydown", function (e) {
+$("#txtMeterGoToPageTop").off("keydown.meterGoToPage").on("keydown.meterGoToPage", function (e) {
     if (e.key === "Enter") {
         e.preventDefault();
         goToMeterPage(this.id);
     }
 });
 
-$("#meterPager,#meterPagerTop").off("click",".meter-page").on("click",".meter-page",function(e){
+$("#meterPagerTop").off("click.meterPager", ".meter-page").on("click.meterPager", ".meter-page", function(e){
     e.preventDefault();
 
     const page=
