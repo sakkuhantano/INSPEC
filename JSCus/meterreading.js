@@ -2285,6 +2285,25 @@ $("#txtSearch").on("input", function () {
 
     },180);
 });
+
+$("#btnResetSearch").off("click.meterSearchReset").on("click.meterSearchReset", function () {
+    clearTimeout(searchTimer);
+    searchTimer = null;
+
+    $("#txtSearch").val("");
+    currentKeyword = "";
+    currentPage = 1;
+    highlightedMeter = -1;
+
+    // Reload the local IndexedDB meter records, then reapply the current
+    // status filter with an empty keyword.
+    loadMeterList(true).catch(function (error) {
+        console.error("Reset meter search failed:", error);
+        showToast("Failed to refresh meter list.", "danger");
+    });
+
+    $("#txtSearch").trigger("blur");
+});
 function goToMeterPage(inputId) {
     const input = document.getElementById(inputId);
     if (!input) return;
