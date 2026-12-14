@@ -691,3 +691,18 @@
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
 }
+
+
+/* Meter cards adapt to content width, not only browser viewport.
+   Expanded sidebar reduces #content while Bootstrap breakpoints remain unchanged. */
+.dashboard-page{container-name:inspec-dashboard;container-type:inline-size}
+#meterRow .utility-dashboard-metric span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+@container inspec-dashboard (max-width: 1050px){
+    #meterRow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem!important;margin:0!important}
+    #meterRow>[class*="col-"]{width:auto!important;max-width:none!important;min-width:0!important;flex:none!important;padding:0!important}
+    #meterRow .utility-dashboard-heading{flex-basis:92px}
+}
+@container inspec-dashboard (max-width: 680px){
+    #meterRow{grid-template-columns:minmax(0,1fr)}
+    #meterRow .utility-dashboard-heading{flex-basis:104px}
+}
