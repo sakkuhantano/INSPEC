@@ -77,6 +77,33 @@ function highlightMeterListItem(item) {
         meterHighlightTimer = null;
     }, 5000);
 }
+function alignMeterRowBelowTopPager(item) {
+    const row = item && item.jquery ? item[0] : item;
+    const pager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
+    if (!row || !pager.length || !document.documentElement.contains(row))
+        return;
+
+    const pagerElement = pager[0];
+    const pagerStyle = window.getComputedStyle(pagerElement);
+    const pagerRect = pagerElement.getBoundingClientRect();
+    const stickyTop = parseFloat(pagerStyle.top);
+    const pagerIsPinned = pagerStyle.position === "sticky" &&
+        isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
+
+    // Measure the actual sticky pager bottom after scrolling has settled.
+    // This avoids leaving the selected meter one data row below the grid top.
+    const targetTop = pagerIsPinned
+        ? pagerRect.bottom + 4
+        : Math.max(getVisibleStickyTopInset(), isFinite(stickyTop) ? stickyTop : 0) +
+            pager.outerHeight(true) + 4;
+    const correction = row.getBoundingClientRect().top - targetTop;
+    if (Math.abs(correction) < 3)
+        return;
+
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
+    scrollRoot.scrollTop = Math.min(maxTop, Math.max(0, scrollRoot.scrollTop + correction));
+}
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
         return false;
@@ -85,11 +112,15 @@ function highlightLastOpenedMeter() {
     if (!item.length)
         return false;
 
-    // Keep the pagination controls pinned while bringing the selected meter
-    // to the first visible row position underneath them.
+    // First bring the row close to the sticky pager, then align it against
+    // the pager's measured bottom once the scroll animation has completed.
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
     scrollToMeterRow(item, 180, pagerHeight);
+    window.setTimeout(function () {
+        if (!isDetailMode && item.length && document.documentElement.contains(item[0]))
+            alignMeterRowBelowTopPager(item);
+    }, 220);
 
     highlightMeterListItem(item);
     return true;
