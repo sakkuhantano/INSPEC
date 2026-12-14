@@ -6280,6 +6280,8 @@ WHERE AppID='pip'
         // Scheduled Daily Log workbooks are generated once per Company/Location/period
         // during one scheduler run, then only the matching Profit Center file is copied
         // into each immutable batch snapshot. A Daily Log failure must never block INSPEC reports.
+        // Generate one Daily Log workbook for each distinct InspectionDate in the batch.
+        // A batch is grouped by SPV ApprovedDate, so its members may span multiple inspection dates.
         private static bool AddScheduledDailyLogSnapshot(
             IDictionary<string, ReportFileResult[]> dailyLogReportCache,
             long approvalBatchId, string employeeId, string companyId, string locationId,
@@ -6287,29 +6289,43 @@ WHERE AppID='pip'
             string destinationFolder = null)
         {
             string profitCenterNo = Convert.ToString(batch["ProfitCenterNo"]).Trim();
-            DateTime periodDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
-            string cacheKey = String.Join("|", new string[] {
-                (companyId ?? "").Trim(), (locationId ?? "").Trim(),
-                periodDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
-            });
-
-            ReportFileResult[] results;
-            if (dailyLogReportCache == null)
-                dailyLogReportCache = new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase);
-            if (!dailyLogReportCache.TryGetValue(cacheKey, out results))
+            var inspectionDates = new List<DateTime>();
+            using (var br = new WAL.BR.CF())
             {
-                results = R_Report.GenerateDailyLogXlsx(
-                    companyId, locationId, periodDate, employeeId) ?? new ReportFileResult[0];
-                dailyLogReportCache[cacheKey] = results;
+                DataTable dateRows = br.EQueryP(@"
+SELECT DISTINCT CONVERT(DATETIME,CONVERT(VARCHAR(10),I.InspectionDate,120),120) InspectionDate
+FROM dbo.PIP_T_Inspection I
+WHERE I.ApprovalBatchID=@BatchID
+  AND I.CompanyID=@CompanyID
+  AND I.LocationID=@LocationID
+  AND I.InspectionDate IS NOT NULL
+ORDER BY InspectionDate",
+                    new SqlParameter[] {
+                        new SqlParameter("@BatchID", approvalBatchId),
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+                if (dateRows != null)
+                    inspectionDates = dateRows.AsEnumerable()
+                        .Where(row => row["InspectionDate"] != DBNull.Value)
+                        .Select(row => Convert.ToDateTime(row["InspectionDate"]).Date)
+                        .Distinct().OrderBy(date => date).ToList();
+            }
+
+            if (inspectionDates.Count == 0)
+            {
+                AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
+                    companyId, locationId, profitCenterNo,
+                    Convert.ToDateTime(batch["InspectionDate"]).Date,
+                    "Batch tidak memiliki Inspection Date yang valid untuk pembuatan Daily Log.");
+                return false;
             }
 
             string snapshotFolder = "";
             try
             {
                 if (!String.IsNullOrWhiteSpace(destinationFolder))
-                {
                     snapshotFolder = destinationFolder;
-                }
                 else
                 {
                     using (var br = new WAL.BR.CF())
@@ -6335,74 +6351,100 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
             }
             catch (Exception folderError)
             {
-                AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                    companyId, locationId, profitCenterNo,
-                    "Gagal menyiapkan folder snapshot Daily Log: " + folderError);
+                foreach (DateTime inspectionDate in inspectionDates)
+                    AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
+                        companyId, locationId, profitCenterNo, inspectionDate,
+                        "Gagal menyiapkan folder snapshot Daily Log: " + folderError);
                 System.Diagnostics.Trace.TraceError(
                     "Scheduled Daily Log snapshot folder failed. ApprovalBatchID={0}; Error={1}",
                     approvalBatchId, folderError);
                 return false;
             }
 
-            bool copied = false;
-            foreach (ReportFileResult result in results)
+            bool copiedAny = false;
+            if (dailyLogReportCache == null)
+                dailyLogReportCache = new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (DateTime inspectionDate in inspectionDates)
             {
-                if (result == null) continue;
-                string resultProfitCenter = (result.ProfitCenterNo ?? "").Trim();
-                bool scopeFailure = !result.Success && resultProfitCenter.Length == 0;
-                if (!scopeFailure && !String.Equals(
-                    resultProfitCenter, profitCenterNo, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                if (!result.Success)
+                string cacheKey = String.Join("|", new string[] {
+                    (companyId ?? "").Trim(), (locationId ?? "").Trim(),
+                    inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)
+                });
+                ReportFileResult[] results;
+                if (!dailyLogReportCache.TryGetValue(cacheKey, out results))
                 {
-                    AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                        companyId, locationId, profitCenterNo, String.IsNullOrWhiteSpace(result.TechnicalMessage)
-                            ? (String.IsNullOrWhiteSpace(result.Message) ? "Daily Log gagal dibuat." : result.Message)
-                            : result.TechnicalMessage);
-                    continue;
+                    results = R_Report.GenerateDailyLogXlsx(
+                        companyId, locationId, inspectionDate, employeeId) ?? new ReportFileResult[0];
+                    dailyLogReportCache[cacheKey] = results;
                 }
 
-                try
+                bool copiedDate = false;
+                foreach (ReportFileResult result in results)
                 {
-                    if (String.IsNullOrWhiteSpace(result.StoragePath) || !File.Exists(result.StoragePath))
-                        throw new FileNotFoundException("File hasil Daily Log tidak ditemukan.", result.StoragePath);
+                    if (result == null) continue;
+                    string resultProfitCenter = (result.ProfitCenterNo ?? "").Trim();
+                    bool scopeFailure = !result.Success && resultProfitCenter.Length == 0;
+                    if (!scopeFailure && !String.Equals(
+                        resultProfitCenter, profitCenterNo, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    if (!result.Success)
+                    {
+                        AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
+                            companyId, locationId, profitCenterNo, inspectionDate,
+                            String.IsNullOrWhiteSpace(result.TechnicalMessage)
+                                ? (String.IsNullOrWhiteSpace(result.Message) ? "Daily Log gagal dibuat." : result.Message)
+                                : result.TechnicalMessage);
+                        continue;
+                    }
 
-                    string sourcePath = Path.GetFullPath(result.StoragePath);
-                    string sourceName = Path.GetFileName(String.IsNullOrWhiteSpace(result.FileName)
-                        ? sourcePath : result.FileName);
-                    if (String.IsNullOrWhiteSpace(sourceName) ||
-                        !String.Equals(Path.GetFileName(sourceName), sourceName, StringComparison.Ordinal))
-                        throw new InvalidOperationException("Nama file hasil Daily Log tidak valid.");
+                    try
+                    {
+                        if (String.IsNullOrWhiteSpace(result.StoragePath) || !File.Exists(result.StoragePath))
+                            throw new FileNotFoundException("File hasil Daily Log tidak ditemukan.", result.StoragePath);
+                        string sourcePath = Path.GetFullPath(result.StoragePath);
+                        string sourceName = Path.GetFileName(String.IsNullOrWhiteSpace(result.FileName)
+                            ? sourcePath : result.FileName);
+                        if (String.IsNullOrWhiteSpace(sourceName) ||
+                            !String.Equals(Path.GetFileName(sourceName), sourceName, StringComparison.Ordinal))
+                            throw new InvalidOperationException("Nama file hasil Daily Log tidak valid.");
 
-                    string destinationName = "DAILYLOG_" + SafeBatchReportSegment(profitCenterNo) + "_" + sourceName;
-                    string destinationPath = Path.Combine(snapshotFolder, destinationName);
-                    if (!String.Equals(sourcePath, Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase) &&
-                        !File.Exists(destinationPath))
-                        File.Copy(sourcePath, destinationPath, false);
-
-                    if (!File.Exists(destinationPath))
-                        throw new IOException("File Daily Log tidak berhasil disalin ke snapshot batch.");
-                    copied = true;
+                        string destinationName = "DAILYLOG_" +
+                            inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_" +
+                            SafeBatchReportSegment(profitCenterNo) + "_" + sourceName;
+                        string destinationPath = Path.Combine(snapshotFolder, destinationName);
+                        if (!String.Equals(sourcePath, Path.GetFullPath(destinationPath), StringComparison.OrdinalIgnoreCase) &&
+                            !File.Exists(destinationPath))
+                            File.Copy(sourcePath, destinationPath, false);
+                        if (!File.Exists(destinationPath))
+                            throw new IOException("File Daily Log tidak berhasil disalin ke snapshot batch.");
+                        copiedDate = true;
+                        copiedAny = true;
+                    }
+                    catch (Exception copyError)
+                    {
+                        AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
+                            companyId, locationId, profitCenterNo, inspectionDate,
+                            "Gagal menyalin file Daily Log ke snapshot: " + copyError);
+                        System.Diagnostics.Trace.TraceError(
+                            "Scheduled Daily Log snapshot copy failed. ApprovalBatchID={0}; ProfitCenterNo={1}; InspectionDate={2}; Error={3}",
+                            approvalBatchId, profitCenterNo,
+                            inspectionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), copyError);
+                    }
                 }
-                catch (Exception copyError)
-                {
-                    AddScheduledDailyLogFailure(failureCollector, approvalBatchId, batch,
-                        companyId, locationId, profitCenterNo,
-                        "Gagal menyalin file Daily Log ke snapshot: " + copyError);
-                    System.Diagnostics.Trace.TraceError(
-                        "Scheduled Daily Log snapshot copy failed. ApprovalBatchID={0}; ProfitCenterNo={1}; Error={2}",
-                        approvalBatchId, profitCenterNo, copyError);
-                }
+                if (!copiedDate)
+                    System.Diagnostics.Trace.TraceWarning(
+                        "No Daily Log workbook copied. ApprovalBatchID={0}; ProfitCenterNo={1}; InspectionDate={2}",
+                        approvalBatchId, profitCenterNo,
+                        inspectionDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             }
-
-            return copied;
+            return copiedAny;
         }
 
         private static void AddScheduledDailyLogFailure(
             IList<ScheduledChiefFailure> failureCollector, long approvalBatchId,
             DataRow batch, string companyId, string locationId,
-            string profitCenterNo, string errorMessage)
+            string profitCenterNo, DateTime inspectionDate, string errorMessage)
         {
             string detail = errorMessage ?? "Daily Log gagal dibuat.";
             if (detail.Length > 7000) detail = detail.Substring(0, 7000);
@@ -6412,8 +6454,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                 LocationID = locationId,
                 ProfitCenterNo = profitCenterNo,
                 SectionIDs = Convert.ToString(batch["SectionID"]),
-                InspectionDate = Convert.ToDateTime(batch["InspectionDate"])
-                    .ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
+                InspectionDate = inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture),
                 ApprovalBatchID = approvalBatchId,
                 BatchNo = Convert.ToString(batch["BatchNo"]),
                 FailureStage = "Generate Daily Log XLSX",
@@ -6644,7 +6685,7 @@ WHERE I.ApprovalBatchID=@BatchID
             int missingApprovedInspectionTypeCount = 0;
             if (isScheduled)
             {
-                DateTime monitoringApprovedDate = Convert.ToDateTime(batch["InspectionDate"]).Date;
+                DateTime monitoringApprovedDate = minApprovedDate;
                 using (var br = new WAL.BR.CF())
                 {
                     scheduledTemplateMonitoring = br.EQueryP(@"
