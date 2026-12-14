@@ -60,7 +60,7 @@ function highlightMeterListItem(item) {
     if (meterHighlightTimer)
         clearTimeout(meterHighlightTimer);
 
-    item.addClass("table-primary flash-row meter-return-highlight");
+    item.addClass("table-primary flash-row meter-return-highlight meter-return-blink");
 
     // Use an inline tint as a reliable fallback against Bootstrap table styles.
     if (item.is("tr"))
@@ -69,7 +69,7 @@ function highlightMeterListItem(item) {
         item.css("background-color", "rgba(8,127,128,.16)");
 
     meterHighlightTimer = setTimeout(function () {
-        item.removeClass("table-primary flash-row meter-return-highlight");
+        item.removeClass("table-primary flash-row meter-return-highlight meter-return-blink");
         if (item.is("tr"))
             item.children("td").css("background-color", "");
         else
