@@ -762,6 +762,11 @@
     .chief-batch-queue-card-label { color:var(--bs-secondary-color); font-size:.74rem; font-weight:600; }
     .chief-batch-queue-card-value { min-width:0; overflow-wrap:anywhere; word-break:break-word; }
     /* Chief batch detail: mobile cards deliberately mirror the technician inspection cards. */
+    .chief-batch-detail-primary-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+    #chiefBatchInspectionPager > div { min-width:0; }
+    #chiefBatchInspectionPager .chief-batch-page-size { width:145px; }
+    #chiefBatchInspectionPager .chief-batch-page-jump { width:132px; }
+    #chiefBatchInspectionPager .btn-group .btn { min-width:2.25rem; }
     #chiefBatchQueueCards, #chiefBatchInspectionCards { display:none; }
     .chief-batch-mobile-card {
         width:100%; min-width:0; padding:.55rem .7rem;
@@ -805,6 +810,33 @@
         .chief-batch-filters .inspection-date-control { width:100%; min-width:0; }
         #chiefBatchPanel .table { font-size:.78rem; }
         #chiefBatchPanel .table > :not(caption) > * > * { padding:.3rem .35rem; }
+        #chiefBatchInspectionPager {
+            display:flex !important; flex-direction:column; align-items:stretch !important;
+            gap:.35rem !important; width:100%; min-width:0;
+        }
+        #chiefBatchInspectionPageInfo { display:block; font-size:.72rem; line-height:1.2; }
+        #chiefBatchInspectionPager > div {
+            display:flex !important; flex-wrap:nowrap !important; align-items:center;
+            justify-content:space-between; gap:.2rem !important; width:100%; min-width:0;
+        }
+        #chiefBatchInspectionPager .chief-batch-page-size { flex:0 0 78px; width:78px; }
+        #chiefBatchInspectionPager .chief-batch-page-size .input-group-text { display:none; }
+        #chiefBatchInspectionPager .chief-batch-page-size select { padding-left:.25rem; padding-right:1.2rem; }
+        #chiefBatchInspectionPager .chief-batch-page-jump { flex:0 0 91px; width:91px; }
+        #chiefBatchInspectionPager .chief-batch-page-jump .input-group-text { padding:.25rem .3rem; font-size:.72rem; }
+        #chiefBatchInspectionPager .chief-batch-page-jump input { min-width:0; padding:.25rem .15rem; font-size:.78rem; }
+        #chiefBatchInspectionPager .btn-group { flex:0 0 auto; }
+        #chiefBatchInspectionPager .btn-group .btn {
+            min-width:1.72rem; padding:.25rem .32rem; line-height:1.15; font-size:.82rem;
+        }
+        #chiefBatchInspectionPager #btnChiefBatchGoPage {
+            flex:0 0 31px; width:31px; padding:.25rem .2rem; font-size:.72rem;
+            overflow:hidden; text-indent:-999px; position:relative;
+        }
+        #chiefBatchInspectionPager #btnChiefBatchGoPage::after {
+            content:"Go"; position:absolute; inset:0; display:flex; align-items:center;
+            justify-content:center; text-indent:0;
+        }
     }
 
     /* Chief batch filters must remain above the inspection grid while native
@@ -3565,7 +3597,7 @@
                         <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeName" aria-sort="none">Inspection Type <span class="chief-inspection-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeDetailName" aria-sort="none">Detail <span class="chief-inspection-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-inspection-sort="TemplateNo" aria-sort="none">Template <span class="chief-inspection-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-inspection-sort="TechnicianName" aria-sort="none">Technician <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="TechnicianName" aria-sort="none">Technician / Inspection Date <span class="chief-inspection-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-inspection-sort="ApprovedDate" aria-sort="none">SPV Approved <span class="chief-inspection-sort-indicator">↕</span></th>
                     </tr></thead>
                     <tbody id="chiefBatchInspectionRows"><tr><td colspan="8" class="text-muted text-center py-3">Select a batch.</td></tr></tbody>
@@ -3575,7 +3607,7 @@
             <div id="chiefBatchInspectionPager" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
                 <small id="chiefBatchInspectionPageInfo" class="text-muted">0 inspections</small>
                 <div class="d-flex align-items-center flex-wrap gap-2">
-                    <div class="input-group input-group-sm" style="width:145px">
+                    <div class="input-group input-group-sm chief-batch-page-size">
                         <label class="input-group-text" for="selChiefBatchPageSize">Rows</label>
                         <select id="selChiefBatchPageSize" class="form-select" aria-label="Records per page">
                             <option value="10">10</option>
@@ -3585,18 +3617,18 @@
                         </select>
                     </div>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
-                        <button type="button" id="btnChiefBatchTopPage" class="btn btn-outline-secondary" title="Go to first page" disabled>Top</button>
-                        <button type="button" id="btnChiefBatchPrevPage" class="btn btn-outline-secondary" disabled>Previous</button>
+                        <button type="button" id="btnChiefBatchTopPage" class="btn btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                        <button type="button" id="btnChiefBatchPrevPage" class="btn btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
                     </div>
-                    <div class="input-group input-group-sm" style="width:132px">
+                    <div class="input-group input-group-sm chief-batch-page-jump">
                         <span class="input-group-text">Page</span>
                         <input type="number" id="txtChiefBatchGoPage" class="form-control text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" />
                         <span class="input-group-text" id="chiefBatchPageCountLabel">/ 1</span>
                     </div>
                     <button type="button" id="btnChiefBatchGoPage" class="btn btn-sm btn-outline-primary">Go</button>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
-                        <button type="button" id="btnChiefBatchNextPage" class="btn btn-outline-secondary" disabled>Next</button>
-                        <button type="button" id="btnChiefBatchBottomPage" class="btn btn-outline-secondary" title="Go to last page" disabled>Bottom</button>
+                        <button type="button" id="btnChiefBatchNextPage" class="btn btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                        <button type="button" id="btnChiefBatchBottomPage" class="btn btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
                     </div>
                 </div>
             </div>
