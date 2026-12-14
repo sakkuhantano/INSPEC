@@ -6778,9 +6778,9 @@ ORDER BY
                     String.IsNullOrWhiteSpace(report["Error"]) &&
                     File.Exists(report["StoragePath"]));
 
-                // The scheduler adds Daily Log to its immutable batch snapshot here.
-                // Chief Preview uses the same generator but writes into the preview folder.
-                if (isScheduled && AddScheduledDailyLogSnapshot(
+                // Manual and scheduled batches both include one Daily Log workbook
+                // for each distinct InspectionDate represented by their member inspections.
+                if (AddScheduledDailyLogSnapshot(
                     dailyLogReportCache, approvalBatchId, employeeId,
                     companyId, locationId, batch, reportFailureCollector))
                     scheduledReportTypeCount++;
@@ -7525,14 +7525,12 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
                 bool dailyLogIncluded = Directory.GetFiles(
                     snapshotFolder, "DAILYLOG_*", SearchOption.TopDirectoryOnly).Length > 0;
 
-                // Generate/copy Daily Log only when the scheduled snapshot does not already contain one.
-                if (!dailyLogIncluded)
-                {
-                    dailyLogIncluded = AddScheduledDailyLogSnapshot(
-                        new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase),
-                        approvalBatchId, employeeId, companyId, locationId,
-                        batch, dailyLogFailures);
-                }
+                // Re-run the date-by-date snapshot check: this fills missing InspectionDate
+                // workbooks even when an earlier recovery left only a partial Daily Log set.
+                dailyLogIncluded = AddScheduledDailyLogSnapshot(
+                    new Dictionary<string, ReportFileResult[]>(StringComparer.OrdinalIgnoreCase),
+                    approvalBatchId, employeeId, companyId, locationId,
+                    batch, dailyLogFailures) || dailyLogIncluded;
 
                 List<Dictionary<string, string>> availableReports = reports
                     .Where(report =>
