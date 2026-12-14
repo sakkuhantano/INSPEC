@@ -269,7 +269,11 @@
     box-sizing: border-box;
 }
 #pnlMeterList .meter-pagination-toolbar-top {
+    position: sticky;
+    top: var(--meter-list-pager-sticky-top, 48px);
+    z-index: 1082;
     padding: .65rem .9rem .55rem;
+    background: var(--bs-body-bg, #fff);
 }
 #pnlMeterList .meter-pagination-toolbar-bottom {
     padding: .6rem .9rem;
