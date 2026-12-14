@@ -62,7 +62,7 @@ function highlightMeterListItem(item) {
     item.addClass("table-primary flash-row meter-return-highlight");
     setTimeout(function () {
         item.removeClass("table-primary flash-row meter-return-highlight");
-    }, 1800);
+    }, 2600);
 }
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
@@ -72,8 +72,9 @@ function highlightLastOpenedMeter() {
     if (!item.length || !item.is(":visible"))
         return;
 
-    // Returning from detail must not auto-scroll the list past the filter
-    // summary cards and status badges above the grid.
+    // Bring the exact meter opened from detail to the first visible position
+    // in the grid, below the sticky master header and filter area.
+    scrollToMeterRow(item, 180);
     highlightMeterListItem(item);
 }
 function resetMeterListViewport() {
@@ -110,8 +111,11 @@ function showListMode() {
     // Wait for the list and master sticky header to finish their layout
     // changes, then restore the filter/badge area at the top of the page.
     const finishListRestore = function () {
+        // Re-measure after the sticky content has been shown and laid out.
+        syncMeterStickyHeaderOffset();
         resetMeterListViewport();
         highlightLastOpenedMeter();
+        scheduleMeterScrollToolsUpdate();
     };
 
     if (window.requestAnimationFrame) {
@@ -2278,8 +2282,8 @@ async function backToMeterList() {
 
     if (lastOpenedMeter) {
         var restoredIndex = filteredMeter.findIndex(function (item) {
-            return item.Type === currentType &&
-                String(item.MeterNo).trim() === String(lastOpenedMeter).trim();
+            return String(item.Type || "").trim().toUpperCase() === String(currentType || "").trim().toUpperCase() &&
+                String(item.MeterNo || "").trim() === String(lastOpenedMeter).trim();
         });
         if (restoredIndex >= 0) {
             currentPage = Math.floor(restoredIndex / pageSize) + 1;
