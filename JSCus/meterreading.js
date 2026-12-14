@@ -386,8 +386,8 @@ function scrollToMeterRow(row, duration) {
     });
 }
 function scrollToListTop(duration) {
-    // The pagination controls sit immediately above the grid. Align this
-    // toolbar below the sticky master header so page buttons stay visible.
+    // The pagination toolbar sits above the grid. Align it below the sticky
+    // master header when returning from detail so its page buttons stay visible.
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     if (topPager.length) {
         scrollToMeterRow(topPager, duration == null ? 220 : duration);
@@ -2391,8 +2391,8 @@ function goToMeterPage(inputId) {
     input.classList.remove("is-invalid");
     input.setAttribute("aria-invalid", "false");
     currentPage = requestedPage;
+    // Keep the viewport at the Go button the user just clicked.
     renderMeterList();
-    scrollToListTop();
 }
 
 $("#btnMeterGoToPageTop").on("click", function () {
@@ -2429,10 +2429,9 @@ $("#meterPager,#meterPagerTop").off("click",".meter-page").on("click",".meter-pa
 
     currentPage=page;
 
+    // Do not auto-scroll the first meter row into the sticky header. Keeping
+    // the current viewport leaves the pagination control just clicked visible.
     renderMeterList();
-    const row=$("#tblMeterBody tr:first");
-    // scrollToMeterRow(row);
-    scrollToListTop();
 });
 // $("#btnTakePhoto").on("click", function () {
 //     $("#fileCamera").click();
