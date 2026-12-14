@@ -502,6 +502,7 @@ function loadCompanyName() {
         var list = getMasterCompanyList(data);
         var originalCompany = String(data.curcompany || "");
         var originalCompanyName = String(data.curcompanyname || "");
+        var originalCompanyFullName = String(data.curcompanyfullname || "");
         var current = originalCompany;
         var selected = list.find(function (company) {
             return String(company.companylocation || "") === current;
@@ -515,11 +516,13 @@ function loadCompanyName() {
         }
         if (selected && !String(data.curcompanyname || "").trim())
             data.curcompanyname = selected.companyname || "";
+        if (selected && !String(data.curcompanyfullname || "").trim())
+            data.curcompanyfullname = selected.companyfullname || "";
         if (!Array.isArray(data.companylist) && list.length)
             data.companylist = list;
         if (typeof setLoginData === "function" &&
             (data.curcompany !== originalCompany || data.curcompanyname !== originalCompanyName ||
-             !Array.isArray(getLoginData().companylist))) {
+             data.curcompanyfullname !== originalCompanyFullName || !Array.isArray(getLoginData().companylist))) {
             setLoginData(data);
         }
 
@@ -527,6 +530,7 @@ function loadCompanyName() {
         var locationLabel = document.getElementById("lblCompanyLocation");
         var companyLabel = document.getElementById("lblCompany");
         var sidebarCompanyLabel = document.getElementById("lblCompanySidebar");
+        var sidebarCompanyFullNameLabel = document.getElementById("lblCompanyFullNameSidebar");
         var nikLabel = document.getElementById("lblNIK");
         var userLabel = document.getElementById("lblUserName");
         var userIdLabel = document.getElementById("lblUserID");
@@ -541,6 +545,7 @@ function loadCompanyName() {
         if (topCompanyLabel) topCompanyLabel.innerText = data.curcompanyname || "-";
         if (companyLabel) companyLabel.innerText = data.curcompanyname || "";
         if (sidebarCompanyLabel) sidebarCompanyLabel.textContent = data.curcompanyname || "";
+        if (sidebarCompanyFullNameLabel) sidebarCompanyFullNameLabel.textContent = data.curcompanyfullname || (selected && selected.companyfullname) || "";
         if (userIdLabel) userIdLabel.textContent = data.userid || "";
         if (typeof btnProfileTopBar !== "undefined" && btnProfileTopBar)
             btnProfileTopBar.title = data.username || "";
@@ -604,7 +609,7 @@ async function loadCompanyDropdown() {
         a.addEventListener("click", function (e) {
             e.preventDefault();
             if (disabled || isActive) return;
-            saveCompany(company.companylocation, company.companyname);
+            saveCompany(company.companylocation, company.companyname, company.companyfullname);
         });
         li.appendChild(a);
         ul.appendChild(li);
@@ -632,7 +637,7 @@ function logout() {
     window.location = "Login.aspx";
 }
 
-function saveCompany(companyLocation, companyName) {
+function saveCompany(companyLocation, companyName, companyFullName) {
     var current = document.getElementById("lblCompanyLocation").innerText;
     if (current === companyLocation)
         return;
@@ -642,6 +647,7 @@ function saveCompany(companyLocation, companyName) {
         try {
             data.curcompany = companyLocation;
             data.curcompanyname = companyName;
+            data.curcompanyfullname = companyFullName || "";
             setLoginData(data);
         }
         catch (ex) { }
