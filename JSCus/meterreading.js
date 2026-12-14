@@ -83,10 +83,9 @@ function alignReturnedMeterRow(item) {
         return;
 
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
-    const originalScrollMarginTop = element.style.scrollMarginTop;
-    let appliedScrollMarginTop = "";
+    const scrollRoot = document.scrollingElement || document.documentElement;
 
-    const getRowTopOffset = function () {
+    const getTargetViewportTop = function () {
         const navigationBottom = getVisibleStickyTopInset();
         if (!topPager.length)
             return navigationBottom + 8;
@@ -95,36 +94,49 @@ function alignReturnedMeterRow(item) {
         const pagerRect = pagerElement.getBoundingClientRect();
         const pagerStyle = window.getComputedStyle(pagerElement);
         const stickyTop = parseFloat(pagerStyle.top);
+        const configuredStickyTop = isFinite(stickyTop)
+            ? Math.max(navigationBottom, stickyTop)
+            : navigationBottom;
         const isPinned = pagerStyle.position === "sticky" &&
             isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
 
-        // When sticky, use its real viewport bottom edge. Before it sticks,
-        // reserve its natural height below the master navigation.
+        // Once pinned, use the actual bottom edge. Before it pins, calculate
+        // where that edge will be after the page scrolls to the selected row.
         return isPinned
             ? Math.ceil(pagerRect.bottom + 8)
-            : Math.ceil(navigationBottom + topPager.outerHeight(true) + 8);
+            : Math.ceil(configuredStickyTop + topPager.outerHeight(true) + 8);
     };
 
     const align = function () {
         if (!document.documentElement.contains(element))
             return;
 
-        // Let the browser choose the actual scrolling ancestor. This avoids
-        // assumptions about whether the page, body, or a nested container owns
-        // the scroll position on desktop and mobile.
-        appliedScrollMarginTop = getRowTopOffset() + "px";
-        element.style.scrollMarginTop = appliedScrollMarginTop;
-        element.scrollIntoView({
-            block: "start",
-            inline: "nearest",
-            behavior: "auto"
-        });
+        const rowTop = element.getBoundingClientRect().top;
+        const targetTop = getTargetViewportTop();
+        const delta = rowTop - targetTop;
+        if (Math.abs(delta) < 2)
+            return;
+
+        // Scroll the document itself, rather than scrollIntoView(). The latter
+        // can choose the table-responsive ancestor and leave the row underneath
+        // the sticky pager on some desktop/mobile browser layouts.
+        const currentTop = window.pageYOffset ||
+            scrollRoot.scrollTop ||
+            document.body.scrollTop || 0;
+        const viewportHeight = window.innerHeight ||
+            document.documentElement.clientHeight || 0;
+        const maxTop = Math.max(0, scrollRoot.scrollHeight - viewportHeight);
+        const nextTop = Math.min(maxTop, Math.max(0, currentTop + delta));
+
+        scrollRoot.scrollTop = nextTop;
+        if (document.body)
+            document.body.scrollTop = nextTop;
+        window.scrollTo(window.pageXOffset || 0, nextTop);
     };
 
+    // The first pass moves the row below the pager's final sticky position.
+    // The following frames correct against its actual pinned viewport position.
     align();
-
-    // Re-evaluate after sticky pagination has engaged; the second native
-    // alignment places the selected meter at the first data-row position.
     if (window.requestAnimationFrame) {
         window.requestAnimationFrame(function () {
             align();
@@ -133,11 +145,6 @@ function alignReturnedMeterRow(item) {
     } else {
         window.setTimeout(align, 80);
     }
-
-    window.setTimeout(function () {
-        if (element.style.scrollMarginTop === appliedScrollMarginTop)
-            element.style.scrollMarginTop = originalScrollMarginTop;
-    }, 700);
 }
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
