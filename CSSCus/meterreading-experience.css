@@ -698,11 +698,12 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
 }
 
 
-/* Meter Reading's title strip must stick immediately below Site1's live header. */
+/* Site1 #masterHeader is already sticky. Keep the title strip in normal flow
+   inside that header so it remains above Period/Search after Back to List. */
 #pageStickyBar .meter-modern-shell > .sticky-bar-wrapper {
-    position: sticky !important;
-    top: var(--meter-master-header-height, 48px) !important;
-    z-index: 1085 !important;
+    position: relative !important;
+    top: auto !important;
+    z-index: auto !important;
     background: var(--bs-body-bg, #fff);
 }
 
