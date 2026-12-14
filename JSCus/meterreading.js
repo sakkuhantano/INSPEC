@@ -147,7 +147,8 @@ function highlightLastOpenedMeter() {
     if (!item.length || !item.is(":visible"))
         return;
 
-    scrollToMeterRow(item);
+    // Keep the selected meter below both the sticky navigation and the sticky top pager.
+    alignReturnedMeterRow(item);
     highlightMeterListItem(item);
 }
 function resetMeterListViewport() {
