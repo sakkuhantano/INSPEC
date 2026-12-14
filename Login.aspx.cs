@@ -435,7 +435,7 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
                 if (dt.Rows.Count == 0) return new { success = false, message = "user not found..." };
                 if (Convert.ToString(dt.Rows[0]["Password"]).Trim() != V_Pwd.Trim())
                     return new { success = false, message = "wrong password..." };
-                string v_currcompany = "", v_currcompanyname = "";
+                string v_currcompany = "", v_currcompanyname = "", v_currcompanyfullname = "";
                 string v_serverguid = Guid.NewGuid().ToString(), v_token = Guid.NewGuid().ToString();
                 string v_username = Convert.ToString(dt.Rows[0]["UserName1"]);
                 string V_EmpID = Convert.ToString(dt.Rows[0]["EmployeeID"]).Trim();
@@ -492,16 +492,23 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
                     menus.Add(menu);
                 }
                 foreach (DataRow row in oUser.EQuery(
-                    "select companylocation, companyname from (" +
-                    "select companylocation, companyname, sourcepriority, ROW_NUMBER() OVER (PARTITION BY companylocation ORDER BY sourcepriority) rn from (" +
-                    "SELECT a.companyid+';'+a.locationid companylocation, a.alias companyname, 0 sourcepriority FROM dbo.F_SelectOneLogin('pip', @userid, '') a " +
-                    "union all select a.companyid+';'+a.locationid, b.alias, 1 from syswebusercompanylocation a join syswebcompany b on a.companyid=b.companyid where a.userid=@userid and a.appid='pip' " +
+                    "select companylocation, companyname, companyfullname from (" +
+                    "select companylocation, companyname, companyfullname, sourcepriority, ROW_NUMBER() OVER (PARTITION BY companylocation ORDER BY sourcepriority) rn from (" +
+                    "SELECT a.companyid+';'+a.locationid companylocation, a.alias companyname, a.CompanyName companyfullname, 0 sourcepriority FROM dbo.F_SelectOneLogin('pip', @userid, '') a " +
+                    "union all select a.companyid+';'+a.locationid, b.alias, b.CompanyName, 1 from syswebusercompanylocation a join syswebcompany b on a.companyid=b.companyid where a.userid=@userid and a.appid='pip' " +
                     ") sources ) ranked where rn=1 order by sourcepriority, companylocation",
                     "@userid=" + V_EmpID).Rows)
                 {
                     Dictionary<string, object> dict = new Dictionary<string, object>();
-                    dict["companylocation"] = row["companylocation"]; dict["companyname"] = row["companyname"];
-                    if (_arrList.Count == 0) { v_currcompany = row["companylocation"] + ""; v_currcompanyname = row["companyname"] + ""; }
+                    dict["companylocation"] = row["companylocation"];
+                    dict["companyname"] = row["companyname"];
+                    dict["companyfullname"] = row["companyfullname"];
+                    if (_arrList.Count == 0)
+                    {
+                        v_currcompany = row["companylocation"] + "";
+                        v_currcompanyname = row["companyname"] + "";
+                        v_currcompanyfullname = row["companyfullname"] + "";
+                    }
                     _arrList.Add(dict);
                 }
                 try
@@ -567,6 +574,7 @@ COMMIT TRANSACTION;",
                         username = v_username,
                         curcompany = v_currcompany,
                         curcompanyname = v_currcompanyname,
+                        curcompanyfullname = v_currcompanyfullname,
                         employeeid = V_EmpID,
                         isInspectionAdministrator = v_isInspectionAdministrator,
                         jobtitle = v_jobtitle,
