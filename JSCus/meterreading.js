@@ -85,6 +85,12 @@ function highlightLastOpenedMeter() {
     if (!item.length)
         return false;
 
+    // Keep the pagination controls pinned while bringing the selected meter
+    // to the first visible row position underneath them.
+    const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
+    const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
+    scrollToMeterRow(item, 180, pagerHeight);
+
     highlightMeterListItem(item);
     return true;
 }
@@ -122,13 +128,19 @@ function showListMode() {
     // Wait for the list and master sticky header to finish their layout
     // changes, then restore the filter/badge area at the top of the page.
     const finishListRestore = function () {
-        // Re-measure after the sticky content has been shown and laid out.
+        // Re-measure the full sticky header and pin the pager directly below it.
         syncMeterStickyHeaderOffset();
+        document.documentElement.style.setProperty(
+            "--meter-list-pager-sticky-top",
+            getVisibleStickyTopInset() + "px"
+        );
         resetMeterListViewport();
-        scrollToListTop(180);
+        const restoredMeterHighlighted = highlightLastOpenedMeter();
+        if (!restoredMeterHighlighted)
+            scrollToListTop(180);
 
         // The scroll animation and responsive list layout can finish after the
-        // first paint. Apply again once the visible row/card is fully rendered.
+        // first paint. Reapply the highlight after the row and sticky pager settle.
         highlightLastOpenedMeter();
         window.setTimeout(function () {
             if (!isDetailMode)
@@ -372,7 +384,7 @@ function getVisibleStickyTopInset() {
 
     return Math.ceil(bottom);
 }
-function scrollToMeterRow(row, duration) {
+function scrollToMeterRow(row, duration, extraTopOffset) {
     const element = row && row.jquery ? row[0] : row;
     if (!element || !document.documentElement.contains(element))
         return;
@@ -381,12 +393,12 @@ function scrollToMeterRow(row, duration) {
 
     const scrollRoot = document.scrollingElement || document.documentElement;
     const targetGap = 12;
-    const getCorrection = function () {
+    const getCorrection = function (extraOffset) {
         return element.getBoundingClientRect().top -
-            (getVisibleStickyTopInset() + targetGap);
+            (getVisibleStickyTopInset() + targetGap + (extraOffset || 0));
     };
 
-    const initialCorrection = getCorrection();
+    const initialCorrection = getCorrection(extraTopOffset || 0);
     if (Math.abs(initialCorrection) < 3)
         return;
 
@@ -399,7 +411,7 @@ function scrollToMeterRow(row, duration) {
     $(scrollRoot).stop(true).animate({
         scrollTop: targetTop
     }, duration == null ? 260 : duration, function () {
-        const correction = getCorrection();
+        const correction = getCorrection(extraTopOffset || 0);
         if (Math.abs(correction) >= 3) {
             scrollRoot.scrollTop = Math.min(
                 maxTop,
