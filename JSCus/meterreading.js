@@ -210,58 +210,6 @@ function showDetailMode() {
     $("#pnlMeterDetail").show();
     showPageSticky(false);
     $("#meterScrollTools").hide();
-
-    // Site1.Master hides #pageStickyBar in detail mode, leaving only the top
-    // navigation sticky. Keep the detail label in normal flow and align the
-    // first Meter Information card below that remaining navigation.
-    const alignMeterInformationCard = function () {
-        const card = $("#pnlMeterDetail > .row.g-2 > .col-xl-8 > .card").first();
-        if (!card.length || !$("#pnlMeterDetail").is(":visible"))
-            return;
-
-        const header = document.getElementById("masterHeader");
-        const headerRect = header && header.getClientRects().length
-            ? header.getBoundingClientRect()
-            : null;
-        const headerBottom = headerRect && headerRect.height > 0 &&
-            headerRect.bottom > 0 && headerRect.top <= 2
-            ? Math.ceil(headerRect.bottom)
-            : 0;
-
-        const scrollRoot = document.scrollingElement || document.documentElement;
-        const currentTop = window.pageYOffset ||
-            document.documentElement.scrollTop ||
-            (document.body ? document.body.scrollTop : 0) ||
-            scrollRoot.scrollTop || 0;
-        const cardTop = card[0].getBoundingClientRect().top;
-        const desiredCardTop = headerBottom + 8;
-        const nextTop = Math.max(0, currentTop + cardTop - desiredCardTop);
-
-        if (Math.abs(cardTop - desiredCardTop) < 3)
-            return;
-
-        $(scrollRoot).stop(true);
-        if (document.body)
-            $(document.body).stop(true);
-        scrollRoot.scrollTop = nextTop;
-        document.documentElement.scrollTop = nextTop;
-        if (document.body)
-            document.body.scrollTop = nextTop;
-        window.scrollTo(0, nextTop);
-    };
-
-    // Wait until showPageSticky(false) has removed the extra sticky controls,
-    // then correct against the final position of the first detail card.
-    window.setTimeout(function () {
-        alignMeterInformationCard();
-        if (window.requestAnimationFrame) {
-            window.requestAnimationFrame(function () {
-                alignMeterInformationCard();
-                window.requestAnimationFrame(alignMeterInformationCard);
-            });
-        }
-        window.setTimeout(alignMeterInformationCard, 180);
-    }, 80);
 }
 
 function parseMeterPeriod(value) {
@@ -1314,25 +1262,21 @@ function openMeter(meterNo) {
     refreshSaveButton();
 
 }
-function focusAndSelect(ctrl) {
+function focusAndSelect(ctrl, scrollViewportToTop) {
     if (!ctrl)
         return;
 
     setTimeout(function () {
-        // Keep the normal keyboard/input focus on Ending Meter, but do not let
-        // the browser auto-scroll the detail page down to that field. The
-        // detail view is intentionally opened with Meter Information at top.
-        try {
-            ctrl.focus({ preventScroll: true });
-        } catch (e) {
-            // Older browsers may not accept the focus options argument.
-            // Focus is still useful for data entry; the detail scroll alignment
-            // below will restore the intended starting position afterward.
-            ctrl.focus();
-        }
+        // Focus the input first. Some older browsers silently ignore the
+        // preventScroll option, so use the same proven scroll-to-top routine
+        // as the floating Scroll to Top button after focus has completed.
+        ctrl.focus();
 
         if (ctrl.select)
             ctrl.select();
+
+        if (scrollViewportToTop)
+            scrollMeterListTo("top");
 
     }, 50);
 }
@@ -1416,10 +1360,10 @@ function bindMeterToForm(meter) {
     }
     setTimeout(function () {
         if (meter.Type == "ELC") {
-            focusAndSelect(txtCurrentReadingLWBP);
+            focusAndSelect(txtCurrentReadingLWBP, true);
         }
         else {
-            focusAndSelect(txtCurrentReading);
+            focusAndSelect(txtCurrentReading, true);
         }
     },100);
 }
