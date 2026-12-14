@@ -509,10 +509,10 @@
 
 /* Meter detail navigation stays accessible while the reading form scrolls. */
 #pnlMeterDetail .meter-detail-toolbar {
-    position: sticky;
-    /* Stay below Site1.Master's sticky navigation instead of covering it. */
-    top: var(--meter-master-header-height, 48px) !important;
-    z-index: 25;
+    /* This is a normal title row, not a sticky element. */
+    position: static !important;
+    top: auto !important;
+    z-index: auto !important;
     display: flex;
     align-items: center;
     justify-content: flex-start;
@@ -551,7 +551,8 @@
 }
 @media (max-width: 767.98px) {
     #pnlMeterDetail .meter-detail-toolbar {
-        top: var(--meter-master-header-height, 44px) !important;
+        position: static !important;
+        top: auto !important;
         min-height: 52px;
         margin: -.15rem 0 .7rem;
         padding: .45rem .2rem;
