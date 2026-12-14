@@ -2573,15 +2573,21 @@ $("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meter
         $("#barcodeScanHint").text("Kamera tidak dapat dibuka. Periksa izin kamera browser.");
         meterScannerInstance.hide();
         showToast(err && err.message ? err.message : String(err || "Camera could not be started."), "danger");
+    }, function (viewfinderWidth, viewfinderHeight) {
+        var edge = Math.min(viewfinderWidth, viewfinderHeight);
+        var size = Math.max(180, Math.min(320, Math.floor(edge * 0.72)));
+        return { width: size, height: size };
     });
 });
 $("#pnlBarcodeScan").off("hidden.bs.modal.meterScanner").on("hidden.bs.modal.meterScanner", function () {
     scannerSession++; isScannerActive = false; meterScannerStartPending = false;
-    stopBarcode(); $("#barcodeScanHint").text("Menyiapkan kamera belakang...");
-});
-$("#btnCloseScanner").click(async function(){
-    await stopBarcode();
+    stopBarcode();
     hideScannerMode();
+    $("#barcodeScanHint").text("Menyiapkan kamera belakang...");
+});
+$("#btnCloseScanner").off("click.meterScannerClose").on("click.meterScannerClose", function () {
+    if (meterScannerInstance)
+        meterScannerInstance.hide();
 });
 document.addEventListener(
     "meterSyncCompleted",
