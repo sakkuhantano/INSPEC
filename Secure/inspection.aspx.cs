@@ -7808,7 +7808,7 @@ WHERE ApprovalBatchID=@BatchID",
                 return "Penerima persetujuan Chief untuk bagian ini belum diatur dengan benar. Silakan hubungi Admin.";
 
             if (normalized.Contains("all inspections in one batch must have the same"))
-                return "Inspeksi yang dipilih harus berasal dari Section dan tanggal ApprovedDate yang sama. Periksa pilihan Anda, lalu coba lagi.";
+                return "Inspeksi yang dipilih harus berasal dari Section, Inspection Date, dan ApprovedDate yang sama. Periksa pilihan Anda, lalu coba lagi.";
 
             if (normalized.Contains("must include all eligible inspections"))
                 return "Pilih seluruh inspeksi yang memenuhi syarat pada Section dan tanggal ApprovedDate tersebut (gunakan Select All), lalu kirim kembali.";
