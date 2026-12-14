@@ -90,10 +90,10 @@ function highlightLastOpenedMeter() {
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
 
-    // Keep a small visual gap below the sticky pager without pushing the
-    // selected row too far upward. The pager's outer height includes padding
-    // and margins, so reserve 24px less than its full measured height.
-    const rowOffset = Math.max(0, pagerHeight - 24);
+    // Position the selected row just below the sticky pager. Leave a small
+    // breathing gap so the row is not scrolled underneath the pager/header,
+    // especially when Back clears a search and restores the unfiltered page.
+    const rowOffset = pagerHeight + 8;
     scrollToMeterRow(item, 180, rowOffset);
     highlightMeterListItem(item);
     return true;
