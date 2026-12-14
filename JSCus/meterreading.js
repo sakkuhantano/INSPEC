@@ -2573,8 +2573,12 @@ var meterScannerModal = document.getElementById("pnlBarcodeScan");
 var meterScannerInstance = meterScannerModal ? bootstrap.Modal.getOrCreateInstance(meterScannerModal) : null;
 var meterScannerStartPending = false;
 var pendingMeterBarcode = null;
-var meterBarcodeReaderConfig = null;
-if (typeof Html5QrcodeSupportedFormats !== "undefined") {
+function getMeterBarcodeReaderConfig() {
+    // html5-qrcode.min.js is loaded after meterreading.js in the ASPX page.
+    // Resolve its format enum lazily, when the user taps Scan.
+    if (typeof Html5QrcodeSupportedFormats === "undefined")
+        return null;
+
     var meterFormats = Html5QrcodeSupportedFormats;
     var meterFormatsToSupport = [
         meterFormats.QR_CODE,
@@ -2593,16 +2597,15 @@ if (typeof Html5QrcodeSupportedFormats !== "undefined") {
     ].filter(function (format) {
         return typeof format === "number";
     });
-    if (meterFormatsToSupport.length) {
-        meterBarcodeReaderConfig = {
-            formatsToSupport: meterFormatsToSupport,
-            experimentalFeatures: {
-                // Use the browser's native detector on supported devices;
-                // html5-qrcode keeps its decoder fallback for other browsers.
-                useBarCodeDetectorIfSupported: true
-            }
-        };
-    }
+
+    return meterFormatsToSupport.length ? {
+        formatsToSupport: meterFormatsToSupport,
+        experimentalFeatures: {
+            // Use the browser's native detector on supported devices;
+            // html5-qrcode keeps its decoder fallback for other browsers.
+            useBarCodeDetectorIfSupported: true
+        }
+    } : null;
 }
 $("#btnScanBarcode").off("click").on("click", function () {
     if (isScannerActive || window.__inspecBarcodeScanning || meterScannerStartPending) return;
@@ -2643,7 +2646,7 @@ $("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meter
         var width = Math.max(200, Math.min(640, Math.floor(viewfinderWidth * 0.96)));
         var height = Math.max(130, Math.min(260, Math.floor(viewfinderHeight * 0.68)));
         return { width: width, height: height };
-    }, meterBarcodeReaderConfig);
+    }, getMeterBarcodeReaderConfig());
 });
 $("#pnlBarcodeScan").off("hidden.bs.modal.meterScanner").on("hidden.bs.modal.meterScanner", function () {
     var scannedCode = pendingMeterBarcode;
