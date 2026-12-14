@@ -301,11 +301,18 @@ document.addEventListener("DOMContentLoaded",function () {
 });
 function syncMeterStickyHeaderOffset() {
     const header = document.getElementById("masterHeader");
-    const headerHeight = header && header.getClientRects().length
-        ? header.getBoundingClientRect().height
+    // #masterHeader contains both the actual top navigation and #pageStickyBar.
+    // The title strip is itself inside #pageStickyBar, so using the full header
+    // height here creates a circular offset and pushes the title below Period/Search
+    // after returning from a meter detail. Measure only the top navigation row.
+    const topNavigation = header
+        ? header.querySelector(":scope > .container-fluid")
+        : null;
+    const measuredElement = topNavigation || header;
+    const headerHeight = measuredElement && measuredElement.getClientRects().length
+        ? measuredElement.getBoundingClientRect().height
         : 0;
 
-    // The title strip is sticky below (not underneath) the fixed master header.
     document.documentElement.style.setProperty(
         "--meter-master-header-height",
         Math.ceil(headerHeight) + "px"
