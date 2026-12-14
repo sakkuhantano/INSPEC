@@ -141,15 +141,14 @@ function alignReturnedMeterRow(item) {
 }
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
-        return false;
+        return;
 
     const item = getMeterListItem(lastOpenedMeter);
-    if (!item.length)
-        return false;
+    if (!item.length || !item.is(":visible"))
+        return;
 
-    alignReturnedMeterRow(item);
+    scrollToMeterRow(item);
     highlightMeterListItem(item);
-    return true;
 }
 function resetMeterListViewport() {
     // The filters and record badges are located above the grid. Returning from
@@ -178,30 +177,20 @@ function showListMode() {
     $("#pnlMeterDetail").hide();
     showPageSticky(true);
 
-    syncMeterStickyHeaderOffset();
-    $("#meterScrollTools").show();
-    scheduleMeterScrollToolsUpdate();
+    if (!lastOpenedMeter)
+        return;
 
-    // Wait for the list and master sticky header to finish their layout
-    // changes, then restore the filter/badge area at the top of the page.
-    const finishListRestore = function () {
-        // Restore the page once, then perform at most one selected-row scroll.
-        // Repeated scroll corrections caused the pager to drift down the viewport.
-        syncMeterStickyHeaderOffset();
-        resetMeterListViewport();
-        const restoredMeterHighlighted = highlightLastOpenedMeter();
-        if (!restoredMeterHighlighted)
-            scrollToListTop(180);
-        scheduleMeterScrollToolsUpdate();
-    };
-
-    if (window.requestAnimationFrame) {
+    // Let the list and sticky master header finish their visibility/layout
+    // updates before measuring the selected row.
+    const restoreSelectedMeter = function () {
         window.requestAnimationFrame(function () {
-            window.requestAnimationFrame(finishListRestore);
+            window.requestAnimationFrame(highlightLastOpenedMeter);
         });
-    } else {
-        window.setTimeout(finishListRestore, 60);
-    }
+    };
+    if (window.requestAnimationFrame)
+        restoreSelectedMeter();
+    else
+        window.setTimeout(restoreSelectedMeter, 60);
 }
 
 function showDetailMode() {
@@ -417,41 +406,29 @@ function getVisibleStickyTopInset() {
 
     return Math.ceil(rect.bottom);
 }
-function scrollToMeterRow(row, duration, extraTopOffset) {
+function scrollToMeterRow(row, duration) {
     const element = row && row.jquery ? row[0] : row;
     if (!element || !document.documentElement.contains(element))
         return;
 
-    syncMeterStickyHeaderOffset();
+    const rect = element.getBoundingClientRect();
+    const targetViewportTop = getVisibleStickyTopInset() + 12;
+    const delta = rect.top - targetViewportTop;
 
-    const scrollRoot = document.scrollingElement || document.documentElement;
-    const targetGap = 12;
-    const getCorrection = function (extraOffset) {
-        return element.getBoundingClientRect().top -
-            (getVisibleStickyTopInset() + targetGap + (extraOffset || 0));
-    };
-
-    const initialCorrection = getCorrection(extraTopOffset || 0);
-    if (Math.abs(initialCorrection) < 3)
+    // Avoid tiny corrective animations while preserving an exact top alignment.
+    if (Math.abs(delta) < 4)
         return;
 
-    const currentTop = scrollRoot.scrollTop || window.pageYOffset || 0;
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const currentTop = window.pageYOffset ||
+        document.documentElement.scrollTop ||
+        document.body.scrollTop || 0;
     const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
-    const targetTop = Math.min(maxTop, Math.max(0, currentTop + initialCorrection));
+    const targetTop = Math.min(maxTop, Math.max(0, currentTop + delta));
 
-    // Animate the actual document scrolling element, then correct once against
-    // the final measured sticky geometry to absorb layout/animation rounding.
-    $(scrollRoot).stop(true).animate({
+    $("html, body").stop(true).animate({
         scrollTop: targetTop
-    }, duration == null ? 260 : duration, function () {
-        const correction = getCorrection(extraTopOffset || 0);
-        if (Math.abs(correction) >= 3) {
-            scrollRoot.scrollTop = Math.min(
-                maxTop,
-                Math.max(0, scrollRoot.scrollTop + correction)
-            );
-        }
-    });
+    }, duration == null ? 260 : duration);
 }
 function scrollToListTop(duration) {
     // The pagination toolbar sits above the grid. Align it below the sticky
