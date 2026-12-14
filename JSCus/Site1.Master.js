@@ -582,7 +582,7 @@ async function loadCompanyDropdown() {
         var disabled = hasPending || offline;
         var li = document.createElement("li");
         li.className = "company-switcher-item";
-        li.dataset.search = String(company.companyname || "").toLowerCase() + " " + String(company.companylocation || "").toLowerCase();
+        li.dataset.search = String(company.companyname || "").toLowerCase() + " " + String(company.companyfullname || "").toLowerCase() + " " + String(company.companylocation || "").toLowerCase();
         var a = document.createElement("a");
         a.href = "#";
         a.className = "company-switcher-option" + (isActive ? " active" : "") + (disabled && !isActive ? " disabled" : "");
@@ -594,10 +594,11 @@ async function loadCompanyDropdown() {
         copy.className = "company-switcher-copy";
         var name = document.createElement("strong");
         name.textContent = company.companyname || company.companylocation || "Company";
-        var code = document.createElement("small");
-        code.textContent = company.companylocation || "";
+        var fullName = document.createElement("small");
+        fullName.className = "company-switcher-full-name";
+        fullName.textContent = company.companyfullname || "";
         copy.appendChild(name);
-        copy.appendChild(code);
+        copy.appendChild(fullName);
         a.appendChild(mark);
         a.appendChild(copy);
         if (isActive) {
