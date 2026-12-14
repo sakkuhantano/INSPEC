@@ -1058,3 +1058,125 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     }
 }
 
+
+
+/* Final responsive fixes for an expanded Site1 sidebar. */
+@media (min-width: 992px) {
+    /* A fixed panel starting after the sidebar must not also retain width:100vw. */
+    #content:not(.expanded) #pnlMeterDetail {
+        left: var(--sidebar-width, 280px) !important;
+        right: 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+    }
+    #content.expanded #pnlMeterDetail {
+        left: 0 !important;
+        right: 0 !important;
+        width: auto !important;
+        max-width: none !important;
+        box-sizing: border-box !important;
+    }
+}
+#pnlMeterDetail {
+    min-width: 0 !important;
+    overflow-x: hidden;
+    container-name: meter-detail;
+    container-type: inline-size;
+}
+#pnlMeterDetail > .row,
+#pnlMeterDetail .card,
+#pnlMeterDetail .card-body,
+#pnlMeterDetail .row > div {
+    min-width: 0;
+    max-width: 100%;
+}
+@container meter-detail (max-width: 1100px) {
+    #pnlMeterDetail > .row.g-2 > .col-xl-8 > .card:first-child .row.g-4 {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+    #pnlMeterDetail #div_lwbp .row.g-3,
+    #pnlMeterDetail #div_wbp .row.g-3,
+    #pnlMeterDetail #div_singleMeter .row.g-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    #pnlMeterDetail .row.g-3.align-items-stretch {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+    #pnlMeterDetail .row.g-3.align-items-stretch .photo-placeholder {
+        min-height: 100px !important;
+        max-height: 100px !important;
+    }
+}
+@container meter-detail (max-width: 700px) {
+    #pnlMeterDetail > .row.g-2 > .col-xl-8 > .card:first-child .row.g-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+    #pnlMeterDetail .row.g-3.align-items-stretch .row.g-2 {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Keep the magnifier and search field inside one continuous input border. */
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
+    border: 1px solid var(--bs-border-color, #dfe7e8) !important;
+    border-radius: 9px !important;
+    overflow: hidden !important;
+    background: var(--bs-body-bg, #fff) !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group .input-group-text,
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group #txtSearch {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group #txtSearch {
+    flex: 1 1 auto;
+    min-width: 0 !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main > .input-group:focus-within {
+    border-color: var(--bs-primary) !important;
+    box-shadow: 0 0 0 .15rem rgba(8,127,128,.12) !important;
+}
+
+/* Use one compact native dropdown instead of five status chips. */
+#pageStickyBar .meter-modern-shell #divRecordInfo {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: .4rem .65rem !important;
+}
+#pageStickyBar .meter-modern-shell #divRecordSummary {
+    flex: 1 1 280px !important;
+    flex-wrap: wrap !important;
+    overflow: visible !important;
+}
+#pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    width: auto !important;
+    min-width: 145px !important;
+    max-width: 190px !important;
+    margin-left: auto !important;
+    padding: 0 !important;
+}
+#pageStickyBar .meter-modern-shell #ddlStatusFilter {
+    width: 100% !important;
+    min-width: 145px !important;
+    min-height: 33px !important;
+    height: 33px !important;
+    padding: .2rem 1.7rem .2rem .55rem !important;
+    border-radius: 8px !important;
+    font-size: .72rem !important;
+}
+@media (max-width: 575.98px) {
+    #pageStickyBar .meter-modern-shell .meter-status-shortcuts {
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+        margin-left: 0 !important;
+    }
+    #pageStickyBar .meter-modern-shell #ddlStatusFilter {
+        max-width: 180px;
+    }
+}
