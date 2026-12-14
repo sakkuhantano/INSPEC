@@ -6433,7 +6433,7 @@ WHERE ApprovalBatchID=@BatchID AND CompanyID=@CompanyID AND LocationID=@Location
 
         private static string SendStandardBatchEmail(
             long approvalBatchId, string employeeId, string companyId, string locationId,
-            DataRow batch, int reportTypeCount, bool isScheduled,
+            DataRow batch, int reportTypeCount, bool isScheduled, DateTime batchSentAt,
             IList<ScheduledChiefFailure> reportFailureCollector,
             IDictionary<string, ReportFileResult[]> dailyLogReportCache)
         {
@@ -6629,6 +6629,7 @@ WHERE I.ApprovalBatchID=@BatchID
                 ? minApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)
                 : minApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture) + " to " +
                     maxApprovedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
+            string batchSentDateText = batchSentAt.ToString("dd-MMM-yyyy HH:mm:ss", CultureInfo.InvariantCulture);
             // Keep the email subject date tied to the SPV approval date.
             string dateText = approvedDateText;
             string batchNo = Convert.ToString(batch["BatchNo"]);
@@ -6839,6 +6840,7 @@ WHERE I.ApprovalBatchID=@BatchID
                     .Append("<br/><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
                     .Append("<br/><b>Inspection Date:</b> ").Append(HttpUtility.HtmlEncode(inspectionDateText))
                     .Append("<br/><b>SPV Approved Date:</b> ").Append(HttpUtility.HtmlEncode(approvedDateText))
+                    .Append("<br/><b>Batch Sent Date:</b> ").Append(HttpUtility.HtmlEncode(batchSentDateText))
                     .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
                     .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
 
@@ -8128,8 +8130,11 @@ AND ISNULL(I.ApprovalBatchID, 0) > 0",
             {
                 try
                 {
+                    // Use one timestamp in the email and persist that same value as SentDate
+                    // only after the SMTP dispatch completes successfully.
+                    DateTime batchSentAt = DateTime.Now;
                     string emailTo = SendStandardBatchEmail(batchId, employeeId, companyId, locationId,
-                        created.Rows[0], reportTypeCount, isScheduled, reportFailureCollector,
+                        created.Rows[0], reportTypeCount, isScheduled, batchSentAt, reportFailureCollector,
                         dailyLogReportCache);
                     emailStatus = "SENT";
                     using (var br = new WAL.BR.CF())
@@ -8137,10 +8142,11 @@ AND ISNULL(I.ApprovalBatchID, 0) > 0",
                         br.EQueryP(@"
 UPDATE dbo.PIP_T_Inspection_ApprovalBatch
 SET EmailStatus='SENT',EmailError=N'',EmailTo=@EmailTo,EmailAttemptCount=EmailAttemptCount+1,
-    LastEmailAttemptDate=GETDATE(),SentDate=ISNULL(SentDate,GETDATE())
+    LastEmailAttemptDate=GETDATE(),SentDate=ISNULL(SentDate,@SentDate)
 WHERE ApprovalBatchID=@BatchID",
                             new SqlParameter[] {
                                 new SqlParameter("@EmailTo", emailTo),
+                                new SqlParameter("@SentDate", SqlDbType.DateTime) { Value = batchSentAt },
                                 new SqlParameter("@BatchID", batchId)
                             }, false, true);
                     }
