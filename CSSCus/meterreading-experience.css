@@ -1674,12 +1674,14 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     #pageStickyBar .meter-modern-shell #divRecordInfo .meter-status-shortcuts {
         display: flex !important;
         flex: 0 0 auto !important;
+        flex-wrap: wrap !important;
         justify-content: flex-start !important;
         align-items: center !important;
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
         margin: 0 !important;
+        gap: .4rem !important;
     }
     #pageStickyBar .meter-modern-shell #ddlStatusFilter {
         display: block !important;
@@ -1692,7 +1694,15 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         font-size: .82rem !important;
     }
     #pageStickyBar .meter-modern-shell .meter-sticky-pagination {
-        display: none !important;
+        display: flex !important;
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        overflow-x: auto !important;
+        overflow-y: hidden !important;
+        padding-bottom: 2px;
+        -webkit-overflow-scrolling: touch;
     }
 }
 
