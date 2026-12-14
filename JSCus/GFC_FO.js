@@ -2858,20 +2858,22 @@ function showPageSticky(show) {
     sticky.style.display = show ? "" : "none";
 }
 
-async function scanBarcode(containerId, callback, onError, qrboxOption) {
+async function scanBarcode(containerId, callback, onError, qrboxOption, scannerOptions) {
     if (window.__inspecBarcodeScanning)
         return;
     window.__inspecBarcodeScanning = true;
     try {
         window.__inspecHtml5QrCode =
-            new Html5Qrcode(containerId);
+            new Html5Qrcode(containerId, scannerOptions || false);
         await window.__inspecHtml5QrCode.start(
             {
                 facingMode: "environment"
             },
             {
-                fps: 10,
-                // Use a centered, responsive square scan area when a caller
+                fps: 15,
+                // A slightly higher scan rate improves capture of moving or
+                // narrow 1D barcodes without changing legacy callers.
+                // Use a centered, responsive scan area when a caller
                 // supplies a qrbox function; retain the legacy 250px default.
                 qrbox: qrboxOption || 250
             },
