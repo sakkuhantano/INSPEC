@@ -82,48 +82,61 @@ function alignReturnedMeterRow(item) {
     if (!element || !document.documentElement.contains(element))
         return;
 
-    const scrollRoot = document.scrollingElement || document.documentElement;
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
+    const originalScrollMarginTop = element.style.scrollMarginTop;
 
-    const alignOnce = function () {
+    const getRowTopOffset = function () {
+        const navigationBottom = getVisibleStickyTopInset();
+        if (!topPager.length)
+            return navigationBottom + 8;
+
+        const pagerElement = topPager[0];
+        const pagerRect = pagerElement.getBoundingClientRect();
+        const pagerStyle = window.getComputedStyle(pagerElement);
+        const stickyTop = parseFloat(pagerStyle.top);
+        const isPinned = pagerStyle.position === "sticky" &&
+            isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
+
+        // When sticky, use its real viewport bottom edge. Before it sticks,
+        // reserve its natural height below the master navigation.
+        return isPinned
+            ? Math.ceil(pagerRect.bottom + 8)
+            : Math.ceil(navigationBottom + topPager.outerHeight(true) + 8);
+    };
+
+    const align = function () {
         if (!document.documentElement.contains(element))
             return;
 
-        const rowRect = element.getBoundingClientRect();
-        let targetTop = getVisibleStickyTopInset() + 12;
-
-        if (topPager.length) {
-            const pagerElement = topPager[0];
-            const pagerRect = pagerElement.getBoundingClientRect();
-            const pagerStyle = window.getComputedStyle(pagerElement);
-            const stickyTop = parseFloat(pagerStyle.top);
-            const isPinned = pagerStyle.position === "sticky" &&
-                isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
-
-            // Once sticky, align below the pager's actual bottom edge.
-            // Before it sticks, use its height below the master navigation.
-            targetTop = isPinned
-                ? pagerRect.bottom + 8
-                : getVisibleStickyTopInset() + topPager.outerHeight(true) + 8;
-        }
-
-        const delta = rowRect.top - targetTop;
-        if (Math.abs(delta) >= 2) {
-            // Assign to the document scroller directly. Avoid animation queues
-            // and stale max-scroll calculations when returning from search.
-            scrollRoot.scrollTop = Math.max(0, scrollRoot.scrollTop + delta);
-        }
+        // Let the browser choose the actual scrolling ancestor. This avoids
+        // assumptions about whether the page, body, or a nested container owns
+        // the scroll position on desktop and mobile.
+        element.style.scrollMarginTop = getRowTopOffset() + "px";
+        element.scrollIntoView({
+            block: "start",
+            inline: "nearest",
+            behavior: "auto"
+        });
     };
 
-    // First pass moves the page; second pass measures the pager after sticky
-    // positioning has engaged and makes the final small correction.
-    alignOnce();
-    if (window.requestAnimationFrame)
-        window.requestAnimationFrame(alignOnce);
-    else
-        window.setTimeout(alignOnce, 50);
-}
+    align();
 
+    // Re-evaluate after sticky pagination has engaged; the second native
+    // alignment places the selected meter at the first data-row position.
+    if (window.requestAnimationFrame) {
+        window.requestAnimationFrame(function () {
+            align();
+            window.requestAnimationFrame(align);
+        });
+    } else {
+        window.setTimeout(align, 80);
+    }
+
+    window.setTimeout(function () {
+        if (element.style.scrollMarginTop === getRowTopOffset() + "px")
+            element.style.scrollMarginTop = originalScrollMarginTop;
+    }, 700);
+}
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
         return false;
