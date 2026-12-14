@@ -148,9 +148,6 @@
 
 <div id="pnlMeterDetail" class="meter-detail-page meter-modern-detail" style="display:none;">
 <div class="meter-detail-toolbar">
-    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnBackToList">
-        <i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to List</span>
-    </button>
     <span class="meter-detail-toolbar-label">Meter Reading Detail</span>
 </div>
 <div class="row g-2">
@@ -420,7 +417,7 @@
 
 
 <!-- Desktop Sticky Footer Actions -->
-<div class="desktop-footer d-none d-md-flex position-fixed bottom-0 right-0 bg-white border-top shadow-sm w-100 py-3 px-4 justify-content-end gap-2" style="right: 0; width: auto;">
+<div class="meter-detail-actions d-flex flex-wrap justify-content-end gap-2 mt-3 pt-3 border-top">
 <button type="button" class="btn btn-outline-secondary px-3 fw-semibold d-flex align-items-center gap-2" id="btnBackToListBottom">
     <i class="bi bi-arrow-left" aria-hidden="true"></i><span>Back to List</span>
 </button>
