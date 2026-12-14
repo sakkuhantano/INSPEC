@@ -1491,6 +1491,22 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
 #pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode .bi {
     font-size: 1rem !important;
 }
+/* Keep Reset and Scan as a compact pair; don't distribute spare grid space between them. */
+#pageStickyBar .meter-modern-shell .meter-search-main {
+    column-gap: .14rem !important;
+}
+#pageStickyBar .meter-modern-shell .meter-search-main #btnResetSearch,
+#pageStickyBar .meter-modern-shell .meter-search-main #btnScanBarcode {
+    justify-self: center !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+}
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell .meter-search-main {
+        column-gap: .12rem !important;
+    }
+}
+
 @media (max-width: 767.98px) {
     #pageStickyBar .meter-modern-shell #ddlPeriod,
     #pageStickyBar .meter-modern-shell .meter-search-main > .input-group {
