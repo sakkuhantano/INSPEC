@@ -1760,3 +1760,13 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         padding: .75rem;
     }
 }
+
+
+/* The global sticky header uses z-index 1090; the scanner must cover it. */
+#pnlBarcodeScan {
+    z-index: 2000 !important;
+}
+#pnlBarcodeScan .modal-dialog {
+    position: relative;
+    z-index: 2001;
+}
