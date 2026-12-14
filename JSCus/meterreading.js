@@ -89,7 +89,12 @@ function highlightLastOpenedMeter() {
     // position; do not run a second correction after the animation.
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
-    scrollToMeterRow(item, 180, pagerHeight);
+
+    // Keep a small visual gap below the sticky pager without pushing the
+    // selected row too far upward. The pager's outer height includes padding
+    // and margins, so reserve 24px less than its full measured height.
+    const rowOffset = Math.max(0, pagerHeight - 24);
+    scrollToMeterRow(item, 180, rowOffset);
     highlightMeterListItem(item);
     return true;
 }
