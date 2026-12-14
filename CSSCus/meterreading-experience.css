@@ -144,6 +144,12 @@
     margin-bottom: .25rem !important;
     font-size: .62rem !important;
 }
+
+/* Give the Meter Reading workspace a small breathing gap below the top bar. */
+#pageStickyBar > .meter-modern-shell {
+    padding-top: .4rem !important;
+}
+
 #pageStickyBar .meter-modern-shell .meter-filter-row .form-select,
 #pageStickyBar .meter-modern-shell .meter-filter-row .form-control,
 #pageStickyBar .meter-modern-shell .meter-filter-row .btn {
