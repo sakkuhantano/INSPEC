@@ -77,33 +77,6 @@ function highlightMeterListItem(item) {
         meterHighlightTimer = null;
     }, 5000);
 }
-function alignMeterRowBelowTopPager(item) {
-    const row = item && item.jquery ? item[0] : item;
-    const pager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
-    if (!row || !pager.length || !document.documentElement.contains(row))
-        return;
-
-    const pagerElement = pager[0];
-    const pagerStyle = window.getComputedStyle(pagerElement);
-    const pagerRect = pagerElement.getBoundingClientRect();
-    const stickyTop = parseFloat(pagerStyle.top);
-    const pagerIsPinned = pagerStyle.position === "sticky" &&
-        isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
-
-    // Measure the actual sticky pager bottom after scrolling has settled.
-    // This avoids leaving the selected meter one data row below the grid top.
-    const targetTop = pagerIsPinned
-        ? pagerRect.bottom + 4
-        : Math.max(getVisibleStickyTopInset(), isFinite(stickyTop) ? stickyTop : 0) +
-            pager.outerHeight(true) + 4;
-    const correction = row.getBoundingClientRect().top - targetTop;
-    if (Math.abs(correction) < 3)
-        return;
-
-    const scrollRoot = document.scrollingElement || document.documentElement;
-    const maxTop = Math.max(0, scrollRoot.scrollHeight - window.innerHeight);
-    scrollRoot.scrollTop = Math.min(maxTop, Math.max(0, scrollRoot.scrollTop + correction));
-}
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
         return false;
@@ -112,16 +85,11 @@ function highlightLastOpenedMeter() {
     if (!item.length)
         return false;
 
-    // First bring the row close to the sticky pager, then align it against
-    // the pager's measured bottom once the scroll animation has completed.
+    // Use one scroll operation only. The sticky pager owns its fixed top
+    // position; do not run a second correction after the animation.
     const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
     const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
     scrollToMeterRow(item, 180, pagerHeight);
-    window.setTimeout(function () {
-        if (!isDetailMode && item.length && document.documentElement.contains(item[0]))
-            alignMeterRowBelowTopPager(item);
-    }, 220);
-
     highlightMeterListItem(item);
     return true;
 }
@@ -159,28 +127,13 @@ function showListMode() {
     // Wait for the list and master sticky header to finish their layout
     // changes, then restore the filter/badge area at the top of the page.
     const finishListRestore = function () {
-        // Re-measure the full sticky header and pin the pager directly below it.
+        // Restore the page once, then perform at most one selected-row scroll.
+        // Repeated scroll corrections caused the pager to drift down the viewport.
         syncMeterStickyHeaderOffset();
-        document.documentElement.style.setProperty(
-            "--meter-list-pager-sticky-top",
-            getVisibleStickyTopInset() + "px"
-        );
         resetMeterListViewport();
         const restoredMeterHighlighted = highlightLastOpenedMeter();
         if (!restoredMeterHighlighted)
             scrollToListTop(180);
-
-        // The scroll animation and responsive list layout can finish after the
-        // first paint. Reapply the highlight after the row and sticky pager settle.
-        highlightLastOpenedMeter();
-        window.setTimeout(function () {
-            if (!isDetailMode)
-                highlightLastOpenedMeter();
-        }, 300);
-        window.setTimeout(function () {
-            if (!isDetailMode)
-                highlightLastOpenedMeter();
-        }, 650);
         scheduleMeterScrollToolsUpdate();
     };
 
