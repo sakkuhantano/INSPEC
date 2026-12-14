@@ -10875,13 +10875,15 @@ async function openChiefApprovalBatchDetail(batchId) {
             : "";
         populateChiefBatchInspectionFilters();
         const reportTypeCount = new Set(chiefApprovalBatchRows.map(row => String(row.InspectionTypeCode || ""))).size;
+        const spvApprovedDate = chiefApprovalBatchRows.length ? chiefApprovalBatchRows[0].ApprovedDate : null;
         document.getElementById("chiefBatchDetailSubtitle").textContent =
-            "Section " + (currentChiefApprovalBatch.SectionID || "") + " • Batch date " +
-            formatInspectionDateDMY(currentChiefApprovalBatch.InspectionDate) + " • " +
+            "Section " + (currentChiefApprovalBatch.SectionID || "") + " • SPV Approved Date " +
+            formatInspectionDateDMY(spvApprovedDate || currentChiefApprovalBatch.InspectionDate) + " • " +
             chiefApprovalBatchRows.length + " inspections • " + reportTypeCount + " report types • " +
             (currentChiefApprovalBatch.ChiefRole || "CHIEF") + approvedInfo;
         document.getElementById("btnPreviewChiefBatchReports").classList.toggle("d-none", chiefApprovalBatchRows.length === 0);
-        const canRecoverChiefBatchReports =
+        const isSaLogin = String((inspectionLogin && inspectionLogin.employeeid) || "").trim().toLowerCase() === "sa";
+        const canRecoverChiefBatchReports = isSaLogin &&
             String(currentChiefApprovalBatch.EmailStatus || "").toUpperCase() === "SENT" &&
             chiefApprovalBatchRows.length > 0;
         document.getElementById("btnRecoverChiefBatchReports").classList.toggle("d-none", !canRecoverChiefBatchReports);
@@ -11051,7 +11053,7 @@ function getChiefBatchFilteredInspectionRows() {
                     case "InspectionTypeDetailName": return String(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "");
                     case "TemplateNo": return String(row.TemplateNo || "");
                     case "TechnicianName": return String(row.TechnicianName || row.OwnerEmployeeID || "");
-                    case "SubmittedDate": return String(row.SubmittedDate || "");
+                    case "InspectionDate": return String(row.InspectionDate || "");
                     case "ApprovedByName": return String(row.ApprovedByName || row.ApprovedBy || "");
                     case "ApprovedDate": return String(row.ApprovedDate || "");
                     default: return "";
@@ -11159,7 +11161,7 @@ function renderChiefBatchInspectionRows() {
                 '<td>' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") + '</td>' +
                 '<td>' + escInspection(row.TemplateNo || "") + '</td>' +
                 '<td><div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                    '<div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SubmittedDate) || "") + '</div></td>' +
+                    '<div class="small text-muted">Inspection Date: ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></td>' +
                 '<td><div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
                     (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
@@ -11193,7 +11195,7 @@ function renderChiefBatchInspectionRows() {
                             escInspection(row.TemplateNo || "—") + '</span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Technician</span><span class="chief-batch-mobile-card-field-value">' +
                             '<div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                            '<div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SubmittedDate) || "") + '</div></span></div>' +
+                            '<div class="small text-muted">Inspection Date: ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">SPV Approved</span><span class="chief-batch-mobile-card-field-value">' +
                             approver + '</span></div>' +
                     '</div>' +
