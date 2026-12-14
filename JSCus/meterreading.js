@@ -2297,7 +2297,7 @@ $("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", functio
     currentPage = 1;
     applyFilter(false);
 });
-async async function backToMeterList() {
+async function backToMeterList() {
     if (formDirty) {
         const ok = await showConfirmation({
             title: "Unsave changes",
