@@ -2858,7 +2858,7 @@ function showPageSticky(show) {
     sticky.style.display = show ? "" : "none";
 }
 
-async function scanBarcode(containerId, callback, onError) {
+async function scanBarcode(containerId, callback, onError, qrboxOption) {
     if (window.__inspecBarcodeScanning)
         return;
     window.__inspecBarcodeScanning = true;
@@ -2871,7 +2871,9 @@ async function scanBarcode(containerId, callback, onError) {
             },
             {
                 fps: 10,
-                qrbox: 250
+                // Use a centered, responsive square scan area when a caller
+                // supplies a qrbox function; retain the legacy 250px default.
+                qrbox: qrboxOption || 250
             },
             async function (decodedText) {
                 // =====================================
