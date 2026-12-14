@@ -2297,20 +2297,32 @@ $("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", functio
     currentPage = 1;
     applyFilter(false);
 });
-async function backToMeterList() {
-    if (formDirty) {
-        const ok = await showConfirmation({
-            title: "Unsave changes",
-            message: "Discard unsaved changes and return to the meter list?",
-            yesText: "Discard & Back"
+function backToMeterList() {
+    function returnToList() {
+        resetForm();
+        loadMeterList(false).then(function () {
+            showListMode();
+        }).catch(function (err) {
+            console.error("backToMeterList error:", err);
+            showToast("Failed to load meter list.", "danger");
         });
-        if (!ok)
-            return;
     }
 
-    resetForm();
-    await loadMeterList(false);
-    showListMode();
+    if (!formDirty) {
+        returnToList();
+        return;
+    }
+
+    showConfirmation({
+        title: "Unsave changes",
+        message: "Discard unsaved changes and return to the meter list?",
+        yesText: "Discard & Back"
+    }).then(function (ok) {
+        if (ok)
+            returnToList();
+    }).catch(function (err) {
+        console.error("backToMeterList confirmation error:", err);
+    });
 }
 $("#btnBackToList, #btnBackToListBottom")
     .off("click.meterBack")
