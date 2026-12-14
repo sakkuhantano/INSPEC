@@ -1188,7 +1188,7 @@ function refreshPhotoUI() {
         $("#btnRetakePhoto" + slot).toggle(!!blob && !readOnly);
     });
 }
-function openMeter(meterNo) {
+function openMeter(meterNo, fallbackMeter) {
 
     const meter = meterList.find(function (x) {
 
@@ -1196,10 +1196,14 @@ function openMeter(meterNo) {
                String(x.MeterNo).trim() ==
                String(meterNo).trim();
 
-    });
+    }) || (fallbackMeter &&
+        fallbackMeter.Type == currentType &&
+        String(fallbackMeter.MeterNo).trim() == String(meterNo).trim()
+            ? fallbackMeter
+            : null);
 
     if (!meter)
-        return;
+        return false;
 
     resetForm();
 
@@ -1261,6 +1265,7 @@ function openMeter(meterNo) {
 
     refreshSaveButton();
 
+    return true;
 }
 function focusAndSelect(ctrl, scrollViewportToTop) {
     if (!ctrl)
@@ -2111,9 +2116,19 @@ function getMetersByCompanyLocationType(
 async function findMeterFromBarcode(code) {
     try {
         code = normalizeBarcode(code);
-        if (!code)
+        if (!code) {
+            hideScannerMode();
             return;
-        hideScannerMode();
+        }
+
+        // Keep the list hidden while the scanned value is resolved. The old
+        // flow showed the list before the IndexedDB lookup completed, allowing
+        // the modal's hidden event to reveal it again after openMeter().
+        $("#pnlMeterList").hide();
+        $("#pnlMeterDetail").hide();
+        showPageSticky(false);
+        $("#meterScrollTools").hide();
+
         const type = currentType;
         const meters =
             await getMetersByCompanyLocationType(
@@ -2128,15 +2143,24 @@ async function findMeterFromBarcode(code) {
                     === code.toUpperCase();
             });
         if (!meter) {
+            hideScannerMode();
             showToast(
                 "Meter not found.",
                 "warning"
             );
             return;
         }
-        openMeter(meter.MeterNo);
+
+        if (!openMeter(meter.MeterNo, meter)) {
+            hideScannerMode();
+            showToast(
+                "Meter barcode was read, but its record could not be opened.",
+                "warning"
+            );
+        }
     }
     catch (err) {
+        hideScannerMode();
         console.error(
             "findMeterFromBarcode error:",
             err
@@ -2548,6 +2572,38 @@ async function handleBarcodeResult(code, session) {
 var meterScannerModal = document.getElementById("pnlBarcodeScan");
 var meterScannerInstance = meterScannerModal ? bootstrap.Modal.getOrCreateInstance(meterScannerModal) : null;
 var meterScannerStartPending = false;
+var pendingMeterBarcode = null;
+var meterBarcodeReaderConfig = null;
+if (typeof Html5QrcodeSupportedFormats !== "undefined") {
+    var meterFormats = Html5QrcodeSupportedFormats;
+    var meterFormatsToSupport = [
+        meterFormats.QR_CODE,
+        meterFormats.CODE_128,
+        meterFormats.CODE_39,
+        meterFormats.CODE_93,
+        meterFormats.CODABAR,
+        meterFormats.EAN_13,
+        meterFormats.EAN_8,
+        meterFormats.ITF,
+        meterFormats.UPC_A,
+        meterFormats.UPC_E,
+        meterFormats.UPC_EAN_EXTENSION,
+        meterFormats.DATA_MATRIX,
+        meterFormats.PDF_417
+    ].filter(function (format) {
+        return typeof format === "number";
+    });
+    if (meterFormatsToSupport.length) {
+        meterBarcodeReaderConfig = {
+            formatsToSupport: meterFormatsToSupport,
+            experimentalFeatures: {
+                // Use the browser's native detector on supported devices;
+                // html5-qrcode keeps its decoder fallback for other browsers.
+                useBarCodeDetectorIfSupported: true
+            }
+        };
+    }
+}
 $("#btnScanBarcode").off("click").on("click", function () {
     if (isScannerActive || window.__inspecBarcodeScanning || meterScannerStartPending) return;
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -2556,6 +2612,7 @@ $("#btnScanBarcode").off("click").on("click", function () {
     if (typeof Html5Qrcode === "undefined") {
         showToast("Library barcode scanner belum berhasil dimuat. Muat ulang halaman dan coba kembali.", "danger"); return;
     }
+    pendingMeterBarcode = null;
     scannerSession++; isScannerActive = true; meterScannerStartPending = true;
     if (meterScannerInstance) meterScannerInstance.show();
 });
@@ -2566,7 +2623,14 @@ $("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meter
     $("#barcodeScanHint").text("Kamera aktif. Posisikan barcode di dalam bingkai.");
     scanBarcode("barcodeReader", async function (code) {
         if (!isScannerActive || session !== scannerSession) return;
-        isScannerActive = false; meterScannerInstance.hide(); await findMeterFromBarcode(code);
+
+        // Do not start the IndexedDB lookup until Bootstrap has fully closed
+        // the scanner modal. Its hidden event is the single hand-off point.
+        isScannerActive = false;
+        pendingMeterBarcode = String(code == null ? "" : code);
+        $("#barcodeScanHint").text("Barcode terbaca. Membuka meter...");
+        if (meterScannerInstance)
+            meterScannerInstance.hide();
     }, function (err) {
         if (!isScannerActive || session !== scannerSession) return;
         isScannerActive = false; meterScannerStartPending = false;
@@ -2576,15 +2640,36 @@ $("#pnlBarcodeScan").off("shown.bs.modal.meterScanner").on("shown.bs.modal.meter
     }, function (viewfinderWidth, viewfinderHeight) {
         // Wide horizontal scan window: supports long 1D meter barcodes
         // while still allowing QR codes to be detected inside the same area.
-        var width = Math.max(180, Math.min(520, Math.floor(viewfinderWidth * 0.90)));
-        var height = Math.max(110, Math.min(190, Math.floor(viewfinderHeight * 0.42)));
+        var width = Math.max(200, Math.min(640, Math.floor(viewfinderWidth * 0.96)));
+        var height = Math.max(130, Math.min(260, Math.floor(viewfinderHeight * 0.68)));
         return { width: width, height: height };
-    });
+    }, meterBarcodeReaderConfig);
 });
 $("#pnlBarcodeScan").off("hidden.bs.modal.meterScanner").on("hidden.bs.modal.meterScanner", function () {
-    scannerSession++; isScannerActive = false; meterScannerStartPending = false;
-    stopBarcode();
-    hideScannerMode();
+    var scannedCode = pendingMeterBarcode;
+    pendingMeterBarcode = null;
+    scannerSession++;
+    isScannerActive = false;
+    meterScannerStartPending = false;
+
+    // The camera is already stopped by scanBarcode after a successful decode.
+    // Keep this cleanup as a safe path for manual close and camera errors too.
+    stopBarcode().then(function () {
+        if (scannedCode !== null && String(scannedCode).trim() !== "") {
+            // Successful scan: resolve/open the meter without re-showing the grid.
+            findMeterFromBarcode(scannedCode);
+        } else {
+            // Manual Back or camera failure: return to the meter grid.
+            hideScannerMode();
+        }
+    }).catch(function (err) {
+        console.warn("Barcode scanner cleanup:", err);
+        if (scannedCode !== null && String(scannedCode).trim() !== "")
+            findMeterFromBarcode(scannedCode);
+        else
+            hideScannerMode();
+    });
+
     $("#barcodeScanHint").text("Menyiapkan kamera belakang...");
 });
 $("#btnCloseScanner").off("click.meterScannerClose").on("click.meterScannerClose", function () {
