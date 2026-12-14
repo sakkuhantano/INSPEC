@@ -211,33 +211,50 @@ function showDetailMode() {
     showPageSticky(false);
     $("#meterScrollTools").hide();
 
-    // Start every newly opened meter at its active Ending Meter input.
-    // Use numeric scrollTo for compatibility with older Android/Chrome WebViews.
-    const scrollToEndingMeter = function () {
-        const activeInput = $("#txtCurrentReadingLWBP:visible, #txtCurrentReadingWBP:visible, #txtCurrentReading:visible").first();
-        const target = activeInput.length
-            ? activeInput.closest(".p-3.rounded.border.border-primary")
+    // Every meter selection starts at the top of the detail form. The first
+    // visible card is Meter Information; do not align to the Ending Meter
+    // input, because that leaves the card header hidden after returning from
+    // the bottom Back to List / Save Draft controls.
+    const scrollToDetailTop = function () {
+        const detailCard = $("#pnlMeterDetail .row.g-2 > .col-xl-8 > .card.border-0.shadow-sm").first();
+        const target = detailCard.length
+            ? detailCard
             : $("#pnlMeterDetail .meter-detail-toolbar").first();
-        if (!target.length)
+        if (!target.length || !$("#pnlMeterDetail").is(":visible"))
             return;
 
         const scrollRoot = document.scrollingElement || document.documentElement;
-        const targetTop = target[0].getBoundingClientRect().top +
-            (window.pageYOffset || scrollRoot.scrollTop || document.body.scrollTop || 0) - 8;
+        const currentTop = window.pageYOffset ||
+            scrollRoot.scrollTop ||
+            document.documentElement.scrollTop ||
+            (document.body ? document.body.scrollTop : 0) || 0;
+        const targetTop = target[0].getBoundingClientRect().top + currentTop - 8;
+        const nextTop = Math.max(0, targetTop);
 
+        // Cancel any previous list/detail scroll animation and update both
+        // document roots for compatibility with older Android/Chrome WebViews.
         $(scrollRoot).stop(true);
         if (document.body)
             $(document.body).stop(true);
-        scrollRoot.scrollTop = Math.max(0, targetTop);
+        scrollRoot.scrollTop = nextTop;
+        document.documentElement.scrollTop = nextTop;
         if (document.body)
-            document.body.scrollTop = Math.max(0, targetTop);
-        window.scrollTo(0, Math.max(0, targetTop));
+            document.body.scrollTop = nextTop;
+        window.scrollTo(0, nextTop);
     };
 
+    // showPageSticky(false) and the detail panel visibility can change layout
+    // over the next frames. Re-apply after layout settles so every selected
+    // meter (including the next one after Back to List) lands at the same top.
     window.setTimeout(function () {
-        scrollToEndingMeter();
-        if (window.requestAnimationFrame)
-            window.requestAnimationFrame(scrollToEndingMeter);
+        scrollToDetailTop();
+        if (window.requestAnimationFrame) {
+            window.requestAnimationFrame(function () {
+                scrollToDetailTop();
+                window.requestAnimationFrame(scrollToDetailTop);
+            });
+        }
+        window.setTimeout(scrollToDetailTop, 180);
     }, 80);
 }
 
