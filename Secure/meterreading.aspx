@@ -448,8 +448,8 @@
         <div class="modal-content meter-scanner-content">
             <div class="modal-header">
                 <div><div class="modal-title fw-bold">Scan Meter Barcode</div><small class="text-muted">Arahkan kamera ke barcode meter</small></div>
-                <button type="button" id="btnCloseScanner" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1" data-bs-dismiss="modal" aria-label="Kembali ke daftar meter">
-                    <i class="bi bi-arrow-left"></i><span>Kembali</span>
+                <button type="button" id="btnCloseScanner" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1 ms-auto" data-bs-dismiss="modal" aria-label="Back to meter list">
+                    <i class="bi bi-arrow-left"></i><span>Back</span>
                 </button>
             </div>
             <div class="modal-body meter-scanner-body">
