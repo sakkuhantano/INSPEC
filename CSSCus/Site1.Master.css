@@ -1113,7 +1113,7 @@ width: min(290px, calc(100vw - 24px));
 #masterHeader .master-app-name {font-size:13px;letter-spacing:-.025em;}
 #masterHeader #btnSync {width:40px;height:36px;border-radius:13px!important;background:linear-gradient(135deg,#087f78,#0aa59a);box-shadow:0 5px 14px rgba(8,127,120,.16);}
 #masterHeader #btnProfileTopBar {border:2px solid #e2eeec;background:#edf5f4;color:#087f78;}
-.company-switcher-menu {width:min(340px,calc(100vw - 28px));max-height:min(70vh,520px);overflow-y:auto;padding:.65rem;border:1px solid rgba(20,60,64,.08);border-radius:18px;box-shadow:0 18px 48px rgba(20,45,50,.17);}
+.company-switcher-menu {width:calc(var(--sidebar-width) - 24px);min-width:0;max-width:calc(100vw - 28px);max-height:min(70vh,520px);overflow-x:hidden;overflow-y:auto;padding:.65rem;border:1px solid rgba(20,60,64,.08);border-radius:18px;box-shadow:0 18px 48px rgba(20,45,50,.17);box-sizing:border-box;}
 .company-switcher-heading {padding:.55rem .55rem .8rem;color:#23494b;font-size:.9rem;}
 .company-switcher-heading small {display:block;margin-top:2px;font-size:.7rem;font-weight:500;}
 .company-switcher-icon {width:38px;height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;border-radius:12px;color:#087f78;background:#e8f4f2;font-size:1.05rem;}
@@ -1122,16 +1122,16 @@ width: min(290px, calc(100vw - 24px));
 .company-switcher-search .input-group-text,.company-switcher-search .form-control {border:0;background:#f7fafa;box-shadow:none;font-size:.8rem;}
 .company-switcher-search .form-control {min-height:39px;}
 .company-switcher-status {padding:.2rem .55rem .45rem;font-size:.68rem;}
-.company-switcher-option {display:flex;align-items:center;gap:10px;padding:.65rem .6rem;margin:2px 0;border-radius:12px;color:#344d51;text-decoration:none;transition:background .15s ease;}
+.company-switcher-option {display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:.65rem .45rem;margin:2px 0;border-radius:12px;color:#344d51;text-decoration:none;transition:background .15s ease;box-sizing:border-box;}
 .company-switcher-option:hover {background:#f1f7f6;color:#087f78;}
 .company-switcher-option.active {background:#eaf5f3;color:#087f78;}
 .company-switcher-option.disabled:not(.active) {opacity:.48;pointer-events:none;}
 .company-switcher-mark {width:34px;height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:center;border-radius:11px;background:#f0f5f5;color:#668083;}
 .company-switcher-option.active .company-switcher-mark {background:#d8eeea;color:#087f78;}
-.company-switcher-copy {min-width:0;flex:1;}
+.company-switcher-copy {min-width:0;flex:1 1 0;overflow:hidden;}
 .company-switcher-copy strong {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem;font-weight:750;}
-.company-switcher-copy small {display:block;margin-top:2px;color:#89999c;font-size:.65rem;}
-.company-switcher-current {color:#087f78;font-size:.55rem;font-weight:850;letter-spacing:.08em;}
+.company-switcher-copy small {display:block;margin-top:3px;color:#89999c;font-size:.62rem;line-height:1.25;white-space:normal;overflow-wrap:anywhere;}
+.company-switcher-current {flex:0 0 auto;margin-left:auto;white-space:nowrap;color:#087f78;font-size:.55rem;font-weight:850;letter-spacing:.08em;}
 [data-bs-theme="dark"] #sidebar .sidebar-logo-container > .dropdown > button {background:linear-gradient(145deg,#1e292e,#182126);}
 [data-bs-theme="dark"] #sidebar .sidebar-logo-container #lblCompanySidebar {color:#d0e0e0;}
 [data-bs-theme="dark"] #sidebarMenu .nav-link-custom.active {background:#183532;color:#71d1c6;box-shadow:inset 3px 0 #38b9aa;}
