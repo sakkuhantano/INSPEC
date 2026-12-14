@@ -1486,7 +1486,7 @@ function canDeleteLocalMeterDraft(meter) {
 function refreshDeleteMeterDraftButton() {
     const canDelete = canDeleteLocalMeterDraft(currentMeter);
     $("#btnDeleteMeterDraft").toggleClass("d-none", !canDelete);
-    $("#pnlMeterDetail .desktop-footer").toggleClass("has-delete-draft", canDelete);
+    $("#pnlMeterDetail .meter-detail-actions").toggleClass("has-delete-draft", canDelete);
 }
 async function deleteLocalMeterDraft() {
     if (!canDeleteLocalMeterDraft(currentMeter)) {
