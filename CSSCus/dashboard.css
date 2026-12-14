@@ -694,13 +694,14 @@
 
 
 /* Meter cards adapt to content width, not only browser viewport.
-   Expanded sidebar reduces #content while Bootstrap breakpoints remain unchanged. */
+   Keep all three utility cards in one desktop row even when the sidebar is expanded. */
 .dashboard-page{container-name:inspec-dashboard;container-type:inline-size}
-#meterRow .utility-dashboard-metric span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#meterRow .utility-dashboard-metric span{display:block;max-width:100%;min-width:0;white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.12}
 @container inspec-dashboard (max-width: 1050px){
-    #meterRow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem!important;margin:0!important}
+    #meterRow{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55rem!important;margin:0!important}
     #meterRow>[class*="col-"]{width:auto!important;max-width:none!important;min-width:0!important;flex:none!important;padding:0!important}
-    #meterRow .utility-dashboard-heading{flex-basis:92px}
+    #meterRow .utility-dashboard-heading{flex-basis:84px;gap:.35rem}
+    #meterRow .utility-dashboard-metrics{gap:.3rem}
 }
 @container inspec-dashboard (max-width: 680px){
     #meterRow{grid-template-columns:minmax(0,1fr)}
