@@ -211,28 +211,36 @@ function showDetailMode() {
     showPageSticky(false);
     $("#meterScrollTools").hide();
 
-    // Every meter selection starts at the top of the detail form. The first
-    // visible card is Meter Information; do not align to the Ending Meter
-    // input, because that leaves the card header hidden after returning from
-    // the bottom Back to List / Save Draft controls.
-    const scrollToDetailTop = function () {
-        const detailCard = $("#pnlMeterDetail .row.g-2 > .col-xl-8 > .card.border-0.shadow-sm").first();
-        const target = detailCard.length
-            ? detailCard
-            : $("#pnlMeterDetail .meter-detail-toolbar").first();
-        if (!target.length || !$("#pnlMeterDetail").is(":visible"))
+    // The detail toolbar is sticky. Align that toolbar below Site1's sticky
+    // master header so it cannot cover the Meter Information card underneath.
+    // Aligning the card itself to viewport y=0 causes the sticky toolbar to
+    // overlap its heading, which was the source of the previous positioning bug.
+    const scrollDetailToolbarBelowHeader = function () {
+        const toolbar = $("#pnlMeterDetail .meter-detail-toolbar").first();
+        if (!toolbar.length || !$("#pnlMeterDetail").is(":visible"))
             return;
 
-        const scrollRoot = document.scrollingElement || document.documentElement;
-        const currentTop = window.pageYOffset ||
-            scrollRoot.scrollTop ||
-            document.documentElement.scrollTop ||
-            (document.body ? document.body.scrollTop : 0) || 0;
-        const targetTop = target[0].getBoundingClientRect().top + currentTop - 8;
-        const nextTop = Math.max(0, targetTop);
+        const masterHeader = document.getElementById("masterHeader");
+        const headerRect = masterHeader && masterHeader.getClientRects().length
+            ? masterHeader.getBoundingClientRect()
+            : null;
+        const headerBottom = headerRect && headerRect.height > 0 &&
+            headerRect.bottom > 0 && headerRect.top <= 2
+            ? Math.ceil(headerRect.bottom)
+            : syncMeterStickyHeaderOffset();
 
-        // Cancel any previous list/detail scroll animation and update both
-        // document roots for compatibility with older Android/Chrome WebViews.
+        const desiredTop = Math.max(0, headerBottom) + 8;
+        const scrollRoot = document.scrollingElement || document.documentElement;
+        const pageTop = window.pageYOffset ||
+            document.documentElement.scrollTop ||
+            (document.body ? document.body.scrollTop : 0) ||
+            scrollRoot.scrollTop || 0;
+        const toolbarTop = toolbar[0].getBoundingClientRect().top;
+        const nextTop = Math.max(0, pageTop + toolbarTop - desiredTop);
+
+        if (Math.abs(toolbarTop - desiredTop) < 3)
+            return;
+
         $(scrollRoot).stop(true);
         if (document.body)
             $(document.body).stop(true);
@@ -243,18 +251,17 @@ function showDetailMode() {
         window.scrollTo(0, nextTop);
     };
 
-    // showPageSticky(false) and the detail panel visibility can change layout
-    // over the next frames. Re-apply after layout settles so every selected
-    // meter (including the next one after Back to List) lands at the same top.
+    // showPageSticky(false) changes the master-header height. Recalculate
+    // after each layout pass, then align the sticky toolbar to the real header.
     window.setTimeout(function () {
-        scrollToDetailTop();
+        scrollDetailToolbarBelowHeader();
         if (window.requestAnimationFrame) {
             window.requestAnimationFrame(function () {
-                scrollToDetailTop();
-                window.requestAnimationFrame(scrollToDetailTop);
+                scrollDetailToolbarBelowHeader();
+                window.requestAnimationFrame(scrollDetailToolbarBelowHeader);
             });
         }
-        window.setTimeout(scrollToDetailTop, 180);
+        window.setTimeout(scrollDetailToolbarBelowHeader, 180);
     }, 80);
 }
 
