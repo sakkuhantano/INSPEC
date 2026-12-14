@@ -11321,8 +11321,8 @@ async function createStandardApprovalBatch() {
         showToast("Chief batch hanya mendukung STANDARD dan BATCH/PARAM. BATCH/INSPECT (Lightning) tetap memakai workflow tersendiri.", "warning");
         return;
     }
-    // STANDARD and BATCH/PARAM may share one Section/InspectionDate/ApprovedDate batch.
-    // The server procedure validates the common Section and ApprovedDate atomically.
+    // STANDARD and BATCH/PARAM may share one Section/SPV ApprovedDate batch.
+    // InspectionDate may differ; the server validates the Section and ApprovedDate atomically.
     // Read the authoritative server switch before showing the final confirmation.
     try {
         const maintenanceStatus = await inspectionApprovalPost("GetInspectionSyncUploadStatus", {});
@@ -11361,9 +11361,9 @@ async function createStandardApprovalBatch() {
         title: "Kirim Approval Batch ke CHIEF",
         message: "Kirim " + rows.length + " inspeksi dari " + inspectionTypeCodes.length +
             " Inspection Type Code (" + inspectionTypeCodes.join(", ") +
-            ") sebagai satu approval batch untuk Section, Inspection Date, dan ApprovedDate yang sama? " +
-            "Pastikan seluruh transaksi eligible pada Section/tanggal tersebut dipilih. " +
-            "Report Excel akan dibuat terpisah untuk setiap Inspection Type Code.",
+            ") sebagai satu approval batch untuk Section dan SPV Approved Date yang sama? " +
+            "Inspection Date boleh berbeda. Pastikan seluruh transaksi eligible pada Section/Approved Date tersebut dipilih. " +
+            "Report inspeksi dibuat per Inspection Type Code dan Daily Log dibuat per Inspection Date.",
         yesText: "Kirim"
     });
     if (!confirmed) return;
