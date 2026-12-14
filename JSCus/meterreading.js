@@ -77,6 +77,53 @@ function highlightMeterListItem(item) {
         meterHighlightTimer = null;
     }, 5000);
 }
+function alignReturnedMeterRow(item) {
+    const element = item && item.jquery ? item[0] : item;
+    if (!element || !document.documentElement.contains(element))
+        return;
+
+    const scrollRoot = document.scrollingElement || document.documentElement;
+    const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
+
+    const alignOnce = function () {
+        if (!document.documentElement.contains(element))
+            return;
+
+        const rowRect = element.getBoundingClientRect();
+        let targetTop = getVisibleStickyTopInset() + 12;
+
+        if (topPager.length) {
+            const pagerElement = topPager[0];
+            const pagerRect = pagerElement.getBoundingClientRect();
+            const pagerStyle = window.getComputedStyle(pagerElement);
+            const stickyTop = parseFloat(pagerStyle.top);
+            const isPinned = pagerStyle.position === "sticky" &&
+                isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
+
+            // Once sticky, align below the pager's actual bottom edge.
+            // Before it sticks, use its height below the master navigation.
+            targetTop = isPinned
+                ? pagerRect.bottom + 8
+                : getVisibleStickyTopInset() + topPager.outerHeight(true) + 8;
+        }
+
+        const delta = rowRect.top - targetTop;
+        if (Math.abs(delta) >= 2) {
+            // Assign to the document scroller directly. Avoid animation queues
+            // and stale max-scroll calculations when returning from search.
+            scrollRoot.scrollTop = Math.max(0, scrollRoot.scrollTop + delta);
+        }
+    };
+
+    // First pass moves the page; second pass measures the pager after sticky
+    // positioning has engaged and makes the final small correction.
+    alignOnce();
+    if (window.requestAnimationFrame)
+        window.requestAnimationFrame(alignOnce);
+    else
+        window.setTimeout(alignOnce, 50);
+}
+
 function highlightLastOpenedMeter() {
     if (!lastOpenedMeter)
         return false;
@@ -85,16 +132,7 @@ function highlightLastOpenedMeter() {
     if (!item.length)
         return false;
 
-    // Use one scroll operation only. The sticky pager owns its fixed top
-    // position; do not run a second correction after the animation.
-    const topPager = $("#pnlMeterList .meter-pagination-toolbar-top:visible").first();
-    const pagerHeight = topPager.length ? topPager.outerHeight(true) : 0;
-
-    // Position the selected row just below the sticky pager. Leave a small
-    // breathing gap so the row is not scrolled underneath the pager/header,
-    // especially when Back clears a search and restores the unfiltered page.
-    const rowOffset = pagerHeight + 8;
-    scrollToMeterRow(item, 180, rowOffset);
+    alignReturnedMeterRow(item);
     highlightMeterListItem(item);
     return true;
 }
