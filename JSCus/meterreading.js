@@ -1319,8 +1319,17 @@ function focusAndSelect(ctrl) {
         return;
 
     setTimeout(function () {
-
-        ctrl.focus();
+        // Keep the normal keyboard/input focus on Ending Meter, but do not let
+        // the browser auto-scroll the detail page down to that field. The
+        // detail view is intentionally opened with Meter Information at top.
+        try {
+            ctrl.focus({ preventScroll: true });
+        } catch (e) {
+            // Older browsers may not accept the focus options argument.
+            // Focus is still useful for data entry; the detail scroll alignment
+            // below will restore the intended starting position afterward.
+            ctrl.focus();
+        }
 
         if (ctrl.select)
             ctrl.select();
