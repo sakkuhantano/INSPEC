@@ -210,20 +210,35 @@ function showDetailMode() {
     $("#pnlMeterDetail").show();
     showPageSticky(false);
     $("#meterScrollTools").hide();
-    setTimeout(function () {
 
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
+    // Start every newly opened meter at its active Ending Meter input.
+    // Use numeric scrollTo for compatibility with older Android/Chrome WebViews.
+    const scrollToEndingMeter = function () {
+        const activeInput = $("#txtCurrentReadingLWBP:visible, #txtCurrentReadingWBP:visible, #txtCurrentReading:visible").first();
+        const target = activeInput.length
+            ? activeInput.closest(".p-3.rounded.border.border-primary")
+            : $("#pnlMeterDetail .meter-detail-toolbar").first();
+        if (!target.length)
+            return;
 
-    }, 50);    
-    // document
-    //     .getElementById("pnlMeterDetail")
-    //     .scrollIntoView({
-    //         behavior: "smooth",
-    //         block: "start"
-    //     });
+        const scrollRoot = document.scrollingElement || document.documentElement;
+        const targetTop = target[0].getBoundingClientRect().top +
+            (window.pageYOffset || scrollRoot.scrollTop || document.body.scrollTop || 0) - 8;
+
+        $(scrollRoot).stop(true);
+        if (document.body)
+            $(document.body).stop(true);
+        scrollRoot.scrollTop = Math.max(0, targetTop);
+        if (document.body)
+            document.body.scrollTop = Math.max(0, targetTop);
+        window.scrollTo(0, Math.max(0, targetTop));
+    };
+
+    window.setTimeout(function () {
+        scrollToEndingMeter();
+        if (window.requestAnimationFrame)
+            window.requestAnimationFrame(scrollToEndingMeter);
+    }, 80);
 }
 
 function parseMeterPeriod(value) {
