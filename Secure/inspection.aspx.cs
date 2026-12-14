@@ -7455,9 +7455,9 @@ GROUP BY B.BatchNo,B.InspectionDate,B.ProfitCenterNo",
         {
             RequireSameOriginPost();
             employeeId = GFC.CurrentEmployeeID();
-            bool isAdministrator = IsInspectionAdministrator(employeeId);
-            if (!isAdministrator)
-                employeeId = GFC.RequireMenuEmployee("20022");
+            if (!String.Equals((employeeId ?? "").Trim(), "sa", StringComparison.OrdinalIgnoreCase) ||
+                !IsInspectionAdministrator(employeeId))
+                throw new UnauthorizedAccessException("Repair Missing Reports hanya tersedia untuk login sa.");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             GetChiefApprovalBatchDetail(approvalBatchId, employeeId, companyId, locationId);
 
