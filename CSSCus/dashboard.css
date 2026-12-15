@@ -720,3 +720,22 @@
     }
 }
 
+
+
+/* The sidebar changes the content width without changing viewport width. */
+@container inspec-dashboard (max-width: 1050px) {
+    #dashboardCards {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    }
+}
+@container inspec-dashboard (max-width: 760px) {
+    #dashboardCards {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: .55rem;
+    }
+}
+@container inspec-dashboard (max-width: 430px) {
+    #dashboardCards {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
