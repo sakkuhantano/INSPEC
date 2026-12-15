@@ -9502,8 +9502,6 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
     if (bottomPageInfo) bottomPageInfo.textContent = pageInfo;
     const topPageInfo = document.getElementById("inspectionApprovalPageInfoTop");
     if (topPageInfo) topPageInfo.textContent = topSummary;
-    const topPageCount = document.getElementById("inspectionApprovalPageCountLabelTop");
-    if (topPageCount) topPageCount.textContent = "/ " + pageCount.toLocaleString();
     ["inspectionApprovalPrevPage", "inspectionApprovalPrevPageTop"].forEach(id => {
         const button = document.getElementById(id);
         if (button) button.disabled = currentPage <= 1;
