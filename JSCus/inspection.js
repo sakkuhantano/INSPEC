@@ -8282,12 +8282,42 @@ function scrollInspectionEditorToTop() {
     updateInspectionScrollTools();
 }
 
-function updateInspectionScrollTools() {
-    // The Master owns the single global scroll controller. Keep this wrapper
-    // because inspection workflows call it after page/editor updates.
-    if (typeof window.refreshInspectionScrollTools === "function")
-        window.refreshInspectionScrollTools();
+function getInspectionScrollTarget() {
+    return window;
 }
+
+function updateInspectionScrollTools() {
+    const tools = document.getElementById("inspectionScrollTools");
+    const scrollUp = document.getElementById("inspectionScrollUp");
+    const scrollDown = document.getElementById("inspectionScrollDown");
+    if (!tools || !scrollUp || !scrollDown) return;
+
+    const scrollingElement = document.scrollingElement || document.documentElement;
+    const viewportHeight = window.innerHeight || scrollingElement.clientHeight || 0;
+    const pageHeight = Math.max(
+        scrollingElement.scrollHeight || 0,
+        document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
+        document.body ? document.body.scrollHeight || 0 : 0
+    );
+    const scrollTop = Math.max(
+        window.pageYOffset || 0,
+        window.scrollY || 0,
+        scrollingElement.scrollTop || 0,
+        document.documentElement ? document.documentElement.scrollTop || 0 : 0,
+        document.body ? document.body.scrollTop || 0 : 0
+    );
+    const maxScroll = Math.max(0, pageHeight - viewportHeight);
+    const canScroll = maxScroll > 4;
+    const atTop = scrollTop <= 4;
+    const atBottom = maxScroll - scrollTop <= 4;
+
+    tools.classList.toggle("is-visible", canScroll);
+    scrollUp.classList.toggle("is-edge", atTop);
+    scrollDown.classList.toggle("is-edge", atBottom);
+    scrollUp.setAttribute("aria-disabled", String(!canScroll || atTop));
+    scrollDown.setAttribute("aria-disabled", String(!canScroll || atBottom));
+}
+
 
 function wireInspectionEditorStickyHeader() {
     const panel = document.getElementById("inspectionInputPanel");
@@ -8427,8 +8457,57 @@ function wireInspectionEditorStickyHeader() {
 }
 
 function wireInspectionScrollTools() {
-    // Scroll buttons are wired once by Site1.Master.js for every page.
+    const scrollUp = document.getElementById("inspectionScrollUp");
+    const scrollDown = document.getElementById("inspectionScrollDown");
+    if (!scrollUp || !scrollDown || scrollUp.dataset.scrollWired === "1") return;
+
+    scrollUp.dataset.scrollWired = "1";
+    scrollDown.dataset.scrollWired = "1";
+
+    const scrollToPosition = position => {
+        const scrollingElement = document.scrollingElement || document.documentElement;
+        const pageHeight = Math.max(
+            scrollingElement.scrollHeight || 0,
+            document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
+            document.body ? document.body.scrollHeight || 0 : 0
+        );
+        const viewportHeight = window.innerHeight || scrollingElement.clientHeight || 0;
+        const maxScroll = Math.max(0, pageHeight - viewportHeight);
+        window.scrollTo({
+            top: position === "top" ? 0 : maxScroll,
+            behavior: "smooth"
+        });
+    };
+
+    scrollUp.addEventListener("click", () => scrollToPosition("top"));
+    scrollDown.addEventListener("click", () => scrollToPosition("bottom"));
+
+    window.addEventListener("scroll", updateInspectionScrollTools, { passive: true });
+    window.addEventListener("resize", updateInspectionScrollTools);
+    window.addEventListener("load", updateInspectionScrollTools);
+    document.addEventListener("shown.bs.modal", updateInspectionScrollTools);
+    document.addEventListener("hidden.bs.modal", updateInspectionScrollTools);
+
+    if (window.MutationObserver && document.body) {
+        const mutationObserver = new MutationObserver(updateInspectionScrollTools);
+        mutationObserver.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true
+        });
+    }
+    if (window.ResizeObserver) {
+        const resizeObserver = new ResizeObserver(updateInspectionScrollTools);
+        resizeObserver.observe(document.documentElement);
+        if (document.body) resizeObserver.observe(document.body);
+        const contentBody = document.getElementById("contentbody");
+        if (contentBody) resizeObserver.observe(contentBody);
+    }
+
     updateInspectionScrollTools();
+    window.requestAnimationFrame(updateInspectionScrollTools);
+    window.setTimeout(updateInspectionScrollTools, 250);
+    window.setTimeout(updateInspectionScrollTools, 1000);
 }
 
 function escInspection(value) {
