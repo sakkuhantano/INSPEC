@@ -1181,3 +1181,55 @@ width: min(290px, calc(100vw - 24px));
 #sidebar .sidebar-company-labels>small:first-child{display:block;max-width:100%;font-size:10px!important;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
 #sidebar .sidebar-company-full-name{display:block;max-width:100%;color:var(--bs-secondary-color);font-size:.62rem;font-weight:550;letter-spacing:0;text-transform:none;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 [data-bs-theme="dark"] #sidebar .sidebar-company-full-name{color:#b7c8cb}
+
+
+/* Global vertical page scroll controls */
+.page-scroll-controls {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(22px, env(safe-area-inset-bottom));
+    z-index: 1080;
+    display: none;
+    flex-direction: column;
+    gap: .45rem;
+}
+.page-scroll-controls.is-visible { display: flex; }
+.page-scroll-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid rgba(8,127,120,.28);
+    border-radius: 50%;
+    color: #087f78;
+    background: rgba(255,255,255,.96);
+    box-shadow: 0 4px 14px rgba(20,48,52,.18);
+    font-size: 1.15rem;
+    cursor: pointer;
+    transition: opacity .15s ease, transform .15s ease, background .15s ease;
+}
+.page-scroll-button:hover:not(:disabled) {
+    color: #fff;
+    background: #087f78;
+    transform: translateY(-1px);
+}
+.page-scroll-button:disabled {
+    opacity: .38;
+    cursor: default;
+    box-shadow: 0 2px 7px rgba(20,48,52,.10);
+}
+[data-bs-theme="dark"] .page-scroll-button {
+    color: #8edbd2;
+    background: rgba(30,38,43,.96);
+    border-color: rgba(110,205,194,.3);
+}
+[data-bs-theme="dark"] .page-scroll-button:hover:not(:disabled) {
+    color: #10201f;
+    background: #8edbd2;
+}
+@media (max-width: 575.98px) {
+    .page-scroll-controls { right: max(10px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); gap:.35rem; }
+    .page-scroll-button { width:38px; height:38px; font-size:1.05rem; }
+}
