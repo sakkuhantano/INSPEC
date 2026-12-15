@@ -7220,8 +7220,9 @@ ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
             using (var br = new WAL.BR.CF())
             {
                 DataTable header = br.EQueryP(@"
-SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,B.SectionID,B.InspectionDate,
-       B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
+SELECT B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,
+       ISNULL(NULLIF(STUFF((SELECT '; ' + X.SectionID FROM (SELECT DISTINCT LTRIM(RTRIM(I2.SectionID)) SectionID FROM dbo.PIP_T_Inspection I2 WHERE I2.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(LTRIM(RTRIM(I2.SectionID)),'')<>'') X ORDER BY X.SectionID FOR XML PATH(''),TYPE).value('.','VARCHAR(500)'),1,2,''),''),B.SectionID) SectionID,
+       B.InspectionDate,B.ProfitCenterNo,B.WorkflowKey,B.CreatedBy,B.CreatedDate,B.SentDate,B.BatchStatus,
        B.ApprovedBy,B.ApprovedDate,B.EmailStatus,
        CASE UPPER(LTRIM(RTRIM(ISNULL(B.ProfitCenterNo,'')))) WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END ChiefRole,
        ISNULL(EC.Name,B.CreatedBy) CreatedByName,
