@@ -10584,21 +10584,58 @@ WHERE O.DeliveryStatus IN ('PENDING','FAILED','SENDING')
                 path = oldUrl.AbsolutePath;
 
             path = path.Replace('\\', '/');
-            int slash = path.LastIndexOf('/');
-            string fileName = slash >= 0 ? path.Substring(slash + 1) : path;
-            int query = fileName.IndexOf('?');
-            if (query >= 0) fileName = fileName.Substring(0, query);
-            int fragment = fileName.IndexOf('#');
-            if (fragment >= 0) fileName = fileName.Substring(0, fragment);
-            if (fileName == "") return "";
+            int query = path.IndexOf('?');
+            if (query >= 0) path = path.Substring(0, query);
+            int fragment = path.IndexOf('#');
+            if (fragment >= 0) path = path.Substring(0, fragment);
+            path = path.Trim('/');
+
+            string companyLocation = SafeInspectionMapPathPart(companyId) + "_" +
+                SafeInspectionMapPathPart(locationId);
+
+            // ImagePath is allowed to contain subfolders, e.g. Lighting/file.png
+            // or Parking/file.png. For legacy absolute URLs, remove the known
+            // storage root and company/location folder before rebuilding the URL.
+            const string mapFolder = "PIP_M_InspectionMap/";
+            int mapFolderIndex = path.IndexOf(mapFolder, StringComparison.OrdinalIgnoreCase);
+            if (mapFolderIndex >= 0)
+                path = path.Substring(mapFolderIndex + mapFolder.Length);
+
+            string[] storedSegments = path.Split(new char[] { '/' },
+                StringSplitOptions.RemoveEmptyEntries);
+            int firstSegment = 0;
+            if (storedSegments.Length > 0 &&
+                String.Equals(storedSegments[0], companyLocation, StringComparison.OrdinalIgnoreCase))
+                firstSegment = 1;
+
+            var encodedSegments = new List<string>();
+            for (int i = firstSegment; i < storedSegments.Length; i++)
+            {
+                string segment;
+                try
+                {
+                    segment = Uri.UnescapeDataString(storedSegments[i]).Trim();
+                }
+                catch
+                {
+                    return "";
+                }
+
+                if (segment == "" || segment == ".") continue;
+                if (segment == ".." || segment.IndexOf(':') >= 0 ||
+                    segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    return "";
+
+                encodedSegments.Add(Uri.EscapeDataString(segment));
+            }
+
+            if (encodedSegments.Count == 0) return "";
 
             string appPath = HttpContext.Current.Request.ApplicationPath ?? "";
             string root = appPath.Trim('/').ToUpperInvariant().Replace("INSPEC", "PIP");
             if (root == "") root = "PIP";
-            string companyLocation = SafeInspectionMapPathPart(companyId) + "_" +
-                SafeInspectionMapPathPart(locationId);
             string relativeUrl = "/ToolsLib/" + root + "/PIP_M_InspectionMap/" +
-                companyLocation + "/" + HttpUtility.UrlPathEncode(fileName);
+                companyLocation + "/" + String.Join("/", encodedSegments.ToArray());
             return HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority) + relativeUrl;
         }
 
