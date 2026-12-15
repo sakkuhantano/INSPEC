@@ -8295,9 +8295,17 @@ function updateInspectionScrollTools() {
     const target = getInspectionScrollTarget();
     const modalTarget = target !== window;
     const scrollingElement = document.scrollingElement || document.documentElement;
-    const scrollTop = modalTarget ? target.scrollTop : Math.max(window.scrollY || 0, scrollingElement.scrollTop || 0);
-    const clientHeight = modalTarget ? target.clientHeight : window.innerHeight;
-    const scrollHeight = modalTarget ? target.scrollHeight : scrollingElement.scrollHeight;
+    const scrollTop = modalTarget
+        ? (target.scrollTop || 0)
+        : Math.max(window.pageYOffset || 0, window.scrollY || 0, scrollingElement.scrollTop || 0, document.body ? document.body.scrollTop || 0 : 0);
+    const clientHeight = modalTarget ? target.clientHeight : (window.innerHeight || scrollingElement.clientHeight || 0);
+    // In WebForms pages the document may report its full height on body or
+    // documentElement depending on browser/quirks mode. Use the largest value.
+    const scrollHeight = modalTarget
+        ? target.scrollHeight
+        : Math.max(scrollingElement.scrollHeight || 0,
+            document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
+            document.body ? document.body.scrollHeight || 0 : 0);
     const maxScroll = Math.max(0, scrollHeight - clientHeight);
     const canScroll = maxScroll > 4;
     const atTop = scrollTop <= 4;
@@ -8305,9 +8313,9 @@ function updateInspectionScrollTools() {
     const modalShown = !!document.querySelector("#inspectionApprovalActionModal.show");
     tools.classList.toggle("d-none", !canScroll || (modalShown && !modalTarget));
 
-    // Hide only the direction that cannot move farther; show both while between the ends.
-    scrollUp.classList.toggle("d-none", atTop);
-    scrollDown.classList.toggle("d-none", atBottom);
+    // At page top show only Down; in the middle show both; at page bottom show only Up.
+    scrollUp.classList.toggle("d-none", !canScroll || atTop);
+    scrollDown.classList.toggle("d-none", !canScroll || atBottom);
 }
 
 function wireInspectionEditorStickyHeader() {
