@@ -8358,7 +8358,10 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 !Int32.TryParse(ConfigurationManager.AppSettings["smtpPort"], out port) || port <= 0)
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
-            string reportDate = inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            DateTime reportGeneratedAt = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.UtcNow,
+                TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"));
+            string reportDate = reportGeneratedAt.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
             string reportBaseName = "INSPEC_ChiefBatchReportErrors_" + reportDate;
             string tempFolder = Path.Combine(Path.GetTempPath(), runId.ToString("N"));
             Directory.CreateDirectory(tempFolder);
