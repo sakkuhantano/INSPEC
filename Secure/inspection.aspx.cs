@@ -8358,9 +8358,12 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 !Int32.TryParse(ConfigurationManager.AppSettings["smtpPort"], out port) || port <= 0)
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
-            string excelPath = Path.Combine(Path.GetTempPath(),
-                "InspectionReport_" + runId.ToString("N") + ".xlsx");
-            string attachmentPath = Path.ChangeExtension(excelPath, ".zip");
+            string reportDate = inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+            string reportBaseName = "INSPEC_ChiefBatchReportErrors_" + reportDate;
+            string tempFolder = Path.Combine(Path.GetTempPath(), runId.ToString("N"));
+            Directory.CreateDirectory(tempFolder);
+            string excelPath = Path.Combine(tempFolder, reportBaseName + ".xlsx");
+            string attachmentPath = Path.Combine(tempFolder, reportBaseName + ".zip");
             try
             {
                 using (var package = new OfficeOpenXml.ExcelPackage())
@@ -8472,6 +8475,8 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         File.Delete(attachmentPath);
                     if (File.Exists(excelPath))
                         File.Delete(excelPath);
+                    if (Directory.Exists(tempFolder))
+                        Directory.Delete(tempFolder, false);
                 }
                 catch (Exception cleanupError)
                 {
