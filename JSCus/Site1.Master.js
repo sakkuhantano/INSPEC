@@ -3164,3 +3164,54 @@ async function refreshMeterUI() {
     await refreshDashboardCounts();
     await updateTotalPendingSync();
 }
+
+/* Global vertical page scroll controls */
+(function () {
+    function initPageScrollControls() {
+        var wrap = document.getElementById("pageScrollControls");
+        var up = document.getElementById("btnPageScrollUp");
+        var down = document.getElementById("btnPageScrollDown");
+        if (!wrap || !up || !down || wrap.getAttribute("data-scroll-ready") === "1") return;
+        wrap.setAttribute("data-scroll-ready", "1");
+
+        function getScrollTop() {
+            return window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        }
+        function getMaxScroll() {
+            var body = document.body;
+            var root = document.documentElement;
+            return Math.max(0, Math.max(body ? body.scrollHeight : 0, root ? root.scrollHeight : 0) - window.innerHeight);
+        }
+        function refresh() {
+            var max = getMaxScroll();
+            var current = getScrollTop();
+            var canScroll = max > 24;
+            wrap.classList.toggle("is-visible", canScroll);
+            up.disabled = !canScroll || current <= 8;
+            down.disabled = !canScroll || current >= max - 8;
+        }
+        function scrollToPosition(top) {
+            try {
+                window.scrollTo({ top: top, behavior: "smooth" });
+            } catch (ignore) {
+                window.scrollTo(0, top);
+            }
+        }
+        up.addEventListener("click", function () { scrollToPosition(0); });
+        down.addEventListener("click", function () { scrollToPosition(getMaxScroll()); });
+        window.addEventListener("scroll", refresh, { passive: true });
+        window.addEventListener("resize", refresh);
+        window.addEventListener("load", refresh);
+        if (window.MutationObserver && document.body) {
+            var observer = new MutationObserver(function () { refresh(); });
+            observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+        }
+        refresh();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initPageScrollControls);
+    } else {
+        initPageScrollControls();
+    }
+})();
