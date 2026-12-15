@@ -3179,7 +3179,8 @@ async function refreshMeterUI() {
         var scrollCandidates = [
             document.getElementById("contentbody"),
             document.getElementById("content"),
-            document.querySelector(".wrapper")
+            document.querySelector(".wrapper"),
+            document.body
         ].filter(Boolean);
 
         function scrollRange(element) {
