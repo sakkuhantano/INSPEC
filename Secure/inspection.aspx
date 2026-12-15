@@ -483,12 +483,6 @@
     #inspectionSubmittedFilters:not(.d-none) { display: flex !important; flex: 0 0 auto; flex-wrap: nowrap !important; margin-left: .5rem; white-space: nowrap; }
     #inspectionSubmittedFilters .inspection-date-control { flex: 0 0 135px; min-width: 135px; }
     #inspectionApprovalDateFilters:not(.d-none) { display: flex !important; }
-    #inspectionScrollTools { position: static; }
-    #inspectionScrollTools:not(.d-none) { display: block; }
-    #inspectionScrollTools .btn { position: fixed; right: 1rem; z-index: 2070; width: 42px; height: 42px; border-radius: 50%; opacity: .82; box-shadow: 0 .2rem .6rem rgba(0,0,0,.18); }
-    #inspectionScrollUp { bottom: 4.5rem; top: auto; }
-    #inspectionScrollDown { bottom: 1.25rem; top: auto; }
-    #inspectionScrollTools .btn:hover, #inspectionScrollTools .btn:focus { opacity: 1; }
     @media (min-width: 1200px) {
         .inspection-filter-control { flex-basis: 145px; }
     }
@@ -1102,9 +1096,6 @@
         #inspectionApprovalDetailPanel .d-flex.justify-content-end .btn {
             flex: 1 1 auto;
         }
-        #inspectionScrollTools .btn { right: .5rem; width: 38px; height: 38px; }
-        #inspectionScrollUp { bottom: 4rem; top: auto; }
-        #inspectionScrollDown { bottom: .75rem; top: auto; }
 
         /* Technician Submitted filters sit below the tabs instead of extending the tab row off-screen. */
         .inspection-record-tabbar {
@@ -3938,10 +3929,6 @@
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="button" id="btnConfirmInspectionApprovalAction" class="btn btn-primary">Confirm</button></div>
         </div></div>
-    </div>
-    <div id="inspectionScrollTools" class="d-none" aria-label="Quick scroll controls">
-        <button type="button" id="inspectionScrollUp" class="btn btn-light border" title="Scroll to top" aria-label="Scroll to top"><i class="bi bi-chevron-up"></i></button>
-        <button type="button" id="inspectionScrollDown" class="btn btn-light border" title="Scroll to bottom" aria-label="Scroll to bottom"><i class="bi bi-chevron-down"></i></button>
     </div>
 
     <div id="inspectionRecordsPanel" class="inspection-card p-3 mb-3">
