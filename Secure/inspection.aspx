@@ -3589,29 +3589,31 @@
                 </div>
             </div>
         </div>
-        <div id="inspectionApprovalPagerTop" class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-    <div class="d-flex align-items-center gap-2 small text-muted">
-        <span id="inspectionApprovalTotalRowsTop">0 records</span>
-        <label for="inspectionApprovalPageSizeTop" class="mb-0">Rows/page</label>
-        <select id="inspectionApprovalPageSizeTop" class="form-select form-select-sm" style="width: auto;" aria-label="Rows per page">
-            <option value="10">10</option>
-            <option value="25" selected>25</option>
-            <option value="50">50</option>
-            <option value="100">100</option>
-        </select>
-    </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <span id="inspectionApprovalPageInfoTop" class="small text-muted">Page 1 of 1</span>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Inspection approval pagination top">
-            <button type="button" id="inspectionApprovalFirstPageTop" class="btn btn-outline-secondary" disabled aria-label="First page" title="First page"><i class="bi bi-chevron-bar-left"></i></button>
-            <button type="button" id="inspectionApprovalPrevPageTop" class="btn btn-outline-secondary" disabled aria-label="Previous page" title="Previous page"><i class="bi bi-chevron-left"></i></button>
-            <button type="button" id="inspectionApprovalNextPageTop" class="btn btn-outline-secondary" disabled aria-label="Next page" title="Next page"><i class="bi bi-chevron-right"></i></button>
-            <button type="button" id="inspectionApprovalLastPageTop" class="btn btn-outline-secondary" disabled aria-label="Last page" title="Last page"><i class="bi bi-chevron-bar-right"></i></button>
+        <div id="inspectionApprovalPagerTop" class="chief-batch-pager mt-2">
+    <small id="inspectionApprovalPageInfoTop" class="chief-batch-pager-info text-muted">0-0 of 0 inspections • Page 1 of 1 • 0 selected</small>
+    <div class="chief-batch-pager-controls">
+        <div class="chief-batch-page-size">
+            <label for="inspectionApprovalPageSizeTop">Rows per page</label>
+            <select id="inspectionApprovalPageSizeTop" class="form-select form-select-sm" aria-label="Records per page">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
         </div>
-        <div class="d-flex align-items-center gap-1">
-            <label for="inspectionApprovalGoToPageTop" class="small text-muted mb-0">Go to</label>
-            <input type="number" id="inspectionApprovalGoToPageTop" class="form-control form-control-sm" min="1" max="1" value="1" style="width:68px" aria-label="Go to page" />
-            <button type="button" id="inspectionApprovalGoToPageButtonTop" class="btn btn-sm btn-outline-primary">Go</button>
+        <div class="chief-batch-page-jump">
+            <label for="inspectionApprovalGoToPageTop">Go to page</label>
+            <div class="chief-batch-page-jump-input">
+                <input type="number" id="inspectionApprovalGoToPageTop" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" max="1" />
+                <span id="inspectionApprovalPageCountLabelTop">/ 1</span>
+                <button type="button" id="inspectionApprovalGoToPageButtonTop" class="btn btn-sm btn-outline-primary">Go</button>
+            </div>
+        </div>
+        <div class="chief-batch-page-navigation" role="group" aria-label="Inspection approval pages">
+            <button type="button" id="inspectionApprovalFirstPageTop" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+            <button type="button" id="inspectionApprovalPrevPageTop" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+            <button type="button" id="inspectionApprovalNextPageTop" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+            <button type="button" id="inspectionApprovalLastPageTop" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
         </div>
     </div>
 </div>
