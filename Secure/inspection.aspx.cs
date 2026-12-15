@@ -8359,7 +8359,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
             string excelPath = Path.Combine(Path.GetTempPath(),
-                "INSPEC_ChiefBatchFailure_" + runId.ToString("N") + ".xlsx");
+                "InspectionReport_" + runId.ToString("N") + ".xlsx");
             string attachmentPath = Path.ChangeExtension(excelPath, ".zip");
             try
             {
