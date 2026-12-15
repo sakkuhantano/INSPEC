@@ -745,8 +745,8 @@
 
     /* Approval workspaces: keep filters, actions and status navigation in distinct rows. */
     .inspection-approval-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.4rem; }
-    .inspection-approval-tab-row, .chief-batch-tab-row { min-width:0; overflow:hidden; }
-    #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { display:flex; flex-wrap:nowrap; gap:.15rem; width:max-content; min-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
+    .inspection-approval-tab-row, .chief-batch-tab-row { min-width:0; overflow-x:auto; overflow-y:hidden; border-bottom:1px solid var(--bs-border-color); }
+    #inspectionApprovalQueueTabs, #chiefBatchStatusTabs { display:flex; flex-wrap:nowrap; gap:.15rem; width:max-content; min-width:100%; overflow-x:auto; overflow-y:hidden; border-bottom:0; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
     #inspectionApprovalQueueTabs .nav-item, #chiefBatchStatusTabs .nav-item { flex:0 0 auto; }
     #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { white-space:nowrap; }
     #chiefBatchPanel .table { font-size:.78rem; }
@@ -816,8 +816,8 @@
         }
         #chiefBatchInspectionPageInfo { display:block; font-size:.72rem; line-height:1.2; }
         #chiefBatchInspectionPager > div {
-            display:flex !important; flex-wrap:nowrap !important; align-items:center;
-            justify-content:space-between; gap:.2rem !important; width:100%; min-width:0;
+            display:flex !important; flex-wrap:wrap !important; align-items:center;
+            justify-content:flex-start; gap:.45rem !important; width:100%; min-width:0;
         }
         #chiefBatchInspectionPager .chief-batch-page-size { flex:0 0 78px; width:78px; }
         #chiefBatchInspectionPager .chief-batch-page-size .input-group-text { display:none; }
@@ -825,6 +825,12 @@
         #chiefBatchInspectionPager .chief-batch-page-jump { flex:0 0 91px; width:91px; }
         #chiefBatchInspectionPager .chief-batch-page-jump .input-group-text { padding:.25rem .3rem; font-size:.72rem; }
         #chiefBatchInspectionPager .chief-batch-page-jump input { min-width:0; padding:.25rem .15rem; font-size:.78rem; }
+        #chiefBatchInspectionPager .chief-batch-page-navigation {
+            display:flex; flex:1 1 100%; justify-content:flex-start; gap:.3rem; min-width:0;
+        }
+        #chiefBatchInspectionPager .chief-batch-page-navigation .btn {
+            flex:0 0 2.35rem; min-width:2.35rem; padding:.3rem .45rem; font-size:.9rem;
+        }
         #chiefBatchInspectionPager .btn-group { flex:0 0 auto; }
         #chiefBatchInspectionPager .btn-group .btn {
             min-width:1.72rem; padding:.25rem .32rem; line-height:1.15; font-size:.82rem;
@@ -932,6 +938,7 @@
             gap: .65rem;
         }
         #inspectionApprovalTable tbody tr {
+            position: relative;
             display: block;
             padding: .55rem .7rem;
             border: 1px solid var(--bs-border-color);
@@ -957,11 +964,18 @@
             font-size: .74rem;
             font-weight: 600;
         }
+        #inspectionApprovalTable tbody td[data-label="No."] {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            padding-right: 2.4rem !important;
+            min-height: 1.45rem;
+        }
         #inspectionApprovalTable tbody td[data-label="Transaction No."] {
             display: block;
-            padding-bottom: .45rem !important;
-            margin-bottom: .2rem;
-            border-bottom: 1px solid var(--bs-border-color);
+            padding-bottom: .3rem !important;
+            margin-bottom: 0;
+            border-bottom: 0;
         }
         #inspectionApprovalTable tbody td[data-label="Transaction No."] button {
             text-align: left;
@@ -969,9 +983,16 @@
             overflow-wrap: anywhere;
         }
         #inspectionApprovalTable tbody td.approval-select-cell {
+            position: absolute;
+            top: .48rem;
+            right: .65rem;
             display: flex;
-            justify-content: flex-end;
-            padding: 0 0 .35rem !important;
+            align-items: center;
+            justify-content: center;
+            width: auto;
+            padding: 0 !important;
+            margin: 0;
+            z-index: 1;
         }
         #inspectionApprovalTable tbody td[colspan] {
             display: block;
@@ -983,6 +1004,30 @@
             width: 100%;
         }
         #inspectionApprovalBatchActions .btn { min-width: 0; }
+        #inspectionApprovalPagerTop, #inspectionApprovalPager {
+            display:flex !important;
+            flex-direction:column;
+            align-items:stretch !important;
+            gap:.45rem !important;
+            width:100%;
+        }
+        #inspectionApprovalPagerTop > div:last-child,
+        #inspectionApprovalPager > div:last-child {
+            display:flex;
+            flex-wrap:wrap;
+            align-items:center;
+            justify-content:flex-start;
+            gap:.45rem !important;
+            width:100%;
+        }
+        #inspectionApprovalPagerTop .btn-group,
+        #inspectionApprovalPager .btn-group { flex:0 0 auto; }
+        #inspectionApprovalPagerTop .btn-group .btn,
+        #inspectionApprovalPager .btn-group .btn {
+            flex:0 0 2.3rem;
+            min-width:2.3rem;
+            padding:.35rem .45rem;
+        }
     }
 
     /* Keep inspection entry and supervisor approval usable on narrow phones. */
