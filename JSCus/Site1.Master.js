@@ -3165,7 +3165,8 @@ async function refreshMeterUI() {
     await updateTotalPendingSync();
 }
 
-/* Global vertical page scroll controls */
+/* Global vertical page scroll controls.
+   Track the document or the page's actual vertical scroll container. */
 (function () {
     function initPageScrollControls() {
         var wrap = document.getElementById("pageScrollControls");
@@ -3174,39 +3175,121 @@ async function refreshMeterUI() {
         if (!wrap || !up || !down || wrap.getAttribute("data-scroll-ready") === "1") return;
         wrap.setAttribute("data-scroll-ready", "1");
 
-        function getScrollTop() {
-            return window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        var docScroller = document.scrollingElement || document.documentElement;
+        var scrollCandidates = [
+            document.getElementById("contentbody"),
+            document.getElementById("content"),
+            document.querySelector(".wrapper")
+        ].filter(Boolean);
+
+        function scrollRange(element) {
+            return Math.max(0, (element ? element.scrollHeight : 0) - (element ? element.clientHeight : 0));
         }
-        function getMaxScroll() {
-            var body = document.body;
-            var root = document.documentElement;
-            return Math.max(0, Math.max(body ? body.scrollHeight : 0, root ? root.scrollHeight : 0) - window.innerHeight);
-        }
-        function refresh() {
-            var max = getMaxScroll();
-            var current = getScrollTop();
-            var canScroll = max > 24;
-            wrap.classList.toggle("is-visible", canScroll);
-            up.disabled = !canScroll || current <= 8;
-            down.disabled = !canScroll || current >= max - 8;
-        }
-        function scrollToPosition(top) {
+
+        function isScrollableElement(element) {
+            if (!element || scrollRange(element) <= 24) return false;
+            if (element === docScroller || element === document.body || element === document.documentElement) return true;
+            var overflowY = "";
             try {
-                window.scrollTo({ top: top, behavior: "smooth" });
+                overflowY = window.getComputedStyle(element).overflowY;
+            } catch (ignore) { }
+            return overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+        }
+
+        function getScrollTarget() {
+            if (isScrollableElement(docScroller)) return docScroller;
+            for (var i = 0; i < scrollCandidates.length; i++) {
+                if (isScrollableElement(scrollCandidates[i])) return scrollCandidates[i];
+            }
+            return null;
+        }
+
+        function getCurrentPosition(target) {
+            if (!target) return 0;
+            return target === docScroller
+                ? (window.pageYOffset || docScroller.scrollTop || document.body.scrollTop || 0)
+                : target.scrollTop;
+        }
+
+        function refresh() {
+            var target = getScrollTarget();
+            var max = scrollRange(target);
+            var current = getCurrentPosition(target);
+            var canScroll = !!target && max > 24;
+
+            wrap.classList.toggle("is-visible", canScroll);
+
+            var atTop = !canScroll || current <= 8;
+            var atBottom = !canScroll || current >= max - 8;
+
+            // Keep both controls rendered. Edge state is visual/accessible only;
+            // a harmless click at either edge simply leaves the page in place.
+            up.classList.toggle("is-edge", atTop);
+            down.classList.toggle("is-edge", atBottom);
+            up.setAttribute("aria-disabled", String(atTop));
+            down.setAttribute("aria-disabled", String(atBottom));
+        }
+
+        function scrollToPosition(top) {
+            var target = getScrollTarget();
+            if (!target) return;
+
+            try {
+                target.scrollTo({ top: top, behavior: "smooth" });
             } catch (ignore) {
-                window.scrollTo(0, top);
+                if (target === docScroller) window.scrollTo(0, top);
+                else target.scrollTop = top;
             }
         }
-        up.addEventListener("click", function () { scrollToPosition(0); });
-        down.addEventListener("click", function () { scrollToPosition(getMaxScroll()); });
+
+        up.addEventListener("click", function () {
+            if (up.getAttribute("aria-disabled") !== "true") scrollToPosition(0);
+        });
+        down.addEventListener("click", function () {
+            if (down.getAttribute("aria-disabled") !== "true") {
+                var target = getScrollTarget();
+                if (target) scrollToPosition(scrollRange(target));
+            }
+        });
+
+        // Listen to the document and common Site1 page containers.
         window.addEventListener("scroll", refresh, { passive: true });
         window.addEventListener("resize", refresh);
         window.addEventListener("load", refresh);
+        [docScroller, document.body, document.documentElement]
+            .concat(scrollCandidates)
+            .filter(function (element, index, all) {
+                return element && all.indexOf(element) === index;
+            })
+            .forEach(function (element) {
+                element.addEventListener("scroll", refresh, { passive: true });
+            });
+
+        // Re-check after asynchronous page content is rendered or resized.
         if (window.MutationObserver && document.body) {
-            var observer = new MutationObserver(function () { refresh(); });
-            observer.observe(document.body, { childList: true, subtree: true, attributes: true });
+            var mutationObserver = new MutationObserver(refresh);
+            mutationObserver.observe(document.body, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
         }
+        if (window.ResizeObserver) {
+            var resizeObserver = new ResizeObserver(refresh);
+            [document.documentElement, document.body]
+                .concat(scrollCandidates)
+                .filter(function (element, index, all) {
+                    return element && all.indexOf(element) === index;
+                })
+                .forEach(function (element) {
+                    resizeObserver.observe(element);
+                });
+        }
+
         refresh();
+        window.requestAnimationFrame(refresh);
+        window.setTimeout(refresh, 250);
+        window.setTimeout(refresh, 1000);
     }
 
     if (document.readyState === "loading") {
