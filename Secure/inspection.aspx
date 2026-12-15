@@ -3300,6 +3300,152 @@
     }
 
 
+
+    /* Chief batch controls: responsive layout without clipped borders or forced single-line rows. */
+    #chiefBatchPanel .chief-batch-tab-row {
+        min-width:0;
+        overflow:visible;
+        padding-bottom:1px;
+    }
+    #chiefBatchPanel #chiefBatchStatusTabs {
+        display:flex;
+        flex-wrap:wrap;
+        width:100%;
+        min-width:0;
+        gap:.35rem;
+        overflow:visible;
+        border-bottom:1px solid var(--bs-border-color);
+        padding-bottom:0;
+    }
+    #chiefBatchPanel #chiefBatchStatusTabs .nav-item {
+        flex:1 1 180px;
+        min-width:0;
+    }
+    #chiefBatchPanel #chiefBatchStatusTabs .nav-link {
+        display:block;
+        width:100%;
+        min-height:42px;
+        padding:.55rem .85rem;
+        border-radius:.55rem .55rem 0 0;
+        white-space:normal;
+        text-align:center;
+        line-height:1.25;
+    }
+    #chiefBatchPanel #btnRecoverChiefBatchReports {
+        max-width:100%;
+        white-space:normal;
+        line-height:1.2;
+        text-align:center;
+    }
+    #chiefBatchPanel .chief-batch-pager {
+        display:flex;
+        flex-direction:column;
+        gap:.55rem;
+        width:100%;
+        min-width:0;
+        padding:.7rem .75rem;
+        border:1px solid var(--bs-border-color);
+        border-radius:.7rem;
+        background:var(--bs-tertiary-bg);
+    }
+    #chiefBatchPanel .chief-batch-pager-info {
+        display:block;
+        min-width:0;
+        line-height:1.4;
+        overflow-wrap:anywhere;
+    }
+    #chiefBatchPanel .chief-batch-pager-controls {
+        display:grid;
+        grid-template-columns:minmax(110px,.8fr) minmax(180px,1.2fr) auto;
+        align-items:end;
+        gap:.65rem;
+        width:100%;
+        min-width:0;
+    }
+    #chiefBatchPanel .chief-batch-page-size,
+    #chiefBatchPanel .chief-batch-page-jump {
+        display:flex;
+        flex-direction:column;
+        gap:.25rem;
+        min-width:0;
+    }
+    #chiefBatchPanel .chief-batch-page-size label,
+    #chiefBatchPanel .chief-batch-page-jump label {
+        margin:0;
+        color:var(--bs-secondary-color);
+        font-size:.72rem;
+        font-weight:600;
+    }
+    #chiefBatchPanel .chief-batch-page-size select {
+        width:100%;
+        min-width:0;
+        border-radius:.5rem !important;
+    }
+    #chiefBatchPanel .chief-batch-page-jump-input {
+        display:flex;
+        align-items:center;
+        gap:.35rem;
+        min-width:0;
+    }
+    #chiefBatchPanel .chief-batch-page-jump-input input {
+        flex:1 1 58px;
+        width:58px;
+        min-width:0;
+        border-radius:.5rem !important;
+    }
+    #chiefBatchPanel .chief-batch-page-jump-input span {
+        flex:0 0 auto;
+        color:var(--bs-secondary-color);
+        font-size:.78rem;
+        white-space:nowrap;
+    }
+    #chiefBatchPanel .chief-batch-page-jump-input .btn {
+        flex:0 0 auto;
+        min-width:48px;
+        border-radius:.5rem !important;
+    }
+    #chiefBatchPanel .chief-batch-page-navigation {
+        display:flex;
+        align-items:center;
+        justify-content:flex-end;
+        gap:.35rem;
+        min-width:0;
+    }
+    #chiefBatchPanel .chief-batch-page-navigation .btn {
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        flex:0 0 38px;
+        width:38px;
+        min-height:36px;
+        padding:.25rem;
+        border-radius:.5rem !important;
+        line-height:1;
+    }
+    @media(max-width:767.98px) {
+        #chiefBatchPanel .chief-batch-pager-controls {
+            grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+            gap:.6rem;
+        }
+        #chiefBatchPanel .chief-batch-page-navigation {
+            grid-column:1 / -1;
+            display:grid;
+            grid-template-columns:repeat(4,minmax(0,1fr));
+            gap:.45rem;
+        }
+        #chiefBatchPanel .chief-batch-page-navigation .btn {
+            width:100%;
+            min-width:0;
+            min-height:40px;
+            font-size:1rem;
+        }
+    }
+    @media(max-width:359.98px) {
+        #chiefBatchPanel .chief-batch-pager { padding:.55rem; }
+        #chiefBatchPanel .chief-batch-pager-controls { grid-template-columns:1fr; }
+        #chiefBatchPanel .chief-batch-page-navigation { grid-column:1; }
+    }
+
 </style>
 <link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
@@ -3570,7 +3716,7 @@
             <div class="chief-batch-detail-primary-actions mb-2">
                 <button type="button" id="btnBackToChiefBatchList" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>Back to Batches</button>
                 <button type="button" id="btnPreviewChiefBatchReports" class="btn btn-sm btn-outline-primary"><i class="bi bi-file-earmark-excel me-1"></i>Preview Reports</button>
-                <button type="button" id="btnRecoverChiefBatchReports" class="btn btn-sm btn-outline-warning d-none" title="Repair missing inspection reports"><i class="bi bi-arrow-repeat me-1"></i>Repair Missing Reports</button>
+                <button type="button" id="btnRecoverChiefBatchReports" class="btn btn-sm btn-outline-warning d-none" title="Repair missing inspection reports" aria-label="Repair missing inspection reports"><i class="bi bi-arrow-repeat me-1"></i>Repair Reports</button>
             </div>
             <div class="d-flex flex-wrap gap-2 mb-3 chief-batch-detail-bulk-actions">
                 <span class="small text-muted align-self-center">Selected: <strong id="chiefBatchVoidSelectionCount">0</strong></span>
@@ -3604,31 +3750,31 @@
                 </table>
             </div>
             <div id="chiefBatchInspectionCards" aria-label="Chief batch inspections"></div>
-            <div id="chiefBatchInspectionPager" class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
-                <small id="chiefBatchInspectionPageInfo" class="text-muted">0 inspections</small>
-                <div class="d-flex align-items-center flex-wrap gap-2">
-                    <div class="input-group input-group-sm chief-batch-page-size">
-                        <label class="input-group-text" for="selChiefBatchPageSize">Rows</label>
-                        <select id="selChiefBatchPageSize" class="form-select" aria-label="Records per page">
+            <div id="chiefBatchInspectionPager" class="chief-batch-pager mt-2">
+                <small id="chiefBatchInspectionPageInfo" class="chief-batch-pager-info text-muted">0 inspections</small>
+                <div class="chief-batch-pager-controls">
+                    <div class="chief-batch-page-size">
+                        <label for="selChiefBatchPageSize">Rows per page</label>
+                        <select id="selChiefBatchPageSize" class="form-select form-select-sm" aria-label="Records per page">
                             <option value="10">10</option>
                             <option value="20" selected>20</option>
                             <option value="50">50</option>
                             <option value="100">100</option>
                         </select>
                     </div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
-                        <button type="button" id="btnChiefBatchTopPage" class="btn btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
-                        <button type="button" id="btnChiefBatchPrevPage" class="btn btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                    <div class="chief-batch-page-jump">
+                        <label for="txtChiefBatchGoPage">Go to page</label>
+                        <div class="chief-batch-page-jump-input">
+                            <input type="number" id="txtChiefBatchGoPage" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" />
+                            <span id="chiefBatchPageCountLabel">/ 1</span>
+                            <button type="button" id="btnChiefBatchGoPage" class="btn btn-sm btn-outline-primary">Go</button>
+                        </div>
                     </div>
-                    <div class="input-group input-group-sm chief-batch-page-jump">
-                        <span class="input-group-text">Page</span>
-                        <input type="number" id="txtChiefBatchGoPage" class="form-control text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" />
-                        <span class="input-group-text" id="chiefBatchPageCountLabel">/ 1</span>
-                    </div>
-                    <button type="button" id="btnChiefBatchGoPage" class="btn btn-sm btn-outline-primary">Go</button>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Chief batch inspection pages">
-                        <button type="button" id="btnChiefBatchNextPage" class="btn btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
-                        <button type="button" id="btnChiefBatchBottomPage" class="btn btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
+                    <div class="chief-batch-page-navigation" role="group" aria-label="Chief batch inspection pages">
+                        <button type="button" id="btnChiefBatchTopPage" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                        <button type="button" id="btnChiefBatchPrevPage" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                        <button type="button" id="btnChiefBatchNextPage" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                        <button type="button" id="btnChiefBatchBottomPage" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
                     </div>
                 </div>
             </div>
