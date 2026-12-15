@@ -8498,7 +8498,7 @@ function invalidateInspectionApprovalCountsCache() {
     inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
 }
 let inspectionApprovalSort = { key: "InspectionDate", direction: "asc" };
-const INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE = 25;
+const INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE = 20;
 const INSPECTION_APPROVAL_PAGE_SIZE_KEY = "inspectionApprovalPageSize";
 let inspectionApprovalPage = 1;
 let inspectionApprovalPageSize = INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE;
@@ -8918,7 +8918,7 @@ function wireInspectionApprovalEvents() {
 
     try {
         const savedPageSize = Number(localStorage.getItem(INSPECTION_APPROVAL_PAGE_SIZE_KEY));
-        if ([10, 25, 50, 100].includes(savedPageSize)) inspectionApprovalPageSize = savedPageSize;
+        if ([10, 20, 50, 100].includes(savedPageSize)) inspectionApprovalPageSize = savedPageSize;
     } catch (e) {}
     document.querySelectorAll("#inspectionApprovalPageSize, #inspectionApprovalPageSizeTop").forEach(select => {
         select.value = String(inspectionApprovalPageSize);
