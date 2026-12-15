@@ -8502,11 +8502,20 @@ function wireInspectionScrollTools() {
 
     tools.dataset.scrollWired = "1";
 
-    // The controls are declared in inspection.aspx, but moved to body at runtime.
-    // This prevents fixed-position controls from being trapped/clipped by
-    // transformed, filtered, or overflow-hidden workspace ancestors.
-    if (document.body && tools.parentElement !== document.body)
-        document.body.appendChild(tools);
+    // Keep the existing Inspection-only controls outside the workspace DOM.
+    // Attach directly to <html> and enforce fixed positioning on the container
+    // itself so it cannot move with inspection panels while the page scrolls.
+    if (document.documentElement && tools.parentElement !== document.documentElement)
+        document.documentElement.appendChild(tools);
+
+    tools.style.setProperty("position", "fixed", "important");
+    tools.style.setProperty("right", "max(14px, env(safe-area-inset-right))", "important");
+    tools.style.setProperty("bottom", "max(22px, env(safe-area-inset-bottom))", "important");
+    tools.style.setProperty("top", "auto", "important");
+    tools.style.setProperty("left", "auto", "important");
+    tools.style.setProperty("z-index", "2070", "important");
+    tools.style.setProperty("flex-direction", "column", "important");
+    tools.style.setProperty("pointer-events", "none", "important");
 
     const scrollToPosition = position => {
         const metrics = getInspectionScrollMetrics();
