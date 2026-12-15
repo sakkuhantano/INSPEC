@@ -78,6 +78,31 @@ window.addEventListener(
         }
     }
 );
+function getCurrentWorkOrderScope() {
+    const login = getLoginData() || {};
+    const companyLocation = String(login.curcompany || "").split(";");
+    const rawSections = login.section;
+    const sections = Array.isArray(rawSections)
+        ? rawSections
+        : String(rawSections || "").split(";");
+
+    return {
+        companyId: String(companyLocation[0] || "").trim(),
+        locationId: String(companyLocation[1] || "").trim(),
+        allowedSections: new Set(sections.map(section => String(section || "").trim()).filter(Boolean))
+    };
+}
+
+function isWorkOrderInCurrentScope(workOrder, scope) {
+    scope = scope || getCurrentWorkOrderScope();
+    if (!workOrder || !scope.companyId || !scope.locationId || !scope.allowedSections.size)
+        return false;
+
+    return String(workOrder.CompanyID == null ? "" : workOrder.CompanyID).trim() === scope.companyId &&
+        String(workOrder.LocationID == null ? "" : workOrder.LocationID).trim() === scope.locationId &&
+        scope.allowedSections.has(String(workOrder.SectionID == null ? "" : workOrder.SectionID).trim());
+}
+
 async function filterTab(button) {
     // ambil status dari tombol
     //let status = button.getAttribute("data-status");
@@ -92,10 +117,11 @@ async function filterTab(button) {
     button.classList.add("active");
     // filter data
     if (currentMode === "entry") {
-    filteredWO = allWorkOrders.filter(x =>
-        statuses.includes(x.Status) &&
-        getLoginData().section.includes(x.SectionID)
-    );
+        const scope = getCurrentWorkOrderScope();
+        filteredWO = allWorkOrders.filter(x =>
+            statuses.includes(String(x.Status || "")) &&
+            isWorkOrderInCurrentScope(x, scope)
+        );
     }
     else {
         if (document.querySelector('#lblConnection').innerText.toUpperCase() === "ONLINE") {
@@ -114,16 +140,16 @@ async function updateApprovalTabCounters() {
     let pending = result.pending || 0;
     let rejected = result.rejected || 0;
 
-    const localStores = await new Promise((resolve, reject) => {
+    const localStoresRaw = await new Promise((resolve, reject) => {
+        const transaction = db.transaction("workorder", "readonly");
+        const store = transaction.objectStore("workorder");
+        const getAllRequest = store.getAll();
 
-    // Ganti "namaStoreKamu" dengan nama object store yang kamu gunakan
-    const transaction = db.transaction("workorder", "readonly");
-    const store = transaction.objectStore("workorder");
-    const getAllRequest = store.getAll();
-
-    getAllRequest.onsuccess = () => resolve(getAllRequest.result || []);
-    getAllRequest.onerror = () => reject(getAllRequest.error);
+        getAllRequest.onsuccess = () => resolve(getAllRequest.result || []);
+        getAllRequest.onerror = () => reject(getAllRequest.error);
     });
+    const scope = getCurrentWorkOrderScope();
+    const localStores = localStoresRaw.filter(item => isWorkOrderInCurrentScope(item, scope));
 
     // Kriteria 1: StatusSPV === "PENDING"
     const jmlPendingLokal = localStores.filter(
@@ -2281,7 +2307,8 @@ async function initApprovalWO(status) {
     return new Promise((resolve, reject) => {
         let request = store.getAll();
     request.onsuccess = async function () {
-        const localStores = request.result || [];
+        const scope = getCurrentWorkOrderScope();
+        const localStores = (request.result || []).filter(item => isWorkOrderInCurrentScope(item, scope));
 
         showLoading();
         var data=getLoginData();
@@ -2290,7 +2317,7 @@ async function initApprovalWO(status) {
                                                                             "", 
                                                                             (currentMode === "approval"),
                                                                             status, 0, {'IsSPV': false, 'IsWO': false});
-        allWorkOrders = result.data || [];
+        allWorkOrders = (result.data || []).filter(item => isWorkOrderInCurrentScope(item, scope));
 
         const remoteKeyhdSet = new Set(allWorkOrders.map(wo => wo.KeyHD));
 
@@ -2347,16 +2374,11 @@ async function initWorkOrderPage() {
     request.onsuccess = function () {
         // Scope local IndexedDB Work Orders to the logged-in user's exact section(s)
         // before calculating counters, so records cached for ENG cannot appear for HK.
-        const loginData = getLoginData() || {};
-        const rawSections = loginData.section;
-        const allowedSections = new Set(
-            (Array.isArray(rawSections) ? rawSections : String(rawSections || "").split(";"))
-                .map(section => String(section).trim())
-                .filter(Boolean)
-        );
-
+        const scope = getCurrentWorkOrderScope();
+        // IndexedDB is shared across company/location switches. Never show cached
+        // Work Orders outside the currently selected company, location and section.
         allWorkOrders = (request.result || []).filter(wo =>
-            allowedSections.has(String(wo.SectionID == null ? "" : wo.SectionID).trim())
+            isWorkOrderInCurrentScope(wo, scope)
         );
 
         updateTabCounters();
