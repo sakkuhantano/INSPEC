@@ -10892,7 +10892,7 @@ function updateChiefBatchQueuePager() {
         if (button) button.disabled = item[1];
     });
     const pager = document.getElementById("chiefBatchQueuePager");
-    if (pager) pager.classList.toggle("d-none", total <= pageSize);
+    if (pager) pager.classList.toggle("d-none", total === 0);
 }
 function goToChiefBatchQueuePage(page) {
     const total = chiefBatchQueueRows.length;
