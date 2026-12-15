@@ -612,11 +612,13 @@
         #inspectionApprovalListView > .table-responsive {
             width: 100%;
             max-width: 100%;
-            overflow-x: hidden !important;
+            overflow-x: auto !important;
+            overflow-y: visible !important;
+            -webkit-overflow-scrolling: touch;
         }
         #inspectionApprovalTable {
             width: 100% !important;
-            min-width: 0 !important;
+            min-width: 1040px !important;
             table-layout: fixed;
             white-space: normal;
         }
@@ -751,6 +753,23 @@
     #inspectionApprovalQueueTabs .nav-link, #chiefBatchStatusTabs .nav-link { white-space:nowrap; }
     #chiefBatchPanel .table { font-size:.78rem; }
     #chiefBatchPanel .table > :not(caption) > * > * { padding:.35rem .45rem; }
+
+    /* Keep every desktop grid column reachable when the left sidebar is expanded.
+       The available content width can shrink independently of the viewport width. */
+    #chiefBatchQueueGrid,
+    #chiefBatchInspectionGrid {
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        overflow-x:auto !important;
+        overflow-y:visible !important;
+        -webkit-overflow-scrolling:touch;
+    }
+    #chiefBatchQueueGrid > table,
+    #chiefBatchInspectionGrid > table {
+        min-width:900px;
+        width:100%;
+    }
     #chiefBatchPanel .btn { white-space:nowrap; }
     #chiefBatchPanel .chief-batch-filters > *, #chiefBatchPanel .chief-batch-detail-filters > * { min-width:0; }
     .chief-batch-queue-card { width:100%; min-width:0; padding:.6rem .75rem; border:1px solid var(--bs-border-color); border-radius:.65rem; background:var(--bs-body-bg); box-shadow:0 .1rem .25rem rgba(0,0,0,.04); }
