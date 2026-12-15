@@ -3596,7 +3596,7 @@
             <label for="inspectionApprovalPageSizeTop">Rows per page</label>
             <select id="inspectionApprovalPageSizeTop" class="form-select form-select-sm" aria-label="Records per page">
                 <option value="10">10</option>
-                <option value="25" selected>25</option>
+                <option value="20" selected>20</option>
                 <option value="50">50</option>
                 <option value="100">100</option>
             </select>
@@ -3636,7 +3636,7 @@
                 <label for="inspectionApprovalPageSize" class="mb-0">Rows/page</label>
                 <select id="inspectionApprovalPageSize" class="form-select form-select-sm" style="width: auto;" aria-label="Rows per page">
                     <option value="10">10</option>
-                    <option value="25" selected>25</option>
+                    <option value="20" selected>20</option>
                     <option value="50">50</option>
                     <option value="100">100</option>
                 </select>
