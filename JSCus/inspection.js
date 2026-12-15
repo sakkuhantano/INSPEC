@@ -8286,38 +8286,75 @@ function getInspectionScrollTarget() {
     return window;
 }
 
+function getInspectionScrollMetrics() {
+    const docScroller = document.scrollingElement || document.documentElement;
+    const html = document.documentElement;
+    const body = document.body;
+    const viewportHeight = window.innerHeight || html.clientHeight || 0;
+
+    const documentHeight = Math.max(
+        docScroller ? docScroller.scrollHeight || 0 : 0,
+        html ? html.scrollHeight || 0 : 0,
+        body ? body.scrollHeight || 0 : 0
+    );
+    const documentMax = Math.max(0, documentHeight - viewportHeight);
+    const documentTop = Math.max(
+        window.pageYOffset || 0,
+        window.scrollY || 0,
+        docScroller ? docScroller.scrollTop || 0 : 0,
+        html ? html.scrollTop || 0 : 0,
+        body ? body.scrollTop || 0 : 0
+    );
+
+    // Some mobile workspace states put the page's vertical scroll on a
+    // dedicated content element instead of the document scrollingElement.
+    if (documentMax > 4) {
+        return { target: window, max: documentMax, position: documentTop };
+    }
+
+    const candidates = [
+        document.getElementById("contentbody"),
+        document.getElementById("content"),
+        document.querySelector(".wrapper"),
+        body
+    ].filter(Boolean);
+
+    for (const element of candidates) {
+        if (element === docScroller || element === html) continue;
+        const style = window.getComputedStyle(element);
+        const overflowY = style.overflowY;
+        const max = Math.max(0, element.scrollHeight - element.clientHeight);
+        if (max > 4 && (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay")) {
+            return { target: element, max, position: element.scrollTop || 0 };
+        }
+    }
+
+    return { target: window, max: documentMax, position: documentTop };
+}
+
 function updateInspectionScrollTools() {
     const tools = document.getElementById("inspectionScrollTools");
     const scrollUp = document.getElementById("inspectionScrollUp");
     const scrollDown = document.getElementById("inspectionScrollDown");
     if (!tools || !scrollUp || !scrollDown) return;
 
-    const scrollingElement = document.scrollingElement || document.documentElement;
-    const viewportHeight = window.innerHeight || scrollingElement.clientHeight || 0;
-    const pageHeight = Math.max(
-        scrollingElement.scrollHeight || 0,
-        document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
-        document.body ? document.body.scrollHeight || 0 : 0
-    );
-    const scrollTop = Math.max(
-        window.pageYOffset || 0,
-        window.scrollY || 0,
-        scrollingElement.scrollTop || 0,
-        document.documentElement ? document.documentElement.scrollTop || 0 : 0,
-        document.body ? document.body.scrollTop || 0 : 0
-    );
-    const maxScroll = Math.max(0, pageHeight - viewportHeight);
-    const canScroll = maxScroll > 4;
-    const atTop = scrollTop <= 4;
-    const atBottom = maxScroll - scrollTop <= 4;
+    const metrics = getInspectionScrollMetrics();
+    const canScroll = metrics.max > 4;
+    const atTop = metrics.position <= 4;
+    const atBottom = metrics.max - metrics.position <= 4;
 
+    // Explicitly clear Bootstrap's initial hidden utility so visibility is
+    // governed only by the actual page scroll range.
+    tools.classList.remove("d-none");
     tools.classList.toggle("is-visible", canScroll);
+
+    // Keep both chevrons visible at top, middle, and bottom. Edge styling only
+    // communicates direction availability; it never hides either button.
     scrollUp.classList.toggle("is-edge", atTop);
     scrollDown.classList.toggle("is-edge", atBottom);
     scrollUp.setAttribute("aria-disabled", String(!canScroll || atTop));
     scrollDown.setAttribute("aria-disabled", String(!canScroll || atBottom));
 }
-
 
 function wireInspectionEditorStickyHeader() {
     const panel = document.getElementById("inspectionInputPanel");
@@ -8457,34 +8494,45 @@ function wireInspectionEditorStickyHeader() {
 }
 
 function wireInspectionScrollTools() {
+    const tools = document.getElementById("inspectionScrollTools");
     const scrollUp = document.getElementById("inspectionScrollUp");
     const scrollDown = document.getElementById("inspectionScrollDown");
-    if (!scrollUp || !scrollDown || scrollUp.dataset.scrollWired === "1") return;
+    if (!tools || !scrollUp || !scrollDown || tools.dataset.scrollWired === "1") return;
 
-    scrollUp.dataset.scrollWired = "1";
-    scrollDown.dataset.scrollWired = "1";
+    tools.dataset.scrollWired = "1";
+
+    // The controls are declared in inspection.aspx, but moved to body at runtime.
+    // This prevents fixed-position controls from being trapped/clipped by
+    // transformed, filtered, or overflow-hidden workspace ancestors.
+    if (document.body && tools.parentElement !== document.body)
+        document.body.appendChild(tools);
 
     const scrollToPosition = position => {
-        const scrollingElement = document.scrollingElement || document.documentElement;
-        const pageHeight = Math.max(
-            scrollingElement.scrollHeight || 0,
-            document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
-            document.body ? document.body.scrollHeight || 0 : 0
-        );
-        const viewportHeight = window.innerHeight || scrollingElement.clientHeight || 0;
-        const maxScroll = Math.max(0, pageHeight - viewportHeight);
-        window.scrollTo({
-            top: position === "top" ? 0 : maxScroll,
-            behavior: "smooth"
-        });
+        const metrics = getInspectionScrollMetrics();
+        if (metrics.max <= 4) return;
+
+        const top = position === "top" ? 0 : metrics.max;
+        if (metrics.target === window) {
+            window.scrollTo({ top, behavior: "smooth" });
+        } else {
+            metrics.target.scrollTo({ top, behavior: "smooth" });
+        }
     };
 
-    scrollUp.addEventListener("click", () => scrollToPosition("top"));
-    scrollDown.addEventListener("click", () => scrollToPosition("bottom"));
+    scrollUp.addEventListener("click", () => {
+        if (scrollUp.getAttribute("aria-disabled") !== "true")
+            scrollToPosition("top");
+    });
+    scrollDown.addEventListener("click", () => {
+        if (scrollDown.getAttribute("aria-disabled") !== "true")
+            scrollToPosition("bottom");
+    });
 
     window.addEventListener("scroll", updateInspectionScrollTools, { passive: true });
     window.addEventListener("resize", updateInspectionScrollTools);
     window.addEventListener("load", updateInspectionScrollTools);
+    // Capture catches scroll events from document/content scrollports as well.
+    document.addEventListener("scroll", updateInspectionScrollTools, true);
     document.addEventListener("shown.bs.modal", updateInspectionScrollTools);
     document.addEventListener("hidden.bs.modal", updateInspectionScrollTools);
 
@@ -8509,7 +8557,6 @@ function wireInspectionScrollTools() {
     window.setTimeout(updateInspectionScrollTools, 250);
     window.setTimeout(updateInspectionScrollTools, 1000);
 }
-
 function escInspection(value) {
     return String(value == null ? "" : value)
         .replace(/&/g, "&amp;")
