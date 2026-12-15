@@ -972,3 +972,194 @@
 #chiefBatchPanel #chiefBatchStatusTabs .nav-link.active {
   border-color: var(--bs-primary) !important;
 }
+
+
+/* SPV approval tabs use the same individually framed button treatment as
+   Outstanding Batch / Batch Approved in the Chief workspace. */
+.inspection-modern-shell #inspectionApprovalPanel .inspection-approval-tab-row {
+  width:100%;
+  min-width:0;
+  overflow:visible !important;
+  padding:0 !important;
+  border:0 !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  align-items:stretch;
+  width:100% !important;
+  min-width:0 !important;
+  gap:.4rem !important;
+  overflow:visible !important;
+  padding:0 !important;
+  border:0 !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-item {
+  min-width:0 !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link {
+  display:flex !important;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:.25rem;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:42px;
+  padding:.5rem .35rem !important;
+  border:1px solid var(--bs-border-color) !important;
+  border-radius:.55rem !important;
+  white-space:normal !important;
+  text-align:center;
+  line-height:1.2;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link.active {
+  border-color:var(--bs-primary) !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link .badge {
+  margin:0 !important;
+  flex:0 0 auto;
+}
+
+/* SPV top pager: same card, page-size, jump and four independent controls
+   as the Chief batch inspection pager. */
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager {
+  display:flex;
+  flex-direction:column;
+  gap:.55rem;
+  width:100%;
+  min-width:0;
+  padding:.7rem .75rem;
+  border:1px solid var(--bs-border-color);
+  border-radius:.7rem;
+  background:var(--bs-tertiary-bg);
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager-info {
+  display:block;
+  min-width:0;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager-controls {
+  display:grid;
+  grid-template-columns:minmax(110px,.8fr) minmax(180px,1.2fr) auto;
+  align-items:end;
+  gap:.65rem;
+  width:100%;
+  min-width:0;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-size,
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump {
+  display:flex;
+  flex-direction:column;
+  gap:.25rem;
+  min-width:0;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-size label,
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump label {
+  margin:0;
+  color:var(--bs-secondary-color);
+  font-size:.72rem;
+  font-weight:600;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-size select {
+  width:100%;
+  min-width:0;
+  border-radius:.5rem !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump-input {
+  display:flex;
+  align-items:center;
+  gap:.35rem;
+  min-width:0;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump-input input {
+  flex:1 1 58px;
+  width:58px;
+  min-width:0;
+  border-radius:.5rem !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump-input span {
+  flex:0 0 auto;
+  color:var(--bs-secondary-color);
+  font-size:.78rem;
+  white-space:nowrap;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-jump-input .btn {
+  flex:0 0 auto;
+  min-width:48px;
+  border-radius:.5rem !important;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-navigation {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:.35rem;
+  min-width:0;
+}
+
+.inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-navigation .btn {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 38px;
+  width:38px;
+  min-height:36px;
+  padding:.25rem;
+  border-radius:.5rem !important;
+  line-height:1;
+}
+
+@media (max-width:767.98px) {
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager-controls {
+    grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);
+    gap:.6rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-navigation {
+    grid-column:1 / -1;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:.45rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-navigation .btn {
+    width:100%;
+    min-width:0;
+    min-height:40px;
+    font-size:1rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+@media (max-width:359.98px) {
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager {
+    padding:.55rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-pager-controls {
+    grid-template-columns:1fr;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel .chief-batch-page-navigation {
+    grid-column:1;
+  }
+}
