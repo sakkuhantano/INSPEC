@@ -3751,6 +3751,34 @@
                 </table>
             </div>
             <div id="chiefBatchQueueCards" class="d-none" aria-label="Chief approval batches"></div>
+            <div id="chiefBatchQueuePager" class="chief-batch-pager mt-2">
+                <small id="chiefBatchQueuePageInfo" class="chief-batch-pager-info text-muted">0-0 of 0 batches • Page 1 of 1</small>
+                <div class="chief-batch-pager-controls">
+                    <div class="chief-batch-page-size">
+                        <label for="selChiefBatchQueuePageSize">Rows per page</label>
+                        <select id="selChiefBatchQueuePageSize" class="form-select form-select-sm" aria-label="Batches per page">
+                            <option value="10">10</option>
+                            <option value="20" selected>20</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="chief-batch-page-jump">
+                        <label for="txtChiefBatchQueueGoPage">Go to page</label>
+                        <div class="chief-batch-page-jump-input">
+                            <input type="number" id="txtChiefBatchQueueGoPage" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" max="1">
+                            <span id="chiefBatchQueuePageCountLabel">/ 1</span>
+                            <button type="button" id="btnChiefBatchQueueGoPage" class="btn btn-sm btn-outline-primary">Go</button>
+                        </div>
+                    </div>
+                    <div class="chief-batch-page-navigation" role="group" aria-label="Chief batch list pages">
+                        <button type="button" id="btnChiefBatchQueueFirstPage" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                        <button type="button" id="btnChiefBatchQueuePrevPage" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                        <button type="button" id="btnChiefBatchQueueNextPage" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                        <button type="button" id="btnChiefBatchQueueLastPage" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
+                    </div>
+                </div>
+            </div>
         </div>
         <div id="chiefBatchDetailView" class="d-none">
             <div class="chief-batch-detail-heading mb-2">
