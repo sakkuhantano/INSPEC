@@ -8283,7 +8283,7 @@ function scrollInspectionEditorToTop() {
 }
 
 function getInspectionScrollTarget() {
-    return window;
+    return getInspectionScrollMetrics().target;
 }
 
 function getInspectionScrollMetrics() {
@@ -8292,12 +8292,12 @@ function getInspectionScrollMetrics() {
     const body = document.body;
     const viewportHeight = window.innerHeight || html.clientHeight || 0;
 
-    const documentHeight = Math.max(
-        docScroller ? docScroller.scrollHeight || 0 : 0,
-        html ? html.scrollHeight || 0 : 0,
-        body ? body.scrollHeight || 0 : 0
+    const documentMax = Math.max(
+        0,
+        docScroller ? (docScroller.scrollHeight || 0) - (docScroller.clientHeight || viewportHeight) : 0,
+        html ? (html.scrollHeight || 0) - (html.clientHeight || viewportHeight) : 0,
+        body ? (body.scrollHeight || 0) - viewportHeight : 0
     );
-    const documentMax = Math.max(0, documentHeight - viewportHeight);
     const documentTop = Math.max(
         window.pageYOffset || 0,
         window.scrollY || 0,
@@ -8347,6 +8347,7 @@ function updateInspectionScrollTools() {
     // governed only by the actual page scroll range.
     tools.classList.remove("d-none");
     tools.classList.toggle("is-visible", canScroll);
+    tools.style.setProperty("display", canScroll ? "flex" : "none", "important");
 
     // Keep both chevrons visible at top, middle, and bottom. Edge styling only
     // communicates direction availability; it never hides either button.
