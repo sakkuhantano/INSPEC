@@ -106,10 +106,10 @@ BEGIN
           RAISERROR('This batch has no remaining inspections.',16,1);
       IF EXISTS
       (
-        SELECT 1 FROM dbo.PIP_T_Inspection I
-        LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+        SELECT 1 FROM dbo.PIP_T_Inspection I LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+        LEFT JOIN dbo.PIP_M_Section PS ON PS.SectionID=I.SectionID
         WHERE I.ApprovalBatchID=@p_ApprovalBatchID
-          AND (I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S OR ISNULL(I.IsActive,1)<>1
+          AND (I.CompanyID<>@C OR I.LocationID<>@L OR PS.SectionID IS NULL OR UPPER(LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,''))))<>UPPER(LTRIM(RTRIM(ISNULL(@PC,'')))) OR ISNULL(I.IsActive,1)<>1
                OR I.Status<>'DONE' OR ISNULL(I.IsSubmitted,0)<>1 OR ISNULL(I.IsApproved,0)<>1
                OR NOT ((ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='STANDARD' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
                    OR (ISNULL(NULLIF(I.InspectionMode,''),'STANDARD')='BATCH' AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
@@ -124,7 +124,7 @@ BEGIN
         SELECT 1 FROM @Ids X
         WHERE NOT EXISTS(SELECT 1 FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
                          WHERE I.InspectionID=X.InspectionID AND I.ApprovalBatchID=@p_ApprovalBatchID
-                           AND I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
+                           AND I.CompanyID=@C AND I.LocationID=@L AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND UPPER(LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,''))))=UPPER(LTRIM(RTRIM(ISNULL(@PC,'')))))
                            AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1)
       )
           RAISERROR('One or more selected inspections are not active members of this Pending batch.',16,1);
@@ -134,7 +134,7 @@ BEGIN
 
       ;WITH VoidHistoryRows AS
       (
-          SELECT I.InspectionID,
+          SELECT I.InspectionID,I.SectionID,
                  ISNULL
                  (
                      (SELECT MAX(Hist.SeqNo)
@@ -148,7 +148,7 @@ BEGIN
       INSERT dbo.PIP_T_InspectionApprovalHistory
         (SeqNo,EntityType,InspectionID,CompanyID,LocationID,SectionID,StageCode,ActionCode,ActorEmployeeID,ActionDate,Remark)
       SELECT H.SeqNo,
-             'INSPECTION',H.InspectionID,@C,@L,@S,@Role,'VOIDED',@p_EmployeeID,GETDATE(),@p_Remark
+             'INSPECTION',H.InspectionID,@C,@L,H.SectionID,@Role,'VOIDED',@p_EmployeeID,GETDATE(),@p_Remark
       FROM VoidHistoryRows H;
 
       UPDATE I
