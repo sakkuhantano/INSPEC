@@ -77,3 +77,92 @@
 #woDetailPage .card-header{padding:.65rem .85rem!important}
 #woDetailPage .card-body{padding:.8rem}
 @media(min-width:1200px){#woDetailPage .wo-detail-section-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}}
+
+
+/* Responsive to the actual Site1 content width, not only the browser viewport.
+   Expanding the fixed sidebar reduces this width on desktop. */
+#headListPage {
+    container-name: wo-header;
+    container-type: inline-size;
+}
+#woListPage {
+    container-name: wo-list;
+    container-type: inline-size;
+}
+#woDetailPage {
+    container-name: wo-detail;
+    container-type: inline-size;
+}
+@container wo-header (max-width: 900px) {
+    #headListPage .wo-modern-toolbar {
+        flex-wrap: wrap !important;
+        gap: .55rem !important;
+    }
+    #headListPage .wo-modern-toolbar .wo-list-header-left,
+    #headListPage .wo-modern-toolbar .wo-list-header-right {
+        width: 100%;
+        min-width: 0;
+    }
+    #headListPage .wo-modern-toolbar .wo-list-header-left {
+        justify-content: space-between;
+    }
+    #headListPage .wo-modern-toolbar .wo-list-header-right {
+        display: flex;
+        justify-content: flex-start;
+    }
+    #headListPage .wo-modern-toolbar .wo-list-header-right > div {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+    #headListPage .wo-modern-toolbar .wo-list-header-right input {
+        width: 100%;
+    }
+    #headListPage .wo-modern-toolbar .wo-tab-scroll {
+        max-width: min(100%, 520px);
+        min-width: 0;
+        overflow-x: auto;
+    }
+}
+@container wo-list (max-width: 850px) {
+    #woListPage .wo-task-card {
+        display: block !important;
+        padding: .9rem !important;
+    }
+    #woListPage .wo-task-card-main {
+        height: auto;
+        padding-bottom: .7rem;
+        border-bottom: 1px solid var(--bs-border-color);
+    }
+    #woListPage .wo-task-card-details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        padding: .7rem 0;
+    }
+    #woListPage .wo-task-card-footer {
+        height: auto;
+        padding-top: .65rem;
+        border-top: 1px solid var(--bs-border-color);
+    }
+}
+@container wo-list (max-width: 520px) {
+    #woListPage .wo-task-card-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    #woListPage .wo-task-card-main {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: .35rem;
+    }
+    #woListPage .wo-task-card-date {
+        white-space: normal;
+    }
+}
+@container wo-detail (max-width: 900px) {
+    #woDetailPage .wo-detail-section-grid {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: .65rem;
+    }
+    #woDetailPage .row > [class*="col-"] {
+        min-width: 0;
+    }
+}
