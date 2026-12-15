@@ -2002,6 +2002,7 @@ WHERE InspectionID=@InspectionID",
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(companyId) || String.IsNullOrWhiteSpace(locationId) ||
+                String.IsNullOrWhiteSpace(inspectionTypeCode) || String.IsNullOrWhiteSpace(inspectionTypeDetailCode) ||
                 idItem <= 0 || startRepeatId <= 0 || stopRepeatId <= 0 || startRepeatId == stopRepeatId ||
                 inspectionId < 0)
                 throw new HttpException(400, "Invalid REPEAT MTD request.");
@@ -2073,6 +2074,8 @@ FROM
     WHERE R.IDItem=@IDItem
       AND H.CompanyID=@CompanyID
       AND H.LocationID=@LocationID
+      AND H.InspectionTypeCode=@InspectionTypeCode
+      AND H.InspectionTypeDetailCode=@InspectionTypeDetailCode
       AND ISNULL(H.IsActive,1)=1
       AND H.Status='DONE'
       AND (@CurrentInspectionID<=0 OR H.InspectionID<>@CurrentInspectionID)
@@ -2089,6 +2092,8 @@ FROM
                     new SqlParameter("@StopFieldName", stopRepeatId.ToString(CultureInfo.InvariantCulture)),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId),
+                    new SqlParameter("@InspectionTypeCode", inspectionTypeCode.Trim()),
+                    new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode.Trim()),
                     new SqlParameter("@CurrentInspectionID", inspectionId),
                     new SqlParameter("@MonthStart", new DateTime(parsedInspectionDate.Year, parsedInspectionDate.Month, 1)),
                     new SqlParameter("@NextDay", parsedInspectionDate.AddDays(1))
