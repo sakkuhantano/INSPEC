@@ -10691,6 +10691,8 @@ async function loadChiefApprovalBatchQueue() {
         if (state === "loading") {
             if (grid) grid.classList.add("d-none");
             if (cardsHost) cardsHost.classList.add("d-none");
+            const queuePager = document.getElementById("chiefBatchQueuePager");
+            if (queuePager) queuePager.classList.add("d-none");
             let panel = document.getElementById("chiefBatchQueueLoadingPanel");
             if (!panel && listView) {
                 panel = document.createElement("div");
