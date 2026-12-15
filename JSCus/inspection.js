@@ -9487,15 +9487,23 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
         ? "0 records"
         : firstRow.toLocaleString() + "–" + lastRow.toLocaleString() + " of " + totalCount.toLocaleString() + " records";
     const pageInfo = "Page " + currentPage.toLocaleString() + " of " + pageCount.toLocaleString();
+    const selectedCount = getSelectedInspectionApprovalRows().length;
+    const topSummary = (totalCount === 0 ? "0" :
+        firstRow.toLocaleString() + "-" + lastRow.toLocaleString()) +
+        " of " + totalCount.toLocaleString() + " inspections • Page " +
+        currentPage.toLocaleString() + " of " + pageCount.toLocaleString() +
+        " • " + selectedCount.toLocaleString() + " selected";
 
     ["inspectionApprovalTotalRows", "inspectionApprovalTotalRowsTop"].forEach(id => {
         const element = document.getElementById(id);
         if (element) element.textContent = summary;
     });
-    ["inspectionApprovalPageInfo", "inspectionApprovalPageInfoTop"].forEach(id => {
-        const element = document.getElementById(id);
-        if (element) element.textContent = pageInfo;
-    });
+    const bottomPageInfo = document.getElementById("inspectionApprovalPageInfo");
+    if (bottomPageInfo) bottomPageInfo.textContent = pageInfo;
+    const topPageInfo = document.getElementById("inspectionApprovalPageInfoTop");
+    if (topPageInfo) topPageInfo.textContent = topSummary;
+    const topPageCount = document.getElementById("inspectionApprovalPageCountLabelTop");
+    if (topPageCount) topPageCount.textContent = "/ " + pageCount.toLocaleString();
     ["inspectionApprovalPrevPage", "inspectionApprovalPrevPageTop"].forEach(id => {
         const button = document.getElementById(id);
         if (button) button.disabled = currentPage <= 1;
@@ -9521,6 +9529,8 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
             input.setCustomValidity("");
         }
     });
+    const topPageCountLabel = document.getElementById("inspectionApprovalPageCountLabelTop");
+    if (topPageCountLabel) topPageCountLabel.textContent = "/ " + pageCount.toLocaleString();
 }
 
 function renderInspectionApprovalQueue(serverTotalCount) {
@@ -9640,6 +9650,20 @@ function updateInspectionApprovalSelectAll() {
             selectedWorkflowModes.length > 0 && selectedWorkflowModes.every(mode => mode !== "UNSUPPORTED");
         createBatch.classList.toggle("d-none", currentInspectionApprovalTab !== "APPROVED");
         createBatch.disabled = !canCreate;
+    }
+    const topPageInfo = document.getElementById("inspectionApprovalPageInfoTop");
+    if (topPageInfo) {
+        const totalCount = Math.max(0, Number(inspectionApprovalTotalCount) || 0);
+        const pageCount = getInspectionApprovalPageCount();
+        const pageSize = Math.max(1, Number(inspectionApprovalPageSize) || INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE);
+        const currentPage = Math.min(Math.max(1, Number(inspectionApprovalPage) || 1), pageCount);
+        const firstRow = totalCount === 0 ? 0 : ((currentPage - 1) * pageSize) + 1;
+        const lastRow = Math.min(totalCount, currentPage * pageSize);
+        topPageInfo.textContent = (totalCount === 0 ? "0" :
+            firstRow.toLocaleString() + "-" + lastRow.toLocaleString()) +
+            " of " + totalCount.toLocaleString() + " inspections • Page " +
+            currentPage.toLocaleString() + " of " + pageCount.toLocaleString() +
+            " • " + selectedRowsForActions.length.toLocaleString() + " selected";
     }
 }
 
