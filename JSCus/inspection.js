@@ -8505,6 +8505,8 @@ let inspectionApprovalPageSize = INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE;
 let currentChiefApprovalBatchID = 0;
 let currentChiefBatchStatus = "PENDING";
 let chiefBatchQueueRows = [];
+let chiefBatchQueuePage = 1;
+let chiefBatchQueuePageSize = 20;
 let chiefBatchQueueSort = { key: "SPVApprovedDate", direction: "desc" };
 let chiefBatchInspectionSort = { key: "InspectionNo", direction: "asc" };
 let spvApprovalSections = [];
@@ -8610,6 +8612,28 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("btnChiefBatchPending", "click", () => setChiefBatchStatus("PENDING"));
     addInspectionApprovalListener("btnChiefBatchApproved", "click", () => setChiefBatchStatus("APPROVED"));
+    addInspectionApprovalListener("selChiefBatchQueuePageSize", "change", function (event) {
+        chiefBatchQueuePageSize = Math.max(1, Number(event.target.value) || 20);
+        chiefBatchQueuePage = 1;
+        renderChiefBatchQueue();
+    });
+    addInspectionApprovalListener("btnChiefBatchQueueFirstPage", "click", function () { goToChiefBatchQueuePage(1); });
+    addInspectionApprovalListener("btnChiefBatchQueuePrevPage", "click", function () { goToChiefBatchQueuePage(chiefBatchQueuePage - 1); });
+    addInspectionApprovalListener("btnChiefBatchQueueNextPage", "click", function () { goToChiefBatchQueuePage(chiefBatchQueuePage + 1); });
+    addInspectionApprovalListener("btnChiefBatchQueueLastPage", "click", function () {
+        goToChiefBatchQueuePage(Math.ceil(chiefBatchQueueRows.length / chiefBatchQueuePageSize));
+    });
+    addInspectionApprovalListener("btnChiefBatchQueueGoPage", "click", function () {
+        const input = document.getElementById("txtChiefBatchQueueGoPage");
+        goToChiefBatchQueuePage(input ? input.value : 1);
+    });
+    addInspectionApprovalListener("txtChiefBatchQueueGoPage", "keydown", function (event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            const input = event.target;
+            goToChiefBatchQueuePage(input.value);
+        }
+    });
     const handleChiefBatchQueueClick = function (event) {
         const button = event.target.closest("[data-chief-batch-id]");
         if (button) openChiefApprovalBatchDetail(Number(button.dataset.chiefBatchId));
@@ -10646,6 +10670,7 @@ function showSpvApprovalPanel() {
 
 function setChiefBatchStatus(status) {
     currentChiefBatchStatus = String(status || "").toUpperCase() === "APPROVED" ? "APPROVED" : "PENDING";
+    chiefBatchQueuePage = 1;
     [["btnChiefBatchPending", "PENDING"], ["btnChiefBatchApproved", "APPROVED"]].forEach(pair => {
         const button = document.getElementById(pair[0]);
         if (!button) return;
@@ -10720,6 +10745,7 @@ async function loadChiefApprovalBatchQueue() {
             if (cardsHost) cardsHost.innerHTML = '<div class="text-muted text-center py-3">' + escInspection(message) + '</div>';
         }
     };
+    chiefBatchQueuePage = 1;
     setQueueMessage("Sedang menyiapkan daftar batch untuk tab " + currentChiefBatchStatus.replace(/_/g, " ") + ". Mohon tunggu sebentar.", "loading");
     currentChiefApprovalBatchID = 0;
     currentChiefApprovalBatch = null;
@@ -10744,6 +10770,7 @@ async function loadChiefApprovalBatchQueue() {
         chiefBatchQueueRows = Array.isArray(result.data) ? result.data : [];
         const rows = chiefBatchQueueRows;
         if (!rows.length) {
+            updateChiefBatchQueuePager();
             setQueueMessage("Tidak ada batch approval pada tab ini.", "empty");
             return;
         }
@@ -10769,12 +10796,16 @@ function renderChiefBatchQueue() {
             default: return "";
         }
     };
-    const rows = chiefBatchQueueRows.slice().sort(function (a,b) {
+    const sortedRows = chiefBatchQueueRows.slice().sort(function (a,b) {
         const av = value(a, chiefBatchQueueSort.key), bv = value(b, chiefBatchQueueSort.key);
         const cmp = typeof av === "number" && typeof bv === "number"
             ? av - bv : String(av).localeCompare(String(bv), undefined, {numeric:true,sensitivity:"base"});
         return chiefBatchQueueSort.direction === "asc" ? cmp : -cmp;
     });
+    const pageCount = Math.max(1, Math.ceil(sortedRows.length / Math.max(1, chiefBatchQueuePageSize)));
+    chiefBatchQueuePage = Math.min(Math.max(1, chiefBatchQueuePage), pageCount);
+    const queueStartIndex = (chiefBatchQueuePage - 1) * chiefBatchQueuePageSize;
+    const rows = sortedRows.slice(queueStartIndex, queueStartIndex + chiefBatchQueuePageSize);
     document.querySelectorAll("#chiefBatchQueueGrid [data-chief-batch-sort]").forEach(function (th) {
         const active = th.getAttribute("data-chief-batch-sort") === chiefBatchQueueSort.key;
         const indicator = th.querySelector(".chief-batch-sort-indicator");
@@ -10788,7 +10819,7 @@ function renderChiefBatchQueue() {
             const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
                 (emailStatus === "SENT" && row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) :
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
-            return '<tr><td class="text-center text-muted small">' + (index + 1) + '</td>' +
+            return '<tr><td class="text-center text-muted small">' + (queueStartIndex + index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
                 '<td>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "") + '</td>' +
@@ -10809,7 +10840,7 @@ function renderChiefBatchQueue() {
                 return '<article class="chief-batch-queue-card">' +
                     '<div class="chief-batch-queue-card-heading">' +
                         '<div class="chief-batch-queue-card-title">' +
-                            '<div class="small text-muted">Batch · ' + (index + 1) + '</div>' +
+                            '<div class="small text-muted">Batch · ' + (queueStartIndex + index + 1) + '</div>' +
                             '<button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' +
                                 escInspection(row.BatchNo || id) + '</button>' +
                         '</div>' +
@@ -10833,6 +10864,41 @@ function renderChiefBatchQueue() {
             }).join("");
         }
     }
+    updateChiefBatchQueuePager();
+function updateChiefBatchQueuePager() {
+    const total = chiefBatchQueueRows.length;
+    const pageSize = Math.max(1, Number(chiefBatchQueuePageSize) || 20);
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    chiefBatchQueuePage = Math.min(Math.max(1, Number(chiefBatchQueuePage) || 1), pageCount);
+    const first = total ? ((chiefBatchQueuePage - 1) * pageSize) + 1 : 0;
+    const last = Math.min(total, chiefBatchQueuePage * pageSize);
+    const info = document.getElementById("chiefBatchQueuePageInfo");
+    if (info) info.textContent = (total ? first.toLocaleString() + "-" + last.toLocaleString() : "0") +
+        " of " + total.toLocaleString() + " batches • Page " + chiefBatchQueuePage.toLocaleString() +
+        " of " + pageCount.toLocaleString();
+    const count = document.getElementById("chiefBatchQueuePageCountLabel");
+    if (count) count.textContent = "/ " + pageCount.toLocaleString();
+    const input = document.getElementById("txtChiefBatchQueueGoPage");
+    if (input) { input.min = "1"; input.max = String(pageCount); input.value = String(chiefBatchQueuePage); }
+    [
+        ["btnChiefBatchQueueFirstPage", chiefBatchQueuePage <= 1 || total === 0],
+        ["btnChiefBatchQueuePrevPage", chiefBatchQueuePage <= 1 || total === 0],
+        ["btnChiefBatchQueueNextPage", chiefBatchQueuePage >= pageCount || total === 0],
+        ["btnChiefBatchQueueLastPage", chiefBatchQueuePage >= pageCount || total === 0]
+    ].forEach(function (item) {
+        const button = document.getElementById(item[0]);
+        if (button) button.disabled = item[1];
+    });
+    const pager = document.getElementById("chiefBatchQueuePager");
+    if (pager) pager.classList.toggle("d-none", total <= pageSize);
+}
+function goToChiefBatchQueuePage(page) {
+    const total = chiefBatchQueueRows.length;
+    const pageCount = Math.max(1, Math.ceil(total / Math.max(1, chiefBatchQueuePageSize)));
+    chiefBatchQueuePage = Math.min(Math.max(1, Math.floor(Number(page) || 1), 1), pageCount);
+    renderChiefBatchQueue();
+}
+
 async function openChiefApprovalBatchDetail(batchId) {
     if (!batchId) return;
     const host = document.getElementById("chiefBatchInspectionRows");
