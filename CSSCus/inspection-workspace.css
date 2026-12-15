@@ -975,8 +975,9 @@
 
 
 /* SPV approval tabs use the same individually framed button treatment as
-   Outstanding Batch / Batch Approved in the Chief workspace. */
-.inspection-modern-shell #inspectionApprovalPanel .inspection-approval-tab-row {
+   Outstanding Batch / Batch Approved in the Chief workspace. The three-ID
+   selectors intentionally outrank the older inline tab rules in inspection.aspx. */
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView .inspection-approval-tab-row {
   width:100%;
   min-width:0;
   overflow:visible !important;
@@ -984,9 +985,9 @@
   border:0 !important;
 }
 
-.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs {
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs {
   display:grid !important;
-  grid-template-columns:repeat(4,minmax(0,1fr));
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
   align-items:stretch;
   width:100% !important;
   min-width:0 !important;
@@ -996,11 +997,11 @@
   border:0 !important;
 }
 
-.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-item {
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-item {
   min-width:0 !important;
 }
 
-.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link {
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-link {
   display:flex !important;
   flex-wrap:wrap;
   align-items:center;
@@ -1017,11 +1018,11 @@
   line-height:1.2;
 }
 
-.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link.active {
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-link.active {
   border-color:var(--bs-primary) !important;
 }
 
-.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs .nav-link .badge {
+.inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs .nav-link .badge {
   margin:0 !important;
   flex:0 0 auto;
 }
@@ -1145,8 +1146,8 @@
     font-size:1rem;
   }
 
-  .inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalQueueTabs {
-    grid-template-columns:repeat(2,minmax(0,1fr));
+  .inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalListView #inspectionApprovalQueueTabs {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
   }
 }
 
