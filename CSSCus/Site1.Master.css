@@ -1184,52 +1184,77 @@ width: min(290px, calc(100vw - 24px));
 
 
 /* Global vertical page scroll controls */
-.page-scroll-controls {
-    position: fixed;
+#pageScrollControls.page-scroll-controls {
+    position: fixed !important;
     right: max(14px, env(safe-area-inset-right));
     bottom: max(22px, env(safe-area-inset-bottom));
-    z-index: 1080;
-    display: none;
+    z-index: 1115 !important;
+    display: none !important;
+    visibility: visible !important;
     flex-direction: column;
+    align-items: center;
     gap: .45rem;
+    pointer-events: none;
 }
-.page-scroll-controls.is-visible { display: flex; }
-.page-scroll-button {
-    display: inline-flex;
+#pageScrollControls.page-scroll-controls.is-visible {
+    display: flex !important;
+}
+#pageScrollControls .page-scroll-button {
+    display: inline-flex !important;
     align-items: center;
     justify-content: center;
+    flex: 0 0 42px;
     width: 42px;
     height: 42px;
+    min-width: 42px;
+    min-height: 42px;
     padding: 0;
-    border: 1px solid rgba(8,127,120,.28);
+    border: 1px solid rgba(8,127,120,.32);
     border-radius: 50%;
     color: #087f78;
-    background: rgba(255,255,255,.96);
-    box-shadow: 0 4px 14px rgba(20,48,52,.18);
+    background: rgba(255,255,255,.97);
+    box-shadow: 0 4px 14px rgba(20,48,52,.2);
     font-size: 1.15rem;
+    line-height: 1;
     cursor: pointer;
+    pointer-events: auto;
+    visibility: visible !important;
+    opacity: 1;
     transition: opacity .15s ease, transform .15s ease, background .15s ease;
 }
-.page-scroll-button:hover:not(:disabled) {
+#pageScrollControls .page-scroll-button .bi {
+    display: inline-block !important;
+    line-height: 1;
+}
+#pageScrollControls .page-scroll-button:hover {
     color: #fff;
     background: #087f78;
     transform: translateY(-1px);
 }
-.page-scroll-button:disabled {
-    opacity: .38;
-    cursor: default;
-    box-shadow: 0 2px 7px rgba(20,48,52,.10);
+#pageScrollControls .page-scroll-button.is-edge {
+    opacity: .48;
 }
-[data-bs-theme="dark"] .page-scroll-button {
+[data-bs-theme="dark"] #pageScrollControls .page-scroll-button {
     color: #8edbd2;
-    background: rgba(30,38,43,.96);
-    border-color: rgba(110,205,194,.3);
+    background: rgba(30,38,43,.97);
+    border-color: rgba(110,205,194,.35);
 }
-[data-bs-theme="dark"] .page-scroll-button:hover:not(:disabled) {
+[data-bs-theme="dark"] #pageScrollControls .page-scroll-button:hover {
     color: #10201f;
     background: #8edbd2;
 }
 @media (max-width: 575.98px) {
-    .page-scroll-controls { right: max(10px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); gap:.35rem; }
-    .page-scroll-button { width:38px; height:38px; font-size:1.05rem; }
+    #pageScrollControls.page-scroll-controls {
+        right: max(10px, env(safe-area-inset-right));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        gap: .35rem;
+    }
+    #pageScrollControls .page-scroll-button {
+        flex-basis: 38px;
+        width: 38px;
+        height: 38px;
+        min-width: 38px;
+        min-height: 38px;
+        font-size: 1.05rem;
+    }
 }
