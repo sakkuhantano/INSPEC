@@ -41,3 +41,20 @@
 .profile-modern-shell .btn-primary-ops{background:#087f80;border-color:#087f80}
 @media(max-width:767.98px){.profile-modern-shell{padding-top:.2rem}.profile-modern-shell .profile-header-card{min-height:0;padding:1.1rem!important;border-radius:19px!important}.profile-modern-shell .profile-avatar-container{width:82px;height:82px;flex-basis:82px}.profile-modern-shell .card-body{padding:1rem!important}.profile-modern-shell>.row{margin-inline:0}.profile-modern-shell>.row>[class*="col-"]{padding-inline:0}}
 @media(prefers-reduced-motion:reduce){.profile-modern-shell *{transition:none!important;animation:none!important}}
+
+
+/* Keep profile forms usable when the Site1 sidebar is expanded on desktop. */
+.profile-modern-shell {
+    container-name: profile-workspace;
+    container-type: inline-size;
+}
+@container profile-workspace (max-width: 850px) {
+    .profile-modern-shell > .row > .col-lg-6 {
+        flex: 0 0 100% !important;
+        width: 100% !important;
+        max-width: 100% !important;
+    }
+    .profile-modern-shell .card {
+        height: auto !important;
+    }
+}
