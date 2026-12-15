@@ -3,31 +3,51 @@
 <asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
 <link rel="Stylesheet" type="text/css" href="../CSSCus/inspection-experience.css" />
 <style>
-    /* Quick scroll controls belong only to the Inspection workspace. */
-    #inspectionScrollTools { position: static; }
-    #inspectionScrollTools.is-visible { display: block !important; }
+    /* Inspection-only quick scroll controls: fixed to the viewport, not a content ancestor. */
+    #inspectionScrollTools {
+        position: fixed !important;
+        right: max(14px, env(safe-area-inset-right));
+        bottom: max(22px, env(safe-area-inset-bottom));
+        z-index: 2070 !important;
+        display: none !important;
+        flex-direction: column;
+        align-items: center;
+        gap: .45rem;
+        pointer-events: none;
+    }
+    #inspectionScrollTools.is-visible { display: flex !important; }
     #inspectionScrollTools .btn {
-        position: fixed;
-        right: 1rem;
-        z-index: 2070;
+        position: static !important;
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 42px;
         width: 42px;
         height: 42px;
+        min-width: 42px;
+        min-height: 42px;
+        padding: 0;
         border-radius: 50%;
         opacity: .9;
         box-shadow: 0 .2rem .6rem rgba(0,0,0,.18);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+        pointer-events: auto;
     }
-    #inspectionScrollUp { bottom: 4.5rem; top: auto; }
-    #inspectionScrollDown { bottom: 1.25rem; top: auto; }
     #inspectionScrollTools .btn.is-edge { opacity: .48; }
     #inspectionScrollTools .btn:hover,
     #inspectionScrollTools .btn:focus { opacity: 1; }
     @media (max-width: 575.98px) {
-        #inspectionScrollTools .btn { right: .5rem; width: 38px; height: 38px; }
-        #inspectionScrollUp { bottom: 4rem; top: auto; }
-        #inspectionScrollDown { bottom: .75rem; top: auto; }
+        #inspectionScrollTools {
+            right: max(10px, env(safe-area-inset-right));
+            bottom: max(14px, env(safe-area-inset-bottom));
+            gap: .35rem;
+        }
+        #inspectionScrollTools .btn {
+            flex-basis: 38px;
+            width: 38px;
+            height: 38px;
+            min-width: 38px;
+            min-height: 38px;
+        }
     }
     .inspection-motor-workspace{min-height:0;overflow:visible}
     #inspectionMotorPointList{min-width:0;padding:0;background:transparent}
@@ -3957,7 +3977,7 @@
         </div></div>
     </div>
 
-    <div id="inspectionScrollTools" class="d-none" aria-label="Quick scroll controls">
+    <div id="inspectionScrollTools" aria-label="Quick scroll controls">
         <button type="button" id="inspectionScrollUp" class="btn btn-light border" title="Scroll to top" aria-label="Scroll to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
         <button type="button" id="inspectionScrollDown" class="btn btn-light border" title="Scroll to bottom" aria-label="Scroll to bottom"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
     </div>
