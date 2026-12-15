@@ -568,16 +568,22 @@
     #inspectionApprovalTable [data-approval-sort] { cursor: pointer; user-select: none; }
     .inspection-date-picker-trigger { position: relative; cursor: pointer; color: var(--bs-secondary-color); }
     .inspection-native-date-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; }
-    .approval-sort-indicator, .inspection-sort-indicator {
+    .approval-sort-indicator {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: .9em; height: 1em; margin-left: .3rem; vertical-align: middle;
+        border: 0 !important; font-size: .78em; line-height: 1;
+        font-weight: 700; color: var(--bs-secondary-color); opacity: .65;
+    }
+    .approval-sort-indicator.is-asc,
+    .approval-sort-indicator.is-desc {
+        color: var(--bs-primary); opacity: 1;
+    }
+    .inspection-sort-indicator {
         display: inline-block; width: 0; height: 0; margin-left: .3rem; vertical-align: middle;
         border-left: 4px solid transparent; border-right: 4px solid transparent;
     }
-    .approval-sort-indicator.is-asc, .inspection-sort-indicator.is-asc {
-        border-bottom: 5px solid currentColor;
-    }
-    .approval-sort-indicator.is-desc, .inspection-sort-indicator.is-desc {
-        border-top: 5px solid currentColor;
-    }
+    .inspection-sort-indicator.is-asc { border-bottom: 5px solid currentColor; }
+    .inspection-sort-indicator.is-desc { border-top: 5px solid currentColor; }
     #inspectionApprovalTable [data-approval-sort]:focus-visible, .inspection-record-table [data-inspection-sort]:focus-visible {
         outline: 2px solid var(--bs-primary); outline-offset: 2px;
     }
