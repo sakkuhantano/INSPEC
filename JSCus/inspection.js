@@ -3339,6 +3339,7 @@ async function requestInspectionRepeatMtdBase(container, calculation) {
         record.LocalInspectionID || "", currentInspectionId, record.SyncStatus || "", record.Status || "",
         String(record.IsApproved == null ? "" : record.IsApproved),
         record.CompanyID || "", record.LocationID || "",
+        record.InspectionTypeCode || "", record.InspectionTypeDetailCode || "",
         record.InspectionDate || "",
         Number(container.dataset.itemId || 0),
         Number(calculation.dataset.startRepeatId || 0),
@@ -7317,6 +7318,7 @@ async function populateInspectionParameters(record) {
         [typeSelect, detailSelect, scheduleTimeSelect, templateSelect].forEach(select => {
             select.disabled = true;
         });
+        syncInspectionDetailSearchOptions();
         document.getElementById("txtInspectionDate").value =
             inspectionDateInputValue(record.InspectionDate);
         document.getElementById("txtInspectionDate").disabled = true;
@@ -7373,6 +7375,7 @@ async function populateInspectionParameters(record) {
             x.InspectionTypeDetailCode === (record.InspectionTypeDetailCode || ""))
     ).length;
     templateSelect.disabled = currentInspectionReadOnly;
+    syncInspectionDetailSearchOptions();
     updateStartButton();
     updateInspectionParameterTabGate();
 }
