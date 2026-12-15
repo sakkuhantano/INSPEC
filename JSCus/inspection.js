@@ -8273,10 +8273,6 @@ function localDateTimeString(date) {
 
 
 
-function getInspectionScrollTarget() {
-    return window;
-}
-
 function scrollInspectionEditorToTop() {
     // Reset the document scroller explicitly so the editor starts at the true page top.
     window.scrollTo({ top: 0, behavior: "auto" });
@@ -8287,35 +8283,10 @@ function scrollInspectionEditorToTop() {
 }
 
 function updateInspectionScrollTools() {
-    const tools = document.getElementById("inspectionScrollTools");
-    const scrollUp = document.getElementById("inspectionScrollUp");
-    const scrollDown = document.getElementById("inspectionScrollDown");
-    if (!tools || !scrollUp || !scrollDown) return;
-
-    const target = getInspectionScrollTarget();
-    const modalTarget = target !== window;
-    const scrollingElement = document.scrollingElement || document.documentElement;
-    const scrollTop = modalTarget
-        ? (target.scrollTop || 0)
-        : Math.max(window.pageYOffset || 0, window.scrollY || 0, scrollingElement.scrollTop || 0, document.body ? document.body.scrollTop || 0 : 0);
-    const clientHeight = modalTarget ? target.clientHeight : (window.innerHeight || scrollingElement.clientHeight || 0);
-    // In WebForms pages the document may report its full height on body or
-    // documentElement depending on browser/quirks mode. Use the largest value.
-    const scrollHeight = modalTarget
-        ? target.scrollHeight
-        : Math.max(scrollingElement.scrollHeight || 0,
-            document.documentElement ? document.documentElement.scrollHeight || 0 : 0,
-            document.body ? document.body.scrollHeight || 0 : 0);
-    const maxScroll = Math.max(0, scrollHeight - clientHeight);
-    const canScroll = maxScroll > 4;
-    const atTop = scrollTop <= 4;
-    const atBottom = maxScroll - scrollTop <= 4;
-    const modalShown = !!document.querySelector("#inspectionApprovalActionModal.show");
-    tools.classList.toggle("d-none", !canScroll || (modalShown && !modalTarget));
-
-    // At page top show only Down; in the middle show both; at page bottom show only Up.
-    scrollUp.classList.toggle("d-none", !canScroll || atTop);
-    scrollDown.classList.toggle("d-none", !canScroll || atBottom);
+    // The Master owns the single global scroll controller. Keep this wrapper
+    // because inspection workflows call it after page/editor updates.
+    if (typeof window.refreshInspectionScrollTools === "function")
+        window.refreshInspectionScrollTools();
 }
 
 function wireInspectionEditorStickyHeader() {
@@ -8456,28 +8427,7 @@ function wireInspectionEditorStickyHeader() {
 }
 
 function wireInspectionScrollTools() {
-    const scrollUp = document.getElementById("inspectionScrollUp");
-    const scrollDown = document.getElementById("inspectionScrollDown");
-    if (!scrollUp || !scrollDown) return;
-
-    const scrollToPosition = position => {
-        const target = getInspectionScrollTarget();
-        if (target === window) {
-            window.scrollTo({ top: position === "top" ? 0 : Math.max(document.body.scrollHeight, document.documentElement.scrollHeight), behavior: "smooth" });
-        } else {
-            target.scrollTo({ top: position === "top" ? 0 : target.scrollHeight, behavior: "smooth" });
-        }
-    };
-
-    scrollUp.addEventListener("click", () => scrollToPosition("top"));
-    scrollDown.addEventListener("click", () => scrollToPosition("bottom"));
-    window.addEventListener("scroll", updateInspectionScrollTools, { passive: true });
-    document.addEventListener("scroll", event => {
-        if (event.target && event.target.classList && event.target.classList.contains("modal-body")) updateInspectionScrollTools();
-    }, true);
-    document.addEventListener("shown.bs.modal", updateInspectionScrollTools);
-    document.addEventListener("hidden.bs.modal", updateInspectionScrollTools);
-    window.addEventListener("resize", updateInspectionScrollTools);
+    // Scroll buttons are wired once by Site1.Master.js for every page.
     updateInspectionScrollTools();
 }
 
