@@ -57,7 +57,7 @@ BEGIN
             @HasStandard BIT,@HasBatchParam BIT,@BatchParamCount INT,
             @TransactionStarted BIT,@SavepointCreated BIT,
             @WorkflowComValID VARCHAR(60),@WorkflowError NVARCHAR(4000),
-            @BatchNo VARCHAR(10),@BatchMonth CHAR(6),@BatchSequence INT;
+            @BatchNo VARCHAR(10),@BatchMonth CHAR(6),@BatchSequence INT,@SectionCount INT,@ApprovedDate DATETIME;
 
     SELECT @SelectedCount=COUNT(*) FROM @Ids;
     IF ISNULL(@p_IsScheduled,0)=0
@@ -131,17 +131,19 @@ BEGIN
         END;
 
         SELECT @C=MIN(I.CompanyID),@L=MIN(I.LocationID),@S=MIN(I.SectionID),
-               @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
+               @InspectionDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.InspectionDate,120),120)),
+               @ApprovedDate=MIN(CONVERT(DATETIME,CONVERT(VARCHAR(10),I.ApprovedDate,120),120))
         FROM dbo.PIP_T_Inspection I
         JOIN @Ids X ON X.InspectionID=I.InspectionID;
+        SELECT @SectionCount=COUNT(DISTINCT I.SectionID) FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID;
 
         IF EXISTS
         (
             SELECT 1 FROM dbo.PIP_T_Inspection I
             JOIN @Ids X ON X.InspectionID=I.InspectionID
-            WHERE I.CompanyID<>@C OR I.LocationID<>@L OR I.SectionID<>@S
+            WHERE I.CompanyID<>@C OR I.LocationID<>@L OR ISNULL(LTRIM(RTRIM(I.SectionID)),'')='' OR I.InspectionDate IS NULL
                OR I.ApprovedDate IS NULL
-               OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@InspectionDate,120)
+               OR CONVERT(VARCHAR(10),I.ApprovedDate,120)<>CONVERT(VARCHAR(10),@ApprovedDate,120)
         )
         BEGIN
             RAISERROR('All inspections in one batch must belong to the same Company, Location, Section, and Approved Date.',16,1);
@@ -161,9 +163,8 @@ BEGIN
                SELECT COUNT(*)
                FROM dbo.PIP_T_Inspection I WITH (UPDLOCK,HOLDLOCK)
                JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-               WHERE I.CompanyID=@C AND I.LocationID=@L AND I.SectionID=@S
-                 AND I.ApprovedDate>=@InspectionDate
-                 AND I.ApprovedDate<DATEADD(DAY,1,@InspectionDate)
+               WHERE I.CompanyID=@C AND I.LocationID=@L AND I.SectionID IN (SELECT DISTINCT SI.SectionID FROM dbo.PIP_T_Inspection SI JOIN @Ids SX ON SX.InspectionID=SI.InspectionID)
+                 AND I.ApprovedDate>=@ApprovedDate AND I.ApprovedDate<DATEADD(DAY,1,@ApprovedDate)
                  AND ISNULL(I.IsActive,1)=1 AND I.Status='DONE'
                  AND ISNULL(I.IsSubmitted,0)=1 AND ISNULL(I.IsApproved,0)=1
                  AND I.ApprovalBatchID IS NULL
@@ -174,7 +175,7 @@ BEGIN
                  AND ISNULL(LTRIM(RTRIM(I.InspectionTypeCode)),'')<>''
            )<>@SelectedCount
         BEGIN
-            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the same Section and ApprovedDate. Use Select All or send one inspection for targeted correction.',16,1);
+            RAISERROR('Multi-inspection manual batches must include all eligible inspections for the selected Sections and SPV Approved Date. Use Select All or send one inspection for targeted correction.',16,1);
         END;
 
         SELECT @HasStandard=CASE WHEN EXISTS
@@ -228,21 +229,28 @@ BEGIN
             RAISERROR(@WorkflowError,16,1);
         END;
 
-        IF ISNULL(@p_IsScheduled,0)=0 AND NOT EXISTS
+        IF ISNULL(@p_IsScheduled,0)=0 AND EXISTS
         (
-            SELECT 1 FROM dbo.SysWebCommonValue C
-            WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
-              AND C.ID=@C+@L+';SPV;'+@S
-              AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
-                          WHERE LTRIM(RTRIM(X.val))=@p_EmployeeID)
+            SELECT 1 FROM (SELECT DISTINCT I.SectionID FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID) SelectedSections
+            WHERE NOT EXISTS
+            (
+                SELECT 1 FROM dbo.SysWebCommonValue C
+                WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+                  AND C.ID=@C+@L+';SPV;'+SelectedSections.SectionID
+                  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X WHERE LTRIM(RTRIM(X.val))=@p_EmployeeID)
+            )
         )
-        BEGIN
-            RAISERROR('Employee is not the configured SPV for the selected Section.',16,1);
-        END;
+            RAISERROR('Employee is not configured as SPV for every selected Section.',16,1);
 
-        SELECT @ProfitCenterNo=UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
-        FROM dbo.PIP_M_Section S
-        WHERE S.SectionID=@S;
+        SELECT @ProfitCenterNo=MIN(UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))))
+        FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID;
+        IF ISNULL(@ProfitCenterNo,'')='' OR EXISTS
+        (
+            SELECT 1 FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID
+            LEFT JOIN dbo.PIP_M_Section S ON S.SectionID=I.SectionID
+            WHERE S.SectionID IS NULL OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))<>@ProfitCenterNo
+        )
+            RAISERROR('All selected Sections must belong to the same Profit Center.',16,1);
 
         SET @ChiefRole=CASE @ProfitCenterNo WHEN 'PENG' THEN 'CHIEF_ENG' WHEN 'PSEC' THEN 'CHIEF_SEC' WHEN 'PHKP' THEN 'CHIEF_HK' ELSE '' END;
         IF ISNULL(@ChiefRole,'')=''
@@ -312,7 +320,7 @@ BEGIN
         )
         VALUES
         (
-            @BatchID,@BatchNo,@C,@L,@S,@InspectionDate,@ProfitCenterNo,@WorkflowKey,
+            @BatchID,@BatchNo,@C,@L,CASE WHEN @SectionCount>1 THEN '' ELSE @S END,@InspectionDate,@ProfitCenterNo,@WorkflowKey,
             @p_EmployeeID,GETDATE(),NULL,'PENDING',
             CASE WHEN ISNULL(@EmailEnabled,0)=1 THEN 'PENDING' ELSE 'NOT_REQUIRED' END,
             @Chief
@@ -331,7 +339,10 @@ BEGIN
         IF @TransactionStarted=1 COMMIT TRANSACTION;
 
         SELECT @BatchID AS ApprovalBatchID,@BatchNo AS BatchNo,@C AS CompanyID,@L AS LocationID,
-               @S AS SectionID,@InspectionDate AS InspectionDate,
+               ISNULL(STUFF((SELECT '; ' + X.SectionID FROM
+            (SELECT DISTINCT LTRIM(RTRIM(I.SectionID)) SectionID FROM dbo.PIP_T_Inspection I JOIN @Ids X ON X.InspectionID=I.InspectionID
+             WHERE ISNULL(LTRIM(RTRIM(I.SectionID)),'')<>'') X
+            ORDER BY X.SectionID FOR XML PATH(''),TYPE).value('.','VARCHAR(500)'),1,2,''),'') AS SectionID,@InspectionDate AS InspectionDate,
                @ProfitCenterNo AS ProfitCenterNo,@WorkflowKey AS WorkflowKey,@ChiefRole AS ChiefRole,
                @Chief AS ChiefRecipients,@EmailEnabled AS EmailEnabled,
                @SelectedCount AS InspectionCount,
