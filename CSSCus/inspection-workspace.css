@@ -1492,17 +1492,17 @@
 }
 
 
-/* Switch approval data grids to stacked records when the available content
-   width is reduced by the fixed left sidebar (even if the viewport is desktop). */
+/* Adaptive approval grids: only switch to stacked cards when the left sidebar
+   is expanded AND the remaining content column is narrow. Normal desktop
+   with the sidebar collapsed keeps the full-width table presentation. */
 @container inspection-workspace (max-width: 1160px) {
-    /* SPV: every former table column becomes a labelled field inside its row card. */
-    .inspection-modern-shell #inspectionApprovalListView > .table-responsive {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalListView > .table-responsive {
         width: 100% !important;
         max-width: 100% !important;
         min-width: 0 !important;
         overflow: visible !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable {
         display: block !important;
         width: 100% !important;
         max-width: 100% !important;
@@ -1510,15 +1510,15 @@
         table-layout: auto !important;
         white-space: normal !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable thead {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable thead {
         display: none !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody {
         display: block !important;
         width: 100% !important;
         min-width: 0 !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody tr {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody tr {
         display: block !important;
         width: 100% !important;
         min-width: 0 !important;
@@ -1529,7 +1529,7 @@
         background: var(--bs-body-bg);
         box-shadow: 0 .1rem .25rem rgba(0,0,0,.035);
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td {
         display: grid !important;
         grid-template-columns: minmax(7rem, 34%) minmax(0, 1fr);
         align-items: start;
@@ -1544,10 +1544,13 @@
         overflow-wrap: anywhere;
         word-break: break-word;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td:last-child {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td.d-none {
+        display: none !important;
+    }
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td:last-child {
         border-bottom: 0 !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td[data-label]::before {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td[data-label]::before {
         content: attr(data-label);
         display: block;
         min-width: 0;
@@ -1556,19 +1559,19 @@
         font-weight: 700;
         line-height: 1.35;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td.approval-select-cell:not(.d-none) {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td.approval-select-cell:not(.d-none) {
         display: flex !important;
         justify-content: flex-end;
         min-height: 1.65rem;
         padding: .1rem 0 .25rem !important;
         border: 0 !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td[colspan] {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td[colspan] {
         display: block !important;
         text-align: center !important;
         border: 0 !important;
     }
-    .inspection-modern-shell #inspectionApprovalTable tbody td .btn {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #inspectionApprovalTable tbody td .btn {
         min-width: 0;
         max-width: 100%;
         white-space: normal;
@@ -1576,13 +1579,12 @@
         text-align: left;
     }
 
-    /* Chief already renders complete mobile cards; select them by content width. */
-    .inspection-modern-shell #chiefBatchQueueGrid,
-    .inspection-modern-shell #chiefBatchInspectionGrid {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #chiefBatchQueueGrid,
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #chiefBatchInspectionGrid {
         display: none !important;
     }
-    .inspection-modern-shell #chiefBatchQueueCards,
-    .inspection-modern-shell #chiefBatchInspectionCards {
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #chiefBatchQueueCards,
+    #sidebar:not(.collapsed) ~ #content .inspection-modern-shell #chiefBatchInspectionCards {
         display: flex !important;
         flex-direction: column;
         align-items: stretch;
