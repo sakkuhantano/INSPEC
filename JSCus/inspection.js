@@ -9575,8 +9575,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const active = th.dataset.approvalSort === inspectionApprovalSort.key;
         const indicator = th.querySelector(".approval-sort-indicator");
         if (indicator) {
+            indicator.textContent = active
+                ? (inspectionApprovalSort.direction === "asc" ? "▲" : "▼")
+                : "↕";
             indicator.classList.toggle("is-asc", active && inspectionApprovalSort.direction === "asc");
             indicator.classList.toggle("is-desc", active && inspectionApprovalSort.direction === "desc");
+            indicator.setAttribute("aria-hidden", "true");
         }
         th.setAttribute("aria-sort", active ? (inspectionApprovalSort.direction === "asc" ? "ascending" : "descending") : "none");
     });
