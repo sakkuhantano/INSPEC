@@ -2077,7 +2077,7 @@ FROM
       AND H.InspectionTypeCode=@InspectionTypeCode
       AND H.InspectionTypeDetailCode=@InspectionTypeDetailCode
       AND ISNULL(H.IsActive,1)=1
-      AND H.Status='DONE'
+      AND ISNULL(H.IsApproved,0)=1
       AND (@CurrentInspectionID<=0 OR H.InspectionID<>@CurrentInspectionID)
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid)),'')=''
       AND ISNULL(LTRIM(RTRIM(H.ReasonVoid1)),'')=''
