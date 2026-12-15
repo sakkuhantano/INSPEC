@@ -3977,7 +3977,8 @@
         </div></div>
     </div>
 
-    <div id="inspectionScrollTools" aria-label="Quick scroll controls">
+    <div id="inspectionScrollTools" aria-label="Quick scroll controls"
+         style="position:fixed!important;right:14px;bottom:22px;top:auto;left:auto;z-index:2070;display:none;flex-direction:column;gap:.45rem;pointer-events:none;">
         <button type="button" id="inspectionScrollUp" class="btn btn-light border" title="Scroll to top" aria-label="Scroll to top"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
         <button type="button" id="inspectionScrollDown" class="btn btn-light border" title="Scroll to bottom" aria-label="Scroll to bottom"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
     </div>
