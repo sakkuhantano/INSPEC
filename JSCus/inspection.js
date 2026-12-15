@@ -8502,13 +8502,17 @@ function wireInspectionScrollTools() {
 
     tools.dataset.scrollWired = "1";
 
-    // Keep the existing Inspection-only controls outside the workspace DOM.
-    // Attach directly to <html> and enforce fixed positioning on the container
-    // itself so it cannot move with inspection panels while the page scrolls.
-    if (document.documentElement && tools.parentElement !== document.documentElement)
-        document.documentElement.appendChild(tools);
+    // Keep the existing Inspection-only controls outside every workspace
+    // scroll container. Attach as a direct child of <body> and pin the container
+    // itself to the viewport; only the buttons are laid out inside this fixed box.
+    if (document.body && tools.parentElement !== document.body)
+        document.body.appendChild(tools);
 
     tools.style.setProperty("position", "fixed", "important");
+    tools.style.setProperty("inset", "auto max(14px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) auto", "important");
+    tools.style.setProperty("transform", "none", "important");
+    tools.style.setProperty("contain", "none", "important");
+    tools.style.setProperty("will-change", "auto", "important");
     tools.style.setProperty("right", "max(14px, env(safe-area-inset-right))", "important");
     tools.style.setProperty("bottom", "max(22px, env(safe-area-inset-bottom))", "important");
     tools.style.setProperty("top", "auto", "important");
@@ -8516,6 +8520,10 @@ function wireInspectionScrollTools() {
     tools.style.setProperty("z-index", "2070", "important");
     tools.style.setProperty("flex-direction", "column", "important");
     tools.style.setProperty("pointer-events", "none", "important");
+    if (window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches) {
+        tools.style.setProperty("right", "max(10px, env(safe-area-inset-right))", "important");
+        tools.style.setProperty("bottom", "max(14px, env(safe-area-inset-bottom))", "important");
+    }
 
     const scrollToPosition = position => {
         const metrics = getInspectionScrollMetrics();
