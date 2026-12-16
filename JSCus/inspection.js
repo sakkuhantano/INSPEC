@@ -9305,7 +9305,7 @@ async function loadInspectionApprovalQueue() {
              ((voidDateFromElement && voidDateFromElement.value && !voidDateFrom) ||
               (voidDateThruElement && voidDateThruElement.value && !voidDateThru)))) {
             setInspectionApprovalLoadingState("hidden");
-            showToast("Submitted Date / Void Date tidak valid.", "warning");
+            showToast("Batch Sent Date / Void Date tidak valid.", "warning");
             return;
         }
         if ((submittedDateFrom && submittedDateThru && submittedDateFrom > submittedDateThru) ||
