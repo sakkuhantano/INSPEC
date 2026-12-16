@@ -3534,14 +3534,14 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
   )
-  -- Submitted Date on this tab is the inspection's actual technician submission timestamp.
+  -- Batch Submitted date is based on the batch email dispatch timestamp.
   AND
   (
       @ApprovalTab<>'BATCH_SUBMITTED'
       OR
       (
-          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
-          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
+          (@SubmittedDateFrom IS NULL OR B.SentDate>=@SubmittedDateFrom)
+          AND (@SubmittedDateThru IS NULL OR B.SentDate<DATEADD(DAY,1,@SubmittedDateThru))
       )
   )
   AND
