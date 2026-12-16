@@ -9132,7 +9132,7 @@ function setInspectionApprovalTab(tab, reload) {
     if (voidDateFilters) voidDateFilters.classList.toggle("d-none", !voided);
     const actionDateHeader = document.getElementById("thInspectionApprovalActionDate");
     if (actionDateHeader) actionDateHeader.textContent = voided ? "Void Date" :
-        (approved ? "Approved" : (submitted ? "Sent to Chief" : "Approved / Sent"));
+        (approved ? "Approved" : (submitted ? "Submitted Date" : "Approved / Sent"));
     const filterVisibility = {
         selApprovalSection: ["OUTSTANDING", "APPROVED", "BATCH_SUBMITTED", "VOID"],
         selApprovalBatchStatus: ["APPROVED"],
@@ -9356,25 +9356,18 @@ async function loadInspectionApprovalQueue() {
             dateFrom: dateFrom ? (parseInspectionDateFilter(dateFrom.value) || "") : "",
             dateThru: dateThru ? (parseInspectionDateFilter(dateThru.value) || "") : "",
             profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL",
-            inspectionTypeCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
-                ? ((document.getElementById("selApprovalType") || {}).value || "") : "",
-            inspectionTypeDetailCode: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
-                ? ((document.getElementById("selApprovalDetail") || {}).value || "") : "",
-            templateId: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
-                ? ((document.getElementById("selApprovalTemplate") || {}).value || "") : "",
-            scheduleTime: ["OUTSTANDING", "APPROVED"].includes(currentInspectionApprovalTab)
-                ? ((document.getElementById("selApprovalScheduleTime") || {}).value || "") : "",
-            inspectionDateFrom: ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab)
-                ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateFrom") || {}).value) || "") : "",
-            inspectionDateThru: ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab)
-                ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateThru") || {}).value) || "") : "",
-            submittedDateFrom: usesSubmittedDateFilter ? submittedDateFrom : "",
-            submittedDateThru: usesSubmittedDateFilter ? submittedDateThru : "",
-            voidDateFrom: usesVoidDateFilter ? voidDateFrom : "",
-            voidDateThru: usesVoidDateFilter ? voidDateThru : "",
+            inspectionTypeCode: (document.getElementById("selApprovalType") || {}).value || "",
+            inspectionTypeDetailCode: (document.getElementById("selApprovalDetail") || {}).value || "",
+            templateId: (document.getElementById("selApprovalTemplate") || {}).value || "",
+            scheduleTime: (document.getElementById("selApprovalScheduleTime") || {}).value || "",
+            inspectionDateFrom: parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateFrom") || {}).value) || "",
+            inspectionDateThru: parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateThru") || {}).value) || "",
+            submittedDateFrom: parseInspectionDateFilter((document.getElementById("txtApprovalSubmittedDateFrom") || {}).value) || "",
+            submittedDateThru: parseInspectionDateFilter((document.getElementById("txtApprovalSubmittedDateThru") || {}).value) || "",
+            voidDateFrom: parseInspectionDateFilter((document.getElementById("txtApprovalVoidDateFrom") || {}).value) || "",
+            voidDateThru: parseInspectionDateFilter((document.getElementById("txtApprovalVoidDateThru") || {}).value) || "",
             sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
-            batchStatus: currentInspectionApprovalTab === "APPROVED"
-                ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : ""
+            batchStatus: (document.getElementById("selApprovalBatchStatus") || {}).value || ""
         };
         const countKey = [countParameters.employeeId, countParameters.companyId,
             countParameters.locationId, countParameters.dateFrom, countParameters.dateThru,
@@ -9785,14 +9778,14 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
                 ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
-                : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
+                : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SubmittedDate : null));
         const actionDateHtml = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "—";
         return '<tr>' +
             '<td data-label="No." class="text-center text-muted fw-semibold">' + rowNumber + '</td>' +
             selectCell +
-            '<td data-label="Transaction No."><button type="button" class="btn btn-link p-0 text-wrap fw-semibold" data-approval-id="' + id + '">' + escInspection(row.InspectionNo || ("Inspection #" + id)) + '</button></td>' +
+            '<td data-label="Trans No."><button type="button" class="btn btn-link p-0 text-wrap fw-semibold" data-approval-id="' + id + '">' + escInspection(row.InspectionNo || ("Inspection #" + id)) + '</button></td>' +
             '<td data-label="Type">' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
             '<td data-label="Detail Type">' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") +
                 (row.TenantID && row.SuiteNo ? '<div class="small text-muted">Tenant: ' + escInspection(row.TenantID) +
@@ -11033,7 +11026,7 @@ function renderChiefBatchQueue() {
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
             const chiefApproved = status === "APPROVED"
                 ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</div>') : "—";
-            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
+            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || row.CreatedByName || row.CreatedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
             const sentInfo = '<div class="fw-semibold">' + escInspection(row.CreatedByName || row.CreatedBy || "—") + '</div><div class="small text-muted">' + escInspection(sent) + '</div>';
             return '<tr><td class="text-center text-muted small">' + (queueStartIndex + index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
@@ -11067,7 +11060,7 @@ function renderChiefBatchQueue() {
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Section</span><span class="chief-batch-queue-card-value">' +
                             escInspection(row.SectionID || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value"><strong>' +
-                            escInspection(row.SPVApprovedByNames || "—") + '</strong><br>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                            escInspection(row.SPVApprovedByNames || row.CreatedByName || row.CreatedBy || "—") + '</strong><br>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Chief Approved</span><span class="chief-batch-queue-card-value"><strong>' +
                             (status === "APPROVED" ? escInspection(row.ApprovedByName || row.ApprovedBy || "—") : "—") + '</strong><br>' + (status === "APPROVED" ? escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") : "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
