@@ -149,3 +149,21 @@
         white-space: normal !important;
     }
 }
+
+
+/* SPV approval filters: Submitted uses two rows; Void uses three rows. */
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="BATCH_SUBMITTED"] > .d-flex:first-child,
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="VOID"] > .d-flex:first-child {
+    display:grid !important; grid-template-columns:repeat(2,minmax(190px,1fr));
+    align-items:end; gap:.65rem .8rem !important;
+}
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="BATCH_SUBMITTED"] #inspectionApprovalSubmittedDateFilters,
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="VOID"] #inspectionApprovalVoidDateFilters { display:contents !important; }
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="BATCH_SUBMITTED"] #inspectionApprovalSubmittedDateFilters .inspection-date-control,
+#inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="VOID"] #inspectionApprovalVoidDateFilters .inspection-date-control { min-width:0;width:100%; }
+#chiefBatchQueueGrid th, #chiefBatchQueueGrid td { white-space:nowrap; }
+#chiefBatchQueueGrid td:nth-child(4), #chiefBatchQueueGrid td:nth-child(5), #chiefBatchQueueGrid td:nth-child(7) { white-space:normal; min-width:145px; }
+@media(max-width:767.98px) {
+ #inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="BATCH_SUBMITTED"] > .d-flex:first-child,
+ #inspectionApprovalListView .inspection-approval-toolbar[data-approval-tab="VOID"] > .d-flex:first-child { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
