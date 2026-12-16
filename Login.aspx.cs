@@ -25,6 +25,36 @@ namespace INSPEC
     public partial class Login : WAL.PB
     {
         #region Control Event
+        private static bool IsNonWwwDomain(string host)
+        {
+            host = (host ?? String.Empty).Trim();
+            if (host.Length == 0) return false;
+
+            string cacheKey = "INSPEC_LOGIN_DOMAIN_NONWWW_" + host.ToLowerInvariant();
+            object cachedValue = HttpRuntime.Cache[cacheKey];
+            if (cachedValue != null)
+                return Convert.ToBoolean(cachedValue);
+
+            bool shouldRedirect;
+            using (var ocf = new WAL.BR.CF())
+            {
+                DataTable rows = ocf.EQueryP(@"
+SELECT TOP 1 1
+FROM dbo.SysWebCommonValue
+WHERE AppID='ALL'
+  AND ID=@Host
+  AND CommonGroup='DomainNonWWW'",
+                    new SqlParameter[] { new SqlParameter("@Host", host) });
+                shouldRedirect = rows != null && rows.Rows.Count > 0;
+            }
+
+            // The routing COMVAL rarely changes; keep both positive and negative
+            // lookups for 10 minutes to avoid opening a SQL connection on every visit.
+            HttpRuntime.Cache.Insert(cacheKey, shouldRedirect, null,
+                DateTime.UtcNow.AddMinutes(10), System.Web.Caching.Cache.NoSlidingExpiration);
+            return shouldRedirect;
+        }
+
         protected void Page_Load(object sender, System.EventArgs e)
         {
             if (String.Equals((Request.QueryString["task"] ?? String.Empty).Trim(), "scheduledChiefBatch", StringComparison.OrdinalIgnoreCase))
@@ -34,18 +64,14 @@ namespace INSPEC
             }
             if (!IsPostBack)
             {
-                using (var ocf = new WAL.BR.CF())
+                if (IsNonWwwDomain(Context.Request.Url.Host))
                 {
-                    if (ocf.EQuery("SELECT * FROM SysWebCommonValue v WHERE v.AppID = 'ALL' AND v.ID = '" + Context.Request.Url.Host + "' AND v.CommonGroup = 'DomainNonWWW' ").Rows.Count > 0)
-                    {
-                        Response.Redirect(HttpContext.Current.Request.Url.AbsoluteUri.Replace("://", "://www."));
-                    }
+                    Response.Redirect(HttpContext.Current.Request.Url.AbsoluteUri.Replace("://", "://www."));
+                    return;
                 }
 
                 //lit_Title.Text = WAL.PB.AppID + " -> Login";
-
-                _PrepareScreen();
-
+                // _PrepareScreen() currently contains no active initialization work.
             }
 
             //if (!Page.ClientScript.IsClientScriptBlockRegistered("openfullscreen"))
