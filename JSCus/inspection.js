@@ -10802,7 +10802,7 @@ function showChiefBatchPanel() {
     const switchToSpvButton = document.getElementById("btnSwitchToSpvApproval");
     if (switchToSpvButton)
         switchToSpvButton.classList.toggle("d-none", spvApprovalSections.length === 0);
-    loadChiefApprovalBatchQueue();
+    setChiefBatchStatus(currentChiefBatchStatus);
 }
 
 async function loadSpvPreviewProfitCenters() {
