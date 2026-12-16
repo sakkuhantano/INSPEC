@@ -3249,7 +3249,9 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
             string approvalTab, string dateFrom, string dateThru, string inspectionTypeCode,
             string inspectionTypeDetailCode, string templateId, string scheduleTime,
             string inspectionDateFrom, string inspectionDateThru, string sectionId, string batchStatus,
-            int page, int pageSize, string sortColumn, string sortDirection, string profitCenterNo = "")
+            int page, int pageSize, string sortColumn, string sortDirection, string profitCenterNo = "",
+            string submittedDateFrom = "", string submittedDateThru = "",
+            string voidDateFrom = "", string voidDateThru = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -3293,6 +3295,51 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
             if (inspectionDateFromValue.HasValue && inspectionDateThruValue.HasValue &&
                 inspectionDateFromValue.Value > inspectionDateThruValue.Value)
                 throw new HttpException(400, "Inspection Date From tidak boleh melewati Inspection Date Thru.");
+
+            DateTime parsedSubmittedDateFrom;
+            DateTime parsedSubmittedDateThru;
+            DateTime parsedVoidDateFrom;
+            DateTime parsedVoidDateThru;
+            DateTime? submittedDateFromValue = null;
+            DateTime? submittedDateThruValue = null;
+            DateTime? voidDateFromValue = null;
+            DateTime? voidDateThruValue = null;
+
+            if (!String.IsNullOrWhiteSpace(submittedDateFrom))
+            {
+                if (!DateTime.TryParseExact(submittedDateFrom.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedSubmittedDateFrom))
+                    throw new HttpException(400, "Submitted Date From tidak valid. Gunakan format yyyy-MM-dd.");
+                submittedDateFromValue = parsedSubmittedDateFrom;
+            }
+            if (!String.IsNullOrWhiteSpace(submittedDateThru))
+            {
+                if (!DateTime.TryParseExact(submittedDateThru.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedSubmittedDateThru))
+                    throw new HttpException(400, "Submitted Date Thru tidak valid. Gunakan format yyyy-MM-dd.");
+                submittedDateThruValue = parsedSubmittedDateThru;
+            }
+            if (submittedDateFromValue.HasValue && submittedDateThruValue.HasValue &&
+                submittedDateFromValue.Value > submittedDateThruValue.Value)
+                throw new HttpException(400, "Submitted Date From tidak boleh melewati Submitted Date Thru.");
+
+            if (!String.IsNullOrWhiteSpace(voidDateFrom))
+            {
+                if (!DateTime.TryParseExact(voidDateFrom.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedVoidDateFrom))
+                    throw new HttpException(400, "Void Date From tidak valid. Gunakan format yyyy-MM-dd.");
+                voidDateFromValue = parsedVoidDateFrom;
+            }
+            if (!String.IsNullOrWhiteSpace(voidDateThru))
+            {
+                if (!DateTime.TryParseExact(voidDateThru.Trim(), "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out parsedVoidDateThru))
+                    throw new HttpException(400, "Void Date Thru tidak valid. Gunakan format yyyy-MM-dd.");
+                voidDateThruValue = parsedVoidDateThru;
+            }
+            if (voidDateFromValue.HasValue && voidDateThruValue.HasValue &&
+                voidDateFromValue.Value > voidDateThruValue.Value)
+                throw new HttpException(400, "Void Date From tidak boleh melewati Void Date Thru.");
 
             bool countOnly = pageSize == 0;
             page = page < 1 ? 1 : page;
@@ -3433,7 +3480,12 @@ CROSS APPLY
         (ISNULL(I.ApprovedDate,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
          OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode='SPV' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidSPV,
       CASE WHEN ISNULL(I.ReasonVoid1,'')<>'' AND
-        EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) THEN 1 ELSE 0 END VoidBatchChief
+        EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID) AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) THEN 1 ELSE 0 END VoidBatchChief,
+      (SELECT MAX(H.LastVoidDate)
+       FROM #ApprovalHistorySummary H
+       WHERE H.EntityType='INSPECTION' AND H.EntityID=I.InspectionID
+         AND H.HasVoid=1 AND H.LastVoidDate IS NOT NULL
+         AND (H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) AS VoidDate
 ) V
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,1)=1
   AND ISNULL(IT.InspectionMode,'STANDARD') IN ('STANDARD','BATCH')
@@ -3481,6 +3533,24 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
+  )
+  AND
+  (
+      @ApprovalTab<>'BATCH_SUBMITTED'
+      OR
+      (
+          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
+          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
+      )
+  )
+  AND
+  (
+      @ApprovalTab<>'VOID'
+      OR
+      (
+          (@VoidDateFrom IS NULL OR V.VoidDate>=@VoidDateFrom)
+          AND (@VoidDateThru IS NULL OR V.VoidDate<DATEADD(DAY,1,@VoidDateThru))
+      )
   )
   AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
@@ -3550,7 +3620,12 @@ CROSS APPLY
          OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCE,
       CASE WHEN ISNULL(I.ReasonVoid2,'')<>'' AND
         (ISNULL(I.Approved2Date,CONVERT(DATETIME,'19000101',112))>CONVERT(DATETIME,'19000101',112)
-         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCS
+         OR EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasVoid=1 AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate))) THEN 1 ELSE 0 END VoidCS,
+      (SELECT MAX(H.LastVoidDate)
+       FROM #ApprovalHistorySummary H
+       WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID
+         AND H.HasVoid=1 AND H.LastVoidDate IS NOT NULL
+         AND (H.LastResubmitDate IS NULL OR H.LastVoidDate>=H.LastResubmitDate)) AS VoidDate
 ) V
 WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
   AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='INSPECT'
@@ -3588,6 +3663,24 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
         OR (R.IsCS=1 AND V.VoidCE=1)
         OR (R.IsCE=1 AND V.VoidCS=1)
       ))
+  )
+  AND
+  (
+      @ApprovalTab<>'BATCH_SUBMITTED'
+      OR
+      (
+          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
+          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
+      )
+  )
+  AND
+  (
+      @ApprovalTab<>'VOID'
+      OR
+      (
+          (@VoidDateFrom IS NULL OR V.VoidDate>=@VoidDateFrom)
+          AND (@VoidDateThru IS NULL OR V.VoidDate<DATEADD(DAY,1,@VoidDateThru))
+      )
   )
   AND (@InspectionTypeCode='' OR I.InspectionTypeCode=@InspectionTypeCode)
   AND (@InspectionTypeDetailCode='' OR I.InspectionTypeDetailCode=@InspectionTypeDetailCode)
@@ -3722,6 +3815,18 @@ DROP TABLE #U;";
                 },
                 new SqlParameter("@SectionFilter", sectionId ?? ""),
                 new SqlParameter("@ProfitCenterFilter", String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase) ? "" : (profitCenterNo ?? "")),
+                new SqlParameter("@SubmittedDateFrom", SqlDbType.DateTime) {
+                    Value = submittedDateFromValue.HasValue ? (object)submittedDateFromValue.Value : DBNull.Value
+                },
+                new SqlParameter("@SubmittedDateThru", SqlDbType.DateTime) {
+                    Value = submittedDateThruValue.HasValue ? (object)submittedDateThruValue.Value : DBNull.Value
+                },
+                new SqlParameter("@VoidDateFrom", SqlDbType.DateTime) {
+                    Value = voidDateFromValue.HasValue ? (object)voidDateFromValue.Value : DBNull.Value
+                },
+                new SqlParameter("@VoidDateThru", SqlDbType.DateTime) {
+                    Value = voidDateThruValue.HasValue ? (object)voidDateThruValue.Value : DBNull.Value
+                },
                 new SqlParameter("@BatchStatus", batchStatus ?? ""),
                 new SqlParameter("@Page", page),
                 new SqlParameter("@PageSize", pageSize),
@@ -4350,7 +4455,9 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             string dateFrom, string dateThru, string profitCenterNo = "",
             string inspectionTypeCode = "", string inspectionTypeDetailCode = "", string templateId = "",
             string scheduleTime = "", string inspectionDateFrom = "", string inspectionDateThru = "",
-            string sectionId = "", string batchStatus = "")
+            string sectionId = "", string batchStatus = "",
+            string submittedDateFrom = "", string submittedDateThru = "",
+            string voidDateFrom = "", string voidDateThru = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -4367,7 +4474,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
                     employeeId, companyId, locationId, tab, from, thru,
                     inspectionTypeCode, inspectionTypeDetailCode, templateId, scheduleTime,
                     inspectionDateFrom, inspectionDateThru, sectionId, batchStatus,
-                    1, 0, "InspectionDate", "DESC", profitCenterNo);
+                    1, 0, "InspectionDate", "DESC", profitCenterNo,
+                    submittedDateFrom, submittedDateThru, voidDateFrom, voidDateThru);
                 System.Reflection.PropertyInfo countProperty = result == null
                     ? null : result.GetType().GetProperty("totalCount");
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
@@ -7009,7 +7117,8 @@ ORDER BY S.SectionID",
 
         [WebMethod]
         public static object GetChiefApprovalBatchQueue(string employeeId, string companyId, string locationId,
-            string sectionId, string dateFrom, string dateThru, string batchStatus)
+            string sectionId, string dateFrom, string dateThru, string batchStatus,
+            string chiefApprovedDateFrom = "", string chiefApprovedDateThru = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -7021,7 +7130,18 @@ ORDER BY S.SectionID",
             bool hasFrom = DateTime.TryParseExact(dateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out fromDate);
             bool hasThru = DateTime.TryParseExact(dateThru, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out thruDate);
             if (hasFrom && hasThru && fromDate > thruDate)
-                throw new HttpException(400, "Tanggal From tidak boleh melewati tanggal Thru.");
+                throw new HttpException(400, "Tanggal SPV Approved From tidak boleh melewati tanggal Thru.");
+
+            DateTime chiefApprovedFromDate, chiefApprovedThruDate;
+            bool hasChiefApprovedFrom = DateTime.TryParseExact(chiefApprovedDateFrom, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out chiefApprovedFromDate);
+            bool hasChiefApprovedThru = DateTime.TryParseExact(chiefApprovedDateThru, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out chiefApprovedThruDate);
+            if (!String.IsNullOrWhiteSpace(chiefApprovedDateFrom) && !hasChiefApprovedFrom)
+                throw new HttpException(400, "Chief Approved From tidak valid. Gunakan format yyyy-MM-dd.");
+            if (!String.IsNullOrWhiteSpace(chiefApprovedDateThru) && !hasChiefApprovedThru)
+                throw new HttpException(400, "Chief Approved Thru tidak valid. Gunakan format yyyy-MM-dd.");
+            if (hasChiefApprovedFrom && hasChiefApprovedThru && chiefApprovedFromDate > chiefApprovedThruDate)
+                throw new HttpException(400, "Chief Approved From tidak boleh melewati Chief Approved Thru.");
+
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
@@ -7069,6 +7189,8 @@ FROM #ChiefApprovalConfig;
     WHERE B.CompanyID=@CompanyID
       AND B.LocationID=@LocationID
       AND B.BatchStatus=@BatchStatus
+      AND (@BatchStatus<>'APPROVED' OR @HasChiefApprovedFrom=0 OR B.ApprovedDate>=@ChiefApprovedDateFrom)
+      AND (@BatchStatus<>'APPROVED' OR @HasChiefApprovedThru=0 OR B.ApprovedDate<DATEADD(DAY,1,@ChiefApprovedDateThru))
       AND
       (
           @IsAdministrator=1
@@ -7128,6 +7250,10 @@ ORDER BY B.InspectionDate DESC,B.ApprovalBatchID DESC",
                         new SqlParameter("@HasThru", hasThru ? 1 : 0),
                         new SqlParameter("@DateFrom", SqlDbType.DateTime) { Value = hasFrom ? (object)fromDate : DBNull.Value },
                         new SqlParameter("@DateThru", SqlDbType.DateTime) { Value = hasThru ? (object)thruDate : DBNull.Value },
+                        new SqlParameter("@HasChiefApprovedFrom", hasChiefApprovedFrom ? 1 : 0),
+                        new SqlParameter("@HasChiefApprovedThru", hasChiefApprovedThru ? 1 : 0),
+                        new SqlParameter("@ChiefApprovedDateFrom", SqlDbType.DateTime) { Value = hasChiefApprovedFrom ? (object)chiefApprovedFromDate : DBNull.Value },
+                        new SqlParameter("@ChiefApprovedDateThru", SqlDbType.DateTime) { Value = hasChiefApprovedThru ? (object)chiefApprovedThruDate : DBNull.Value },
                         new SqlParameter("@BatchStatus", batchStatus),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
