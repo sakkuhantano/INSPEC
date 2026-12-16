@@ -7226,7 +7226,13 @@ SELECT
     ISNULL(EC.Name,B.CreatedBy) CreatedByName,
     ISNULL(EA.Name,B.ApprovedBy) ApprovedByName,
     ISNULL(S.InspectionCount,0) InspectionCount,
-    ISNULL(S.TotalRecordCount,0) TotalRecordCount
+    ISNULL(NULLIF(STUFF((
+        SELECT DISTINCT '; ' + ISNULL(NULLIF(LTRIM(RTRIM(ESP.Name)),''),I3.ApprovedBy)
+        FROM dbo.PIP_T_Inspection I3
+        LEFT JOIN dbo.M_HRD_Employee ESP ON ESP.EmployeeID=I3.ApprovedBy
+        WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>'
+        FOR XML PATH(''),TYPE
+    ).value('.','VARCHAR(2000)'),1,2,''),''),'—') SPVApprovedByNames
 FROM FilteredBatch B
 LEFT JOIN BatchInspectionSummary S ON S.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
