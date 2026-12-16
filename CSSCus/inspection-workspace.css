@@ -1577,3 +1577,24 @@
   #chiefBatchPanel .chief-batch-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   #chiefBatchPanel .chief-batch-filters .inspection-filter-control { grid-column: 1 / -1 !important; }
 }
+
+
+/* Chief batch grid: keep all eight headers readable on one line and preserve status. */
+#chiefBatchQueueGrid { overflow-x: hidden !important; }
+#chiefBatchQueueGrid > table { width:100% !important; min-width:0 !important; table-layout:fixed !important; }
+#chiefBatchQueueGrid th,
+#chiefBatchQueueGrid td {
+  font-size:.64rem !important;
+  padding:.28rem .16rem !important;
+  overflow-wrap:anywhere !important;
+}
+#chiefBatchQueueGrid th { white-space:nowrap !important; font-size:.61rem !important; letter-spacing:-.02em; }
+#chiefBatchQueueGrid th:nth-child(1), #chiefBatchQueueGrid td:nth-child(1) { width:3.5% !important; }
+#chiefBatchQueueGrid th:nth-child(2), #chiefBatchQueueGrid td:nth-child(2) { width:12% !important; }
+#chiefBatchQueueGrid th:nth-child(3), #chiefBatchQueueGrid td:nth-child(3) { width:7% !important; }
+#chiefBatchQueueGrid th:nth-child(4), #chiefBatchQueueGrid td:nth-child(4) { width:21% !important; }
+#chiefBatchQueueGrid th:nth-child(5), #chiefBatchQueueGrid td:nth-child(5) { width:18% !important; }
+#chiefBatchQueueGrid th:nth-child(6), #chiefBatchQueueGrid td:nth-child(6) { width:10% !important; }
+#chiefBatchQueueGrid th:nth-child(7), #chiefBatchQueueGrid td:nth-child(7) { width:17% !important; }
+#chiefBatchQueueGrid th:nth-child(8), #chiefBatchQueueGrid td:nth-child(8) { width:11.5% !important; }
+#chiefBatchQueueGrid td:nth-child(8) .badge { white-space:normal !important; font-size:.58rem !important; }
