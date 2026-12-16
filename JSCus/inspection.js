@@ -9098,6 +9098,8 @@ function setInspectionApprovalTab(tab, reload) {
     if (nextTab !== currentInspectionApprovalTab) selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
     currentInspectionApprovalTab = nextTab;
+    const approvalToolbar = document.querySelector("#inspectionApprovalListView .inspection-approval-toolbar");
+    if (approvalToolbar) approvalToolbar.setAttribute("data-approval-tab", nextTab);
     const outstanding = currentInspectionApprovalTab === "OUTSTANDING";
     const approved = currentInspectionApprovalTab === "APPROVED";
     const submitted = currentInspectionApprovalTab === "BATCH_SUBMITTED";
@@ -11001,7 +11003,6 @@ function renderChiefBatchQueue() {
             case "SPVApprovedDate": return String(row.SPVApprovedDate || "");
             case "ChiefApprovedDate": return String(row.ApprovedDate || "");
             case "InspectionCount": return Number(row.InspectionCount || 0);
-            case "TotalRecordCount": return Number(row.TotalRecordCount || 0);
             case "SentDate": return String(row.SentDate || row.EmailStatus || "");
             case "BatchStatus": return String(row.BatchStatus || "");
             default: return "";
@@ -11030,14 +11031,17 @@ function renderChiefBatchQueue() {
             const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
                 (emailStatus === "SENT" && row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) :
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
+            const chiefApproved = status === "APPROVED"
+                ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</div>') : "—";
+            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
+            const sentInfo = '<div class="fw-semibold">' + escInspection(row.CreatedByName || row.CreatedBy || "—") + '</div><div class="small text-muted">' + escInspection(sent) + '</div>';
             return '<tr><td class="text-center text-muted small">' + (queueStartIndex + index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
-                '<td>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "") + '</td>' +
-                '<td>' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</td>' +
+                '<td>' + spvApproved + '</td>' +
+                '<td>' + chiefApproved + '</td>' +
                 '<td class="text-end fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
-                '<td class="text-end">' + escInspection(row.TotalRecordCount || 0) + '</td>' +
-                '<td>' + escInspection(sent) + '</td>' +
+                '<td>' + sentInfo + '</td>' +
                 '<td><span class="badge ' + (status === "APPROVED" ? "text-bg-success" : "text-bg-warning") + '">' + escInspection(status) + '</span>' +
                 (row.EmailStatus === "FAILED" ? '<div class="small text-danger">Report/email failed</div>' : '') + '</td></tr>';
         }).join("");
@@ -11062,16 +11066,14 @@ function renderChiefBatchQueue() {
                     '<div class="chief-batch-queue-card-fields">' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Section</span><span class="chief-batch-queue-card-value">' +
                             escInspection(row.SectionID || "—") + '</span></div>' +
-                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value">' +
-                            escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
-                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Chief Approved</span><span class="chief-batch-queue-card-value">' +
-                            escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value"><strong>' +
+                            escInspection(row.SPVApprovedByNames || "—") + '</strong><br>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Chief Approved</span><span class="chief-batch-queue-card-value"><strong>' +
+                            (status === "APPROVED" ? escInspection(row.ApprovedByName || row.ApprovedBy || "—") : "—") + '</strong><br>' + (status === "APPROVED" ? escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") : "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
                             escInspection(row.InspectionCount || 0) + '</span></div>' +
-                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Total Records</span><span class="chief-batch-queue-card-value">' +
-                            escInspection(row.TotalRecordCount || 0) + '</span></div>' +
-                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value">' +
-                            escInspection(sent) + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value"><strong>' +
+                            escInspection(row.CreatedByName || row.CreatedBy || "—") + '</strong><br>' + escInspection(sent) + '</span></div>' +
                         (emailStatus === "FAILED" ? '<div class="small text-danger mt-1">Report/email failed</div>' : '') +
                     '</div>' +
                 '</article>';
