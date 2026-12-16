@@ -1709,55 +1709,80 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     z-index: 2001;
 }
 
-/* Records-per-page control sits between status filtering and page navigation. */
-#pageStickyBar .meter-modern-shell #ddlMeterPageSize {
-    display: block;
+/* Custom records-per-page input sits between status filtering and page navigation. */
+#pageStickyBar .meter-modern-shell .meter-page-size-control {
+    display: inline-flex;
     flex: 0 0 auto;
-    width: 104px !important;
-    min-width: 104px !important;
-    max-width: 104px !important;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    white-space: nowrap;
+}
+#pageStickyBar .meter-modern-shell #txtMeterPageSize {
+    box-sizing: border-box;
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 68px !important;
     height: 32px !important;
     min-height: 32px !important;
-    padding: .2rem 1.45rem .2rem .45rem !important;
+    padding: .2rem .3rem !important;
     border-radius: 8px !important;
-    font-size: .68rem !important;
+    font-size: .72rem !important;
+    text-align: center;
+}
+#pageStickyBar .meter-modern-shell .meter-page-size-control > span,
+#pageStickyBar .meter-modern-shell .meter-page-size-control > label {
+    font-size: .66rem !important;
+    white-space: nowrap;
 }
 
 @media (max-width: 767.98px) {
-    #pageStickyBar .meter-modern-shell #ddlMeterPageSize {
-        flex: 0 1 100% !important;
-        width: 100% !important;
-        min-width: 0 !important;
+    #pageStickyBar .meter-modern-shell .meter-page-size-control {
+        flex: 0 0 auto !important;
+        width: auto !important;
         max-width: none !important;
-        height: 38px !important;
-        min-height: 38px !important;
-        padding: .2rem 1.7rem .2rem .55rem !important;
-        font-size: .82rem !important;
+    }
+    #pageStickyBar .meter-modern-shell #txtMeterPageSize {
+        width: 68px !important;
+        min-width: 68px !important;
+        max-width: 68px !important;
+        height: 34px !important;
+        min-height: 34px !important;
+        font-size: .78rem !important;
+    }
+    #pageStickyBar .meter-modern-shell .meter-sticky-pagination {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0 !important;
+        overflow-x: auto !important;
     }
 }
 
-/* Keep Meter Reading grid columns stable regardless of records per page.
-   Fixed table layout prevents visible row content from resizing column widths. */
-#pnlMeterList #tblMeter {
-    width: 100% !important;
-    table-layout: fixed !important;
-}
-#pnlMeterList #tblMeter th:nth-child(1),
-#pnlMeterList #tblMeter td:nth-child(1) {
-    width: 50px !important;
-}
-#pnlMeterList #tblMeter th:nth-child(2),
-#pnlMeterList #tblMeter td:nth-child(2) {
-    width: 24% !important;
-}
-#pnlMeterList #tblMeter th:nth-child(3),
-#pnlMeterList #tblMeter td:nth-child(3) {
-    width: 130px !important;
-}
-#pnlMeterList #tblMeter th:nth-child(5),
-#pnlMeterList #tblMeter td:nth-child(5) {
-    width: 100px !important;
-}
-#pnlMeterList #tblMeter tbody td {
-    overflow-wrap: anywhere;
+/* Keep desktop Meter Reading grid columns stable regardless of page size.
+   The mobile layout uses cards, so this table sizing is intentionally desktop-only. */
+@media (min-width: 768px) {
+    #pnlMeterList #tblMeter {
+        width: 100% !important;
+        table-layout: fixed !important;
+    }
+    #pnlMeterList #tblMeter th:nth-child(1),
+    #pnlMeterList #tblMeter td:nth-child(1) {
+        width: 50px !important;
+    }
+    #pnlMeterList #tblMeter th:nth-child(2),
+    #pnlMeterList #tblMeter td:nth-child(2) {
+        width: 24% !important;
+    }
+    #pnlMeterList #tblMeter th:nth-child(3),
+    #pnlMeterList #tblMeter td:nth-child(3) {
+        width: 130px !important;
+    }
+    #pnlMeterList #tblMeter th:nth-child(5),
+    #pnlMeterList #tblMeter td:nth-child(5) {
+        width: 100px !important;
+    }
+    #pnlMeterList #tblMeter tbody td {
+        overflow-wrap: anywhere;
+    }
 }
