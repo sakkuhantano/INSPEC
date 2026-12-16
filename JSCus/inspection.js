@@ -8715,8 +8715,12 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("selChiefBatchSection", "change", loadChiefApprovalBatchQueue);
     wireInspectionDatePicker("txtChiefBatchDateFrom", "pickerChiefBatchDateFrom");
     wireInspectionDatePicker("txtChiefBatchDateThru", "pickerChiefBatchDateThru");
+    wireInspectionDatePicker("txtChiefBatchApprovedDateFrom", "pickerChiefBatchApprovedDateFrom");
+    wireInspectionDatePicker("txtChiefBatchApprovedDateThru", "pickerChiefBatchApprovedDateThru");
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
+    addInspectionApprovalListener("txtChiefBatchApprovedDateFrom", "change", loadChiefApprovalBatchQueue);
+    addInspectionApprovalListener("txtChiefBatchApprovedDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("btnChiefBatchPending", "click", () => setChiefBatchStatus("PENDING"));
     addInspectionApprovalListener("btnChiefBatchApproved", "click", () => setChiefBatchStatus("APPROVED"));
     addInspectionApprovalListener("selChiefBatchQueuePageSize", "change", function (event) {
@@ -8930,6 +8934,16 @@ function wireInspectionApprovalEvents() {
             loadInspectionApprovalQueue();
         }));
 
+    ["txtApprovalSubmittedDateFrom", "txtApprovalSubmittedDateThru",
+        "txtApprovalVoidDateFrom", "txtApprovalVoidDateThru"].forEach(id =>
+        addInspectionApprovalListener(id, "change", function () {
+            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            selectedInspectionApprovalIds.clear();
+            selectedInspectionApprovalRowCache.clear();
+            inspectionApprovalPage = 1;
+            loadInspectionApprovalQueue();
+        }));
+
     // Inspection Date is filtered by SQL before queue rows are transferred.
     // Reload only when this filter changes; badge counts remain independently cached.
     ["txtApprovalInspectionDateFrom", "txtApprovalInspectionDateThru"].forEach(id =>
@@ -9062,6 +9076,17 @@ function wireInspectionApprovalEvents() {
     });
     wireInspectionDatePicker("txtApprovalDateFrom", "pickerApprovalDateFrom");
     wireInspectionDatePicker("txtApprovalDateThru", "pickerApprovalDateThru");
+
+    ["txtApprovalSubmittedDateFrom", "txtApprovalSubmittedDateThru",
+        "txtApprovalVoidDateFrom", "txtApprovalVoidDateThru"].forEach(id => {
+        const input = document.getElementById(id);
+        if (input && !input.value) input.value = formatInspectionDateDMY(today);
+    });
+    wireInspectionDatePicker("txtApprovalSubmittedDateFrom", "pickerApprovalSubmittedDateFrom");
+    wireInspectionDatePicker("txtApprovalSubmittedDateThru", "pickerApprovalSubmittedDateThru");
+    wireInspectionDatePicker("txtApprovalVoidDateFrom", "pickerApprovalVoidDateFrom");
+    wireInspectionDatePicker("txtApprovalVoidDateThru", "pickerApprovalVoidDateThru");
+
     // Inspection Date filters intentionally start empty; when entered they use dd-MMM-yyyy.
     wireInspectionDatePicker("txtApprovalInspectionDateFrom", "pickerApprovalInspectionDateFrom");
     wireInspectionDatePicker("txtApprovalInspectionDateThru", "pickerApprovalInspectionDateThru");
@@ -9099,6 +9124,10 @@ function setInspectionApprovalTab(tab, reload) {
     if (selectAllHeader) selectAllHeader.classList.toggle("d-none", !outstanding && !approved);
     const dateFilters = document.getElementById("inspectionApprovalDateFilters");
     if (dateFilters) dateFilters.classList.toggle("d-none", !approved);
+    const submittedDateFilters = document.getElementById("inspectionApprovalSubmittedDateFilters");
+    if (submittedDateFilters) submittedDateFilters.classList.toggle("d-none", !submitted);
+    const voidDateFilters = document.getElementById("inspectionApprovalVoidDateFilters");
+    if (voidDateFilters) voidDateFilters.classList.toggle("d-none", !voided);
     const actionDateHeader = document.getElementById("thInspectionApprovalActionDate");
     if (actionDateHeader) actionDateHeader.textContent = voided ? "Void Date" :
         (approved ? "Approved" : (submitted ? "Sent to Chief" : "Approved / Sent"));
@@ -9252,6 +9281,38 @@ async function loadInspectionApprovalQueue() {
             return;
         }
 
+        const submittedDateFromElement = document.getElementById("txtApprovalSubmittedDateFrom");
+        const submittedDateThruElement = document.getElementById("txtApprovalSubmittedDateThru");
+        const voidDateFromElement = document.getElementById("txtApprovalVoidDateFrom");
+        const voidDateThruElement = document.getElementById("txtApprovalVoidDateThru");
+        const usesSubmittedDateFilter = currentInspectionApprovalTab === "BATCH_SUBMITTED";
+        const usesVoidDateFilter = currentInspectionApprovalTab === "VOID";
+        const submittedDateFrom = usesSubmittedDateFilter && submittedDateFromElement
+            ? (parseInspectionDateFilter(submittedDateFromElement.value) || "") : "";
+        const submittedDateThru = usesSubmittedDateFilter && submittedDateThruElement
+            ? (parseInspectionDateFilter(submittedDateThruElement.value) || "") : "";
+        const voidDateFrom = usesVoidDateFilter && voidDateFromElement
+            ? (parseInspectionDateFilter(voidDateFromElement.value) || "") : "";
+        const voidDateThru = usesVoidDateFilter && voidDateThruElement
+            ? (parseInspectionDateFilter(voidDateThruElement.value) || "") : "";
+
+        if ((usesSubmittedDateFilter &&
+             ((submittedDateFromElement && submittedDateFromElement.value && !submittedDateFrom) ||
+              (submittedDateThruElement && submittedDateThruElement.value && !submittedDateThru))) ||
+            (usesVoidDateFilter &&
+             ((voidDateFromElement && voidDateFromElement.value && !voidDateFrom) ||
+              (voidDateThruElement && voidDateThruElement.value && !voidDateThru)))) {
+            setInspectionApprovalLoadingState("hidden");
+            showToast("Submitted Date / Void Date tidak valid.", "warning");
+            return;
+        }
+        if ((submittedDateFrom && submittedDateThru && submittedDateFrom > submittedDateThru) ||
+            (voidDateFrom && voidDateThru && voidDateFrom > voidDateThru)) {
+            setInspectionApprovalLoadingState("hidden");
+            showToast("Tanggal From tidak boleh melewati tanggal Thru.", "warning");
+            return;
+        }
+
         const queueParameters = {
             employeeId: inspectionLogin.employeeid,
             companyId: inspectionCompanyID,
@@ -9271,6 +9332,10 @@ async function loadInspectionApprovalQueue() {
                 ? ((document.getElementById("selApprovalScheduleTime") || {}).value || "") : "",
             inspectionDateFrom: inspectionDateFrom,
             inspectionDateThru: inspectionDateThru,
+            submittedDateFrom: submittedDateFrom,
+            submittedDateThru: submittedDateThru,
+            voidDateFrom: voidDateFrom,
+            voidDateThru: voidDateThru,
             sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
             batchStatus: currentInspectionApprovalTab === "APPROVED"
                 ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : "",
@@ -9301,6 +9366,10 @@ async function loadInspectionApprovalQueue() {
                 ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateFrom") || {}).value) || "") : "",
             inspectionDateThru: ["OUTSTANDING", "APPROVED", "VOID"].includes(currentInspectionApprovalTab)
                 ? (parseInspectionDateFilter((document.getElementById("txtApprovalInspectionDateThru") || {}).value) || "") : "",
+            submittedDateFrom: usesSubmittedDateFilter ? submittedDateFrom : "",
+            submittedDateThru: usesSubmittedDateFilter ? submittedDateThru : "",
+            voidDateFrom: usesVoidDateFilter ? voidDateFrom : "",
+            voidDateThru: usesVoidDateFilter ? voidDateThru : "",
             sectionId: (document.getElementById("selApprovalSection") || {}).value || "",
             batchStatus: currentInspectionApprovalTab === "APPROVED"
                 ? ((document.getElementById("selApprovalBatchStatus") || {}).value || "") : ""
@@ -9310,7 +9379,9 @@ async function loadInspectionApprovalQueue() {
             countParameters.profitCenterNo, countParameters.inspectionTypeCode,
             countParameters.inspectionTypeDetailCode, countParameters.templateId,
             countParameters.scheduleTime, countParameters.inspectionDateFrom,
-            countParameters.inspectionDateThru, countParameters.sectionId,
+            countParameters.inspectionDateThru, countParameters.submittedDateFrom,
+            countParameters.submittedDateThru, countParameters.voidDateFrom,
+            countParameters.voidDateThru, countParameters.sectionId,
             countParameters.batchStatus].join("|");
         const cachedCountResult =
             inspectionApprovalCountsCache.value &&
@@ -10782,6 +10853,16 @@ function showSpvApprovalPanel() {
 function setChiefBatchStatus(status) {
     currentChiefBatchStatus = String(status || "").toUpperCase() === "APPROVED" ? "APPROVED" : "PENDING";
     chiefBatchQueuePage = 1;
+    const chiefApprovedDateFilters = document.getElementById("chiefBatchApprovedDateFilters");
+    if (chiefApprovedDateFilters)
+        chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED");
+    if (currentChiefBatchStatus === "APPROVED") {
+        const today = formatInspectionDateDMY(localDateString(new Date()));
+        ["txtChiefBatchApprovedDateFrom", "txtChiefBatchApprovedDateThru"].forEach(id => {
+            const input = document.getElementById(id);
+            if (input && !input.value) input.value = today;
+        });
+    }
     [["btnChiefBatchPending", "PENDING"], ["btnChiefBatchApproved", "APPROVED"]].forEach(pair => {
         const button = document.getElementById(pair[0]);
         if (!button) return;
@@ -10854,7 +10935,7 @@ async function loadChiefApprovalBatchQueue() {
         if (grid) grid.classList.remove("d-none");
         if (cardsHost) cardsHost.classList.remove("d-none");
         if (state === "empty") {
-            host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">' + escInspection(message) + '</td></tr>';
+            host.innerHTML = '<tr><td colspan="9" class="text-muted text-center py-3">' + escInspection(message) + '</td></tr>';
             if (cardsHost) cardsHost.innerHTML = '<div class="text-muted text-center py-3">' + escInspection(message) + '</div>';
         }
     };
@@ -10871,6 +10952,20 @@ async function loadChiefApprovalBatchQueue() {
         return;
     }
     try {
+        const chiefApprovedFromElement = document.getElementById("txtChiefBatchApprovedDateFrom");
+        const chiefApprovedThruElement = document.getElementById("txtChiefBatchApprovedDateThru");
+        const chiefApprovedDateFrom = currentChiefBatchStatus === "APPROVED" && chiefApprovedFromElement
+            ? (parseInspectionDateFilter(chiefApprovedFromElement.value) || "") : "";
+        const chiefApprovedDateThru = currentChiefBatchStatus === "APPROVED" && chiefApprovedThruElement
+            ? (parseInspectionDateFilter(chiefApprovedThruElement.value) || "") : "";
+        if (currentChiefBatchStatus === "APPROVED" &&
+            ((chiefApprovedFromElement && chiefApprovedFromElement.value && !chiefApprovedDateFrom) ||
+             (chiefApprovedThruElement && chiefApprovedThruElement.value && !chiefApprovedDateThru))) {
+            throw new Error("Chief Approved Date From/Thru tidak valid.");
+        }
+        if (chiefApprovedDateFrom && chiefApprovedDateThru && chiefApprovedDateFrom > chiefApprovedDateThru)
+            throw new Error("Chief Approved From tidak boleh melewati Chief Approved Thru.");
+
         const result = await inspectionApprovalPost("GetChiefApprovalBatchQueue", {
             employeeId: inspectionLogin.employeeid,
             companyId: inspectionCompanyID,
@@ -10878,7 +10973,9 @@ async function loadChiefApprovalBatchQueue() {
             sectionId: document.getElementById("selChiefBatchSection").value || "",
             dateFrom: parseInspectionDateFilter(document.getElementById("txtChiefBatchDateFrom").value),
             dateThru: parseInspectionDateFilter(document.getElementById("txtChiefBatchDateThru").value),
-            batchStatus: currentChiefBatchStatus
+            batchStatus: currentChiefBatchStatus,
+            chiefApprovedDateFrom: chiefApprovedDateFrom,
+            chiefApprovedDateThru: chiefApprovedDateThru
         });
         chiefBatchQueueRows = Array.isArray(result.data) ? result.data : [];
         const rows = chiefBatchQueueRows;
@@ -10902,6 +10999,7 @@ function renderChiefBatchQueue() {
             case "BatchNo": return String(row.BatchNo || row.ApprovalBatchID || "");
             case "SectionID": return String(row.SectionID || "");
             case "SPVApprovedDate": return String(row.SPVApprovedDate || "");
+            case "ChiefApprovedDate": return String(row.ApprovedDate || "");
             case "InspectionCount": return Number(row.InspectionCount || 0);
             case "TotalRecordCount": return Number(row.TotalRecordCount || 0);
             case "SentDate": return String(row.SentDate || row.EmailStatus || "");
@@ -10936,6 +11034,7 @@ function renderChiefBatchQueue() {
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
                 '<td>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "") + '</td>' +
+                '<td>' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</td>' +
                 '<td class="text-end fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
                 '<td class="text-end">' + escInspection(row.TotalRecordCount || 0) + '</td>' +
                 '<td>' + escInspection(sent) + '</td>' +
@@ -10965,6 +11064,8 @@ function renderChiefBatchQueue() {
                             escInspection(row.SectionID || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value">' +
                             escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Chief Approved</span><span class="chief-batch-queue-card-value">' +
+                            escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
                             escInspection(row.InspectionCount || 0) + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Total Records</span><span class="chief-batch-queue-card-value">' +
