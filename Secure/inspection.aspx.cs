@@ -4171,7 +4171,7 @@ DROP TABLE #InspectionApprovalQueue",
         }
 
         [WebMethod]
-        public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId)
+        public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId, string today = "")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -4180,16 +4180,19 @@ DROP TABLE #InspectionApprovalQueue",
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Supervisor identity is required.");
 
-            // Approved Today follows the same date range used by the Approval page:
-            // both Approved Date filters default to the current application-server date.
-            string today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            // Use the browser's local date so Dashboard matches the SPV date filters.
+            DateTime dashboardToday;
+            if (!DateTime.TryParseExact(today, "yyyy-MM-dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out dashboardToday))
+                dashboardToday = DateTime.Today;
+            string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
             int pendingApprovalCount = GetInspectionDashboardQueueCount(
                 employeeId, companyId, locationId, "OUTSTANDING", "", "");
             int approvedTodayCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "APPROVED", today, today);
+                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
             int voidCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "VOID", "", "", today, today);
+                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
 
             // The endpoint has already validated either the administrator role or
             // Approval menu access. Card visibility itself remains controlled by dashboard.js.
