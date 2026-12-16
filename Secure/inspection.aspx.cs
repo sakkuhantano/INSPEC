@@ -4054,6 +4054,23 @@ DROP TABLE #InspectionApprovalQueue",
             }
         }
 
+        private static int GetInspectionDashboardQueueCount(
+            string employeeId, string companyId, string locationId,
+            string approvalTab, string dateFrom, string dateThru)
+        {
+            // Use the same server-side queue and count-only path as the SPV Approval tabs.
+            // This keeps dashboard badges aligned with the actual rows visible in each tab.
+            object queue = GetInspectionApprovalQueueUnified(
+                employeeId, companyId, locationId, approvalTab, dateFrom, dateThru,
+                "", "", "", "", "", "", "", "",
+                1, 0, "InspectionDate", "DESC");
+
+            System.Reflection.PropertyInfo countProperty = queue == null
+                ? null : queue.GetType().GetProperty("totalCount");
+            return countProperty == null
+                ? 0 : Convert.ToInt32(countProperty.GetValue(queue, null));
+        }
+
         [WebMethod]
         public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId)
         {
@@ -4063,115 +4080,28 @@ DROP TABLE #InspectionApprovalQueue",
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Supervisor identity is required.");
-            using (var br = new WAL.BR.CF())
+
+            // Approved Today follows the same date range used by the Approval page:
+            // both Approved Date filters default to the current application-server date.
+            string today = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+            int pendingApprovalCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "OUTSTANDING", "", "");
+            int approvedTodayCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "APPROVED", today, today);
+            int voidCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "VOID", "", "");
+
+            // The endpoint has already validated either the administrator role or
+            // Approval menu access. Card visibility itself remains controlled by dashboard.js.
+            return new
             {
-
-                DataTable rows = br.EQueryP(GetInspectionApprovalOptimizationSql() + @"
-                DECLARE @Today DATETIME;
-SET @Today=CONVERT(DATETIME,CONVERT(VARCHAR(10),GETDATE(),120),120);
-DECLARE @Tomorrow DATETIME;
-SET @Tomorrow=DATEADD(DAY,1,@Today);
-
-;WITH ScopeInspection AS
-(
-    SELECT I.InspectionID,I.CompanyID,I.LocationID,I.SectionID,I.Status,
-           I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,
-           IT.InspectionMode,IT.ScheduleSelectionMode,
-           SR.ChiefRole AS ChiefRole
-    FROM dbo.PIP_T_Inspection I
-    LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
-    LEFT JOIN #ApprovalSectionRole SR ON SR.SectionID=I.SectionID
-    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
-      AND ISNULL(I.IsActive,1)=1
-      AND EXISTS
-      (
-          SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
-          WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
-            AND ISNULL(T.TemplateType,'W')='I'
-            AND (ISNULL(T.CompanyScope,'S')='A'
-                 OR (';'+ISNULL(T.CompanyLocationList,'')+';' LIKE '%;'+I.CompanyID+I.LocationID+';%'))
-            AND (ISNULL(T.EmployeeList,'')=''
-                 OR (';'+ISNULL(T.EmployeeList,'')+';' LIKE '%;'+I.OwnerEmployeeID+';%'))
-      )
-),
-ApprovalEvents AS
-(
-    SELECT
-        H.EntityType,
-        H.EntityID,
-        H.StageCode,
-        I.Status,
-        H.HasApprovedToday,
-        CASE WHEN H.HasVoid=1
-                  AND (H.HasVoidWithoutDate=1 OR H.LastResubmitDate IS NULL
-                       OR H.LastVoidDate>=H.LastResubmitDate)
-             THEN 1 ELSE 0 END AS IsLatestVoid,
-        CASE
-          WHEN @IsAdministrator=1 THEN 1
-          WHEN H.StageCode='SPV'
-               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
-                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID)
-               THEN 1
-          WHEN H.EntityType='INSPECTION'
-               AND ISNULL(I.InspectionMode,'STANDARD')='BATCH'
-               AND ISNULL(I.ScheduleSelectionMode,'PARAM')='PARAM'
-               AND H.StageCode=I.ChiefRole
-               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
-                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+I.ChiefRole)
-               THEN 1
-          WHEN H.EntityType='LIGHTNING'
-               AND H.StageCode IN ('CHIEF_SEC','CHIEF_ENG')
-               AND EXISTS (SELECT 1 FROM #EmployeeApprovalConfig C
-                           WHERE C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';'+H.StageCode)
-               THEN 1
-          ELSE 0
-        END AS IsVisible
-    FROM #ApprovalHistorySummary H
-    JOIN ScopeInspection I ON I.InspectionID=H.EntityID
-    WHERE H.HasVoid=1 OR H.HasApprovedToday=1
-)
-SELECT
-    COUNT(DISTINCT CASE WHEN HasApprovedToday=1 AND IsVisible=1
-                        THEN EntityType+':'+CONVERT(VARCHAR(20),EntityID) END) AS ApprovedToday,
-    CASE WHEN @IsAdministrator=1
-           OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo',@EmployeeID,'') AM WHERE AM.MenuID='20022')
-         THEN 1 ELSE 0 END AS ShowApprovalCards,
-    COUNT(DISTINCT CASE WHEN IsVisible=1 AND Status='DRAFT' AND IsLatestVoid=1
-                        THEN EntityType+':'+CONVERT(VARCHAR(20),EntityID) END) AS VoidCount
-FROM ApprovalEvents;",
-                                new SqlParameter[]
-                {
-                    new SqlParameter("@EmployeeID", employeeId),
-                    new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0),
-                    new SqlParameter("@SectionList",
-                        GFC.GetEmployeeSection(employeeId)),
-                    new SqlParameter("@CompanyID", companyId),
-                    new SqlParameter("@LocationID", locationId),
-                    new SqlParameter("@ApprovalTab", "DASHBOARD"),
-                    new SqlParameter("@DateFrom", SqlDbType.DateTime) { Value = DBNull.Value },
-                    new SqlParameter("@DateThru", SqlDbType.DateTime) { Value = DBNull.Value }
-                });
-
-                // One unified queue count covers STANDARD and Lightning in a single history aggregation.
-                object pendingQueue = GetInspectionApprovalQueueUnified(
-                    employeeId, companyId, locationId, "OUTSTANDING", "", "",
-                    "", "", "", "", "", "", "", "", 1, 0, "InspectionDate", "DESC");
-                System.Reflection.PropertyInfo pendingCountProperty = pendingQueue == null
-                    ? null : pendingQueue.GetType().GetProperty("totalCount");
-                int pendingApprovalCount = pendingCountProperty == null
-                    ? 0 : Convert.ToInt32(pendingCountProperty.GetValue(pendingQueue, null));
-                if (rows.Rows.Count == 0)
-                    return new { success = true, pendingApproval = pendingApprovalCount, approvedToday = 0, voidCount = 0, showApprovalCards = false };
-                DataRow row = rows.Rows[0];
-                return new
-                {
-                    success = true,
-                    pendingApproval = pendingApprovalCount,
-                    approvedToday = row["ApprovedToday"] == DBNull.Value ? 0 : Convert.ToInt32(row["ApprovedToday"]),
-                    showApprovalCards = row["ShowApprovalCards"] != DBNull.Value && Convert.ToInt32(row["ShowApprovalCards"]) == 1,
-                    voidCount = row["VoidCount"] == DBNull.Value ? 0 : Convert.ToInt32(row["VoidCount"])
-                };
-            }
+                success = true,
+                pendingApproval = pendingApprovalCount,
+                approvedToday = approvedTodayCount,
+                voidCount = voidCount,
+                showApprovalCards = true
+            };
         }
 
         [WebMethod]
