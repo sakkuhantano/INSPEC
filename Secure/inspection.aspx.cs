@@ -3534,13 +3534,15 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
   )
+  -- CreatedDate records when the SPV submits this batch into the Chief workflow.
+  -- SentDate is email delivery time and can remain NULL when SMTP fails or email is not required.
   AND
   (
       @ApprovalTab<>'BATCH_SUBMITTED'
       OR
       (
-          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
-          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
+          (@SubmittedDateFrom IS NULL OR B.CreatedDate>=@SubmittedDateFrom)
+          AND (@SubmittedDateThru IS NULL OR B.CreatedDate<DATEADD(DAY,1,@SubmittedDateThru))
       )
   )
   AND
@@ -3663,15 +3665,6 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
         OR (R.IsCS=1 AND V.VoidCE=1)
         OR (R.IsCE=1 AND V.VoidCS=1)
       ))
-  )
-  AND
-  (
-      @ApprovalTab<>'BATCH_SUBMITTED'
-      OR
-      (
-          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
-          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
-      )
   )
   AND
   (
