@@ -696,12 +696,12 @@
         #inspectionApprovalTable th:nth-child(10) {
             white-space: nowrap;
         }
-        #inspectionApprovalTable td[data-label="Transaction No."] {
+        #inspectionApprovalTable td[data-label="Trans No."] {
             white-space: nowrap !important;
             overflow-wrap: normal;
             font-size: .75rem;
         }
-        #inspectionApprovalTable td[data-label="Transaction No."] button {
+        #inspectionApprovalTable td[data-label="Trans No."] button {
             font-size: inherit !important;
             line-height: inherit;
         }
@@ -1036,13 +1036,13 @@
             padding-right: 2.4rem !important;
             min-height: 1.45rem;
         }
-        #inspectionApprovalTable tbody td[data-label="Transaction No."] {
+        #inspectionApprovalTable tbody td[data-label="Trans No."] {
             display: block;
             padding-bottom: .3rem !important;
             margin-bottom: 0;
             border-bottom: 0;
         }
-        #inspectionApprovalTable tbody td[data-label="Transaction No."] button {
+        #inspectionApprovalTable tbody td[data-label="Trans No."] button {
             text-align: left;
             white-space: normal !important;
             overflow-wrap: anywhere;
@@ -3693,10 +3693,10 @@
                 <thead><tr>
                     <th class="text-center text-nowrap">No.</th>
                     <th id="thInspectionApprovalSelectAll"><input type="checkbox" id="chkAllInspectionApproval" class="form-check-input" aria-label="Select all filtered inspections"></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">Transaction No. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Detail Type <span class="approval-sort-indicator"></span></th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">TRANS NO. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Detail Type <span class="approval-sort-indicator"></span></th>
                     <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th id="thInspectionApprovalActionDate" class="text-nowrap">Approved / Sent</th><th>Status</th>
                 </tr></thead>
-                <tbody id="inspectionApprovalQueue"><tr><td colspan="9" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
+                <tbody id="inspectionApprovalQueue"><tr><td colspan="11" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
             </table>
         </div>
         
@@ -3826,6 +3826,9 @@
             </div>
             <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
+                    <colgroup>
+                        <col /><col /><col /><col /><col /><col /><col /><col />
+                    </colgroup>
                     <thead><tr>
                         <th class="text-center" style="width:44px">No.</th>
                         <th role="button" tabindex="0" data-chief-batch-sort="BatchNo" aria-sort="none">Batch <span class="chief-batch-sort-indicator">↕</span></th>
