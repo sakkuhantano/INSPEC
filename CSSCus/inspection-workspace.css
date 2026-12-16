@@ -1598,3 +1598,23 @@
 #chiefBatchQueueGrid th:nth-child(7), #chiefBatchQueueGrid td:nth-child(7) { width:17% !important; }
 #chiefBatchQueueGrid th:nth-child(8), #chiefBatchQueueGrid td:nth-child(8) { width:11.5% !important; }
 #chiefBatchQueueGrid td:nth-child(8) .badge { white-space:normal !important; font-size:.58rem !important; }
+
+
+/* SPV compact row labels: consistent label column, value starts on one aligned line. */
+@media (max-width: 575.98px) {
+  #inspectionApprovalTable tbody td[data-label] {
+    display:grid !important;
+    grid-template-columns:7.25rem minmax(0,1fr) !important;
+    align-items:center !important;
+    gap:.4rem !important;
+  }
+  #inspectionApprovalTable tbody td[data-label]::before {
+    white-space:nowrap !important;
+    overflow-wrap:normal !important;
+    word-break:normal !important;
+    line-height:1.15;
+  }
+  #inspectionApprovalTable tbody td[data-label="Trans No."] {
+    display:grid !important;
+  }
+}
