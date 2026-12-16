@@ -9788,7 +9788,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             '<td data-label="Trans No."><button type="button" class="btn btn-link p-0 text-wrap fw-semibold" data-approval-id="' + id + '">' + escInspection(row.InspectionNo || ("Inspection #" + id)) + '</button></td>' +
             '<td data-label="Type">' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
             '<td data-label="Detail Type">' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") +
-                (row.TenantID && row.SuiteNo ? '<div class="small text-muted">Tenant: ' + escInspection(row.TenantID) +
+                (row.TenantID && row.SuiteNo ? '<div class="small text-muted">Tenant ' + escInspection(row.TenantID) +
                     ' / Suite ' + escInspection(row.SuiteNo) + '</div>' : '') + '</td>' +
             '<td data-label="Date">' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "") + '</td>' +
             '<td data-label="Time">' + escInspection(row.ScheduledTime || "-") + '</td>' +
