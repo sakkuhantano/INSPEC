@@ -14,7 +14,7 @@ let formDirty = false;
 let meterList = [];
 let filteredMeter = [];
 let currentPage = 1;
-const pageSize = 20;
+let pageSize = 20;
 let currentKeyword = "";
 let currentStatus = "";
 let currentPhotoBeforeBlob = null;
@@ -2178,6 +2178,16 @@ $("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", functio
     currentStatus = String($(this).val() || "");
     currentPage = 1;
     applyFilter(false);
+});
+
+$("#ddlMeterPageSize").off("change.meterPageSize").on("change.meterPageSize", function () {
+    const selectedPageSize = parseInt($(this).val(), 10);
+    if (!Number.isFinite(selectedPageSize) || selectedPageSize < 1 || selectedPageSize === pageSize)
+        return;
+
+    pageSize = selectedPageSize;
+    currentPage = 1;
+    renderMeterList();
 });
 function backToMeterList() {
     function returnToList() {
