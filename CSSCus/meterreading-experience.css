@@ -1708,3 +1708,30 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
     position: relative;
     z-index: 2001;
 }
+
+/* Records-per-page control sits between status filtering and page navigation. */
+#pageStickyBar .meter-modern-shell #ddlMeterPageSize {
+    display: block;
+    flex: 0 0 auto;
+    width: 104px !important;
+    min-width: 104px !important;
+    max-width: 104px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: .2rem 1.45rem .2rem .45rem !important;
+    border-radius: 8px !important;
+    font-size: .68rem !important;
+}
+
+@media (max-width: 767.98px) {
+    #pageStickyBar .meter-modern-shell #ddlMeterPageSize {
+        flex: 0 1 100% !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        height: 38px !important;
+        min-height: 38px !important;
+        padding: .2rem 1.7rem .2rem .55rem !important;
+        font-size: .82rem !important;
+    }
+}
