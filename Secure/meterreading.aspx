@@ -79,12 +79,6 @@
         <option value="ERROR">Error</option>
     </select>
     <div id="meterStickyPagination" class="meter-sticky-pagination" aria-label="Meter list pagination">
-        <div class="meter-go-to-page">
-            <label for="txtMeterGoToPageTop">Page</label>
-            <input type="number" id="txtMeterGoToPageTop" class="form-control form-control-sm" min="1" step="1" inputmode="numeric" aria-label="Go to page" />
-            <span id="meterPageCountTop" class="meter-page-count"></span>
-            <button type="button" id="btnMeterGoToPageTop" class="btn btn-sm btn-outline-primary">Go</button>
-        </div>
         <ul id="meterPagerTop" class="pagination pagination-sm mb-0"></ul>
     </div>
 </div>
