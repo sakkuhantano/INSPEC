@@ -2185,7 +2185,7 @@ $("#txtMeterPageSize").off("change.meterPageSize").on("change.meterPageSize", fu
     const selectedPageSize = Number(rawValue);
 
     // Accept any positive whole number; do not restrict the user to presets.
-    if (!/^\\d+$/.test(rawValue) ||
+    if (!/^[0-9]+$/.test(rawValue) ||
         !Number.isSafeInteger(selectedPageSize) ||
         selectedPageSize < 1) {
         $(this).val(pageSize);
