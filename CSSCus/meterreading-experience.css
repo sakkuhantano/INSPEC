@@ -256,6 +256,28 @@
     }
 }
 
+/* Sticky desktop meter grid header.
+   The offset is measured from the complete sticky Site1 header/filter shell. */
+@media (min-width: 768px) {
+    #pnlMeterList .card {
+        overflow: visible !important;
+    }
+    #pnlMeterList .table-responsive {
+        overflow: visible !important;
+    }
+    #pnlMeterList #tblMeter {
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+    #pnlMeterList #tblMeter thead th {
+        position: sticky;
+        top: var(--meter-list-pager-sticky-top, 0px);
+        z-index: 20;
+        background: var(--bs-tertiary-bg, #f8f9fa);
+        box-shadow: 0 1px 0 var(--bs-border-color, #dee2e6);
+    }
+}
+ 
 /* Meter list pagination: compact First / Previous / Next / Last controls. */
 
 #pnlMeterList .meter-pagination-toolbar {
