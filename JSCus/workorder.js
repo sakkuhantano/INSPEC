@@ -202,7 +202,11 @@ function renderPage(page) {
     let start = (page - 1) * pageSize;
     let end = start + pageSize;
 
-    let pageData = 
+    // Revalidate the active company/location/section at render time as well.
+    // This prevents a previously built list from leaking across a company switch.
+    const scope = getCurrentWorkOrderScope();
+    filteredWO = filteredWO.filter(wo => isWorkOrderInCurrentScope(wo, scope));
+    let pageData =
         filteredWO.slice(start, end);
         
     if (pageData.length === 0) {
@@ -2406,8 +2410,14 @@ async function openWO(keyHD, el) {
             reject(e.target.error);
         };
     });
-    if (!wo && currentMode === "approval" && 
-        defaultTab.dataset.status === "PENDING" && isSampling === "YES") {
+    if (wo && !isWorkOrderInCurrentScope(wo)) {
+        showToast("Work Order ini bukan milik company/location/section yang sedang aktif.", "warning");
+        await initWorkOrderPage();
+        renderPage(1);
+        return;
+    }
+    if (!wo && currentMode === "approval" &&
+        defaultTab && defaultTab.dataset.status === "PENDING" && isSampling === "YES") {
         showToast("WO# " + el.dataset.wono + " not found, please sync the data...");
         //console.error("WO tidak ditemukan:", keyHD);
         return;
