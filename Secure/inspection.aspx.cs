@@ -3448,7 +3448,7 @@ SELECT
     CASE WHEN ISNULL(I.IsApproved,0)=0 THEN 'SPV'
          WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0 THEN (SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
          ELSE 'COMPLETED' END,
-    CASE WHEN I.ApprovalBatchID IS NULL THEN NULL ELSE B.BatchStatus END
+    CASE WHEN ISNULL(B.ApprovalBatchID,I.ApprovalBatchID) IS NULL THEN NULL ELSE B.BatchStatus END
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
@@ -7247,7 +7247,7 @@ SELECT
         LEFT JOIN dbo.M_HRD_Employee ESP ON ESP.EmployeeID=I3.ApprovedBy
         WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>''
         FOR XML PATH(''),TYPE
-    ).value('.','VARCHAR(2000)'),1,2,''),''),'—') SPVApprovedByNames
+    ).value('.','VARCHAR(2000)'),1,2,''),''),'') SPVApprovedByNames
 FROM FilteredBatch B
 LEFT JOIN BatchInspectionSummary S ON S.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
