@@ -3534,15 +3534,14 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
   )
-  -- CreatedDate records when the SPV submits this batch into the Chief workflow.
-  -- SentDate is email delivery time and can remain NULL when SMTP fails or email is not required.
+  -- Submitted Date on this tab is the inspection's actual technician submission timestamp.
   AND
   (
       @ApprovalTab<>'BATCH_SUBMITTED'
       OR
       (
-          (@SubmittedDateFrom IS NULL OR B.CreatedDate>=@SubmittedDateFrom)
-          AND (@SubmittedDateThru IS NULL OR B.CreatedDate<DATEADD(DAY,1,@SubmittedDateThru))
+          (@SubmittedDateFrom IS NULL OR I.SubmittedDate>=@SubmittedDateFrom)
+          AND (@SubmittedDateThru IS NULL OR I.SubmittedDate<DATEADD(DAY,1,@SubmittedDateThru))
       )
   )
   AND
@@ -3728,7 +3727,7 @@ SELECT
     U.InspectionTypeCode,U.InspectionTypeName,U.InspectionTypeDetailCode,U.InspectionTypeDetailName,
     U.TenantID,U.SuiteNo,U.IDTemplate,U.ScheduledTime,U.TemplateNo,
     U.InspectionDate,U.StartDateTime,U.EndDateTime,
-    U.OwnerEmployeeID,U.TechnicianName,U.Status,U.IsSubmitted,
+    U.OwnerEmployeeID,U.TechnicianName,U.Status,U.IsSubmitted,U.SubmittedDate,
     U.IsApproved,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
     U.IsApproved1,U.Approved1Date,U.IsApproved2,U.Approved2Date,
     U.ReasonVoid,U.ReasonVoid1,U.ReasonVoid2,
@@ -4154,14 +4153,16 @@ DROP TABLE #InspectionApprovalQueue",
 
         private static int GetInspectionDashboardQueueCount(
             string employeeId, string companyId, string locationId,
-            string approvalTab, string dateFrom, string dateThru)
+            string approvalTab, string dateFrom, string dateThru,
+            string voidDateFrom = "", string voidDateThru = "")
         {
             // Use the same server-side queue and count-only path as the SPV Approval tabs.
-            // This keeps dashboard badges aligned with the actual rows visible in each tab.
+            // The Void card uses the same default date range as the Void tab.
             object queue = GetInspectionApprovalQueueUnified(
                 employeeId, companyId, locationId, approvalTab, dateFrom, dateThru,
                 "", "", "", "", "", "", "", "",
-                1, 0, "InspectionDate", "DESC");
+                1, 0, "InspectionDate", "DESC", "",
+                "", "", voidDateFrom, voidDateThru);
 
             System.Reflection.PropertyInfo countProperty = queue == null
                 ? null : queue.GetType().GetProperty("totalCount");
@@ -4188,7 +4189,7 @@ DROP TABLE #InspectionApprovalQueue",
             int approvedTodayCount = GetInspectionDashboardQueueCount(
                 employeeId, companyId, locationId, "APPROVED", today, today);
             int voidCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "VOID", "", "");
+                employeeId, companyId, locationId, "VOID", "", "", today, today);
 
             // The endpoint has already validated either the administrator role or
             // Approval menu access. Card visibility itself remains controlled by dashboard.js.
@@ -4459,16 +4460,28 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Approver identity is required.");
 
-            // The unified queue calculates both STANDARD and Lightning totals in one SQL pass per tab.
-            // A single returned row is enough because totalCount is calculated before pagination.
+            // Each badge uses the filters belonging to its own tab, even while
+            // another tab is currently active.
             Func<string, string, string, int> getUnifiedCount = delegate(string tab, string from, string thru)
             {
+                bool usesStandardFilters = tab == "OUTSTANDING" || tab == "APPROVED";
+                bool usesInspectionDate = tab == "OUTSTANDING" || tab == "APPROVED" || tab == "VOID";
+                string tabInspectionDateFrom = usesInspectionDate ? inspectionDateFrom : "";
+                string tabInspectionDateThru = usesInspectionDate ? inspectionDateThru : "";
+                string tabSubmittedDateFrom = tab == "BATCH_SUBMITTED" ? submittedDateFrom : "";
+                string tabSubmittedDateThru = tab == "BATCH_SUBMITTED" ? submittedDateThru : "";
+                string tabVoidDateFrom = tab == "VOID" ? voidDateFrom : "";
+                string tabVoidDateThru = tab == "VOID" ? voidDateThru : "";
+                string tabBatchStatus = tab == "APPROVED" ? batchStatus : "";
                 object result = GetInspectionApprovalQueueUnified(
                     employeeId, companyId, locationId, tab, from, thru,
-                    inspectionTypeCode, inspectionTypeDetailCode, templateId, scheduleTime,
-                    inspectionDateFrom, inspectionDateThru, sectionId, batchStatus,
+                    usesStandardFilters ? inspectionTypeCode : "",
+                    usesStandardFilters ? inspectionTypeDetailCode : "",
+                    usesStandardFilters ? templateId : "",
+                    usesStandardFilters ? scheduleTime : "",
+                    tabInspectionDateFrom, tabInspectionDateThru, sectionId, tabBatchStatus,
                     1, 0, "InspectionDate", "DESC", profitCenterNo,
-                    submittedDateFrom, submittedDateThru, voidDateFrom, voidDateThru);
+                    tabSubmittedDateFrom, tabSubmittedDateThru, tabVoidDateFrom, tabVoidDateThru);
                 System.Reflection.PropertyInfo countProperty = result == null
                     ? null : result.GetType().GetProperty("totalCount");
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
@@ -7198,7 +7211,6 @@ BatchInspectionSummary AS
         I.ApprovalBatchID,
         MIN(I.ApprovedDate) SPVApprovedDate,
         COUNT(DISTINCT I.InspectionTypeCode) InspectionCount,
-        COUNT(I.InspectionID) TotalRecordCount,
         MAX(CASE WHEN @SectionID='' OR I.SectionID=@SectionID THEN 1 ELSE 0 END) HasSection,
         MAX(CASE WHEN I.ApprovedDate>=@DateFrom THEN 1 ELSE 0 END) HasFromDate,
         MAX(CASE WHEN I.ApprovedDate<DATEADD(DAY,1,@DateThru) THEN 1 ELSE 0 END) HasThruDate
@@ -7230,9 +7242,9 @@ SELECT
         SELECT DISTINCT '; ' + ISNULL(NULLIF(LTRIM(RTRIM(ESP.Name)),''),I3.ApprovedBy)
         FROM dbo.PIP_T_Inspection I3
         LEFT JOIN dbo.M_HRD_Employee ESP ON ESP.EmployeeID=I3.ApprovedBy
-        WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>'
+        WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>''
         FOR XML PATH(''),TYPE
-    ).value('.','VARCHAR(2000)'),1,2,''),''),'—') SPVApprovedByNames
+    ).value('.','VARCHAR(2000)'),1,2,''),''),ISNULL(EC.Name,B.CreatedBy)) SPVApprovedByNames
 FROM FilteredBatch B
 LEFT JOIN BatchInspectionSummary S ON S.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
