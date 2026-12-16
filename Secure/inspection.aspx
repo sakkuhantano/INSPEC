@@ -3833,11 +3833,10 @@
                         <th role="button" tabindex="0" data-chief-batch-sort="SPVApprovedDate" aria-sort="descending">SPV Approved <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="ChiefApprovedDate" aria-sort="none">Chief Approved <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="InspectionCount" aria-sort="none" class="text-end">Inspection <span class="chief-batch-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-batch-sort="TotalRecordCount" aria-sort="none" class="text-end">Total Records <span class="chief-batch-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-batch-sort="SentDate" aria-sort="none">Sent <span class="chief-batch-sort-indicator">↕</span></th>
+                                                <th role="button" tabindex="0" data-chief-batch-sort="SentDate" aria-sort="none">Sent <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="BatchStatus" aria-sort="none">Status <span class="chief-batch-sort-indicator">↕</span></th>
                     </tr></thead>
-                    <tbody id="chiefBatchQueue"><tr><td colspan="9" class="text-muted text-center py-3">Loading...</td></tr></tbody>
+                    <tbody id="chiefBatchQueue"><tr><td colspan="8" class="text-muted text-center py-3">Loading...</td></tr></tbody>
                 </table>
             </div>
             <div id="chiefBatchQueueCards" class="d-none" aria-label="Chief approval batches"></div>
