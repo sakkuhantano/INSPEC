@@ -1735,3 +1735,29 @@ body.meter-detail-active .desktop-footer #btnSaveBottom{min-height:43px!importan
         font-size: .82rem !important;
     }
 }
+
+/* Keep Meter Reading grid columns stable regardless of records per page.
+   Fixed table layout prevents visible row content from resizing column widths. */
+#pnlMeterList #tblMeter {
+    width: 100% !important;
+    table-layout: fixed !important;
+}
+#pnlMeterList #tblMeter th:nth-child(1),
+#pnlMeterList #tblMeter td:nth-child(1) {
+    width: 50px !important;
+}
+#pnlMeterList #tblMeter th:nth-child(2),
+#pnlMeterList #tblMeter td:nth-child(2) {
+    width: 24% !important;
+}
+#pnlMeterList #tblMeter th:nth-child(3),
+#pnlMeterList #tblMeter td:nth-child(3) {
+    width: 130px !important;
+}
+#pnlMeterList #tblMeter th:nth-child(5),
+#pnlMeterList #tblMeter td:nth-child(5) {
+    width: 100px !important;
+}
+#pnlMeterList #tblMeter tbody td {
+    overflow-wrap: anywhere;
+}
