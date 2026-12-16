@@ -665,61 +665,28 @@ function renderPager() {
 
     pager.empty();
     $("#meterStickyPagination").toggle(totalPage > 1);
-    $("#txtMeterGoToPageTop")
-        .attr("min", 1)
-        .attr("max", totalPage)
-        .val(totalPage > 0 ? currentPage : "")
-        .removeClass("is-invalid")
-        .attr("aria-invalid", "false");
-    $("#meterPageCountTop").text(totalPage > 1 ? "of " + totalPage : "");
-    $(".meter-go-to-page").toggle(totalPage > 1);
 
     if (totalPage <= 1)
         return;
 
-    function add(page, text, active, disabled) {
+    function add(page, label, disabled, ariaLabel) {
         pager.append(`
-<li class="page-item ${active ? "active" : ""} ${disabled ? "disabled" : ""}">
+<li class="page-item ${disabled ? "disabled" : ""}">
     <a href="#"
        class="page-link meter-page"
-       data-page="${page}">
-        ${text}
+       data-page="${page}"
+       aria-label="${ariaLabel}"
+       title="${ariaLabel}"
+       ${disabled ? 'aria-disabled="true" tabindex="-1"' : ""}>
+        ${label}
     </a>
 </li>`);
     }
 
-    add(1, "«", false, currentPage === 1);
-    add(currentPage - 1, "‹", false, currentPage === 1);
-
-    const windowSize = 2;
-    const startPage = Math.max(1, currentPage - windowSize);
-    const endPage = Math.min(totalPage, currentPage + windowSize);
-
-    if (startPage > 1) {
-        add(1, "1", currentPage === 1, false);
-        if (startPage > 2) {
-            pager.append(`
-<li class="page-item disabled">
-    <span class="page-link">...</span>
-</li>`);
-        }
-    }
-
-    for (let i = startPage; i <= endPage; i++)
-        add(i, i, i === currentPage, false);
-
-    if (endPage < totalPage) {
-        if (endPage < totalPage - 1) {
-            pager.append(`
-<li class="page-item disabled">
-    <span class="page-link">...</span>
-</li>`);
-        }
-        add(totalPage, totalPage, currentPage === totalPage, false);
-    }
-
-    add(currentPage + 1, "›", false, currentPage === totalPage);
-    add(totalPage, "»", false, currentPage === totalPage);
+    add(1, "«", currentPage === 1, "First page");
+    add(currentPage - 1, "‹", currentPage === 1, "Previous page");
+    add(currentPage + 1, "›", currentPage === totalPage, "Next page");
+    add(totalPage, "»", currentPage === totalPage, "Last page");
 }
 function sortMeter(){
     meterList.sort(function(a,b){
@@ -2319,38 +2286,6 @@ $("#btnResetSearch").off("click.meterSearchReset").on("click.meterSearchReset", 
 
     $("#txtSearch").trigger("blur");
 });
-function goToMeterPage(inputId) {
-    const input = document.getElementById(inputId);
-    if (!input) return;
-
-    const totalPage = Math.ceil(filteredMeter.length / pageSize);
-    const requestedPage = Number(input.value);
-
-    if (!Number.isInteger(requestedPage) || requestedPage < 1 || requestedPage > totalPage) {
-        input.classList.add("is-invalid");
-        input.setAttribute("aria-invalid", "true");
-        showToast("Masukkan nomor halaman antara 1 dan " + totalPage + ".", "warning");
-        input.focus();
-        return;
-    }
-
-    input.classList.remove("is-invalid");
-    input.setAttribute("aria-invalid", "false");
-    currentPage = requestedPage;
-    // Keep the viewport at the Go button the user just clicked.
-    renderMeterList();
-}
-
-$("#btnMeterGoToPageTop").off("click.meterGoToPage").on("click.meterGoToPage", function () {
-    goToMeterPage("txtMeterGoToPageTop");
-});
-$("#txtMeterGoToPageTop").off("keydown.meterGoToPage").on("keydown.meterGoToPage", function (e) {
-    if (e.key === "Enter") {
-        e.preventDefault();
-        goToMeterPage(this.id);
-    }
-});
-
 $("#meterPagerTop").off("click.meterPager", ".meter-page").on("click.meterPager", ".meter-page", function(e){
     e.preventDefault();
 
@@ -2364,13 +2299,11 @@ $("#meterPagerTop").off("click.meterPager", ".meter-page").on("click.meterPager"
             filteredMeter.length/pageSize
         );
 
-    if(page<1)
+    if ($(this).closest(".page-item").hasClass("disabled") ||
+        page < 1 || page > totalPage)
         return;
 
-    if(page>totalPage)
-        return;
-
-    currentPage=page;
+    currentPage = page;
 
     // Do not auto-scroll the first meter row into the sticky header. Keeping
     // the current viewport leaves the pagination control just clicked visible.
