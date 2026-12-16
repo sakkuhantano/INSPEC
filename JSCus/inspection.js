@@ -11065,7 +11065,7 @@ function renderChiefBatchQueue() {
                             (status === "APPROVED" ? escInspection(row.ApprovedByName || row.ApprovedBy || "—") : "—") + '</strong><br>' + (status === "APPROVED" ? escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") : "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
                             escInspection(row.InspectionCount || 0) + '</span></div>' +
-                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value"><strong>' +
+                        '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value">' +
                             escInspection(sent) + '</span></div>' +
                         (emailStatus === "FAILED" ? '<div class="small text-danger mt-1">Report/email failed</div>' : '') +
                     '</div>' +
