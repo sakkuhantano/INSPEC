@@ -7211,15 +7211,16 @@ FROM #ChiefApprovalConfig;
 BatchInspectionSummary AS
 (
     SELECT
-        I.ApprovalBatchID,
+        FB.ApprovalBatchID,
         MIN(I.ApprovedDate) SPVApprovedDate,
         COUNT(DISTINCT I.InspectionTypeCode) InspectionCount,
         MAX(CASE WHEN @SectionID='' OR I.SectionID=@SectionID THEN 1 ELSE 0 END) HasSection,
         MAX(CASE WHEN I.ApprovedDate>=@DateFrom THEN 1 ELSE 0 END) HasFromDate,
         MAX(CASE WHEN I.ApprovedDate<DATEADD(DAY,1,@DateThru) THEN 1 ELSE 0 END) HasThruDate
     FROM dbo.PIP_T_Inspection I
-    INNER JOIN FilteredBatch FB ON FB.ApprovalBatchID=I.ApprovalBatchID
-    GROUP BY I.ApprovalBatchID
+    INNER JOIN FilteredBatch FB
+        ON FB.BatchNo=I.BatchNo AND FB.CompanyID=I.CompanyID AND FB.LocationID=I.LocationID
+    GROUP BY FB.ApprovalBatchID
 )
 SELECT
     B.ApprovalBatchID,B.BatchNo,B.CompanyID,B.LocationID,
@@ -7229,7 +7230,7 @@ SELECT
         (
             SELECT DISTINCT LTRIM(RTRIM(I2.SectionID)) SectionID
             FROM dbo.PIP_T_Inspection I2
-            WHERE I2.ApprovalBatchID=B.ApprovalBatchID
+            WHERE I2.BatchNo=B.BatchNo AND I2.CompanyID=B.CompanyID AND I2.LocationID=B.LocationID
               AND ISNULL(LTRIM(RTRIM(I2.SectionID)),'')<>''
         ) X
         ORDER BY X.SectionID
@@ -7245,7 +7246,8 @@ SELECT
         SELECT DISTINCT '; ' + ISNULL(NULLIF(LTRIM(RTRIM(ESP.Name)),''),I3.ApprovedBy)
         FROM dbo.PIP_T_Inspection I3
         LEFT JOIN dbo.M_HRD_Employee ESP ON ESP.EmployeeID=I3.ApprovedBy
-        WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>''
+        WHERE I3.BatchNo=B.BatchNo AND I3.CompanyID=B.CompanyID AND I3.LocationID=B.LocationID
+          AND ISNULL(I3.ApprovedBy,'')<>''
         FOR XML PATH(''),TYPE
     ).value('.','VARCHAR(2000)'),1,2,''),''),'') SPVApprovedByNames
 FROM FilteredBatch B
