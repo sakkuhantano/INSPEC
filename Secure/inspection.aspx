@@ -1012,10 +1012,7 @@
             box-shadow: 0 .1rem .25rem rgba(0,0,0,.04);
         }
         #inspectionApprovalTable tbody td {
-            display: grid;
-            grid-template-columns: minmax(6.25rem, 38%) minmax(0, 1fr);
-            align-items: start;
-            gap: .5rem;
+            display: block;
             width: 100%;
             padding: .3rem 0 !important;
             border: 0;
@@ -1023,11 +1020,9 @@
             white-space: normal;
             overflow-wrap: anywhere;
         }
+        /* Keep SPV cells value-only; do not prepend field names to cell values. */
         #inspectionApprovalTable tbody td[data-label]::before {
-            content: attr(data-label);
-            color: var(--bs-secondary-color);
-            font-size: .74rem;
-            font-weight: 600;
+            content: none !important;
         }
         #inspectionApprovalTable tbody td[data-label="No."] {
             display: flex;
