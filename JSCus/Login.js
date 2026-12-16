@@ -1,4 +1,74 @@
-﻿// DOM Elements
+﻿// Login only needs lightweight session helpers on the public sign-in screen.
+// The full INSPEC helper bundle is loaded after authentication succeeds.
+function getLoginData() {
+    try {
+        var encoded = localStorage.getItem("loginData");
+        return encoded ? JSON.parse(atob(encoded)) : null;
+    } catch (error) {
+        console.error("Invalid loginData:", error);
+        return null;
+    }
+}
+
+async function validateSession(browserGuid, serverGuid, token) {
+    try {
+        const response = await fetch("Login.aspx/ValidateSession", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                browserGuid: browserGuid,
+                serverGuid: serverGuid,
+                token: token
+            })
+        });
+        if (!response.ok) {
+            console.error("Session validation HTTP error:", response.status);
+            return null;
+        }
+        const result = await response.json();
+        return result.d === true;
+    } catch (error) {
+        console.error("validateSession error:", error);
+        return null;
+    }
+}
+
+var gfcFoLoadPromise = null;
+function ensureGfcFoLoaded() {
+    if (typeof window.initIndexedDB === "function" &&
+        typeof window.saveCompanyList === "function" &&
+        typeof window.setLoginData === "function" &&
+        typeof window.setLastSyncData === "function") {
+        return Promise.resolve();
+    }
+
+    if (!gfcFoLoadPromise) {
+        gfcFoLoadPromise = new Promise(function (resolve, reject) {
+            var script = document.createElement("script");
+            script.src = "JSCus/GFC_FO.js";
+            script.async = true;
+            script.onload = function () {
+                if (typeof window.initIndexedDB === "function" &&
+                    typeof window.saveCompanyList === "function" &&
+                    typeof window.setLoginData === "function" &&
+                    typeof window.setLastSyncData === "function") {
+                    resolve();
+                } else {
+                    gfcFoLoadPromise = null;
+                    reject(new Error("INSPEC helper bundle loaded without required login functions."));
+                }
+            };
+            script.onerror = function () {
+                gfcFoLoadPromise = null;
+                reject(new Error("Unable to load INSPEC helper bundle."));
+            };
+            document.body.appendChild(script);
+        });
+    }
+    return gfcFoLoadPromise;
+}
+
+// DOM Elements
 const txt_Login_UserID = document.getElementById('txt_Login_UserID');
 const passwordInput = document.getElementById('txt_Login_Password');
 const passwordToggle = document.getElementById('passwordToggle');
@@ -186,6 +256,7 @@ function F_LoginByPortal(infoID) {
     .then(async result => {
         const data = result.d;
         if (data.success) {
+            await ensureGfcFoLoaded();
             var obj = {
                 userid: data.userid || "",
                 browserGuid: browserGuid,
@@ -314,6 +385,7 @@ function F_Login() {
         const data = result.d;
 
         if (data.success) {
+            await ensureGfcFoLoaded();
             var obj = {
                 userid: userid,
                 browserGuid: browserGuid,
