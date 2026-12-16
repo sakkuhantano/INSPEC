@@ -3527,7 +3527,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND ((ISNULL(IT.InspectionMode,'STANDARD')='STANDARD')
         OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
       AND ISNULL(I.IsApproved,0)=1 AND B.ApprovalBatchID IS NOT NULL
-      AND B.BatchStatus='PENDING' AND (@IsAdministrator=1 OR R.IsSPV=1))
+      AND (@IsAdministrator=1 OR R.IsSPV=1))
     OR
     (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
       AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
@@ -4022,7 +4022,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
            OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
       AND ISNULL(I.IsApproved,0)=1 AND I.BatchNo IS NOT NULL
       AND EXISTS (SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch B
-                  WHERE B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID AND B.BatchStatus='PENDING')
+                  WHERE B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID)
       AND (@IsAdministrator=1 OR R.IsSPV=1))
    OR
    (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
