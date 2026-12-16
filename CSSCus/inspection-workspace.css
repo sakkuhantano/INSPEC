@@ -1618,3 +1618,12 @@
     display:grid !important;
   }
 }
+
+
+/* SPV approval grid: force labels to render without inherited punctuation. */
+#inspectionApprovalTable thead th::after {
+  content: none !important;
+}
+#inspectionApprovalTable tbody td[data-label]::before {
+  content: attr(data-label) !important;
+}
