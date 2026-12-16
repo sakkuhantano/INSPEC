@@ -3609,6 +3609,14 @@
                 <div class="inspection-date-control"><label for="txtApprovalDateFrom" class="form-label small mb-1">Approved Date From</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Approved date from" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalDateFrom" class="inspection-native-date-overlay" aria-label="Open approved date from calendar" /></span></div></div>
                 <div class="inspection-date-control"><label for="txtApprovalDateThru" class="form-label small mb-1">Approved Date Thru</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Approved date thru" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalDateThru" class="inspection-native-date-overlay" aria-label="Open approved date thru calendar" /></span></div></div>
                 </div>
+                <div id="inspectionApprovalSubmittedDateFilters" class="d-none align-items-end gap-2">
+                    <div class="inspection-date-control"><label for="txtApprovalSubmittedDateFrom" class="form-label small mb-1">Submitted Date From</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalSubmittedDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Submitted date from" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalSubmittedDateFrom" class="inspection-native-date-overlay" aria-label="Open submitted date from calendar" /></span></div></div>
+                    <div class="inspection-date-control"><label for="txtApprovalSubmittedDateThru" class="form-label small mb-1">Submitted Date Thru</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalSubmittedDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Submitted date thru" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalSubmittedDateThru" class="inspection-native-date-overlay" aria-label="Open submitted date thru calendar" /></span></div></div>
+                </div>
+                <div id="inspectionApprovalVoidDateFilters" class="d-none align-items-end gap-2">
+                    <div class="inspection-date-control"><label for="txtApprovalVoidDateFrom" class="form-label small mb-1">Void Date From</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalVoidDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Void date from" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalVoidDateFrom" class="inspection-native-date-overlay" aria-label="Open void date from calendar" /></span></div></div>
+                    <div class="inspection-date-control"><label for="txtApprovalVoidDateThru" class="form-label small mb-1">Void Date Thru</label><div class="input-group input-group-sm"><input type="text" id="txtApprovalVoidDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Void date thru" title="Format: dd-MMM-yyyy" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerApprovalVoidDateThru" class="inspection-native-date-overlay" aria-label="Open void date thru calendar" /></span></div></div>
+                </div>
                 </div>
                 <div id="inspectionApprovalBatchActions" class="inspection-approval-actions mb-2">
                     <span class="small text-muted align-self-center me-1">Selected: <strong id="inspectionApprovalSelectedCount">0</strong></span>
@@ -3793,6 +3801,22 @@
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateThru" class="inspection-native-date-overlay" aria-label="Open SPV approved date thru calendar" /></span>
                     </div>
                 </div>
+                <div id="chiefBatchApprovedDateFilters" class="d-flex flex-wrap align-items-end gap-2 d-none">
+                    <div class="inspection-date-control">
+                        <label for="txtChiefBatchApprovedDateFrom" class="form-label small mb-1">Chief Approved From</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="txtChiefBatchApprovedDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Chief approved date from" title="Format: dd-MMM-yyyy" />
+                            <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchApprovedDateFrom" class="inspection-native-date-overlay" aria-label="Open Chief approved date from calendar" /></span>
+                        </div>
+                    </div>
+                    <div class="inspection-date-control">
+                        <label for="txtChiefBatchApprovedDateThru" class="form-label small mb-1">Chief Approved Thru</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="txtChiefBatchApprovedDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Chief approved date thru" title="Format: dd-MMM-yyyy" />
+                            <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchApprovedDateThru" class="inspection-native-date-overlay" aria-label="Open Chief approved date thru calendar" /></span>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div class="chief-batch-tab-row mb-2">
                 <ul class="nav nav-tabs mb-0" id="chiefBatchStatusTabs" role="tablist">
@@ -3807,12 +3831,13 @@
                         <th role="button" tabindex="0" data-chief-batch-sort="BatchNo" aria-sort="none">Batch <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="SectionID" aria-sort="none">Section <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="SPVApprovedDate" aria-sort="descending">SPV Approved <span class="chief-batch-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-batch-sort="ChiefApprovedDate" aria-sort="none">Chief Approved <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="InspectionCount" aria-sort="none" class="text-end">Inspection <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="TotalRecordCount" aria-sort="none" class="text-end">Total Records <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="SentDate" aria-sort="none">Sent <span class="chief-batch-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-batch-sort="BatchStatus" aria-sort="none">Status <span class="chief-batch-sort-indicator">↕</span></th>
                     </tr></thead>
-                    <tbody id="chiefBatchQueue"><tr><td colspan="8" class="text-muted text-center py-3">Loading...</td></tr></tbody>
+                    <tbody id="chiefBatchQueue"><tr><td colspan="9" class="text-muted text-center py-3">Loading...</td></tr></tbody>
                 </table>
             </div>
             <div id="chiefBatchQueueCards" class="d-none" aria-label="Chief approval batches"></div>
