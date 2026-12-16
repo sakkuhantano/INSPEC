@@ -3553,6 +3553,71 @@
         #chiefBatchPanel .chief-batch-page-navigation { grid-column:1; }
     }
 
+
+    /* Chief batch desktop grids: fit the available content width and improve readability.
+       Mobile card layouts and mobile typography remain unchanged. */
+    @media (min-width: 768px) {
+        #chiefBatchPanel #chiefBatchQueueGrid > table,
+        #chiefBatchPanel #chiefBatchInspectionGrid > table {
+            width: 100%;
+            min-width: 0;
+            table-layout: fixed;
+            font-size: .88rem;
+        }
+        #chiefBatchPanel #chiefBatchQueueGrid th,
+        #chiefBatchPanel #chiefBatchQueueGrid td,
+        #chiefBatchPanel #chiefBatchInspectionGrid th,
+        #chiefBatchPanel #chiefBatchInspectionGrid td {
+            padding: .45rem .5rem !important;
+            vertical-align: middle;
+            overflow-wrap: anywhere;
+            word-break: normal;
+        }
+        #chiefBatchPanel #chiefBatchQueueGrid th,
+        #chiefBatchPanel #chiefBatchInspectionGrid th {
+            white-space: normal;
+        }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(1),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(1) { width: 4%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(2),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) { width: 13%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(3),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(3) { width: 10%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(4),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(4) { width: 22%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(5),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(5) { width: 18%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(6),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(6) { width: 8%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(7),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(7) { width: 14%; }
+        #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(8),
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) { width: 11%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) .btn,
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(3) .btn {
+            white-space: normal;
+            overflow-wrap: anywhere;
+            text-align: left;
+        }
+
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(1),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(1) { width: 4%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(2),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(2) { width: 4%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(3),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(3) { width: 12%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(4),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(4) { width: 14%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(5),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(5) { width: 13%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(6),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(6) { width: 9%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(7),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(7) { width: 23%; }
+        #chiefBatchPanel #chiefBatchInspectionGrid th:nth-child(8),
+        #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(8) { width: 21%; }
+    }
+
 </style>
 <link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
