@@ -3431,7 +3431,7 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,B.SentDate,I.ApprovalBatchID,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -3441,7 +3441,7 @@ SELECT
          ELSE '' END,
     CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
          WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=1 THEN 'ACKNOWLEDGED'
-         WHEN ISNULL(I.ApprovalBatchID,0)>0 THEN 'BATCHED'
+         WHEN ISNULL(ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),0)>0 THEN 'BATCHED'
          WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved,0)=1 THEN 'VERIFIED'
          WHEN ISNULL(I.IsApproved,0)=1 THEN 'SPV APPROVED'
          WHEN ISNULL(I.IsSubmitted,0)=1 THEN 'PENDING SPV' ELSE I.Status END,
@@ -3452,7 +3452,8 @@ SELECT
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
-LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B ON B.ApprovalBatchID=I.ApprovalBatchID
+LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B
+    ON B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID
 CROSS APPLY
 (
     SELECT
@@ -3505,7 +3506,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
     OR
     (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
-      AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0 AND I.ApprovalBatchID IS NULL
+      AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0 AND B.ApprovalBatchID IS NULL
       AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
       AND (@IsAdministrator=1 OR R.IsSPV=1))
     OR
@@ -3518,15 +3519,14 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
     (@ApprovalTab='APPROVED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
       AND ISNULL(I.IsApproved,0)=1
-      AND (I.ApprovalBatchID IS NULL OR EXISTS
-        (SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch B2 WHERE B2.ApprovalBatchID=I.ApprovalBatchID AND B2.BatchStatus='APPROVED'))
+      AND (B.ApprovalBatchID IS NULL OR B.BatchStatus='APPROVED')
       AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
       AND (@IsAdministrator=1 OR R.IsSPV=1))
     OR
     (@ApprovalTab='BATCH_SUBMITTED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND ((ISNULL(IT.InspectionMode,'STANDARD')='STANDARD')
         OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
-      AND ISNULL(I.IsApproved,0)=1 AND I.ApprovalBatchID IS NOT NULL
+      AND ISNULL(I.IsApproved,0)=1 AND B.ApprovalBatchID IS NOT NULL
       AND B.BatchStatus='PENDING' AND (@IsAdministrator=1 OR R.IsSPV=1))
     OR
     (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
@@ -4020,9 +4020,9 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
    (@ApprovalTab='BATCH_SUBMITTED' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND ((ISNULL(IT.InspectionMode,'STANDARD')='STANDARD')
            OR (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
-      AND ISNULL(I.IsApproved,0)=1 AND I.ApprovalBatchID IS NOT NULL
+      AND ISNULL(I.IsApproved,0)=1 AND I.BatchNo IS NOT NULL
       AND EXISTS (SELECT 1 FROM dbo.PIP_T_Inspection_ApprovalBatch B
-                  WHERE B.ApprovalBatchID=I.ApprovalBatchID AND B.BatchStatus='PENDING')
+                  WHERE B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID AND B.BatchStatus='PENDING')
       AND (@IsAdministrator=1 OR R.IsSPV=1))
    OR
    (@ApprovalTab='VOID' AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
@@ -7247,7 +7247,7 @@ SELECT
         LEFT JOIN dbo.M_HRD_Employee ESP ON ESP.EmployeeID=I3.ApprovedBy
         WHERE I3.ApprovalBatchID=B.ApprovalBatchID AND ISNULL(I3.ApprovedBy,'')<>''
         FOR XML PATH(''),TYPE
-    ).value('.','VARCHAR(2000)'),1,2,''),''),ISNULL(EC.Name,B.CreatedBy)) SPVApprovedByNames
+    ).value('.','VARCHAR(2000)'),1,2,''),''),'—') SPVApprovedByNames
 FROM FilteredBatch B
 LEFT JOIN BatchInspectionSummary S ON S.ApprovalBatchID=B.ApprovalBatchID
 LEFT JOIN dbo.M_HRD_Employee EC ON EC.EmployeeID=B.CreatedBy
