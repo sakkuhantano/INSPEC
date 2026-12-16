@@ -9778,7 +9778,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
                 ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
-                : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SubmittedDate : null));
+                : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
         const actionDateHtml = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "—";
@@ -11026,8 +11026,8 @@ function renderChiefBatchQueue() {
                     (emailStatus === "FAILED" ? "Failed" : "Pending"));
             const chiefApproved = status === "APPROVED"
                 ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</div>') : "—";
-            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || row.CreatedByName || row.CreatedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
-            const sentInfo = '<div class="fw-semibold">' + escInspection(row.CreatedByName || row.CreatedBy || "—") + '</div><div class="small text-muted">' + escInspection(sent) + '</div>';
+            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
+            const sentInfo = '<div class="small text-muted">' + escInspection(sent) + '</div>';
             return '<tr><td class="text-center text-muted small">' + (queueStartIndex + index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
                 '<td>' + escInspection(row.SectionID || "") + '</td>' +
@@ -11060,13 +11060,13 @@ function renderChiefBatchQueue() {
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Section</span><span class="chief-batch-queue-card-value">' +
                             escInspection(row.SectionID || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">SPV Approved</span><span class="chief-batch-queue-card-value"><strong>' +
-                            escInspection(row.SPVApprovedByNames || row.CreatedByName || row.CreatedBy || "—") + '</strong><br>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
+                            escInspection(row.SPVApprovedByNames || "—") + '</strong><br>' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Chief Approved</span><span class="chief-batch-queue-card-value"><strong>' +
                             (status === "APPROVED" ? escInspection(row.ApprovedByName || row.ApprovedBy || "—") : "—") + '</strong><br>' + (status === "APPROVED" ? escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") : "—") + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Inspection</span><span class="chief-batch-queue-card-value fw-semibold">' +
                             escInspection(row.InspectionCount || 0) + '</span></div>' +
                         '<div class="chief-batch-queue-card-field"><span class="chief-batch-queue-card-label">Sent</span><span class="chief-batch-queue-card-value"><strong>' +
-                            escInspection(row.CreatedByName || row.CreatedBy || "—") + '</strong><br>' + escInspection(sent) + '</span></div>' +
+                            escInspection(sent) + '</span></div>' +
                         (emailStatus === "FAILED" ? '<div class="small text-danger mt-1">Report/email failed</div>' : '') +
                     '</div>' +
                 '</article>';
