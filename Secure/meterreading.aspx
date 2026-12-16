@@ -78,12 +78,11 @@
         <option value="SYNCED">Synced</option>
         <option value="ERROR">Error</option>
     </select>
-    <select id="ddlMeterPageSize" class="form-select form-select-sm" aria-label="Records per page" title="Records per page">
-        <option value="10">10 / page</option>
-        <option value="20" selected="selected">20 / page</option>
-        <option value="50">50 / page</option>
-        <option value="100">100 / page</option>
-    </select>
+    <div class="meter-page-size-control" title="Records per page">
+        <label for="txtMeterPageSize" class="small text-muted mb-0">Rows</label>
+        <input id="txtMeterPageSize" type="number" class="form-control form-control-sm" min="1" step="1" value="20" inputmode="numeric" aria-label="Records per page" />
+        <span class="small text-muted">/ page</span>
+    </div>
     <div id="meterStickyPagination" class="meter-sticky-pagination" aria-label="Meter list pagination">
         <ul id="meterPagerTop" class="pagination pagination-sm mb-0"></ul>
     </div>
