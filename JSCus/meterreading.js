@@ -87,8 +87,19 @@ function alignReturnedMeterRow(item) {
 
     const getTargetViewportTop = function () {
         const navigationBottom = getVisibleStickyTopInset();
+        const gridHeader = $("#tblMeter thead:visible").first();
+        const hasDesktopGridHeader = window.matchMedia
+            ? window.matchMedia("(min-width: 768px)").matches
+            : window.innerWidth >= 768;
+        // The selected row must sit below the sticky column headings as well
+        // as the sticky Site1 navigation/filter header.
+        const gridHeaderHeight = hasDesktopGridHeader && gridHeader.length
+            ? gridHeader.outerHeight(true)
+            : 0;
+        const rowGap = 10;
+
         if (!topPager.length)
-            return navigationBottom + 8;
+            return navigationBottom + gridHeaderHeight + rowGap;
 
         const pagerElement = topPager[0];
         const pagerRect = pagerElement.getBoundingClientRect();
@@ -100,11 +111,11 @@ function alignReturnedMeterRow(item) {
         const isPinned = pagerStyle.position === "sticky" &&
             isFinite(stickyTop) && pagerRect.top <= stickyTop + 3;
 
-        // Once pinned, use the actual bottom edge. Before it pins, calculate
-        // where that edge will be after the page scrolls to the selected row.
+        // Once pinned, use its actual bottom edge. Include the table header
+        // below it; before pinning, calculate both heights at their final position.
         return isPinned
-            ? Math.ceil(pagerRect.bottom + 8)
-            : Math.ceil(configuredStickyTop + topPager.outerHeight(true) + 8);
+            ? Math.ceil(pagerRect.bottom + gridHeaderHeight + rowGap)
+            : Math.ceil(configuredStickyTop + topPager.outerHeight(true) + gridHeaderHeight + rowGap);
     };
 
     const align = function () {
