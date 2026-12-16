@@ -2180,12 +2180,23 @@ $("#ddlStatusFilter").off("change.meterStatus").on("change.meterStatus", functio
     applyFilter(false);
 });
 
-$("#ddlMeterPageSize").off("change.meterPageSize").on("change.meterPageSize", function () {
-    const selectedPageSize = parseInt($(this).val(), 10);
-    if (!Number.isFinite(selectedPageSize) || selectedPageSize < 1 || selectedPageSize === pageSize)
+$("#txtMeterPageSize").off("change.meterPageSize").on("change.meterPageSize", function () {
+    const rawValue = String($(this).val() || "").trim();
+    const selectedPageSize = Number(rawValue);
+
+    // Accept any positive whole number; do not restrict the user to presets.
+    if (!/^\\d+$/.test(rawValue) ||
+        !Number.isSafeInteger(selectedPageSize) ||
+        selectedPageSize < 1) {
+        $(this).val(pageSize);
+        return;
+    }
+
+    if (selectedPageSize === pageSize)
         return;
 
     pageSize = selectedPageSize;
+    $(this).val(pageSize);
     currentPage = 1;
     renderMeterList();
 });
