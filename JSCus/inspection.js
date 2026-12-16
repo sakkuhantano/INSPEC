@@ -10996,7 +10996,7 @@ function renderChiefBatchQueue() {
             case "SPVApprovedDate": return String(row.SPVApprovedDate || "");
             case "ChiefApprovedDate": return String(row.ApprovedDate || "");
             case "InspectionCount": return Number(row.InspectionCount || 0);
-            case "SentDate": return String(row.SentDate || row.EmailStatus || "");
+            case "SentDate": return String(row.SentDate || "");
             case "BatchStatus": return String(row.BatchStatus || "");
             default: return "";
         }
@@ -11021,9 +11021,7 @@ function renderChiefBatchQueue() {
             const id = Number(row.ApprovalBatchID || 0);
             const status = String(row.BatchStatus || "PENDING").toUpperCase();
             const emailStatus = String(row.EmailStatus || "").toUpperCase();
-            const sent = emailStatus === "NOT_REQUIRED" ? "Program only" :
-                (emailStatus === "SENT" && row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) :
-                    (emailStatus === "FAILED" ? "Failed" : "Pending"));
+            const sent = row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) : "—";
             const chiefApproved = status === "APPROVED"
                 ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</div>') : "—";
             const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
@@ -11458,10 +11456,10 @@ function renderChiefBatchInspectionRows() {
                 '<td>' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") + '</td>' +
                 '<td>' + escInspection(row.TemplateNo || "") + '</td>' +
                 '<td><div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                    '<div class="small text-muted">Inspection Date: ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></td>' +
+                    '<div class="small text-muted">Inspection Date ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></td>' +
                 '<td><div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
-                    (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
+                    (row.ApprovedBy ? 'NIK ' + escInspection(row.ApprovedBy) + ' · ' : '') +
                     escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</div></td></tr>';
         }).join("");
         if (mobileCards) {
