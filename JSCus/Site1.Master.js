@@ -123,8 +123,11 @@ document.addEventListener(
         /* skip login page */
         if (page.indexOf("login.aspx") >= 0)
             return;
-        if (!await checkLogin()) return;
-        await loadPersonalPhoto();
+        // Site1.Master.cs validates the HttpOnly session for this request.
+        // Keep client validation only as a fallback when local login data is absent.
+        if (!getLoginData() && !await checkLogin()) return;
+        // Personal photo is optional; load it without blocking the workspace.
+        loadPersonalPhoto();
         // Show browser connectivity immediately; server ping will refine the status.
         setConnectionStatus(navigator.onLine);
         updateConnectionStatus();
@@ -132,7 +135,8 @@ document.addEventListener(
         initSidebarState();
         // INIT DB
         await initIndexedDB();
-        await window.updateGlobalInspectionConflictBadge();
+        // The conflict badge scans local records and is not part of critical startup.
+        window.updateGlobalInspectionConflictBadge();
         await loadCompanyDropdown();
         loadCompanyName();
 
@@ -155,9 +159,6 @@ document.addEventListener(
         // else 
         // {
         document.querySelector('#connectionStatus div').classList.remove("d-none");            
-        const summary =
-            await getMeterDashboardSummary();
-
         if (page.indexOf("dashboard.aspx") >= 0) {
             const features = getAuthorizedAppFeatures();
             const inspectionShortcut = document.getElementById("btnDashboardInspection");
