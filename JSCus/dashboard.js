@@ -300,13 +300,18 @@ async function renderInspectionDashboardCards() {
     if (canViewApprovalDashboard && navigator.onLine) {
         try {
             const scope = (loginData.curcompany || "").split(";");
+            const currentDate = new Date();
+            const dashboardToday = currentDate.getFullYear() + "-" +
+                String(currentDate.getMonth() + 1).padStart(2, "0") + "-" +
+                String(currentDate.getDate()).padStart(2, "0");
             const response = await fetch("inspection.aspx/GetInspectionDashboardSummary", {
                 method: "POST",
                 headers: { "Content-Type": "application/json; charset=utf-8" },
                 body: JSON.stringify({
                     employeeId: loginData.employeeid,
                     companyId: scope[0] || "",
-                    locationId: scope[1] || ""
+                    locationId: scope[1] || "",
+                    today: dashboardToday
                 })
             });
             const payload = await response.json();
