@@ -862,7 +862,7 @@ function wireInspectionEvents() {
         }
         showToast(count + " inspeksi mengalami konflik saat sync. Buka daftar inspeksi untuk melihat alasan dan pilih Delete Local Transaction bila record lokal memang harus dibuang.", "warning");
     });
-    document.getElementById("inspectionChecklistHost").addEventListener("input", function (event) { if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger"); const item = event.target && event.target.closest(".inspection-item"); if (item) { item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2"); if (item.dataset.itemType === "REPEAT") updateInspectionRepeatCalculation(item); } scheduleInspectionAutosave(); updateInspectionChecklistGate(); });
+    document.getElementById("inspectionChecklistHost").addEventListener("input", function (event) { if (event.target) event.target.classList.remove("is-invalid", "border-danger", "text-danger"); const item = event.target && event.target.closest(".inspection-item"); if (item) { item.classList.remove("inspection-validation-error", "border", "border-danger", "rounded", "p-2"); if (item.dataset.itemType === "REPEAT") updateInspectionRepeatCalculation(item); if (item.dataset.itemType === "TEXT" && event.target.matches('[data-role="value"]')) { const counter = item.querySelector('[data-role="text-character-counter"]'); if (counter) counter.textContent = event.target.value.length + " / 1000"; } } scheduleInspectionAutosave(); updateInspectionChecklistGate(); });
     document.getElementById("inspectionFollowUpPanel").addEventListener("change", function (event) {
         if (event.target.matches('input[name="inspectionFollowUp"]')) updateInspectionFollowUpPanel();
     });
@@ -3540,8 +3540,10 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 '</div></div>';
         }).join("");
     } else if (type === "TEXT") {
+        const textValue = saved.Value == null ? "" : String(saved.Value);
         control = '<input type="text" maxlength="1000" data-role="value" class="form-control form-control-sm" value="' +
-            escInspection(saved.Value == null ? "" : saved.Value) + '"' + disabled + required + '>';
+            escInspection(textValue) + '"' + disabled + required + '>' +
+            '<div class="d-flex justify-content-end mt-1"><small class="text-muted" data-role="text-character-counter">' + textValue.length + ' / 1000</small></div>';
     } else if (type === "TIME") {
         control = '<input type="time" step="60" data-role="value" class="form-control form-control-sm" value="' +
             escInspection(saved.Value == null ? "" : saved.Value) + '"' + disabled + required + '>';
