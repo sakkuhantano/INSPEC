@@ -6940,6 +6940,29 @@ async function openSavedInspection(localId) {
         }
     }
 
+    // Preserve text entered through the former per-Motor Summary field.
+    // The current design has one Inspection-wide Summary, so migrate it only
+    // when that field is still empty; retain the original point values as backup.
+    let migratedMotorSummary = false;
+    if (isDynamicInspectionType(record) && !String(record.Summary || "").trim() &&
+        Array.isArray(record.Points)) {
+        const legacySummaries = record.Points.filter(point =>
+            String(point.Summary || "").trim()
+        ).map(point => {
+            const plate = String(point.Nopol || point.PointName || point.PointCode || "Motor").trim();
+            return plate + ": " + String(point.Summary || "").trim();
+        });
+        if (legacySummaries.length) {
+            record.Summary = legacySummaries.join("\n").substring(0, 500);
+            record.SyncStatus = "PENDING";
+            record.UpdatedAt = new Date().toISOString();
+            await persistInspectionRecord(record);
+            migratedMotorSummary = true;
+        }
+    }
+    if (migratedMotorSummary)
+        showToast("Summary lama dari motor sudah dipindahkan ke Final Inspection Summary. Data asal per motor tetap disimpan.", "info");
+
     if (String(record.Status || "").toUpperCase() === "DRAFT" && navigator.onLine) {
         try {
             const templateRefreshed = await refreshInspectionDraftTemplateSnapshot(record);
