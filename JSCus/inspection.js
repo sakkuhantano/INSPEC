@@ -10745,7 +10745,7 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
             '<span class="badge ' + statusClass + '">' + escInspection(statusLabel) + '</span>' +
         '</div><div class="card-body">' +
             (isAbnormal ? '<div class="alert alert-danger py-2 small"><strong>ABNORMAL REMARK</strong><div class="mt-1" style="white-space:pre-wrap">' + escInspection(point.AbnormalRemark) + '</div></div>' : '') +
-            beforePhoto + checklist + summaryHtml + afterPhoto + '</div></div>';
+            beforePhoto + checklist + afterPhoto + '</div></div>';
 };
 
 async function renderInspectionApprovalBatchMap(maps, points, schedules, workflowHeader) {
