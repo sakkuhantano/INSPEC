@@ -2022,3 +2022,104 @@
   .inspection-modern-shell #chiefBatchQueueGrid th,
   .inspection-modern-shell #chiefBatchInspectionGrid th { font-size: .53rem !important; }
 }
+
+
+/* Screenshot-specific Chief queue header and column correction.
+   Keep short headers on one line and give Section/approval names real space. */
+@media (min-width: 768px) {
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid > table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    font-size: .76rem !important;
+    border-spacing: 0 .22rem !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(1),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(1),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(1) { width: 5% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(2),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(2),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) { width: 10% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(3),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(3),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(3) { width: 20% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(4),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(4),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(4) { width: 20% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(5),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(5),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(5) { width: 11% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(6),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(6),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(6) { width: 8% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(7),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(7),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(7) { width: 14% !important; }
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid colgroup col:nth-child(8),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(8),
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) { width: 12% !important; }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td {
+    min-width: 0 !important;
+    padding: .3rem .3rem !important;
+    font-size: .76rem !important;
+    line-height: 1.2 !important;
+    vertical-align: middle !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid th {
+    padding: .55rem .3rem !important;
+    font-size: .68rem !important;
+    line-height: 1.1 !important;
+    letter-spacing: -.01em !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid .chief-batch-sort-indicator {
+    display: inline-block !important;
+    white-space: nowrap !important;
+    margin-left: .08rem !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) .btn {
+    white-space: nowrap !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(3) {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(4) .small {
+    white-space: nowrap !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(7) {
+    white-space: nowrap !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) {
+    text-align: center !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) .badge {
+    white-space: nowrap !important;
+    font-size: .72rem !important;
+    padding: .3em .45em !important;
+  }
+}
