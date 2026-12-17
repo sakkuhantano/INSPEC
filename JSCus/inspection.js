@@ -2692,7 +2692,7 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, ca
     ];
 
     host.innerHTML = '<div class="inspection-approval-workflow-strip">' +
-        stages.map(function (stage) {
+        stages.map(function (stage, index) {
             const done = isInspectionFlagEnabled(record[stage.flag], false);
             const person = String(stage.by || "").trim();
             const timestamp = stage.date
@@ -2709,12 +2709,18 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, ca
                     escInspection(timestamp || "Waktu belum tersedia") + '</div>'
                 : '<div class="inspection-approval-workflow-status text-secondary">Data belum tersedia</div>';
 
-            return '<div class="inspection-approval-workflow-card">' +
+            return '<div class="inspection-approval-workflow-card ' + (done ? "is-done" : "is-pending") +
+                '" data-step="' + (index + 1) + '" data-done="' + (done ? "true" : "false") + '">' +
                 '<div class="card ' + cardClass + '">' +
                     '<div class="card-body">' +
-                        '<div class="inspection-approval-workflow-title ' + titleClass + '">' + escInspection(stage.label) + '</div>' +
-                        '<div class="inspection-approval-workflow-role">' + escInspection(stage.role) + '</div>' +
-                        details +
+                        '<div class="inspection-approval-workflow-top">' +
+                            '<div class="min-w-0">' +
+                                '<div class="inspection-approval-workflow-title ' + titleClass + '">' + escInspection(stage.label) + '</div>' +
+                                '<div class="inspection-approval-workflow-role">' + escInspection(stage.role) + '</div>' +
+                            '</div>' +
+                            '<span class="inspection-approval-workflow-state">' + (done ? "SELESAI" : "MENUNGGU") + '</span>' +
+                        '</div>' +
+                        '<div class="inspection-approval-workflow-detail">' + details + '</div>' +
                     '</div>' +
                 '</div>' +
             '</div>';
