@@ -3215,3 +3215,20 @@
     font-weight: 500;
   }
 }
+
+
+/* Chief batch inspection grid: keep the row number and inspection number
+   headings on one line; the latter includes its sort indicator. */
+#chiefBatchPanel #chiefBatchInspectionGrid > table thead th:nth-child(2) {
+  width: 58px;
+  min-width: 58px;
+  white-space: nowrap;
+}
+#chiefBatchPanel #chiefBatchInspectionGrid > table thead th:nth-child(3) {
+  width: 160px;
+  min-width: 160px;
+  white-space: nowrap;
+}
+#chiefBatchPanel #chiefBatchInspectionGrid > table thead th[data-chief-inspection-sort] {
+  white-space: nowrap;
+}
