@@ -572,8 +572,8 @@
     }
 
     function renderDynamicMotorList(host, points) {
-        // The bottom sheet is portaled to <body>; remove its previous instance
-        // before rebuilding search results or the selected Motor.
+        // Clear stale overlay nodes left by an older render; Motor navigation
+        // now stays inline on the page instead of opening a bottom sheet.
         var oldPickerSheet = document.getElementById("inspectionMotorPickerSheet");
         var oldPickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
         if (oldPickerSheet) oldPickerSheet.remove();
