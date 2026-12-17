@@ -6843,12 +6843,16 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
 
     // Rebase only the template definition. Keep record.Items, each Motor's
     // point.Items, photos, Summary, and all other entered transaction data intact.
-    record.TemplateSnapshot = JSON.parse(JSON.stringify(latest));
+    const latestSnapshot = JSON.parse(JSON.stringify(latest));
+    const snapshotChanged = JSON.stringify(record.TemplateSnapshot || {}) !== JSON.stringify(latestSnapshot);
+    record.TemplateSnapshot = latestSnapshot;
     record.TemplateNo = latest.TemplateNo || record.TemplateNo;
     record.TemplateName = latest.TemplateName || record.TemplateName;
     record.TemplateVersion = String(latest.Version || record.TemplateVersion || "");
-    record.SyncStatus = "PENDING";
-    record.UpdatedAt = new Date().toISOString();
+    if (snapshotChanged) {
+        record.SyncStatus = "PENDING";
+        record.UpdatedAt = new Date().toISOString();
+    }
 
     const cachedIndex = inspectionTemplates.findIndex(item =>
         Number(item.IDTemplate) === Number(latest.IDTemplate) &&
@@ -6863,8 +6867,8 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
         tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan cache Master Checklist."));
         tx.onabort = () => reject(tx.error || new Error("Pembaruan cache Master Checklist dibatalkan."));
     });
-    await persistInspectionRecord(record);
-    return true;
+    if (snapshotChanged) await persistInspectionRecord(record);
+    return snapshotChanged;
 }
 
 async function openSavedInspection(localId) {
