@@ -9469,8 +9469,10 @@ async function loadInspectionApprovalQueue() {
             const cachedCountsWithActiveValue = Object.assign({}, cachedCountResult);
             if (activeCountKey) cachedCountsWithActiveValue[activeCountKey] = totalCount;
             updateInspectionApprovalCounts(cachedCountsWithActiveValue);
-            inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: cachedCountsWithActiveValue };
-            persistInspectionApprovalCounts(countKey, cachedCountsWithActiveValue);
+            // Preserve the original cache timestamp. Refreshing it from the active
+            // tab alone must not keep other tab counts stale indefinitely.
+            if (memoryCachedCountResult)
+                inspectionApprovalCountsCache.value = cachedCountsWithActiveValue;
         } else {
             // Fetch badge counts after the grid is visible, so the four count passes
             // do not compete with the queue query during the initial render.
