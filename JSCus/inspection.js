@@ -2488,9 +2488,7 @@ function isInspectionMotorAfterPhotoRequired(record, point) {
 window.isInspectionMotorAfterPhotoRequired = isInspectionMotorAfterPhotoRequired;
 
 function getInspectionSummaryInputValue(record) {
-    const inputId = record && isDynamicInspectionType(record)
-        ? "txtInspectionMotorSummary" : "txtInspectionSummary";
-    const input = document.getElementById(inputId);
+    const input = document.getElementById("txtInspectionSummary");
     return String(input && input.value != null ? input.value : (record && record.Summary) || "").trim();
 }
 
@@ -3975,8 +3973,7 @@ function focusBatchValidationTarget(error) {
         "followup-section": "#inspectionFollowUpSection",
         "followup-remark": "#txtInspectionFollowUpRemark"
     };
-    const selector = error.target === "summary" && isDynamicInspectionType(currentInspectionRecord)
-        ? "#txtInspectionMotorSummary" : targetMap[error.target];
+    const selector = targetMap[error.target];
     const target = selector && document.querySelector(selector);
     if (target) {
         target.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -4057,7 +4054,7 @@ async function goToNextBatchValidationIssue() {
     if (typeof window.showInspectionMapWorkspace === "function")
         window.showInspectionMapWorkspace(currentInspectionRecord, true);
     const target = nextError.target === "summary"
-        ? document.getElementById(isDynamicInspectionType(currentInspectionRecord) ? "txtInspectionMotorSummary" : "txtInspectionSummary") :
+        ? document.getElementById("txtInspectionSummary") :
         nextError.target === "followup-section" ? document.getElementById("inspectionFollowUpSection") :
         nextError.target === "followup-remark" ? document.getElementById("txtInspectionFollowUpRemark") : null;
     if (target) { target.scrollIntoView({ behavior: "smooth", block: "center" }); target.focus(); }
@@ -5574,8 +5571,7 @@ window.submitInspectionBatch = async function () {
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Belum ada Inspection Point yang diselesaikan." });
 
     const summary = getInspectionSummaryInputValue(record);
-    const motorBatchSummaryOptional = isDynamicInspectionType(record) && isInspectionMapMode(record.InspectionMode);
-    if (!motorBatchSummaryOptional && inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
+    if (inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi.", target: "summary" });
     const followUp = collectInspectionFollowUp();
     if (inspectionTemplateRequiresFollowUp(record.TemplateSnapshot) && followUp.FollowUp === "Recommend Follow Up" &&
