@@ -3978,6 +3978,24 @@ DROP TABLE #U;";
 
             if (countOnly)
             {
+                if (approvalTab == "DASHBOARD")
+                {
+                    DataRow dashboardRow = rows == null || rows.Rows.Count == 0 ? null : rows.Rows[0];
+                    Func<string, int> readDashboardCount = delegate(string columnName)
+                    {
+                        if (dashboardRow == null || !rows.Columns.Contains(columnName) ||
+                            dashboardRow[columnName] == DBNull.Value) return 0;
+                        return Convert.ToInt32(dashboardRow[columnName]);
+                    };
+                    return new
+                    {
+                        success = true,
+                        pendingApproval = readDashboardCount("PendingApproval"),
+                        approvedToday = readDashboardCount("ApprovedToday"),
+                        voidCount = readDashboardCount("VoidCount")
+                    };
+                }
+
                 int count = rows == null || rows.Rows.Count == 0 || rows.Rows[0]["TotalCount"] == DBNull.Value
                     ? 0 : Convert.ToInt32(rows.Rows[0]["TotalCount"]);
                 return new { success = true, totalCount = count };
