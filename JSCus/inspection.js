@@ -9725,10 +9725,10 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
         const element = document.getElementById(id);
         if (element) element.textContent = summary;
     });
-    const bottomPageInfo = document.getElementById("inspectionApprovalPageInfo");
-    if (bottomPageInfo) bottomPageInfo.textContent = pageInfo;
-    const topPageInfo = document.getElementById("inspectionApprovalPageInfoTop");
-    if (topPageInfo) topPageInfo.textContent = topSummary;
+    ["inspectionApprovalPageInfo", "inspectionApprovalPageInfoTop"].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = topSummary;
+    });
     ["inspectionApprovalPrevPage", "inspectionApprovalPrevPageTop"].forEach(id => {
         const button = document.getElementById(id);
         if (button) button.disabled = currentPage <= 1;
@@ -9754,8 +9754,10 @@ function updateInspectionApprovalPager(totalCount, pageCount) {
             input.setCustomValidity("");
         }
     });
-    const topPageCountLabel = document.getElementById("inspectionApprovalPageCountLabelTop");
-    if (topPageCountLabel) topPageCountLabel.textContent = "/ " + pageCount.toLocaleString();
+    ["inspectionApprovalPageCountLabel", "inspectionApprovalPageCountLabelTop"].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = "/ " + pageCount.toLocaleString();
+    });
 }
 
 function renderInspectionApprovalQueue(serverTotalCount) {
@@ -9801,10 +9803,14 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             : '<td class="approval-select-cell d-none"></td>';
         const rawStatusLabel = String(row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"))).trim().toUpperCase();
         const isBatchInspection = String(row.InspectionMode || "").trim().toUpperCase() === "BATCH";
+        const isDynamicMotorInspection = isBatchInspection &&
+            String(row.InspectionPointMode || "").trim().toUpperCase() === "DYNAMIC";
+        const chiefApprovalLabel = isDynamicMotorInspection ? "CHIEF APPROVED" : "CHIEF1 APPROVED";
+        const chiefSecondApprovalLabel = isDynamicMotorInspection ? "CHIEF APPROVED" : "CHIEF2 APPROVED";
         const statusLabel = rawStatusLabel === "VERIFIED" ? "SPV APPROVED" :
-            (rawStatusLabel === "ACKNOWLEDGED" ? (isBatchInspection ? "CHIEF1 APPROVED" : "CHIEF APPROVED") :
-                (rawStatusLabel === "ACKNOWLEDGE 1" ? "CHIEF1 APPROVED" :
-                    (rawStatusLabel === "ACKNOWLEDGE 2" ? "CHIEF2 APPROVED" : rawStatusLabel)));
+            (rawStatusLabel === "ACKNOWLEDGED" ? (isBatchInspection ? chiefApprovalLabel : "CHIEF APPROVED") :
+                (rawStatusLabel === "ACKNOWLEDGE 1" ? chiefApprovalLabel :
+                    (rawStatusLabel === "ACKNOWLEDGE 2" ? chiefSecondApprovalLabel : rawStatusLabel)));
         const isApprovedStatus = ["APPROVED", "SPV APPROVED", "CHIEF APPROVED", "CHIEF1 APPROVED", "CHIEF2 APPROVED"].includes(statusLabel);
         const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (isApprovedStatus ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
