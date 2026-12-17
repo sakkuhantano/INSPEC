@@ -652,7 +652,7 @@ BEGIN
         ;WITH ResultRows AS
         (
             SELECT I.C1 ClientPointID,CAST(I.C2 AS INT) IDItem,
-                   I.C3 ItemLabel,I.C4 ItemType,ISNULL(I.C5,'') Value,
+                   I.C3 ItemLabel,I.C4 ItemType,CAST(ISNULL(I.C5,'') AS VARCHAR(1000)) Value,
                    ISNULL(I.C6,'') Remark1,
                    CASE WHEN ISNULL(I.C7,'0') IN ('1','True','true') THEN 1 ELSE 0 END IsAnomali,
                    ISNULL(CAST(NULLIF(I.C8,'') AS INT),0) DisplayOrder,
