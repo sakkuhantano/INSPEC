@@ -771,6 +771,7 @@
             });
             motorListPage = Math.max(1, Math.floor(targetIndex / motorListPageSize) + 1);
             motorExpandedPointId = String(pointId);
+            motorPickerOpen = false;
             renderList();
 
             window.setTimeout(function () {
@@ -1201,11 +1202,20 @@
                 return String(point.InspectionPointID) === String(motorExpandedPointId);
             })) {
             motorExpandedPointId = String(filteredPoints[0].InspectionPointID);
+        } else if (!mobileMotorPicker) {
+            motorPickerOpen = false;
+            document.body.classList.remove("inspection-motor-picker-open");
         }
         var motorPageCount = Math.max(1, Math.ceil(filteredPoints.length / motorListPageSize));
         motorListPage = Math.min(Math.max(1, motorListPage), motorPageCount);
         var motorPageStart = (motorListPage - 1) * motorListPageSize;
         var motorPageRows = filteredPoints.slice(motorPageStart, motorPageStart + motorListPageSize);
+        if (mobileMotorPicker && motorPageRows.length &&
+            !motorPageRows.some(function (point) {
+                return String(point.InspectionPointID) === String(motorExpandedPointId);
+            })) {
+            motorExpandedPointId = String(motorPageRows[0].InspectionPointID);
+        }
         var motorPageLast = Math.min(motorPageStart + motorPageRows.length, filteredPoints.length);
 
         function renderMotorPageButtons() {
@@ -1533,6 +1543,10 @@
             if (!await saveExpandedMotorBeforePageChange()) return;
             motorListPageSize = requestedSize;
             motorListPage = requestedPage;
+            if (window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches) {
+                var nextPageFirst = filteredPoints[(motorListPage - 1) * motorListPageSize];
+                if (nextPageFirst) motorExpandedPointId = String(nextPageFirst.InspectionPointID);
+            }
             renderList();
             var motorHost = document.getElementById("inspectionMotorPointList");
             if (motorHost) motorHost.scrollIntoView({ behavior: "smooth", block: "start" });
