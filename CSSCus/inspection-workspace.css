@@ -1749,12 +1749,12 @@
   }
   #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.5% !important; }
   #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 3.5% !important; }
-  #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 11.5% !important; }
+  #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 10% !important; }
   #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 20% !important; }
   #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 8% !important; }
   #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 5% !important; }
   #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 12% !important; }
-  #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 13% !important; }
+  #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 14.5% !important; }
   #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 13% !important; }
   #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 10.5% !important; }
   #inspectionApprovalTable th:nth-child(10),
