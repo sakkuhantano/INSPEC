@@ -578,6 +578,7 @@
         var oldPickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
         if (oldPickerSheet) oldPickerSheet.remove();
         if (oldPickerBackdrop) oldPickerBackdrop.remove();
+        if (document.body) document.body.classList.remove("inspection-motor-picker-open");
 
         var record = currentMapRecord;
         var readOnly = !!currentInspectionReadOnly || !record ||
