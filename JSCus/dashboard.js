@@ -1,9 +1,6 @@
 var inspectionDashboardInitialized = false;
 var inspectionDashboardSummaryPromise = null;
 var inspectionDashboardPendingSyncInProgress = false;
-const INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX = "INSPEC.DashboardSummary.v2.";
-const INSPECTION_DASHBOARD_SUMMARY_CACHE_TTL = 5 * 60 * 1000;
-
 // Keep the last confirmed dashboard count during refresh; never flash a false zero.
 function setDashboardCount(id, value) {
     var el = document.getElementById(id);
@@ -25,15 +22,6 @@ function getInspectionDashboardDate() {
     return now.getFullYear() + "-" +
         String(now.getMonth() + 1).padStart(2, "0") + "-" +
         String(now.getDate()).padStart(2, "0");
-}
-
-function getInspectionDashboardSummaryStorageKey(loginData, scope, today) {
-    return INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX + encodeURIComponent([
-        loginData.employeeid || "",
-        scope[0] || "",
-        scope[1] || "",
-        today
-    ].join("|"));
 }
 
 function applyInspectionDashboardSummary(result) {
@@ -67,7 +55,6 @@ function refreshInspectionDashboardSummary(loginData) {
 
     var scope = (loginData.curcompany || "").split(";");
     var today = getInspectionDashboardDate();
-    var key = getInspectionDashboardSummaryStorageKey(loginData, scope, today);
     var request = fetch("inspection.aspx/GetInspectionDashboardSummary", {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
@@ -84,11 +71,6 @@ function refreshInspectionDashboardSummary(loginData) {
         });
     }).then(function (result) {
         applyInspectionDashboardSummary(result);
-        try {
-            localStorage.setItem(key, JSON.stringify({ updatedAt: Date.now(), result: result }));
-        } catch (e) {
-            // Live values have already been applied; ignore unavailable storage.
-        }
     }).catch(function (err) {
         console.warn("Unable to load Inspection dashboard summary:", err);
     }).finally(function () {
@@ -412,8 +394,6 @@ function renderInspectionDashboardCards() {
     if (host.dataset.cardsRendered !== "true") {
         host.innerHTML = cards.join("");
         host.dataset.cardsRendered = "true";
-        if (canViewApprovalDashboard)
-            applyCachedInspectionDashboardSummary(loginData);
     }
 
     // Both refreshes are intentionally fire-and-forget: render the card shell
