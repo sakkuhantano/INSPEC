@@ -1806,176 +1806,219 @@
   }
 }
 
-/* Sidebar-aware SPV and Chief approval grids.
-   The workspace width shrinks when the desktop sidebar opens. Keep each grid
-   constrained to that width, but scroll the table inside its own wrapper
-   instead of forcing every column to zero-minimum width and clipping content. */
-@media (min-width: 576px) {
-  .inspection-modern-shell #inspectionApprovalPanel,
-  .inspection-modern-shell #inspectionApprovalListView,
-  .inspection-modern-shell #chiefBatchPanel,
-  .inspection-modern-shell #chiefBatchListView,
-  .inspection-modern-shell #chiefBatchDetailView,
-  .inspection-modern-shell #chiefBatchQueueGrid,
-  .inspection-modern-shell #chiefBatchInspectionGrid {
-    display: block;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0 !important;
-    box-sizing: border-box;
-  }
-
-  .inspection-modern-shell #inspectionApprovalListView > .table-responsive {
-    display: block;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: auto !important;
-    overflow-y: visible !important;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-
-  .inspection-modern-shell #inspectionApprovalTable {
-    display: table;
-    width: 100% !important;
-    min-width: 1000px !important;
-    max-width: none !important;
-    table-layout: fixed !important;
-  }
-
-  .inspection-modern-shell #inspectionApprovalTable thead th,
-  .inspection-modern-shell #inspectionApprovalTable tbody td {
-    box-sizing: border-box;
-    min-width: 0 !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal;
-  }
-
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Trans No."] button {
-    max-width: 100%;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    text-align: left;
-  }
-
-  .inspection-modern-shell #chiefBatchQueueGrid,
-  .inspection-modern-shell #chiefBatchInspectionGrid {
-    display: block;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-x: auto !important;
-    overflow-y: visible !important;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
-  }
-
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid > table,
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid > table {
-    display: table;
-    width: 100% !important;
-    max-width: none !important;
-    table-layout: fixed !important;
-  }
-
-  /* Preserve the eight Chief queue columns and the detail columns when the
-     sidebar reduces available width. Scroll only the corresponding grid. */
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid > table {
-    min-width: 929px !important;
-  }
-
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid > table {
-    min-width: 960px !important;
-  }
-
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid thead th,
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid tbody td,
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid thead th,
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid tbody td {
-    box-sizing: border-box;
-    min-width: 0 !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    word-break: normal;
-  }
-
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid td button,
-  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid td button {
-    max-width: 100%;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-    text-align: left;
-  }
-}
-
-/* Tune the desktop tables by the actual workspace width, not the browser viewport.
-   Keep this scoped to desktop/tablet so phone layouts remain untouched. */
-@media (min-width: 768px) {
-  @container inspection-workspace (max-width: 1000px) {
-    #inspectionApprovalTable,
-    #inspectionApprovalTable thead th,
-    #inspectionApprovalTable tbody td {
-      font-size: .62rem !important;
-    }
-    #inspectionApprovalTable thead th,
-    #inspectionApprovalTable tbody td {
-      padding: .22rem .14rem !important;
-    }
-    #chiefBatchPanel #chiefBatchQueueGrid > table,
-    #chiefBatchPanel #chiefBatchInspectionGrid > table,
-    #chiefBatchPanel #chiefBatchQueueGrid thead th,
-    #chiefBatchPanel #chiefBatchQueueGrid tbody td,
-    #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
-    #chiefBatchPanel #chiefBatchInspectionGrid thead th,
-    #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
-    #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
-      font-size: .78rem !important;
-    }
-    #chiefBatchPanel #chiefBatchQueueGrid th,
-    #chiefBatchPanel #chiefBatchQueueGrid td,
-    #chiefBatchPanel #chiefBatchInspectionGrid th,
-    #chiefBatchPanel #chiefBatchInspectionGrid td {
-      padding: .32rem .22rem !important;
-    }
-  }
-
-  @container inspection-workspace (max-width: 800px) {
-    #inspectionApprovalTable,
-    #inspectionApprovalTable thead th,
-    #inspectionApprovalTable tbody td {
-      font-size: .60rem !important;
-    }
-    #inspectionApprovalTable thead th,
-    #inspectionApprovalTable tbody td {
-      padding: .18rem .1rem !important;
-    }
-    #chiefBatchPanel #chiefBatchQueueGrid > table,
-    #chiefBatchPanel #chiefBatchInspectionGrid > table,
-    #chiefBatchPanel #chiefBatchQueueGrid thead th,
-    #chiefBatchPanel #chiefBatchQueueGrid tbody td,
-    #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
-    #chiefBatchPanel #chiefBatchInspectionGrid thead th,
-    #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
-    #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
-      font-size: .70rem !important;
-    }
-    #chiefBatchPanel #chiefBatchQueueGrid th,
-    #chiefBatchPanel #chiefBatchQueueGrid td,
-    #chiefBatchPanel #chiefBatchInspectionGrid th,
-    #chiefBatchPanel #chiefBatchInspectionGrid td {
-      padding: .24rem .16rem !important;
-    }
-  }
-}
-
 /* SPV approval table: give Scheduled Time a little more room at the expense of Start–End. */
 @media (min-width: 576px) {
   #inspectionApprovalTable th:nth-child(6),
   #inspectionApprovalTable td:nth-child(6) { width: 6.5% !important; }
   #inspectionApprovalTable th:nth-child(7),
   #inspectionApprovalTable td:nth-child(7) { width: 10.5% !important; }
+}
+
+
+/* Sidebar-open layout: fit SPV and Chief desktop grids to the available
+   workspace width. Do not introduce an inner horizontal scrollbar. */
+.inspection-modern-shell #inspectionApprovalPanel,
+.inspection-modern-shell #inspectionApprovalListView,
+.inspection-modern-shell #chiefBatchPanel,
+.inspection-modern-shell #chiefBatchListView,
+.inspection-modern-shell #chiefBatchDetailView,
+.inspection-modern-shell #chiefBatchQueueGrid,
+.inspection-modern-shell #chiefBatchInspectionGrid {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+@media (min-width: 576px) {
+  .inspection-modern-shell #inspectionApprovalListView > .table-responsive,
+  .inspection-modern-shell #chiefBatchQueueGrid,
+  .inspection-modern-shell #chiefBatchInspectionGrid {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+
+  .inspection-modern-shell #inspectionApprovalTable,
+  .inspection-modern-shell #chiefBatchQueueGrid > table,
+  .inspection-modern-shell #chiefBatchInspectionGrid > table {
+    display: table !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-spacing: 0 .22rem !important;
+  }
+
+  /* SPV: preserve all ten columns inside the narrowed workspace. */
+  .inspection-modern-shell #inspectionApprovalTable {
+    font-size: .62rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td {
+    min-width: 0 !important;
+    padding: .22rem .12rem !important;
+    font-size: .62rem !important;
+    line-height: 1.16 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    vertical-align: middle !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable thead th {
+    font-size: .58rem !important;
+    letter-spacing: -.02em !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(1),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(1) { width: 3.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(2),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(2) { width: 3.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(3),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(3) { width: 10% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(4),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(4) { width: 20% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(5),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(5) { width: 8% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(6),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(6) { width: 6.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(7),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(7) { width: 10.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(8),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(8) { width: 14.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(9),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(9) { width: 13% !important; }
+  .inspection-modern-shell #inspectionApprovalTable th:nth-child(10),
+  .inspection-modern-shell #inspectionApprovalTable td:nth-child(10) { width: 10.5% !important; }
+  .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] {
+    text-align: center !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] .badge {
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: .57rem !important;
+    line-height: 1.08 !important;
+    padding: .22em .28em !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label]::before {
+    content: none !important;
+    display: none !important;
+  }
+
+  /* Chief batch queue: narrow Batch and Chief Approved; give Status the
+     recovered width so its badge/text is no longer squeezed or clipped. */
+  .inspection-modern-shell #chiefBatchQueueGrid > table {
+    font-size: .66rem !important;
+  }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(1) { width: 3.5% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(2) { width: 10% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(3) { width: 7% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(4) { width: 20% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(5) { width: 14% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(6) { width: 10% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(7) { width: 16% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid colgroup col:nth-child(8) { width: 19.5% !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchQueueGrid td {
+    min-width: 0 !important;
+    padding: .24rem .14rem !important;
+    font-size: .66rem !important;
+    line-height: 1.16 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    vertical-align: middle !important;
+  }
+  .inspection-modern-shell #chiefBatchQueueGrid th {
+    font-size: .60rem !important;
+    letter-spacing: -.02em !important;
+  }
+  .inspection-modern-shell #chiefBatchQueueGrid td:nth-child(8) .badge {
+    display: inline-block !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: .59rem !important;
+    line-height: 1.08 !important;
+    padding: .24em .3em !important;
+  }
+  .inspection-modern-shell #chiefBatchQueueGrid td button {
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    text-align: left !important;
+  }
+
+  /* Chief batch detail: eight columns, with narrow content allowed to wrap. */
+  .inspection-modern-shell #chiefBatchInspectionGrid > table {
+    font-size: .66rem !important;
+  }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(1),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(1) { width: 3.5% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(2),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(2) { width: 4% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(3),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(3) { width: 13% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(4),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(4) { width: 14% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(5),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(5) { width: 14% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(6),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(6) { width: 9% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(7),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(7) { width: 22% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th:nth-child(8),
+  .inspection-modern-shell #chiefBatchInspectionGrid td:nth-child(8) { width: 20.5% !important; }
+  .inspection-modern-shell #chiefBatchInspectionGrid th,
+  .inspection-modern-shell #chiefBatchInspectionGrid td {
+    min-width: 0 !important;
+    padding: .24rem .14rem !important;
+    font-size: .66rem !important;
+    line-height: 1.16 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    vertical-align: middle !important;
+  }
+  .inspection-modern-shell #chiefBatchInspectionGrid th {
+    font-size: .60rem !important;
+    letter-spacing: -.02em !important;
+  }
+  .inspection-modern-shell #chiefBatchInspectionGrid td button {
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    text-align: left !important;
+  }
+  .inspection-modern-shell #chiefBatchInspectionGrid .chief-batch-void-select-col {
+    text-align: center !important;
+  }
+}
+
+/* Tighten typography/padding only when the sidebar actually narrows the
+   workspace. Container width tracks the content area, unlike viewport width. */
+@container inspection-workspace (max-width: 1000px) {
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td { font-size: .59rem !important; }
+  .inspection-modern-shell #inspectionApprovalTable thead th { font-size: .55rem !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchQueueGrid td,
+  .inspection-modern-shell #chiefBatchInspectionGrid th,
+  .inspection-modern-shell #chiefBatchInspectionGrid td { font-size: .62rem !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchInspectionGrid th { font-size: .57rem !important; }
+}
+@container inspection-workspace (max-width: 800px) {
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td { font-size: .55rem !important; padding: .17rem .08rem !important; }
+  .inspection-modern-shell #inspectionApprovalTable thead th { font-size: .52rem !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchQueueGrid td,
+  .inspection-modern-shell #chiefBatchInspectionGrid th,
+  .inspection-modern-shell #chiefBatchInspectionGrid td { font-size: .58rem !important; padding: .18rem .09rem !important; }
+  .inspection-modern-shell #chiefBatchQueueGrid th,
+  .inspection-modern-shell #chiefBatchInspectionGrid th { font-size: .53rem !important; }
 }
