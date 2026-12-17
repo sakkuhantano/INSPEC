@@ -8601,8 +8601,45 @@ let inspectionApprovalTotalCount = 0;
 let currentInspectionApprovalTab = "OUTSTANDING";
 let inspectionApprovalLoadSequence = 0;
 let inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+const INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX = "INSPEC.ApprovalCounts.v1.";
+const INSPECTION_APPROVAL_COUNTS_CACHE_TTL = 60000;
+
+function readPersistedInspectionApprovalCounts(countKey) {
+    try {
+        const storageKey = INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX + encodeURIComponent(countKey);
+        const cached = JSON.parse(localStorage.getItem(storageKey) || "null");
+        if (!cached || !cached.value || !cached.timestamp ||
+            (Date.now() - cached.timestamp) >= INSPECTION_APPROVAL_COUNTS_CACHE_TTL) {
+            localStorage.removeItem(storageKey);
+            return null;
+        }
+        return cached.value;
+    } catch (e) {
+        return null;
+    }
+}
+
+function persistInspectionApprovalCounts(countKey, value) {
+    if (!countKey || !value) return;
+    try {
+        const storageKey = INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX + encodeURIComponent(countKey);
+        localStorage.setItem(storageKey, JSON.stringify({ timestamp: Date.now(), value: value }));
+    } catch (e) {
+        // Storage can be unavailable or full; in-memory caching still works.
+    }
+}
+
 function invalidateInspectionApprovalCountsCache() {
     inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+    try {
+        const keysToRemove = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.indexOf(INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX) === 0)
+                keysToRemove.push(key);
+        }
+        keysToRemove.forEach(key => localStorage.removeItem(key));
+    } catch (e) {}
 }
 let inspectionApprovalSort = { key: "InspectionDate", direction: "asc" };
 const INSPECTION_APPROVAL_DEFAULT_PAGE_SIZE = 20;
@@ -8887,7 +8924,7 @@ function wireInspectionApprovalEvents() {
     });
     // Section is a SQL-side filter to avoid transferring other sections' rows.
     addInspectionApprovalListener("selInspectionPreviewProfitCenter", "change", function () {
-        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        invalidateInspectionApprovalCountsCache();
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
@@ -9401,14 +9438,19 @@ async function loadInspectionApprovalQueue() {
             countParameters.submittedDateThru, countParameters.voidDateFrom,
             countParameters.voidDateThru, countParameters.sectionId,
             countParameters.batchStatus].join("|");
-        const cachedCountResult =
+        const memoryCachedCountResult =
             inspectionApprovalCountsCache.value &&
             inspectionApprovalCountsCache.key === countKey &&
-            (Date.now() - inspectionApprovalCountsCache.timestamp) < 60000
+            (Date.now() - inspectionApprovalCountsCache.timestamp) < INSPECTION_APPROVAL_COUNTS_CACHE_TTL
                 ? inspectionApprovalCountsCache.value : null;
+        const cachedCountResult = memoryCachedCountResult || readPersistedInspectionApprovalCounts(countKey);
+
+        // Rehydrate the last confirmed badge values immediately while the current
+        // page query and background server refresh are still in flight.
+        if (cachedCountResult) updateInspectionApprovalCounts(cachedCountResult);
 
         // Render the requested queue as soon as its own server request completes.
-        // Badge counts use four tab-count queries and must not block the inspection grid.
+        // Badge counts refresh independently and never block the inspection grid.
         const queueResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters);
         if (requestSequence !== inspectionApprovalLoadSequence) return;
 
@@ -9427,6 +9469,8 @@ async function loadInspectionApprovalQueue() {
             const cachedCountsWithActiveValue = Object.assign({}, cachedCountResult);
             if (activeCountKey) cachedCountsWithActiveValue[activeCountKey] = totalCount;
             updateInspectionApprovalCounts(cachedCountsWithActiveValue);
+            inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: cachedCountsWithActiveValue };
+            persistInspectionApprovalCounts(countKey, cachedCountsWithActiveValue);
         } else {
             // Fetch badge counts after the grid is visible, so the four count passes
             // do not compete with the queue query during the initial render.
@@ -9436,6 +9480,7 @@ async function loadInspectionApprovalQueue() {
             }))
                 .then(value => {
                     inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: value };
+                    persistInspectionApprovalCounts(countKey, value);
                     if (requestSequence === inspectionApprovalLoadSequence)
                         updateInspectionApprovalCounts(value);
                 })
