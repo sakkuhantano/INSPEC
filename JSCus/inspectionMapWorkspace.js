@@ -3393,6 +3393,13 @@
             currentMapId = "";
             selectedPoint = null;
             renderList();
+            if (window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches) {
+                window.requestAnimationFrame(function () {
+                    var mobileMain = document.querySelector("#inspectionMotorPointList .inspection-motor-mobile-main");
+                    if (mobileMain && typeof mobileMain.scrollIntoView === "function")
+                        mobileMain.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+            }
             if (typeof window.updateInspectionParameterTabGate === "function")
                 window.updateInspectionParameterTabGate();
         } else if (activate) {
