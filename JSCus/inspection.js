@@ -8615,7 +8615,7 @@ function normalizeInspectionGridEmptyCells(root) {
             if (cell.hasAttribute("colspan") ||
                 cell.querySelector("input,button,select,textarea,a,.spinner-border,.spinner-grow,[role='status']"))
                 return;
-            const value = String(cell.textContent || "").replace(/\\u00a0/g, " ").trim();
+            const value = String(cell.textContent || "").replace(/\u00a0/g, " ").trim();
             if (value && value !== "—" && value !== "–" && value !== "-") return;
             cell.textContent = "-";
             cell.classList.add("text-center");
