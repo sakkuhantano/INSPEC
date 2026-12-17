@@ -9500,8 +9500,35 @@ async function loadInspectionApprovalQueue() {
         // page query and background server refresh are still in flight.
         if (cachedCountResult) updateInspectionApprovalCounts(cachedCountResult);
 
+        // Start the badge count request together with the grid request. Reuse
+        // a recent active-tab count when available so the server can skip that
+        // duplicate count; the grid result below replaces it with the exact value.
+        const activeCountKey = getInspectionApprovalCountKey(currentInspectionApprovalTab);
+        let queueTotalCount = null;
+        let badgeCountsResult = null;
+        const cachedActiveCount = cachedCountResult && activeCountKey &&
+            cachedCountResult[activeCountKey] != null
+                ? Number(cachedCountResult[activeCountKey]) : -1;
+        inspectionApprovalPost("GetInspectionApprovalCounts", Object.assign({}, countParameters, {
+            activeTab: currentInspectionApprovalTab,
+            activeTabCount: Number.isFinite(cachedActiveCount) ? cachedActiveCount : -1
+        }))
+            .then(value => {
+                if (requestSequence !== inspectionApprovalLoadSequence) return;
+                const refreshedCounts = Object.assign({}, value);
+                if (queueTotalCount !== null && activeCountKey)
+                    refreshedCounts[activeCountKey] = queueTotalCount;
+                badgeCountsResult = refreshedCounts;
+                inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: refreshedCounts };
+                persistInspectionApprovalCounts(countKey, refreshedCounts);
+                updateInspectionApprovalCounts(refreshedCounts);
+            })
+            .catch(countError => {
+                console.warn("Unable to refresh Inspection approval tab counts:", countError);
+            });
+
         // Render the requested queue as soon as its own server request completes.
-        // Badge counts refresh independently and never block the inspection grid.
+        // The badge request runs in parallel and does not block the grid.
         const queueResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters);
         if (requestSequence !== inspectionApprovalLoadSequence) return;
 
@@ -9513,33 +9540,23 @@ async function loadInspectionApprovalQueue() {
         populateInspectionApprovalFilters((queueResult && queueResult.filters) || []);
         renderInspectionApprovalQueue(totalCount);
         setInspectionApprovalLoadingState("hidden");
-        const activeCountKey = getInspectionApprovalCountKey(currentInspectionApprovalTab);
+        queueTotalCount = totalCount;
         updateInspectionApprovalTabCount(currentInspectionApprovalTab, totalCount);
 
-        if (cachedCountResult) {
+        // Until the parallel badge request returns, keep the just-loaded active
+        // queue count authoritative and retain other cached badges only as a
+        // temporary first paint. The fresh response replaces the whole badge set.
+        if (badgeCountsResult && activeCountKey) {
+            badgeCountsResult[activeCountKey] = totalCount;
+            inspectionApprovalCountsCache.value = badgeCountsResult;
+            persistInspectionApprovalCounts(countKey, badgeCountsResult);
+            updateInspectionApprovalCounts(badgeCountsResult);
+        } else if (cachedCountResult && activeCountKey) {
             const cachedCountsWithActiveValue = Object.assign({}, cachedCountResult);
-            if (activeCountKey) cachedCountsWithActiveValue[activeCountKey] = totalCount;
+            cachedCountsWithActiveValue[activeCountKey] = totalCount;
             updateInspectionApprovalCounts(cachedCountsWithActiveValue);
-            // Preserve the original cache timestamp. Refreshing it from the active
-            // tab alone must not keep other tab counts stale indefinitely.
             if (memoryCachedCountResult)
                 inspectionApprovalCountsCache.value = cachedCountsWithActiveValue;
-        } else {
-            // Fetch badge counts after the grid is visible, so the four count passes
-            // do not compete with the queue query during the initial render.
-            inspectionApprovalPost("GetInspectionApprovalCounts", Object.assign({}, countParameters, {
-                activeTab: currentInspectionApprovalTab,
-                activeTabCount: totalCount
-            }))
-                .then(value => {
-                    inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: value };
-                    persistInspectionApprovalCounts(countKey, value);
-                    if (requestSequence === inspectionApprovalLoadSequence)
-                        updateInspectionApprovalCounts(value);
-                })
-                .catch(countError => {
-                    console.warn("Unable to refresh Inspection approval tab counts:", countError);
-                });
         }
 
         if (!approvalInspectionDeepLinkHandled && window.location && window.location.search) {
