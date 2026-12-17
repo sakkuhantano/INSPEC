@@ -3627,7 +3627,7 @@
     }
 
 </style>
-<link rel="stylesheet" href="../CSSCus/inspection-workspace.css?v=20261217-gridfix4" />
+<link rel="stylesheet" href="../CSSCus/inspection-workspace.css?v=20261217-gridfix5" />
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">
@@ -3784,7 +3784,7 @@
                 <option value="50">50</option>
                 <option value="100">100</option>
             </select>
-            <span id="inspectionApprovalTotalRows" class="small text-muted">0 records</span>
+            
         </div>
         <div class="chief-batch-page-jump">
             <label for="inspectionApprovalGoToPage">Go to page</label>
