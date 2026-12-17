@@ -4341,22 +4341,48 @@ DROP TABLE #InspectionApprovalQueue",
                 dashboardToday = DateTime.Today;
             string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-            // Reuse the proven queue filters exactly: all outstanding, today's approvals,
-            // and voids dated today. This avoids a separate dashboard-only SQL bucket
-            // drifting from the queues users open to verify these numbers.
-            int pendingApprovalCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "OUTSTANDING", "", "");
-            int approvedTodayCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
-            int voidCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
+            // Pending Approval uses exactly the same unfiltered OUTSTANDING queue
+            // as the SPV badge (All Sections / All Types / All Profitcenters).
+            // Keep the other two dashboard buckets on their matching SPV tab filters.
+            System.Threading.Tasks.Task<int> pendingTask =
+                System.Threading.Tasks.Task.Factory.StartNew<int>(
+                    delegate
+                    {
+                        return GetInspectionDashboardQueueCount(
+                            employeeId, companyId, locationId, "OUTSTANDING", "", "");
+                    },
+                    System.Threading.CancellationToken.None,
+                    System.Threading.Tasks.TaskCreationOptions.None,
+                    System.Threading.Tasks.TaskScheduler.Default);
+            System.Threading.Tasks.Task<int> approvedTask =
+                System.Threading.Tasks.Task.Factory.StartNew<int>(
+                    delegate
+                    {
+                        return GetInspectionDashboardQueueCount(
+                            employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
+                    },
+                    System.Threading.CancellationToken.None,
+                    System.Threading.Tasks.TaskCreationOptions.None,
+                    System.Threading.Tasks.TaskScheduler.Default);
+            System.Threading.Tasks.Task<int> voidTask =
+                System.Threading.Tasks.Task.Factory.StartNew<int>(
+                    delegate
+                    {
+                        return GetInspectionDashboardQueueCount(
+                            employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
+                    },
+                    System.Threading.CancellationToken.None,
+                    System.Threading.Tasks.TaskCreationOptions.None,
+                    System.Threading.Tasks.TaskScheduler.Default);
+
+            System.Threading.Tasks.Task.WaitAll(pendingTask, approvedTask, voidTask);
 
             return new
             {
                 success = true,
-                pendingApproval = pendingApprovalCount,
-                approvedToday = approvedTodayCount,
-                voidCount = voidCount,
+                pendingApproval = pendingTask.Result,
+                approvedToday = approvedTask.Result,
+                voidCount = voidTask.Result,
                 showApprovalCards = true
             };
         }
@@ -4648,25 +4674,46 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
 
             string activeTabKey = (activeTab ?? "").Trim().ToUpperInvariant();
 
-            // Execute the remaining counts on this ASP.NET request thread.
-            // The unified queue reads the authenticated user from HttpContext;
-            // moving it to worker tasks can lose that request context.
-            int outstanding = activeTabKey == "OUTSTANDING" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("OUTSTANDING", "", "");
-            int approved = activeTabKey == "APPROVED" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("APPROVED", dateFrom, dateThru);
-            int voided = activeTabKey == "VOID" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("VOID", "", "");
-            int batchSubmitted = activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("BATCH_SUBMITTED", "", "");
+            // The active tab count is already returned by its grid query.
+            // Calculate the other three badges concurrently so they do not wait
+            // for four full approval-queue SQL executions in series.
+            Func<string, string, string, System.Threading.Tasks.Task<int>> startCount =
+                delegate(string tab, string from, string thru)
+                {
+                    return System.Threading.Tasks.Task.Factory.StartNew<int>(
+                        delegate { return getUnifiedCount(tab, from, thru); },
+                        System.Threading.CancellationToken.None,
+                        System.Threading.Tasks.TaskCreationOptions.None,
+                        System.Threading.Tasks.TaskScheduler.Default);
+                };
+
+            System.Threading.Tasks.Task<int> outstandingTask =
+                activeTabKey == "OUTSTANDING" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("OUTSTANDING", "", "");
+            System.Threading.Tasks.Task<int> approvedTask =
+                activeTabKey == "APPROVED" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("APPROVED", dateFrom, dateThru);
+            System.Threading.Tasks.Task<int> voidedTask =
+                activeTabKey == "VOID" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("VOID", "", "");
+            System.Threading.Tasks.Task<int> batchSubmittedTask =
+                activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("BATCH_SUBMITTED", "", "");
+
+            System.Threading.Tasks.Task.WaitAll(
+                outstandingTask, approvedTask, voidedTask, batchSubmittedTask);
 
             return new
             {
                 success = true,
-                outstanding = outstanding,
-                approved = approved,
-                batchSubmitted = batchSubmitted,
-                voided = voided
+                outstanding = outstandingTask.Result,
+                approved = approvedTask.Result,
+                batchSubmitted = batchSubmittedTask.Result,
+                voided = voidedTask.Result
             };
         }
 
