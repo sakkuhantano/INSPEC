@@ -1806,7 +1806,10 @@
   }
 }
 
-/* Sidebar-aware SPV and Chief approval grids: allow every desktop column to wrap. */
+/* Sidebar-aware SPV and Chief approval grids.
+   The workspace width shrinks when the desktop sidebar opens. Keep each grid
+   constrained to that width, but scroll the table inside its own wrapper
+   instead of forcing every column to zero-minimum width and clipping content. */
 @media (min-width: 576px) {
   .inspection-modern-shell #inspectionApprovalPanel,
   .inspection-modern-shell #inspectionApprovalListView,
@@ -1815,6 +1818,7 @@
   .inspection-modern-shell #chiefBatchDetailView,
   .inspection-modern-shell #chiefBatchQueueGrid,
   .inspection-modern-shell #chiefBatchInspectionGrid {
+    display: block;
     width: 100%;
     max-width: 100%;
     min-width: 0 !important;
@@ -1822,29 +1826,28 @@
   }
 
   .inspection-modern-shell #inspectionApprovalListView > .table-responsive {
-    width: 100% !important;
-    max-width: 100% !important;
-    overflow-x: hidden !important;
-    overflow-y: visible !important;
-  }
-
-  .inspection-modern-shell #inspectionApprovalTable {
+    display: block;
     width: 100% !important;
     max-width: 100% !important;
     min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .inspection-modern-shell #inspectionApprovalTable {
+    display: table;
+    width: 100% !important;
+    min-width: 1000px !important;
+    max-width: none !important;
     table-layout: fixed !important;
   }
 
   .inspection-modern-shell #inspectionApprovalTable thead th,
-  .inspection-modern-shell #inspectionApprovalTable tbody td,
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Trans No."],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Date"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Time"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Start – End"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Approved / Sent"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Approved"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Sent to Chief"],
-  .inspection-modern-shell #inspectionApprovalTable tbody td[data-label="Void Date"] {
+  .inspection-modern-shell #inspectionApprovalTable tbody td {
+    box-sizing: border-box;
     min-width: 0 !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
@@ -1860,23 +1863,40 @@
 
   .inspection-modern-shell #chiefBatchQueueGrid,
   .inspection-modern-shell #chiefBatchInspectionGrid {
-    overflow-x: hidden !important;
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
     overflow-y: visible !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
   }
 
   .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid > table,
   .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid > table {
     display: table;
     width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
+    max-width: none !important;
     table-layout: fixed !important;
+  }
+
+  /* Preserve the eight Chief queue columns and the detail columns when the
+     sidebar reduces available width. Scroll only the corresponding grid. */
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid > table {
+    min-width: 929px !important;
+  }
+
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid > table {
+    min-width: 960px !important;
   }
 
   .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid thead th,
   .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid tbody td,
   .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid thead th,
   .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid tbody td {
+    box-sizing: border-box;
     min-width: 0 !important;
     white-space: normal !important;
     overflow-wrap: anywhere !important;
