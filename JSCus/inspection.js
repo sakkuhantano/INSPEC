@@ -8601,8 +8601,59 @@ let inspectionApprovalTotalCount = 0;
 let currentInspectionApprovalTab = "OUTSTANDING";
 let inspectionApprovalLoadSequence = 0;
 let inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
-const INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX = "INSPEC.ApprovalCounts.v1.";
+const INSPECTION_APPROVAL_COUNTS_STORAGE_PREFIX = "INSPEC.ApprovalCounts.v2.";
 const INSPECTION_APPROVAL_COUNTS_CACHE_TTL = 60000;
+
+// Normalize blank values and dash-only placeholders across inspection grids.
+// The observer also handles rows rendered later by AJAX/tab switches.
+function normalizeInspectionGridEmptyCells(root) {
+    const tables = root && root.matches && root.matches("table")
+        ? [root]
+        : Array.from(root && root.querySelectorAll ? root.querySelectorAll("table") : []);
+    tables.forEach(function (table) {
+        table.querySelectorAll("tbody td").forEach(function (cell) {
+            if (cell.hasAttribute("colspan") ||
+                cell.querySelector("input,button,select,textarea,a,.spinner-border,.spinner-grow,[role='status']"))
+                return;
+            const value = String(cell.textContent || "").replace(/\\u00a0/g, " ").trim();
+            if (value && value !== "—" && value !== "–" && value !== "-") return;
+            cell.textContent = "-";
+            cell.classList.add("text-center");
+            cell.dataset.inspectionEmptyPlaceholder = "1";
+        });
+    });
+}
+
+function initializeInspectionGridEmptyCellPlaceholders() {
+    if (!document.body || window.__inspectionGridEmptyCellObserver) return;
+    normalizeInspectionGridEmptyCells(document);
+    const observer = new MutationObserver(function (records) {
+        const changedTables = new Set();
+        records.forEach(function (record) {
+            const target = record.target && record.target.nodeType === 1
+                ? record.target : (record.target ? record.target.parentElement : null);
+            const table = target && target.closest ? target.closest("table") : null;
+            if (table) changedTables.add(table);
+            Array.from(record.addedNodes || []).forEach(function (node) {
+                if (node.nodeType !== 1) return;
+                if (node.matches && node.matches("table")) changedTables.add(node);
+                if (node.querySelectorAll)
+                    node.querySelectorAll("table").forEach(function (nestedTable) { changedTables.add(nestedTable); });
+            });
+        });
+        if (!changedTables.size) return;
+        window.requestAnimationFrame(function () {
+            changedTables.forEach(normalizeInspectionGridEmptyCells);
+        });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.__inspectionGridEmptyCellObserver = observer;
+}
+
+if (document.readyState === "loading")
+    document.addEventListener("DOMContentLoaded", initializeInspectionGridEmptyCellPlaceholders, { once: true });
+else
+    initializeInspectionGridEmptyCellPlaceholders();
 
 function readPersistedInspectionApprovalCounts(countKey) {
     try {
@@ -9870,7 +9921,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
                 : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
         const actionDateText = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
-            : "—";
+            : "-";
         const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
             ? '<div class="fw-semibold">' + escInspection(row.ActionApprovedByName || row.ApprovedBy || "—") + '</div>' +
                 '<div class="small text-muted">' + actionDateText + '</div>'
@@ -11128,18 +11179,23 @@ function renderChiefBatchQueue() {
             const id = Number(row.ApprovalBatchID || 0);
             const status = String(row.BatchStatus || "PENDING").toUpperCase();
             const emailStatus = String(row.EmailStatus || "").toUpperCase();
-            const sent = row.SentDate ? formatInspectionDateTimeDMY(row.SentDate) : "—";
-            const chiefApproved = status === "APPROVED"
-                ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "—") + '</div>') : "—";
-            const spvApproved = '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "—") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "—") + '</div>';
-            const sentInfo = '<div class="small text-muted">' + escInspection(sent) + '</div>';
+            const hasSpvApproval = !!(row.SPVApprovedByNames || row.SPVApprovedDate);
+            const hasChiefApproval = status === "APPROVED" && !!(row.ApprovedByName || row.ApprovedBy || row.ApprovedDate);
+            const hasSentDate = !!row.SentDate;
+            const sent = hasSentDate ? formatInspectionDateTimeDMY(row.SentDate) : "-";
+            const chiefApproved = hasChiefApproval
+                ? ('<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "-") + '</div>') : "-";
+            const spvApproved = hasSpvApproval
+                ? '<div class="fw-semibold">' + escInspection(row.SPVApprovedByNames || "-") + '</div><div class="small text-muted">' + escInspection(formatInspectionDateTimeDMY(row.SPVApprovedDate) || "-") + '</div>'
+                : "-";
+            const sentInfo = hasSentDate ? '<div class="small text-muted">' + escInspection(sent) + '</div>' : "-";
             return '<tr><td class="text-center text-muted small">' + (queueStartIndex + index + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-batch-id="' + id + '">' + escInspection(row.BatchNo || id) + '</button></td>' +
-                '<td>' + escInspection(row.SectionID || "") + '</td>' +
-                '<td>' + spvApproved + '</td>' +
-                '<td>' + chiefApproved + '</td>' +
-                '<td class="text-end fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
-                '<td>' + sentInfo + '</td>' +
+                '<td' + (row.SectionID ? '' : ' class="text-center"') + '>' + escInspection(row.SectionID || "-") + '</td>' +
+                '<td' + (hasSpvApproval ? '' : ' class="text-center"') + '>' + spvApproved + '</td>' +
+                '<td' + (hasChiefApproval ? '' : ' class="text-center"') + '>' + chiefApproved + '</td>' +
+                '<td class="text-center fw-semibold">' + escInspection(row.InspectionCount || 0) + '</td>' +
+                '<td' + (hasSentDate ? '' : ' class="text-center"') + '>' + sentInfo + '</td>' +
                 '<td><span class="badge ' + (status === "APPROVED" ? "text-bg-success" : "text-bg-warning") + '">' + escInspection(status) + '</span>' +
                 (row.EmailStatus === "FAILED" ? '<div class="small text-danger">Report/email failed</div>' : '') + '</td></tr>';
         }).join("");
