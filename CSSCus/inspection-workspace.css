@@ -1951,3 +1951,11 @@
     }
   }
 }
+
+/* SPV approval table: give Scheduled Time a little more room at the expense of Start–End. */
+@media (min-width: 576px) {
+  #inspectionApprovalTable th:nth-child(6),
+  #inspectionApprovalTable td:nth-child(6) { width: 6.5% !important; }
+  #inspectionApprovalTable th:nth-child(7),
+  #inspectionApprovalTable td:nth-child(7) { width: 10.5% !important; }
+}
