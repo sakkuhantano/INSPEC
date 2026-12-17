@@ -2591,6 +2591,48 @@
   }
 }
 
+/* Desktop approval: keep the motor list column exactly as tall as the selected-point workspace.
+   The list itself scrolls inside the available height instead of extending the left panel. */
+@media (min-width: 992px) {
+  .inspection-modern-shell .inspection-approval-motor-layout {
+    align-items: stretch !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-layout > .col-lg-4,
+  .inspection-modern-shell .inspection-approval-motor-layout > .col-lg-8 {
+    display: flex;
+    min-height: 0;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-panel {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-body {
+    display: flex !important;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .inspection-modern-shell #inspectionApprovalSelectedPointHost {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+  }
+}
+
 @media (min-width: 992px) {
   .inspection-modern-shell .inspection-approval-motor-list-backdrop,
   .inspection-modern-shell .inspection-approval-motor-sheet-heading,
