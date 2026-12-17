@@ -10581,9 +10581,11 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
             if (!document.body.dataset.approvalMotorEscapeWired) {
                 document.body.dataset.approvalMotorEscapeWired = "1";
                 document.addEventListener("keydown", function (event) {
-                    if (event.key !== "Escape" || !data.mobileListExpanded) return;
-                    data.mobileListExpanded = false;
-                    renderMotorList();
+                    const activeData = window._inspectionApprovalBatchData;
+                    if (event.key !== "Escape" || !activeData || !activeData.mobileListExpanded) return;
+                    activeData.mobileListExpanded = false;
+                    if (typeof window.renderInspectionApprovalMotorList === "function")
+                        window.renderInspectionApprovalMotorList();
                 });
             }
         }
