@@ -231,7 +231,10 @@ function updateDashboardConnectionState() {
     if (icon) icon.className = online ? "bi bi-circle-fill text-success me-1" : "bi bi-circle-fill text-warning me-1";
 }
 
-window.addEventListener("online", updateDashboardConnectionState);
+window.addEventListener("online", function () {
+    updateDashboardConnectionState();
+    runDashboardRefresh();
+});
 window.addEventListener("offline", updateDashboardConnectionState);
 
 function renderCards() {
