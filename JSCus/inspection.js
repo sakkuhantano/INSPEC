@@ -12136,6 +12136,13 @@ async function loadInspectionApprovalDetail(inspectionId) {
                 window.renderInspectionApprovalMotorList();
             const firstPointId = String(batchPoints[0].InspectionPointTransactionID || "");
             window.renderInspectionApprovalSelectedPoint(firstPointId);
+            if (window.matchMedia && window.matchMedia("(max-width: 991.98px)").matches) {
+                window.requestAnimationFrame(function () {
+                    const selectedHost = document.getElementById("inspectionApprovalSelectedPointHost");
+                    if (selectedHost && typeof selectedHost.scrollIntoView === "function")
+                        selectedHost.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+            }
         }
         document.getElementById("btnApproveInspection").disabled = isApproved ||
             (isBatchApproval && (!batchPoints.length || !templateAvailable));
