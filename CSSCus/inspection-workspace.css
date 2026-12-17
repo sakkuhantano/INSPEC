@@ -1627,3 +1627,79 @@
 #inspectionApprovalTable tbody td[data-label]::before {
   content: attr(data-label) !important;
 }
+
+
+/* Final desktop grid overrides.
+   Keep the active SPV/Chief grids aligned with their current column structure. */
+@media (min-width: 576px) {
+  #inspectionApprovalListView > .table-responsive {
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+  }
+  #inspectionApprovalTable {
+    width: 100% !important;
+    min-width: 1040px !important;
+    max-width: none !important;
+    table-layout: fixed !important;
+    font-size: .78rem !important;
+  }
+  #inspectionApprovalTable th,
+  #inspectionApprovalTable td {
+    box-sizing: border-box;
+    min-width: 0 !important;
+    padding: .42rem .38rem !important;
+    vertical-align: middle !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    font-size: .78rem !important;
+    line-height: 1.2;
+  }
+  /* Current SPV table has 10 columns: No, select, trans, type, date, time,
+     start-end, technician, action date and status. */
+  #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.5%; }
+  #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 3.5%; }
+  #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 11.5%; }
+  #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 20%; }
+  #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 8%; }
+  #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 5%; }
+  #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 12%; }
+  #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 13%; }
+  #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 13%; }
+  #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 10.5%; }
+  #inspectionApprovalTable th:nth-child(10),
+  #inspectionApprovalTable td[data-label="Status"] {
+    text-align: center !important;
+  }
+  #inspectionApprovalTable td[data-label="Start – End"],
+  #inspectionApprovalTable td[data-label="Technician"] {
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+  /* Field captions are mobile-card content only, never desktop cell overlays. */
+  #inspectionApprovalTable tbody td[data-label]::before {
+    content: none !important;
+    display: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  /* Use one font size for every Chief grid header, cell and nested value,
+     including the Batch No. link, muted date lines and status badge. */
+  #chiefBatchPanel #chiefBatchQueueGrid > table,
+  #chiefBatchPanel #chiefBatchInspectionGrid > table {
+    font-size: .84rem !important;
+  }
+  #chiefBatchPanel #chiefBatchQueueGrid th,
+  #chiefBatchPanel #chiefBatchQueueGrid td,
+  #chiefBatchPanel #chiefBatchQueueGrid td *,
+  #chiefBatchPanel #chiefBatchInspectionGrid th,
+  #chiefBatchPanel #chiefBatchInspectionGrid td,
+  #chiefBatchPanel #chiefBatchInspectionGrid td * {
+    font-size: .84rem !important;
+    line-height: 1.25;
+  }
+  #chiefBatchPanel #chiefBatchQueueGrid td .btn,
+  #chiefBatchPanel #chiefBatchInspectionGrid td .btn {
+    font-size: inherit !important;
+  }
+}
