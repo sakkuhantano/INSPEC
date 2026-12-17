@@ -22,6 +22,7 @@
     var motorListPage = 1;
     var motorListPageSize = 5;
     var motorExpandedPointId = "";
+    var motorPickerOpen = false;
     var motorExpandedRecordId = "";
     var navigatorFocusDismissedPointId = "";
     var navigatorFocusPendingPointId = "";
@@ -753,6 +754,7 @@
             motorExpandedPointId = visiblePoints.length
                 ? String(visiblePoints[0].InspectionPointID) : "";
             initialMotorChecklistFocusPending = !!motorExpandedPointId;
+            motorPickerOpen = false;
         }
 
         // Validation-report navigation for Motor must stay inside the compact
@@ -1192,6 +1194,14 @@
             }
             return searchText.indexOf(motorKeyword) >= 0;
         });
+        var mobileMotorPicker = window.matchMedia &&
+            window.matchMedia("(max-width: 767.98px)").matches;
+        if (mobileMotorPicker && filteredPoints.length &&
+            !filteredPoints.some(function (point) {
+                return String(point.InspectionPointID) === String(motorExpandedPointId);
+            })) {
+            motorExpandedPointId = String(filteredPoints[0].InspectionPointID);
+        }
         var motorPageCount = Math.max(1, Math.ceil(filteredPoints.length / motorListPageSize));
         motorListPage = Math.min(Math.max(1, motorListPage), motorPageCount);
         var motorPageStart = (motorListPage - 1) * motorListPageSize;
@@ -1338,6 +1348,102 @@
                   renderMotorPageButtons()
                 : '') +
             '<div id="inspectionMotorSearchEmpty" class="text-muted small text-center py-3 d-none"></div>';
+
+        /* Mobile focus mode: move the selected Motor checklist out of the list
+           and keep the other Motor rows in a bottom-sheet picker. */
+        if (mobileMotorPicker) {
+            var selectedMotor = visiblePoints.find(function (point) {
+                return String(point.InspectionPointID) === String(motorExpandedPointId);
+            }) || null;
+            var selectedMotorCard = motorExpandedPointId
+                ? host.querySelector('[data-motor-point-id="' +
+                    String(motorExpandedPointId).replace(/"/g, '\\"') + '"]')
+                : null;
+            var selectedMotorIndex = selectedMotor
+                ? visiblePoints.findIndex(function (point) {
+                    return String(point.InspectionPointID) === String(motorExpandedPointId);
+                }) : -1;
+            var selectedMotorPlate = selectedMotor ? getMotorPlate(selectedMotor) : "";
+            var selectedMotorStatus = selectedMotor ? getPointVisualStatus(selectedMotor) : "PENDING";
+            var selectedMotorStatusClass = selectedMotorStatus === "DONE" ? "text-bg-success" :
+                selectedMotorStatus === "ABNORMAL" ? "text-bg-danger" :
+                selectedMotorStatus === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
+            var selectedMotorStatusText = selectedMotor ? statusLabel(selectedMotorStatus, selectedMotor) : "Pilih motor";
+            var pickerBar = document.createElement("div");
+            pickerBar.className = "inspection-motor-mobile-picker-bar";
+            pickerBar.innerHTML =
+                '<div class="inspection-motor-mobile-selected">' +
+                    '<small class="text-muted">MOTOR TERPILIH</small>' +
+                    '<strong>' + esc(selectedMotorPlate || (selectedMotor ? selectedMotor.PointName || selectedMotor.PointCode : "Belum ada motor")) + '</strong>' +
+                    '<span>' + (selectedMotorIndex >= 0 ? "Motor " + (selectedMotorIndex + 1) + " dari " + visiblePoints.length : "Belum ada motor") +
+                    (selectedMotor && selectedMotor.PointCode ? " · " + esc(selectedMotor.PointCode) : "") + '</span>' +
+                '</div>' +
+                '<div class="inspection-motor-mobile-picker-actions">' +
+                    (selectedMotor ? '<span class="badge ' + selectedMotorStatusClass + '">' + esc(selectedMotorStatusText) + '</span>' : '') +
+                    '<button type="button" class="btn btn-primary btn-sm" id="btnOpenInspectionMotorPicker" aria-expanded="' +
+                        (motorPickerOpen ? "true" : "false") + '"><i class="bi bi-list-ul me-1"></i>Ganti Motor</button>' +
+                '</div>';
+            var mobileMain = document.createElement("div");
+            mobileMain.className = "inspection-motor-mobile-main";
+            if (selectedMotorCard) {
+                var selectedToggle = selectedMotorCard.querySelector("[data-toggle-motor-detail]");
+                if (selectedToggle) selectedToggle.style.display = "none";
+                mobileMain.appendChild(selectedMotorCard);
+            } else {
+                mobileMain.innerHTML = '<div class="alert alert-light small">Belum ada motor yang dipilih.</div>';
+            }
+            var backdrop = document.createElement("button");
+            backdrop.type = "button";
+            backdrop.id = "inspectionMotorPickerBackdrop";
+            backdrop.className = "inspection-motor-picker-backdrop" + (motorPickerOpen ? " is-open" : "");
+            backdrop.setAttribute("aria-label", "Tutup daftar motor");
+            var sheet = document.createElement("div");
+            sheet.className = "inspection-motor-picker-sheet" + (motorPickerOpen ? " is-open" : "");
+            sheet.setAttribute("role", "dialog");
+            sheet.setAttribute("aria-modal", "true");
+            sheet.setAttribute("aria-label", "Pilih motor");
+            var sheetHeader = document.createElement("div");
+            sheetHeader.className = "inspection-motor-picker-sheet-header";
+            sheetHeader.innerHTML = '<strong>PILIH MOTOR</strong>' +
+                '<button type="button" class="btn btn-sm btn-light border" id="btnCloseInspectionMotorPicker" aria-label="Tutup"><i class="bi bi-x-lg"></i></button>';
+            var sheetContent = document.createElement("div");
+            sheetContent.className = "inspection-motor-picker-sheet-content";
+            while (host.firstChild) sheetContent.appendChild(host.firstChild);
+            sheet.appendChild(sheetHeader);
+            sheet.appendChild(sheetContent);
+            host.appendChild(pickerBar);
+            host.appendChild(mobileMain);
+            host.appendChild(backdrop);
+            host.appendChild(sheet);
+            document.body.classList.toggle("inspection-motor-picker-open", !!motorPickerOpen);
+        }
+
+        if (!host.dataset.mobileMotorPickerWired) {
+            host.dataset.mobileMotorPickerWired = "1";
+            host.addEventListener("click", function (event) {
+                var openButton = event.target && event.target.closest
+                    ? event.target.closest("#btnOpenInspectionMotorPicker") : null;
+                var closeButton = event.target && event.target.closest
+                    ? event.target.closest("#btnCloseInspectionMotorPicker, #inspectionMotorPickerBackdrop") : null;
+                if (openButton || closeButton) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    motorPickerOpen = !!openButton;
+                    renderList();
+                    if (motorPickerOpen) {
+                        window.setTimeout(function () {
+                            var search = document.getElementById("inspectionMotorSearch");
+                            if (search) search.focus();
+                        }, 180);
+                    }
+                }
+            });
+            document.addEventListener("keydown", function (event) {
+                if (event.key !== "Escape" || !motorPickerOpen) return;
+                motorPickerOpen = false;
+                renderList();
+            });
+        }
 
         if (initialMotorChecklistFocusPending) {
             initialMotorChecklistFocusPending = false;
@@ -1546,9 +1652,11 @@
                         await saveMotorPoint(oldPoint, oldCard, true, true, false, false);
                 }
                 motorExpandedPointId = oldId === targetId ? "" : targetId;
+                if (window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches)
+                    motorPickerOpen = false;
                 renderList();
                 var targetCard = host.querySelector('[data-motor-point-id="' + targetId.replace(/"/g, '\\"') + '"]');
-                if (targetCard) targetCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                if (targetCard) targetCard.scrollIntoView({ behavior: "smooth", block: "start" });
             });
         });
 
@@ -1630,6 +1738,8 @@
             setup.points.push(point);
             record.MotorListExplicitlyCleared = false;
             motorExpandedPointId = String(point.InspectionPointID);
+            if (window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches)
+                motorPickerOpen = false;
             motorListKeyword = "";
             motorListPage = Math.max(1, Math.ceil(setup.points.length / motorListPageSize));
             record.Points = Array.isArray(record.Points) ? record.Points : [];
