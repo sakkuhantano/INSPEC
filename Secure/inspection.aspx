@@ -3572,7 +3572,7 @@
         #chiefBatchPanel #chiefBatchQueueGrid > table,
         #chiefBatchPanel #chiefBatchInspectionGrid > table {
             width: 100%;
-            min-width: 0;
+            min-width: 900px;
             table-layout: fixed;
             font-size: .88rem;
         }
@@ -3592,19 +3592,19 @@
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(1),
         #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(1) { width: 4%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(2),
-        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) { width: 13%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) { width: 9%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(3),
-        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(3) { width: 10%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(3) { width: 12%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(4),
         #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(4) { width: 22%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(5),
-        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(5) { width: 18%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(5) { width: 14%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(6),
-        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(6) { width: 8%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(6) { width: 10%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(7),
         #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(7) { width: 14%; }
         #chiefBatchPanel #chiefBatchQueueGrid th:nth-child(8),
-        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) { width: 11%; }
+        #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(8) { width: 15%; }
         #chiefBatchPanel #chiefBatchQueueGrid td:nth-child(2) .btn,
         #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(3) .btn {
             white-space: normal;
@@ -3905,13 +3905,13 @@
                 <table class="table table-sm table-hover align-middle">
                     <colgroup>
                         <col style="width:44px" />
-                        <col style="width:105px" />
+                        <col style="width:80px" />
                         <col style="width:132px" />
                         <col style="width:160px" />
-                        <col style="width:160px" />
+                        <col style="width:125px" />
                         <col style="width:112px" />
                         <col style="width:130px" />
-                        <col style="width:86px" />
+                        <col style="width:110px" />
                     </colgroup>
                     <thead><tr>
                         <th class="text-center" style="width:44px">No.</th>
@@ -4512,7 +4512,7 @@
             </div>
         </div>
     </div>
-<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-gridfix3"></script>
+<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-gridfix4"></script>
 <script type="text/javascript" src="../JSCus/inspectionApprovalOffline.js"></script>
 <script type="text/javascript" src="../JSCus/pdf.min.js"></script>
 <script type="text/javascript" src="../JSCus/inspectionMapWorkspace.js"></script>
