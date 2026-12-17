@@ -724,10 +724,13 @@
     }
     #inspectionApprovalStickyHeader .nav-link.active { font-weight: 700; }
     #inspectionApprovalSectionNavHost .inspection-section-nav { margin-bottom: 0 !important; }
-    /* Motor SPV approval: searchable, paged list with its own scroll area. */
+    /* Motor SPV approval: keep both columns equal-height and scrolling with the page. */
+    .inspection-approval-motor-layout { align-items: stretch; }
+    .inspection-approval-motor-layout > .col-lg-4 { display: flex; }
     .inspection-approval-motor-list-panel {
-        position: sticky;
-        top: 168px;
+        position: static;
+        flex: 1 1 auto;
+        width: 100%;
         min-width: 0;
         padding: .75rem;
         border: 1px solid var(--bs-border-color);
