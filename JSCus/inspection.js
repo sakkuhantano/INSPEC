@@ -6819,7 +6819,8 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
         body: JSON.stringify({
             section: inspectionLogin.section || "",
             templateNo: templateNo,
-            version: version,
+            // Blank version asks the server for the currently Active master version.
+            version: "",
             modelcode: "",
             companyId: inspectionCompanyID,
             locationId: inspectionLocationID,
@@ -6833,18 +6834,19 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
             "Gagal mengambil Master Checklist terbaru.");
 
     const rows = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-    const latest = (Array.isArray(rows) ? rows : []).find(item =>
-        Number(item.IDTemplate) === Number(record.IDTemplate) &&
-        Number(item.IDVersion) === Number(record.IDVersion) &&
-        Array.isArray(item.sections) && item.sections.length > 0
-    );
+    const latest = (Array.isArray(rows) ? rows : [])
+        .filter(item => Number(item.IDTemplate) === Number(record.IDTemplate) &&
+            Array.isArray(item.sections) && item.sections.length > 0)
+        .sort((a, b) => Number(b.IDVersion || 0) - Number(a.IDVersion || 0))[0];
     if (!latest)
         throw new Error("Master Checklist versi transaksi ini tidak ditemukan. Draft tetap memakai snapshot lama.");
 
     // Rebase only the template definition. Keep record.Items, each Motor's
     // point.Items, photos, Summary, and all other entered transaction data intact.
     const latestSnapshot = JSON.parse(JSON.stringify(latest));
-    const snapshotChanged = JSON.stringify(record.TemplateSnapshot || {}) !== JSON.stringify(latestSnapshot);
+    const snapshotChanged = JSON.stringify(record.TemplateSnapshot || {}) !== JSON.stringify(latestSnapshot) ||
+        Number(record.IDVersion || 0) !== Number(latest.IDVersion || 0);
+    record.IDVersion = Number(latest.IDVersion);
     record.TemplateSnapshot = latestSnapshot;
     record.TemplateNo = latest.TemplateNo || record.TemplateNo;
     record.TemplateName = latest.TemplateName || record.TemplateName;
@@ -6855,8 +6857,7 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
     }
 
     const cachedIndex = inspectionTemplates.findIndex(item =>
-        Number(item.IDTemplate) === Number(latest.IDTemplate) &&
-        Number(item.IDVersion) === Number(latest.IDVersion));
+        Number(item.IDTemplate) === Number(latest.IDTemplate));
     if (cachedIndex >= 0) inspectionTemplates[cachedIndex] = latest;
     else inspectionTemplates.push(latest);
 
