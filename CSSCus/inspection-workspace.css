@@ -2175,3 +2175,28 @@
     font-size: .60rem !important;
   }
 }
+
+
+/* Loading-state visibility must override responsive grid display rules.
+   The responsive grid selectors use !important and otherwise defeat Bootstrap
+   .d-none, leaving the old table visible behind the server-loading banner. */
+@media (min-width: 576px) {
+  .inspection-modern-shell #inspectionApprovalListView > .table-responsive.d-none,
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueueGrid.d-none,
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionGrid.d-none {
+    display: none !important;
+  }
+
+  .inspection-modern-shell #inspectionApprovalPanel #inspectionApprovalPager.d-none,
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchQueuePager.d-none,
+  .inspection-modern-shell #chiefBatchPanel #chiefBatchInspectionPager.d-none {
+    display: none !important;
+  }
+}
+
+/* Keep loading panels visible; do not apply grid/pager display overrides to them. */
+.inspection-modern-shell #inspectionApprovalLoadingPanel.d-none,
+.inspection-modern-shell #chiefBatchQueueLoadingPanel.d-none,
+.inspection-modern-shell #chiefBatchInspectionLoadingPanel.d-none {
+  display: none !important;
+}
