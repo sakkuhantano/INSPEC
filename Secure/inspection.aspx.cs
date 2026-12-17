@@ -4306,58 +4306,26 @@ DROP TABLE #InspectionApprovalQueue",
             }
         }
 
-        private static int GetInspectionDashboardQueueCount(
-            string employeeId, string companyId, string locationId,
-            string approvalTab, string dateFrom, string dateThru,
-            string voidDateFrom = "", string voidDateThru = "")
-        {
-            // Keep dashboard cards on the same queue/count path used by the SPV tabs.
-            object queue = GetInspectionApprovalQueueUnified(
-                employeeId, companyId, locationId, approvalTab, dateFrom, dateThru,
-                "", "", "", "", "", "", "", "",
-                1, 0, "InspectionDate", "DESC", "",
-                "", "", voidDateFrom, voidDateThru);
-
-            System.Reflection.PropertyInfo countProperty = queue == null
-                ? null : queue.GetType().GetProperty("totalCount");
-            return countProperty == null
-                ? 0 : Convert.ToInt32(countProperty.GetValue(queue, null));
-        }
-
         [WebMethod]
         public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId, string today = "")
         {
-            employeeId = GFC.CurrentEmployeeID();
-            bool isAdministrator = IsInspectionAdministrator(employeeId);
-            if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
-            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
-            if (String.IsNullOrWhiteSpace(employeeId))
-                throw new HttpException(403, "Supervisor identity is required.");
-
+            // The unified queue has a dedicated count-only DASHBOARD mode. It
+            // returns Pending / Approved Today / Void from one SQL execution,
+            // avoiding three separate queue scans on every dashboard refresh.
             DateTime dashboardToday;
             if (!DateTime.TryParseExact(today, "yyyy-MM-dd",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out dashboardToday))
                 dashboardToday = DateTime.Today;
             string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-            // Keep these queue reads on the ASP.NET request thread. The queue method
-            // reads the current login/session context, so moving it to worker threads
-            // can fail under ASP.NET and turn this WebMethod into HTTP 500.
-            int pendingApproval = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "OUTSTANDING", "", "");
-            int approvedToday = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
-            int voidCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
-
-            return new
-            {
-                success = true,
-                pendingApproval = pendingApproval,
-                approvedToday = approvedToday,
-                voidCount = voidCount,
-                showApprovalCards = true
-            };
+            // PendingApproval in DASHBOARD mode uses the same active-stage rules
+            // as the OUTSTANDING queue; both paths share authorization and scope.
+            return GetInspectionApprovalQueueUnified(
+                employeeId, companyId, locationId, "DASHBOARD",
+                dashboardDate, dashboardDate,
+                "", "", "", "", "", "", "", "",
+                1, 0, "InspectionDate", "DESC", "",
+                "", "", "", "");
         }
 
         [WebMethod]
