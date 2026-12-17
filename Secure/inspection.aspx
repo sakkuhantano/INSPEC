@@ -610,9 +610,9 @@
     .inspection-native-date-overlay { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; }
     .approval-sort-indicator {
         display: inline-flex; align-items: center; justify-content: center;
-        width: .9em; height: 1em; margin-left: .3rem; vertical-align: middle;
-        border: 0 !important; font-size: .78em; line-height: 1;
-        font-weight: 700; color: var(--bs-secondary-color); opacity: .65;
+        width: 1.05em; height: 1em; margin-left: .3rem; vertical-align: middle;
+        border: 0 !important; font-size: .92em; line-height: 1;
+        font-weight: 800; color: var(--bs-secondary-color); opacity: .9;
     }
     .approval-sort-indicator.is-asc,
     .approval-sort-indicator.is-desc {
@@ -3624,7 +3624,7 @@
     }
 
 </style>
-<link rel="stylesheet" href="../CSSCus/inspection-workspace.css?v=20261217-gridfix2" />
+<link rel="stylesheet" href="../CSSCus/inspection-workspace.css?v=20261217-gridfix3" />
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">
