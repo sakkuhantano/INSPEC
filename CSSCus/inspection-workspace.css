@@ -2462,3 +2462,22 @@
     display: none !important;
   }
 }
+
+@media (min-width: 992px) {
+  .inspection-modern-shell .inspection-approval-motor-list-header > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointCount {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-body {
+    margin-top: .5rem;
+  }
+}
