@@ -9117,14 +9117,33 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnVoidInspection", "click", () => openInspectionApprovalAction("VOID", false));
     addInspectionApprovalListener("btnConfirmInspectionApprovalAction", "click", confirmInspectionApprovalAction);
     addInspectionApprovalListener("inspectionApprovalDetail", "click", function (event) {
+        const toggle = event.target.closest("#inspectionApprovalMotorListToggle");
+        if (toggle) {
+            const data = window._inspectionApprovalBatchData;
+            if (!data) return;
+            data.mobileListExpanded = !data.mobileListExpanded;
+            if (typeof window.renderInspectionApprovalMotorList === "function")
+                window.renderInspectionApprovalMotorList();
+            return;
+        }
         const button = event.target.closest("[data-approval-dynamic-point-id]");
         if (!button) return;
         const data = window._inspectionApprovalBatchData;
-        if (data) data.selectedPointId = String(button.dataset.approvalDynamicPointId || "");
+        if (data) {
+            data.selectedPointId = String(button.dataset.approvalDynamicPointId || "");
+            data.mobileListExpanded = false;
+        }
         if (typeof window.renderInspectionApprovalMotorList === "function")
             window.renderInspectionApprovalMotorList();
         if (typeof window.renderInspectionApprovalSelectedPoint === "function")
             window.renderInspectionApprovalSelectedPoint(button.dataset.approvalDynamicPointId);
+        if (window.matchMedia && window.matchMedia("(max-width: 991.98px)").matches) {
+            const selectedHost = document.getElementById("inspectionApprovalSelectedPointHost");
+            if (selectedHost && typeof selectedHost.scrollIntoView === "function")
+                window.requestAnimationFrame(function () {
+                    selectedHost.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+        }
     });
     addInspectionApprovalListener("inspectionApprovalDetail", "input", function (event) {
         if (event.target && event.target.id === "inspectionApprovalDynamicPointSearch") {
@@ -10398,7 +10417,7 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
         header: header || {},
         template: template, points: Array.isArray(points) ? points : [],
         photos: Array.isArray(photos) ? photos : [], selectedPointId: "",
-        listKeyword: "", listPage: 1, listPageSize: 10
+        listKeyword: "", listPage: 1, listPageSize: 10, mobileListExpanded: false
     };
     if (!points || !points.length)
         return '<div class="alert alert-warning small">Inspeksi ini belum memiliki Inspection Point transaction.</div>';
@@ -10436,9 +10455,39 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
         const list = document.getElementById("inspectionApprovalDynamicPointList");
         const count = document.getElementById("inspectionApprovalDynamicPointCount");
         const pager = document.getElementById("inspectionApprovalDynamicPointPager");
+        const panel = document.querySelector(".inspection-approval-motor-list-panel");
+        const toggle = document.getElementById("inspectionApprovalMotorListToggle");
+        const toggleText = document.getElementById("inspectionApprovalMotorListToggleText");
+        const selectedSummary = document.getElementById("inspectionApprovalSelectedMotorSummary");
+        const selectedPoint = data.points.find(point =>
+            String(point.InspectionPointTransactionID || "") === selectedId);
         if (list) list.innerHTML = rows || '<div class="list-group-item small text-muted">Motor tidak ditemukan.</div>';
         if (count) count.textContent = (filtered.length ? (startIndex + 1) + "–" + Math.min(startIndex + pageRows.length, filtered.length) : "0") +
             " dari " + filtered.length + " motor";
+        if (selectedSummary) {
+            if (selectedPoint) {
+                const selectedName = String(selectedPoint.PointName || "").trim() || String(selectedPoint.PointCode || "Motor");
+                const selectedCode = String(selectedPoint.PointCode || "").trim();
+                const selectedStatus = String(selectedPoint.Status || "PENDING").toUpperCase();
+                const selectedAbnormal = selectedStatus === "ABNORMAL" || String(selectedPoint.AbnormalRemark || "").trim() !== "" ||
+                    (selectedPoint.Items || []).some(item => item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1");
+                const selectedStatusText = selectedAbnormal ? "Perlu perhatian" :
+                    (selectedStatus === "DONE" ? "Selesai" : (selectedStatus === "INCOMPLETE" ? "Belum lengkap" : "Menunggu"));
+                const selectedStatusClass = selectedAbnormal ? "text-bg-warning" :
+                    (selectedStatus === "DONE" ? "text-bg-success" : "text-bg-secondary");
+                selectedSummary.innerHTML =
+                    '<span class="inspection-approval-selected-motor-name">' + escInspection(selectedName) + '</span>' +
+                    (selectedCode ? '<span class="inspection-approval-selected-motor-code">' + escInspection(selectedCode) + '</span>' : '') +
+                    '<span class="badge ' + selectedStatusClass + '">' + escInspection(selectedStatusText) + '</span>';
+            } else {
+                selectedSummary.textContent = "Belum ada motor yang cocok.";
+            }
+        }
+        if (panel) panel.classList.toggle("is-expanded", !!data.mobileListExpanded);
+        if (toggle) toggle.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
+        if (toggleText) toggleText.textContent = data.mobileListExpanded ? "Tutup daftar" : "Ganti motor";
+        const toggleIcon = toggle ? toggle.querySelector("i") : null;
+        if (toggleIcon) toggleIcon.className = data.mobileListExpanded ? "bi bi-chevron-up" : "bi bi-chevron-down";
         if (pager) {
             pager.innerHTML = pageCount > 1
                 ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
@@ -10457,13 +10506,22 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
     window.renderInspectionApprovalMotorList = renderMotorList;
     return '<div class="row g-3 inspection-approval-motor-layout">' +
         '<div class="col-12 col-lg-4"><aside class="inspection-approval-motor-list-panel">' +
-            '<div class="d-flex align-items-center justify-content-between gap-2 mb-2">' +
-                '<div class="fw-bold">DAFTAR MOTOR <span class="text-muted fw-normal">(' + points.length + ')</span></div>' +
-                '<small id="inspectionApprovalDynamicPointCount" class="text-muted text-nowrap"></small></div>' +
-            '<input type="search" id="inspectionApprovalDynamicPointSearch" class="form-control form-control-sm mb-2" ' +
-                'placeholder="Cari nomor polisi / motor..." autocomplete="off" aria-label="Cari Motor">' +
-            '<div class="list-group" id="inspectionApprovalDynamicPointList"></div>' +
-            '<div id="inspectionApprovalDynamicPointPager"></div>' +
+            '<div class="inspection-approval-motor-list-header d-flex align-items-center justify-content-between gap-2">' +
+                '<div class="min-w-0">' +
+                    '<div class="fw-bold">DAFTAR MOTOR <span class="text-muted fw-normal">(' + points.length + ')</span></div>' +
+                    '<small id="inspectionApprovalDynamicPointCount" class="text-muted text-nowrap"></small>' +
+                    '<div id="inspectionApprovalSelectedMotorSummary" class="inspection-approval-selected-motor-summary"></div>' +
+                '</div>' +
+                '<button type="button" id="inspectionApprovalMotorListToggle" class="btn btn-sm btn-outline-primary d-lg-none" aria-expanded="false" aria-controls="inspectionApprovalMotorListBody">' +
+                    '<i class="bi bi-chevron-down" aria-hidden="true"></i><span id="inspectionApprovalMotorListToggleText">Ganti motor</span>' +
+                '</button>' +
+            '</div>' +
+            '<div id="inspectionApprovalMotorListBody" class="inspection-approval-motor-list-body">' +
+                '<input type="search" id="inspectionApprovalDynamicPointSearch" class="form-control form-control-sm mb-2" ' +
+                    'placeholder="Cari nomor polisi / motor..." autocomplete="off" aria-label="Cari Motor">' +
+                '<div class="list-group" id="inspectionApprovalDynamicPointList"></div>' +
+                '<div id="inspectionApprovalDynamicPointPager"></div>' +
+            '</div>' +
         '</aside></div>' +
         '<div class="col-12 col-lg-8"><div id="inspectionApprovalSelectedPointHost"></div></div></div>';
 }
