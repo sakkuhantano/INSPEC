@@ -4570,6 +4570,51 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
         }
 
         [WebMethod]
+        public static object GetInspectionApprovalTabCount(
+            string employeeId, string companyId, string locationId, string approvalTab,
+            string dateFrom = "", string dateThru = "", string profitCenterNo = "",
+            string inspectionTypeCode = "", string inspectionTypeDetailCode = "", string templateId = "",
+            string scheduleTime = "", string inspectionDateFrom = "", string inspectionDateThru = "",
+            string sectionId = "", string batchStatus = "",
+            string submittedDateFrom = "", string submittedDateThru = "",
+            string voidDateFrom = "", string voidDateThru = "")
+        {
+            string tab = (approvalTab ?? "").Trim().ToUpperInvariant();
+            if (tab != "OUTSTANDING" && tab != "APPROVED" &&
+                tab != "BATCH_SUBMITTED" && tab != "VOID")
+                throw new HttpException(400, "Invalid inspection approval tab.");
+
+            // Execute exactly one tab count on this ASP.NET request thread.
+            // Do not fan out Task.Factory workers here: the queue authorization
+            // depends on the current ASP.NET login/session context.
+            bool usesStandardFilters = tab == "OUTSTANDING" || tab == "APPROVED";
+            bool usesInspectionDate = tab == "OUTSTANDING" || tab == "APPROVED" || tab == "VOID";
+            object queue = GetInspectionApprovalQueueUnified(
+                employeeId, companyId, locationId, tab,
+                tab == "APPROVED" ? dateFrom : "",
+                tab == "APPROVED" ? dateThru : "",
+                usesStandardFilters ? (inspectionTypeCode ?? "") : "",
+                usesStandardFilters ? (inspectionTypeDetailCode ?? "") : "",
+                usesStandardFilters ? (templateId ?? "") : "",
+                usesStandardFilters ? (scheduleTime ?? "") : "",
+                usesInspectionDate ? (inspectionDateFrom ?? "") : "",
+                usesInspectionDate ? (inspectionDateThru ?? "") : "",
+                sectionId ?? "",
+                tab == "APPROVED" ? (batchStatus ?? "") : "",
+                1, 0, "InspectionDate", "DESC", profitCenterNo ?? "",
+                tab == "BATCH_SUBMITTED" ? (submittedDateFrom ?? "") : "",
+                tab == "BATCH_SUBMITTED" ? (submittedDateThru ?? "") : "",
+                tab == "VOID" ? (voidDateFrom ?? "") : "",
+                tab == "VOID" ? (voidDateThru ?? "") : "");
+
+            System.Reflection.PropertyInfo countProperty = queue == null
+                ? null : queue.GetType().GetProperty("totalCount");
+            int count = countProperty == null
+                ? 0 : Convert.ToInt32(countProperty.GetValue(queue, null));
+            return new { success = true, tab = tab, count = count };
+        }
+
+        [WebMethod]
         public static object GetInspectionApprovalCounts(string employeeId, string companyId, string locationId,
             string dateFrom, string dateThru, string profitCenterNo = "",
             string inspectionTypeCode = "", string inspectionTypeDetailCode = "", string templateId = "",
