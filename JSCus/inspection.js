@@ -9800,11 +9800,13 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             ? '<td class="approval-select-cell"><input type="checkbox" class="form-check-input" data-approval-select value="' + id + '" ' + (selectedInspectionApprovalIds.has(id) ? 'checked' : '') + (isAlreadyBatched ? ' title="Already assigned to CHIEF batch; report preview is allowed"' : '') + ' aria-label="Select inspection ' + escInspection(row.InspectionNo || id) + '"></td>'
             : '<td class="approval-select-cell d-none"></td>';
         const rawStatusLabel = String(row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"))).trim().toUpperCase();
-        const statusLabel = rawStatusLabel === "ACKNOWLEDGED" ? "CHIEF APPROVED" :
-            (rawStatusLabel === "ACKNOWLEDGE 1" ? "CHIEF1 APPROVED" :
-                (rawStatusLabel === "ACKNOWLEDGE 2" ? "CHIEF2 APPROVED" : rawStatusLabel));
-        const isChiefApprovedStatus = ["CHIEF APPROVED", "CHIEF1 APPROVED", "CHIEF2 APPROVED"].includes(statusLabel);
-        const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || isChiefApprovedStatus ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
+        const isBatchInspection = String(row.InspectionMode || "").trim().toUpperCase() === "BATCH";
+        const statusLabel = rawStatusLabel === "VERIFIED" ? "SPV APPROVED" :
+            (rawStatusLabel === "ACKNOWLEDGED" ? (isBatchInspection ? "CHIEF1 APPROVED" : "CHIEF APPROVED") :
+                (rawStatusLabel === "ACKNOWLEDGE 1" ? "CHIEF1 APPROVED" :
+                    (rawStatusLabel === "ACKNOWLEDGE 2" ? "CHIEF2 APPROVED" : rawStatusLabel)));
+        const isApprovedStatus = ["APPROVED", "SPV APPROVED", "CHIEF APPROVED", "CHIEF1 APPROVED", "CHIEF2 APPROVED"].includes(statusLabel);
+        const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (isApprovedStatus ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
             (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
                 (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
