@@ -125,7 +125,12 @@ function refreshInspectionDashboardPendingSync(loginData) {
                 record.SyncStatus !== "DELETE_PENDING";
         };
         var index = store.indexNames.contains("by_owner_status") ? store.index("by_owner_status") : null;
-        var request = index && window.IDBKeyRange
+        var indexKeyPath = index ? index.keyPath : null;
+        var hasExpectedOwnerStatusIndex = index && Array.isArray(indexKeyPath) &&
+            indexKeyPath.length === 2 &&
+            indexKeyPath[0] === "OwnerEmployeeID" &&
+            indexKeyPath[1] === "Status";
+        var request = hasExpectedOwnerStatusIndex && window.IDBKeyRange
             ? index.openCursor(IDBKeyRange.only([loginData.employeeid, "DONE"]))
             : store.openCursor();
 
