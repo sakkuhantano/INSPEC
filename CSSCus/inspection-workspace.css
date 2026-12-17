@@ -1892,57 +1892,62 @@
   }
 }
 
-/* Tune the tables by the actual workspace width, not the browser viewport.
-   This catches a wide desktop whose left sidebar has reduced the content area. */
-@container inspection-workspace (max-width: 1000px) {
-  #inspectionApprovalTable {
-    font-size: .60rem !important;
+/* Tune the desktop tables by the actual workspace width, not the browser viewport.
+   Keep this scoped to desktop/tablet so phone layouts remain untouched. */
+@media (min-width: 768px) {
+  @container inspection-workspace (max-width: 1000px) {
+    #inspectionApprovalTable,
+    #inspectionApprovalTable thead th,
+    #inspectionApprovalTable tbody td {
+      font-size: .62rem !important;
+    }
+    #inspectionApprovalTable thead th,
+    #inspectionApprovalTable tbody td {
+      padding: .22rem .14rem !important;
+    }
+    #chiefBatchPanel #chiefBatchQueueGrid > table,
+    #chiefBatchPanel #chiefBatchInspectionGrid > table,
+    #chiefBatchPanel #chiefBatchQueueGrid thead th,
+    #chiefBatchPanel #chiefBatchQueueGrid tbody td,
+    #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
+    #chiefBatchPanel #chiefBatchInspectionGrid thead th,
+    #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
+    #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
+      font-size: .78rem !important;
+    }
+    #chiefBatchPanel #chiefBatchQueueGrid th,
+    #chiefBatchPanel #chiefBatchQueueGrid td,
+    #chiefBatchPanel #chiefBatchInspectionGrid th,
+    #chiefBatchPanel #chiefBatchInspectionGrid td {
+      padding: .32rem .22rem !important;
+    }
   }
-  #inspectionApprovalTable thead th,
-  #inspectionApprovalTable tbody td {
-    padding: .22rem .14rem !important;
-  }
-  #chiefBatchPanel #chiefBatchQueueGrid > table,
-  #chiefBatchPanel #chiefBatchInspectionGrid > table,
-  #chiefBatchPanel #chiefBatchQueueGrid thead th,
-  #chiefBatchPanel #chiefBatchQueueGrid tbody td,
-  #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
-  #chiefBatchPanel #chiefBatchInspectionGrid thead th,
-  #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
-  #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
-    font-size: .78rem !important;
-  }
-  #chiefBatchPanel #chiefBatchQueueGrid th,
-  #chiefBatchPanel #chiefBatchQueueGrid td,
-  #chiefBatchPanel #chiefBatchInspectionGrid th,
-  #chiefBatchPanel #chiefBatchInspectionGrid td {
-    padding: .32rem .22rem !important;
+
+  @container inspection-workspace (max-width: 800px) {
+    #inspectionApprovalTable,
+    #inspectionApprovalTable thead th,
+    #inspectionApprovalTable tbody td {
+      font-size: .60rem !important;
+    }
+    #inspectionApprovalTable thead th,
+    #inspectionApprovalTable tbody td {
+      padding: .18rem .1rem !important;
+    }
+    #chiefBatchPanel #chiefBatchQueueGrid > table,
+    #chiefBatchPanel #chiefBatchInspectionGrid > table,
+    #chiefBatchPanel #chiefBatchQueueGrid thead th,
+    #chiefBatchPanel #chiefBatchQueueGrid tbody td,
+    #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
+    #chiefBatchPanel #chiefBatchInspectionGrid thead th,
+    #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
+    #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
+      font-size: .70rem !important;
+    }
+    #chiefBatchPanel #chiefBatchQueueGrid th,
+    #chiefBatchPanel #chiefBatchQueueGrid td,
+    #chiefBatchPanel #chiefBatchInspectionGrid th,
+    #chiefBatchPanel #chiefBatchInspectionGrid td {
+      padding: .24rem .16rem !important;
+    }
   }
 }
-
-@container inspection-workspace (max-width: 800px) {
-  #inspectionApprovalTable {
-    font-size: .56rem !important;
-  }
-  #inspectionApprovalTable thead th,
-  #inspectionApprovalTable tbody td {
-    padding: .18rem .1rem !important;
-  }
-  #chiefBatchPanel #chiefBatchQueueGrid > table,
-  #chiefBatchPanel #chiefBatchInspectionGrid > table,
-  #chiefBatchPanel #chiefBatchQueueGrid thead th,
-  #chiefBatchPanel #chiefBatchQueueGrid tbody td,
-  #chiefBatchPanel #chiefBatchQueueGrid tbody td *,
-  #chiefBatchPanel #chiefBatchInspectionGrid thead th,
-  #chiefBatchPanel #chiefBatchInspectionGrid tbody td,
-  #chiefBatchPanel #chiefBatchInspectionGrid tbody td * {
-    font-size: .70rem !important;
-  }
-  #chiefBatchPanel #chiefBatchQueueGrid th,
-  #chiefBatchPanel #chiefBatchQueueGrid td,
-  #chiefBatchPanel #chiefBatchInspectionGrid th,
-  #chiefBatchPanel #chiefBatchInspectionGrid td {
-    padding: .24rem .16rem !important;
-  }
-}
-
