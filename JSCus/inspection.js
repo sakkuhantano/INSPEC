@@ -6839,7 +6839,7 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
             Array.isArray(item.sections) && item.sections.length > 0)
         .sort((a, b) => Number(b.IDVersion || 0) - Number(a.IDVersion || 0))[0];
     if (!latest)
-        throw new Error("Master Checklist versi transaksi ini tidak ditemukan. Draft tetap memakai snapshot lama.");
+        throw new Error("Master Checklist aktif untuk template ini tidak ditemukan. Draft tetap memakai snapshot lama.");
 
     // Rebase only the template definition. Keep record.Items, each Motor's
     // point.Items, photos, Summary, and all other entered transaction data intact.
