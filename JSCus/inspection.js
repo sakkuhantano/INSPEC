@@ -2677,7 +2677,7 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, ca
           date: record.SubmittedDate, color: "primary" },
         { label: "VERIFIED BY", role: "Supervisor (SPV)", flag: "IsApproved",
           by: record.ApprovedByName || record.ApprovedBy, date: record.ApprovedDate, color: "warning" },
-        { label: "ACKNOWLEDGED BY", role: chiefRole, flag: "IsApproved1",
+        { label: "CHIEF APPROVED BY", role: chiefRole, flag: "IsApproved1",
           by: record.Approved1ByName || record.Approved1By, date: record.Approved1Date, color: "success" }
     ] : [
         { label: "CHECKED BY", role: "Technician / Submit", flag: "IsSubmitted",
@@ -2685,9 +2685,9 @@ function renderInspectionApprovalWorkflowCards(record, modeOverride, panelId, ca
           date: record.SubmittedDate, color: "primary" },
         { label: "VERIFIED BY", role: "Supervisor (SPV)", flag: "IsApproved",
           by: record.ApprovedByName || record.ApprovedBy, date: record.ApprovedDate, color: "warning" },
-        { label: "ACKNOWLEDGED BY 1", role: "Chief Security", flag: "IsApproved1",
+        { label: "CHIEF1 APPROVED BY", role: "Chief Security", flag: "IsApproved1",
           by: record.Approved1ByName || record.Approved1By, date: record.Approved1Date, color: "info" },
-        { label: "ACKNOWLEDGED BY 2", role: "Chief Engineering", flag: "IsApproved2",
+        { label: "CHIEF2 APPROVED BY", role: "Chief Engineering", flag: "IsApproved2",
           by: record.Approved2ByName || record.Approved2By, date: record.Approved2Date, color: "success" }
     ];
 
@@ -9799,8 +9799,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const selectCell = hasSelectionColumn
             ? '<td class="approval-select-cell"><input type="checkbox" class="form-check-input" data-approval-select value="' + id + '" ' + (selectedInspectionApprovalIds.has(id) ? 'checked' : '') + (isAlreadyBatched ? ' title="Already assigned to CHIEF batch; report preview is allowed"' : '') + ' aria-label="Select inspection ' + escInspection(row.InspectionNo || id) + '"></td>'
             : '<td class="approval-select-cell d-none"></td>';
-        const statusLabel = row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"));
-        const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || statusLabel === "ACKNOWLEDGE 2" ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
+        const rawStatusLabel = String(row.WorkflowStatus || (isInspectionApprovalVoided(row) ? "VOID" : (isInspectionApprovalApproved(row) ? "APPROVED" : "PENDING"))).trim().toUpperCase();
+        const statusLabel = rawStatusLabel === "ACKNOWLEDGED" ? "CHIEF APPROVED" :
+            (rawStatusLabel === "ACKNOWLEDGE 1" ? "CHIEF1 APPROVED" :
+                (rawStatusLabel === "ACKNOWLEDGE 2" ? "CHIEF2 APPROVED" : rawStatusLabel));
+        const isChiefApprovedStatus = ["CHIEF APPROVED", "CHIEF1 APPROVED", "CHIEF2 APPROVED"].includes(statusLabel);
+        const statusHtml = '<span class="badge rounded-pill ' + (statusLabel === "VOID" ? "text-bg-warning" : (statusLabel === "APPROVED" || isChiefApprovedStatus ? "text-bg-success" : "text-bg-primary")) + '">' + escInspection(statusLabel) + '</span>';
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
             (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
                 (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
@@ -10411,8 +10415,8 @@ async function renderInspectionApprovalBatchMap(maps, points, schedules, workflo
         const stages = [
             { status: "CHECKED", label: "CHECKED BY", description: "Technician submitted", by: workflowData.SubmittedByName || workflowData.SubmittedBy, date: workflowData.SubmittedDate },
             { status: "VERIFIED", label: "VERIFIED BY", description: "SPV approved", by: workflowData.ApprovedByName || workflowData.ApprovedBy, date: workflowData.ApprovedDate },
-            { status: "ACKNOWLEDGE 1", label: "ACKNOWLEDGE 1", description: "Chief Security approved", by: workflowData.Approved1ByName || workflowData.Approved1By, date: workflowData.Approved1Date },
-            { status: "ACKNOWLEDGE 2", label: "ACKNOWLEDGE 2", description: "Chief Engineering approved", by: workflowData.Approved2ByName || workflowData.Approved2By, date: workflowData.Approved2Date }
+            { status: "ACKNOWLEDGE 1", label: "CHIEF1 APPROVED", description: "Chief Security approved", by: workflowData.Approved1ByName || workflowData.Approved1By, date: workflowData.Approved1Date },
+            { status: "ACKNOWLEDGE 2", label: "CHIEF2 APPROVED", description: "Chief Engineering approved", by: workflowData.Approved2ByName || workflowData.Approved2By, date: workflowData.Approved2Date }
         ];
         const completed = workflow === "ACKNOWLEDGE 2" ? 4 : workflow === "ACKNOWLEDGE 1" ? 3 : workflow === "VERIFIED" ? 2 : workflow === "CHECKED" ? 1 : 0;
         return '<div class="row g-2 mb-3">' + stages.map((stage, index) => {
