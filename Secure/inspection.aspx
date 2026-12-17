@@ -4512,7 +4512,7 @@
             </div>
         </div>
     </div>
-<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-gridfix2"></script>
+<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-gridfix3"></script>
 <script type="text/javascript" src="../JSCus/inspectionApprovalOffline.js"></script>
 <script type="text/javascript" src="../JSCus/pdf.min.js"></script>
 <script type="text/javascript" src="../JSCus/inspectionMapWorkspace.js"></script>
