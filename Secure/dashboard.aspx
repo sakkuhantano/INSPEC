@@ -150,5 +150,5 @@ class="text-decoration-none text-dark card-custom air-shadow p-3 d-flex justify-
 
 </section>
 </main>
-<script type="text/javascript" src="../JSCus/dashboard.js?v=20261217-fastdash1"></script>
+<script type="text/javascript" src="../JSCus/dashboard.js?v=20261217-countfix1"></script>
 </asp:Content>
