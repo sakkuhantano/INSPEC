@@ -8613,7 +8613,7 @@ function normalizeInspectionGridEmptyCells(root) {
     tables.forEach(function (table) {
         table.querySelectorAll("tbody td").forEach(function (cell) {
             if (cell.hasAttribute("colspan") ||
-                cell.querySelector("input,button,select,textarea,a,.spinner-border,.spinner-grow,[role='status']"))
+                cell.querySelector("input,button,select,textarea,a,img,svg,i,canvas,video,.spinner-border,.spinner-grow,[role='status']"))
                 return;
             const value = String(cell.textContent || "").replace(/\u00a0/g, " ").trim();
             if (value && value !== "—" && value !== "–" && value !== "-") return;
