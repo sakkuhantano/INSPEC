@@ -3260,9 +3260,10 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Supervisor identity is required.");
 
-            approvalTab = String.Equals(approvalTab, "APPROVED", StringComparison.OrdinalIgnoreCase) ? "APPROVED" :
+            approvalTab = String.Equals(approvalTab, "DASHBOARD", StringComparison.OrdinalIgnoreCase) ? "DASHBOARD" :
+                (String.Equals(approvalTab, "APPROVED", StringComparison.OrdinalIgnoreCase) ? "APPROVED" :
                 (String.Equals(approvalTab, "BATCH_SUBMITTED", StringComparison.OrdinalIgnoreCase) ? "BATCH_SUBMITTED" :
-                (String.Equals(approvalTab, "VOID", StringComparison.OrdinalIgnoreCase) ? "VOID" : "OUTSTANDING"));
+                (String.Equals(approvalTab, "VOID", StringComparison.OrdinalIgnoreCase) ? "VOID" : "OUTSTANDING")));
 
             DateTime fromDate;
             DateTime thruDate;
@@ -3540,6 +3541,40 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
       AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
       AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
       AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
+    OR
+    (@ApprovalTab='DASHBOARD' AND
+      (
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(I.IsApproved,0)=0 AND (@IsAdministrator=1 OR R.IsSPV=1))
+        OR
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+          AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0 AND B.ApprovalBatchID IS NULL
+          AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+          AND (@IsAdministrator=1 OR R.IsSPV=1))
+        OR
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+          AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
+          AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+          AND (@IsAdministrator=1 OR R.IsSPV=1 OR (R.IsBatchChief=1 AND EXISTS
+              (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION'
+               AND H.EntityID=I.InspectionID
+               AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
+               AND H.HasApprovedInRange=1))))
+        OR
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+          AND NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
+          AND ISNULL(I.IsApproved,0)=1
+          AND (B.ApprovalBatchID IS NULL OR B.BatchStatus='APPROVED')
+          AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+          AND (@IsAdministrator=1 OR R.IsSPV=1))
+        OR
+        (I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
+          AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
+          AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+          AND (@IsAdministrator=1 OR R.IsSPV=1 OR R.IsBatchChief=1))
+      ))
   )
   -- Batch Submitted date is based on the batch email dispatch timestamp.
   AND
@@ -3553,7 +3588,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND ISNULL(I.IsActive,
   )
   AND
   (
-      @ApprovalTab<>'VOID'
+      @ApprovalTab NOT IN ('VOID','DASHBOARD')
       OR
       (
           (@VoidDateFrom IS NULL OR V.VoidDate>=@VoidDateFrom)
@@ -3677,10 +3712,41 @@ WHERE ISNULL(IT.InspectionMode,'STANDARD')='BATCH'
         OR (R.IsCS=1 AND V.VoidCE=1)
         OR (R.IsCE=1 AND V.VoidCS=1)
       ))
+    OR
+    (@ApprovalTab='DASHBOARD' AND
+      (
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
+          ((@IsAdministrator=1 AND ISNULL(I.IsApproved2,0)=0)
+           OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=0)
+           OR (R.IsCS=1 AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0)
+           OR (R.IsCE=1 AND ISNULL(I.IsApproved1,0)=1 AND ISNULL(I.IsApproved2,0)=0)))
+        OR
+        (I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1 AND
+          ((@IsAdministrator=1 AND
+            ((ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+             OR (ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
+             OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
+           OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+           OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+               AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasApprovedInRange=1))
+           OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
+               AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasApprovedInRange=1))))
+        OR
+        (I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0 AND ISNULL(I.IsApproved,0)=0
+          AND ISNULL(I.IsApproved1,0)=0 AND ISNULL(I.IsApproved2,0)=0
+          AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+          AND
+          (
+            (@IsAdministrator=1 AND (V.VoidSPV=1 OR V.VoidCE=1 OR V.VoidCS=1))
+            OR (R.IsSPV=1 AND V.VoidSPV=1)
+            OR (R.IsCS=1 AND V.VoidCE=1)
+            OR (R.IsCE=1 AND V.VoidCS=1)
+          ))
+      ))
   )
   AND
   (
-      @ApprovalTab<>'VOID'
+      @ApprovalTab NOT IN ('VOID','DASHBOARD')
       OR
       (
           (@VoidDateFrom IS NULL OR V.VoidDate>=@VoidDateFrom)
@@ -3710,6 +3776,25 @@ BEGIN
      OR (@BatchStatus='SENT' AND ApprovalBatchID IS NULL)
      OR (@BatchStatus NOT IN ('','NOT_SENT','SENT')
          AND ISNULL(BatchStatus,'')<>@BatchStatus);
+
+    IF @ApprovalTab='DASHBOARD'
+    BEGIN
+        SELECT
+            SUM(CASE WHEN Status='DONE' AND ISNULL(IsSubmitted,0)=1
+                AND ((ScheduleSelectionMode='INSPECT' AND CurrentStageCode<>'COMPLETED')
+                     OR (ISNULL(ScheduleSelectionMode,'PARAM')<>'INSPECT' AND ISNULL(IsApproved,0)=0))
+                THEN 1 ELSE 0 END) AS PendingApproval,
+            SUM(CASE WHEN Status='DONE' AND ISNULL(IsSubmitted,0)=1
+                AND ISNULL(IsApproved,0)=1
+                THEN 1 ELSE 0 END) AS ApprovedToday,
+            SUM(CASE WHEN Status='DRAFT' AND ISNULL(IsSubmitted,0)=0
+                AND ISNULL(IsApproved,0)=0 AND ISNULL(IsApproved1,0)=0 AND ISNULL(IsApproved2,0)=0
+                AND (ISNULL(ReasonVoid,'')<>'' OR ISNULL(ReasonVoid1,'')<>'' OR ISNULL(ReasonVoid2,'')<>'')
+                THEN 1 ELSE 0 END) AS VoidCount
+        FROM #U;
+        DROP TABLE #U;
+        RETURN;
+    END;
 
     SELECT COUNT(1) AS TotalCount FROM #U;
     DROP TABLE #U;
@@ -4164,25 +4249,6 @@ DROP TABLE #InspectionApprovalQueue",
             }
         }
 
-        private static int GetInspectionDashboardQueueCount(
-            string employeeId, string companyId, string locationId,
-            string approvalTab, string dateFrom, string dateThru,
-            string voidDateFrom = "", string voidDateThru = "")
-        {
-            // Use the same server-side queue and count-only path as the SPV Approval tabs.
-            // The Void card uses the same default date range as the Void tab.
-            object queue = GetInspectionApprovalQueueUnified(
-                employeeId, companyId, locationId, approvalTab, dateFrom, dateThru,
-                "", "", "", "", "", "", "", "",
-                1, 0, "InspectionDate", "DESC", "",
-                "", "", voidDateFrom, voidDateThru);
-
-            System.Reflection.PropertyInfo countProperty = queue == null
-                ? null : queue.GetType().GetProperty("totalCount");
-            return countProperty == null
-                ? 0 : Convert.ToInt32(countProperty.GetValue(queue, null));
-        }
-
         [WebMethod]
         public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId, string today = "")
         {
@@ -4200,21 +4266,31 @@ DROP TABLE #InspectionApprovalQueue",
                 dashboardToday = DateTime.Today;
             string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-            int pendingApprovalCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "OUTSTANDING", "", "");
-            int approvedTodayCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
-            int voidCount = GetInspectionDashboardQueueCount(
-                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
+            // One dashboard-mode queue execution calculates all three cards together.
+            // Its SQL path shares role scope and materialized approval history across buckets.
+            object summary = GetInspectionApprovalQueueUnified(
+                employeeId, companyId, locationId, "DASHBOARD", dashboardDate, dashboardDate,
+                "", "", "", "", "", "", "", "",
+                1, 0, "InspectionDate", "DESC", "",
+                "", "", dashboardDate, dashboardDate);
+
+            Func<string, int> readCount = delegate(string propertyName)
+            {
+                System.Reflection.PropertyInfo property = summary == null
+                    ? null : summary.GetType().GetProperty(propertyName);
+                if (property == null) return 0;
+                object value = property.GetValue(summary, null);
+                return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
+            };
 
             // The endpoint has already validated either the administrator role or
             // Approval menu access. Card visibility itself remains controlled by dashboard.js.
             return new
             {
                 success = true,
-                pendingApproval = pendingApprovalCount,
-                approvedToday = approvedTodayCount,
-                voidCount = voidCount,
+                pendingApproval = readCount("pendingApproval"),
+                approvedToday = readCount("approvedToday"),
+                voidCount = readCount("voidCount"),
                 showApprovalCards = true
             };
         }
