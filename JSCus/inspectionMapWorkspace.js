@@ -1197,6 +1197,12 @@
         });
         var mobileMotorPicker = window.matchMedia &&
             window.matchMedia("(max-width: 767.98px)").matches;
+        // On phones, keep the full vehicle list in the sheet so choosing a
+        // different page does not unexpectedly replace the active checklist.
+        if (mobileMotorPicker && motorListPageSize < 100) {
+            motorListPageSize = 100;
+            motorListPage = 1;
+        }
         if (mobileMotorPicker && filteredPoints.length &&
             !filteredPoints.some(function (point) {
                 return String(point.InspectionPointID) === String(motorExpandedPointId);
