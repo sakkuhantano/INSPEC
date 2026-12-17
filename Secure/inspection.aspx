@@ -3630,6 +3630,197 @@
         #chiefBatchPanel #chiefBatchInspectionGrid td:nth-child(8) { width: 21%; }
     }
 
+
+    /* Staff Motor mobile: restore a visible Lightning-style point navigator.
+       Keep the selector in normal page flow; no bottom-sheet or horizontal rail. */
+    @media (max-width: 767.98px) {
+        #inspectionMotorWorkspace,
+        #inspectionMotorApprovalWorkflowHost,
+        #inspectionMotorPointList {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            box-sizing: border-box !important;
+            overflow-x: hidden !important;
+        }
+        #inspectionMotorApprovalWorkflowHost #inspectionApprovalWorkflowPanel {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin: .15rem 0 .75rem !important;
+            padding: .65rem !important;
+            overflow: hidden !important;
+            box-sizing: border-box !important;
+        }
+        #inspectionMotorApprovalWorkflowHost .inspection-approval-workflow-strip {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: .5rem !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+        }
+        #inspectionMotorApprovalWorkflowHost .inspection-approval-workflow-card {
+            display: block !important;
+            flex: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        #inspectionMotorApprovalWorkflowHost .inspection-approval-workflow-card .card {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+        }
+        #inspectionMotorApprovalWorkflowHost .inspection-approval-workflow-card .card-body {
+            min-height: 0 !important;
+            padding: .65rem .75rem !important;
+        }
+
+        .inspection-modern-shell .inspection-motor-mobile-navigator {
+            width: 100%;
+            min-width: 0;
+            margin: .15rem 0 .8rem;
+            padding: .65rem;
+            border: 1px solid var(--bs-border-color);
+            border-radius: .8rem;
+            background: var(--bs-tertiary-bg);
+            box-sizing: border-box;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-navigator-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .5rem;
+            margin-bottom: .55rem;
+            color: var(--bs-secondary-color);
+            font-size: .67rem;
+            letter-spacing: .055em;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-navigator-heading strong {
+            color: var(--bs-body-color);
+            font-weight: 800;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-navigator-heading span {
+            white-space: nowrap;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-navigator-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: .42rem;
+            min-width: 0;
+        }
+        .inspection-modern-shell .inspection-motor-navigator-point {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: .18rem;
+            min-width: 0;
+            min-height: 66px;
+            padding: .5rem .58rem;
+            border: 1px solid var(--bs-border-color);
+            border-radius: .65rem;
+            background: var(--bs-body-bg);
+            color: var(--bs-body-color);
+            text-align: left;
+            overflow: hidden;
+        }
+        .inspection-modern-shell .inspection-motor-navigator-point.is-active {
+            border: 2px solid var(--bs-primary);
+            padding: calc(.5rem - 1px) calc(.58rem - 1px);
+            background: var(--bs-primary-bg-subtle);
+            box-shadow: 0 0 0 2px rgba(var(--bs-primary-rgb), .08);
+        }
+        .inspection-modern-shell .inspection-motor-navigator-code {
+            color: var(--bs-secondary-color);
+            font-size: .59rem;
+            font-weight: 800;
+            letter-spacing: .04em;
+        }
+        .inspection-modern-shell .inspection-motor-navigator-point strong {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            font-size: .76rem;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
+        }
+        .inspection-modern-shell .inspection-motor-navigator-point .badge {
+            max-width: 100%;
+            font-size: .58rem;
+            white-space: normal;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-main {
+            width: 100%;
+            min-width: 0;
+            margin-top: .65rem;
+        }
+        .inspection-modern-shell .inspection-motor-mobile-main > .inspection-motor-entry {
+            width: 100%;
+            min-width: 0;
+            margin: 0;
+            overflow: visible !important;
+        }
+    }
+
+    /* Chief approval detail: full-width mobile workflow cards. Keep the step
+       marker inside each card instead of reserving a wide left gutter. */
+    @media (max-width: 767.98px) {
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowCardsDetail {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding: 0 !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-strip {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            gap: .5rem !important;
+            overflow: visible !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            padding-left: 0 !important;
+            margin: 0 !important;
+            box-sizing: border-box !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card:not(:last-child)::before {
+            left: .9rem !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card::after {
+            left: .38rem !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card .card {
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+        }
+        .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-card .card-body {
+            width: 100% !important;
+            min-height: 0 !important;
+            padding: .65rem .75rem .65rem 2rem !important;
+            box-sizing: border-box !important;
+        }
+    }
+
 </style>
 <link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
