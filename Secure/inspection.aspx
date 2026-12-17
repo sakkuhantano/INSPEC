@@ -820,6 +820,10 @@
         min-width:900px;
         width:100%;
     }
+    #chiefBatchQueueGrid > table {
+        table-layout:fixed;
+        min-width:929px;
+    }
     #chiefBatchPanel .btn { white-space:nowrap; }
     #chiefBatchPanel .chief-batch-filters > *, #chiefBatchPanel .chief-batch-detail-filters > * { min-width:0; }
     .chief-batch-queue-card { width:100%; min-width:0; padding:.6rem .75rem; border:1px solid var(--bs-border-color); border-radius:.65rem; background:var(--bs-body-bg); box-shadow:0 .1rem .25rem rgba(0,0,0,.04); }
@@ -3900,7 +3904,14 @@
             <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
                     <colgroup>
-                        <col /><col /><col /><col /><col /><col /><col /><col />
+                        <col style="width:44px" />
+                        <col style="width:105px" />
+                        <col style="width:132px" />
+                        <col style="width:160px" />
+                        <col style="width:160px" />
+                        <col style="width:112px" />
+                        <col style="width:130px" />
+                        <col style="width:86px" />
                     </colgroup>
                     <thead><tr>
                         <th class="text-center" style="width:44px">No.</th>
@@ -4501,7 +4512,7 @@
             </div>
         </div>
     </div>
-<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-badgecache3"></script>
+<script type="text/javascript" src="../JSCus/inspection.js?v=20261217-gridfix1"></script>
 <script type="text/javascript" src="../JSCus/inspectionApprovalOffline.js"></script>
 <script type="text/javascript" src="../JSCus/pdf.min.js"></script>
 <script type="text/javascript" src="../JSCus/inspectionMapWorkspace.js"></script>
