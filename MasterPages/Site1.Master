@@ -379,6 +379,12 @@ class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-
             };
 
             setLoginData(loginData);
+
+            // Let page-specific scripts render their authenticated shell now,
+            // before the remaining global scripts delay DOMContentLoaded.
+            var loginReadyEvent = document.createEvent("Event");
+            loginReadyEvent.initEvent("inspecLoginDataReady", true, true);
+            document.dispatchEvent(loginReadyEvent);
             initIndexedDB().then(function () {
                 return saveCompanyList(loginData.companylist);
             }).then(function () {
