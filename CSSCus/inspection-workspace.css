@@ -2123,3 +2123,55 @@
     padding: .3em .45em !important;
   }
 }
+
+
+/* SPV approval grid typography scale-up.
+   Keep all columns fitted while making desktop text comfortably readable. */
+@media (min-width: 576px) {
+  .inspection-modern-shell #inspectionApprovalTable,
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td,
+  .inspection-modern-shell #inspectionApprovalTable td * {
+    font-size: .70rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable thead th {
+    font-size: .66rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] .badge {
+    font-size: .64rem !important;
+  }
+}
+
+@container inspection-workspace (max-width: 1000px) {
+  .inspection-modern-shell #inspectionApprovalTable,
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td,
+  .inspection-modern-shell #inspectionApprovalTable td * {
+    font-size: .67rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable thead th {
+    font-size: .63rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] .badge {
+    font-size: .62rem !important;
+  }
+}
+
+@container inspection-workspace (max-width: 800px) {
+  .inspection-modern-shell #inspectionApprovalTable,
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td,
+  .inspection-modern-shell #inspectionApprovalTable td * {
+    font-size: .64rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable thead th {
+    font-size: .60rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable th,
+  .inspection-modern-shell #inspectionApprovalTable td {
+    padding: .19rem .11rem !important;
+  }
+  .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] .badge {
+    font-size: .60rem !important;
+  }
+}
