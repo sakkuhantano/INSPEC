@@ -2613,17 +2613,31 @@
   }
 
   .inspection-modern-shell .inspection-approval-motor-list-body {
-    display: flex !important;
-    flex: 1 1 auto;
-    flex-direction: column;
+    display: grid !important;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    flex: 1 1 0;
+    height: 0;
     min-height: 0;
+    overflow: hidden;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointSearch {
+    min-height: 0;
+    flex: none;
   }
 
   .inspection-modern-shell #inspectionApprovalDynamicPointList {
-    flex: 1 1 auto;
+    display: block;
+    height: 100%;
     min-height: 0;
+    max-height: none !important;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointPager {
+    min-height: 0;
   }
 
   .inspection-modern-shell #inspectionApprovalSelectedPointHost {
