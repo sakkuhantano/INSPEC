@@ -3380,7 +3380,7 @@ CREATE UNIQUE CLUSTERED INDEX IX_ApprovalHistorySummary ON #ApprovalHistorySumma
             sortDirection = String.Equals(sortDirection, "ASC", StringComparison.OrdinalIgnoreCase) ? "ASC" : "DESC";
 
             string[] allowedSortColumns = new[] { "InspectionDate", "InspectionNo", "InspectionTypeName",
-                "InspectionTypeDetailName", "ScheduledTime", "StartDateTime", "EndDateTime", "TechnicianName", "WorkflowStatus" };
+                "InspectionTypeDetailName", "InspectionTypeCombined", "ScheduledTime", "StartDateTime", "EndDateTime", "TechnicianName", "WorkflowStatus" };
             if (!allowedSortColumns.Contains(sortColumn))
                 sortColumn = "InspectionDate";
 
@@ -3909,6 +3909,16 @@ SELECT
         CASE WHEN @SortColumn='InspectionNo' AND @SortDirection='DESC' THEN U.InspectionNo END DESC,
         CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='ASC' THEN U.InspectionTypeName END ASC,
         CASE WHEN @SortColumn='InspectionTypeName' AND @SortDirection='DESC' THEN U.InspectionTypeName END DESC,
+        CASE WHEN @SortColumn='InspectionTypeCombined' AND @SortDirection='ASC' THEN
+            ISNULL(NULLIF(U.InspectionTypeName,''), ISNULL(U.InspectionTypeCode,'')) +
+            CASE WHEN ISNULL(NULLIF(U.InspectionTypeDetailName,''), ISNULL(U.InspectionTypeDetailCode,'')) <> ''
+                 THEN ' — ' + ISNULL(NULLIF(U.InspectionTypeDetailName,''), ISNULL(U.InspectionTypeDetailCode,'')) ELSE '' END
+        END ASC,
+        CASE WHEN @SortColumn='InspectionTypeCombined' AND @SortDirection='DESC' THEN
+            ISNULL(NULLIF(U.InspectionTypeName,''), ISNULL(U.InspectionTypeCode,'')) +
+            CASE WHEN ISNULL(NULLIF(U.InspectionTypeDetailName,''), ISNULL(U.InspectionTypeDetailCode,'')) <> ''
+                 THEN ' — ' + ISNULL(NULLIF(U.InspectionTypeDetailName,''), ISNULL(U.InspectionTypeDetailCode,'')) ELSE '' END
+        END DESC,
         CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='ASC' THEN U.InspectionTypeDetailName END ASC,
         CASE WHEN @SortColumn='InspectionTypeDetailName' AND @SortDirection='DESC' THEN U.InspectionTypeDetailName END DESC,
         CASE WHEN @SortColumn='ScheduledTime' AND @SortDirection='ASC' THEN U.ScheduledTime END ASC,
