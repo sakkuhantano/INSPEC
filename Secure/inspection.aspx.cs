@@ -3579,7 +3579,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,SentDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
@@ -3607,6 +3607,9 @@ SELECT
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
+LEFT JOIN dbo.M_HRD_Employee AE ON AE.EmployeeID=I.ApprovedBy
+LEFT JOIN dbo.M_HRD_Employee A1E ON A1E.EmployeeID=I.Approved1By
+LEFT JOIN dbo.M_HRD_Employee A2E ON A2E.EmployeeID=I.Approved2By
 CROSS APPLY
 (
     SELECT
