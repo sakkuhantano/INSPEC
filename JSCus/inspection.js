@@ -9738,7 +9738,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
     if (inspectionApprovalPage > pageCount) inspectionApprovalPage = pageCount;
     updateInspectionApprovalPager(totalCount, pageCount);
     if (!rows.length) {
-        host.innerHTML = '<tr><td colspan="' + (hasSelectionColumn ? "11" : "10") + '" class="text-muted py-3 text-center">Tidak ada inspeksi untuk filter ini.</td></tr>';
+        host.innerHTML = '<tr><td colspan="' + (hasSelectionColumn ? "10" : "9") + '" class="text-muted py-3 text-center">Tidak ada inspeksi untuk filter ini.</td></tr>';
         const selectAll = document.getElementById("chkAllInspectionApproval");
         if (selectAll) selectAll.checked = false;
         updateInspectionApprovalSelectAll();
@@ -9786,8 +9786,10 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             '<td data-label="No." class="text-center text-muted fw-semibold">' + rowNumber + '</td>' +
             selectCell +
             '<td data-label="Trans No."><button type="button" class="btn btn-link p-0 text-wrap fw-semibold" data-approval-id="' + id + '">' + escInspection(row.InspectionNo || ("Inspection #" + id)) + '</button></td>' +
-            '<td data-label="Type">' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
-            '<td data-label="Detail Type">' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") +
+            '<td data-label="Inspection Type">' + escInspection([
+                row.InspectionTypeName || row.InspectionTypeCode || "",
+                row.InspectionTypeDetailName || row.InspectionTypeDetailCode || ""
+            ].filter(Boolean).join(" — ")) +
                 (row.TenantID && row.SuiteNo ? '<div class="small text-muted">Tenant ' + escInspection(row.TenantID) +
                     ' / Suite ' + escInspection(row.SuiteNo) + '</div>' : '') + '</td>' +
             '<td data-label="Date">' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "") + '</td>' +
