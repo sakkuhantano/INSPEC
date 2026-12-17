@@ -2687,6 +2687,7 @@
 
   .inspection-modern-shell #inspectionMotorPointList .inspection-motor-mobile-main {
     min-width: 0;
+    scroll-margin-top: 140px;
   }
 
   .inspection-modern-shell #inspectionMotorPointList .inspection-motor-mobile-main > .inspection-motor-entry {
