@@ -6807,6 +6807,70 @@ function isVoidedServerInspectionRecord(record) {
         (record.SyncStatus === "SYNCED" || record.VoidedServerInspection === true);
 }
 
+async function refreshInspectionDraftTemplateSnapshot(record) {
+    if (!record || String(record.Status || "").toUpperCase() !== "DRAFT" ||
+        !navigator.onLine || !Number(record.IDTemplate || 0) || !Number(record.IDVersion || 0))
+        return false;
+
+    const snapshot = record.TemplateSnapshot || {};
+    const templateNo = String(record.TemplateNo || snapshot.TemplateNo || "").trim();
+    const version = String(record.TemplateVersion || snapshot.Version || "").trim();
+    if (!templateNo || !version) return false;
+
+    const response = await fetch("dashboard.aspx/getCheckList", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+            section: inspectionLogin.section || "",
+            templateNo: templateNo,
+            version: version,
+            modelcode: "",
+            companyId: inspectionCompanyID,
+            locationId: inspectionLocationID,
+            templateType: "I",
+            employeeId: inspectionLogin.employeeid
+        })
+    });
+    const payload = await response.json();
+    if (!response.ok)
+        throw new Error((payload && (payload.Message || payload.ExceptionMessage)) ||
+            "Gagal mengambil Master Checklist terbaru.");
+
+    const rows = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+    const latest = (Array.isArray(rows) ? rows : []).find(item =>
+        Number(item.IDTemplate) === Number(record.IDTemplate) &&
+        Number(item.IDVersion) === Number(record.IDVersion) &&
+        Array.isArray(item.sections) && item.sections.length > 0
+    );
+    if (!latest)
+        throw new Error("Master Checklist versi transaksi ini tidak ditemukan. Draft tetap memakai snapshot lama.");
+
+    // Rebase only the template definition. Keep record.Items, each Motor's
+    // point.Items, photos, Summary, and all other entered transaction data intact.
+    record.TemplateSnapshot = JSON.parse(JSON.stringify(latest));
+    record.TemplateNo = latest.TemplateNo || record.TemplateNo;
+    record.TemplateName = latest.TemplateName || record.TemplateName;
+    record.TemplateVersion = String(latest.Version || record.TemplateVersion || "");
+    record.SyncStatus = "PENDING";
+    record.UpdatedAt = new Date().toISOString();
+
+    const cachedIndex = inspectionTemplates.findIndex(item =>
+        Number(item.IDTemplate) === Number(latest.IDTemplate) &&
+        Number(item.IDVersion) === Number(latest.IDVersion));
+    if (cachedIndex >= 0) inspectionTemplates[cachedIndex] = latest;
+    else inspectionTemplates.push(latest);
+
+    await new Promise((resolve, reject) => {
+        const tx = db.transaction("inspection_templates", "readwrite");
+        tx.objectStore("inspection_templates").put(latest);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Gagal menyimpan cache Master Checklist."));
+        tx.onabort = () => reject(tx.error || new Error("Pembaruan cache Master Checklist dibatalkan."));
+    });
+    await persistInspectionRecord(record);
+    return true;
+}
+
 async function openSavedInspection(localId) {
     const record = inspectionRecords.find(x => x.LocalInspectionID === localId);
     if (!record) return;
@@ -6873,6 +6937,18 @@ async function openSavedInspection(localId) {
             if (Array.isArray(cachedTemplates)) inspectionTemplates = cachedTemplates;
         } catch (cacheError) {
             console.warn("Unable to refresh cached template flags before opening Motor inspection:", cacheError);
+        }
+    }
+
+    if (String(record.Status || "").toUpperCase() === "DRAFT" && navigator.onLine) {
+        try {
+            const templateRefreshed = await refreshInspectionDraftTemplateSnapshot(record);
+            if (templateRefreshed)
+                showToast("Master Checklist draft berhasil diperbarui. Jawaban dan foto yang sudah diisi tetap dipertahankan.", "success");
+        } catch (templateRefreshError) {
+            console.warn("Unable to refresh saved draft template snapshot:", templateRefreshError);
+            showToast("Master Checklist terbaru belum berhasil diambil. Draft tetap dibuka dengan template tersimpan: " +
+                (templateRefreshError.message || templateRefreshError), "warning");
         }
     }
 
