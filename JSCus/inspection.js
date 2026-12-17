@@ -9124,7 +9124,7 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnConfirmInspectionApprovalAction", "click", confirmInspectionApprovalAction);
     addInspectionApprovalListener("inspectionApprovalDetail", "click", function (event) {
         const toggle = event.target.closest("#inspectionApprovalMotorListToggle");
-        const backdrop = event.target.closest("#inspectionApprovalMotorListBackdrop");
+        const backdrop = event.target.closest("#inspectionApprovalMotorListBackdrop, #inspectionApprovalMotorListClose");
         if (toggle || backdrop) {
             const data = window._inspectionApprovalBatchData;
             if (!data) return;
