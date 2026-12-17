@@ -2481,3 +2481,132 @@
     margin-top: .5rem;
   }
 }
+
+
+/* Mobile Chief/SPV review: keep the selected motor visible and open the
+   motor list as a bottom sheet instead of making users scroll back to it. */
+@media (max-width: 991.98px) {
+  .inspection-modern-shell .inspection-approval-motor-layout {
+    row-gap: .7rem !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-panel {
+    position: sticky !important;
+    top: calc(58px + env(safe-area-inset-top)) !important;
+    z-index: 1035 !important;
+    overflow: visible !important;
+    background: var(--bs-body-bg) !important;
+    box-shadow: 0 3px 12px rgba(0,0,0,.07) !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-header {
+    align-items: center !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    padding: 0;
+    background: rgba(13,20,28,.48);
+    cursor: default;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-panel.is-expanded .inspection-approval-motor-list-backdrop {
+    display: block !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-body {
+    position: fixed !important;
+    z-index: 1055 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: min(78dvh, 680px) !important;
+    margin: 0 !important;
+    padding: .85rem .85rem calc(.85rem + env(safe-area-inset-bottom)) !important;
+    border: 1px solid var(--bs-border-color);
+    border-bottom: 0;
+    border-radius: 1rem 1rem 0 0;
+    background: var(--bs-body-bg);
+    box-shadow: 0 -12px 36px rgba(0,0,0,.18);
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    transform: translateY(110%);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform .22s ease, visibility .22s ease;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-panel.is-expanded .inspection-approval-motor-list-body {
+    transform: translateY(0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-sheet-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .1rem 0 .65rem;
+    margin-bottom: .6rem;
+    border-bottom: 1px solid var(--bs-border-color);
+    font-size: .78rem;
+    letter-spacing: .04em;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointList {
+    max-height: min(48dvh, 430px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointSearch {
+    min-height: 42px;
+    font-size: .9rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalDynamicPointList .list-group-item {
+    min-height: 48px;
+    padding: .65rem .75rem;
+    font-size: .84rem;
+  }
+
+  .inspection-modern-shell #inspectionApprovalSelectedPointHost {
+    scroll-margin-top: 150px;
+  }
+
+  body.inspection-motor-picker-open {
+    overflow: hidden !important;
+    touch-action: none;
+  }
+}
+
+@media (min-width: 992px) {
+  .inspection-modern-shell .inspection-approval-motor-list-backdrop,
+  .inspection-modern-shell .inspection-approval-motor-sheet-heading,
+  .inspection-modern-shell #inspectionApprovalMotorListToggle {
+    display: none !important;
+  }
+
+  .inspection-modern-shell .inspection-approval-motor-list-body {
+    position: static !important;
+    transform: none !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    max-height: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+}
