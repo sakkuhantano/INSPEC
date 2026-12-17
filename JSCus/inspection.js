@@ -9152,6 +9152,29 @@ function setInspectionApprovalTab(tab, reload) {
     else loadInspectionApprovalQueue();
 }
 
+function getInspectionApprovalCountKey(tab) {
+    const keys = {
+        OUTSTANDING: "outstanding",
+        APPROVED: "approved",
+        BATCH_SUBMITTED: "batchSubmitted",
+        VOID: "voided"
+    };
+    return keys[String(tab || "").toUpperCase()] || "";
+}
+
+function updateInspectionApprovalTabCount(tab, count) {
+    const key = getInspectionApprovalCountKey(tab);
+    if (!key) return;
+    const ids = {
+        outstanding: "inspectionApprovalOutstandingCount",
+        approved: "inspectionApprovalApprovedCount",
+        batchSubmitted: "inspectionApprovalBatchSubmittedCount",
+        voided: "inspectionApprovalVoidCount"
+    };
+    const element = document.getElementById(ids[key]);
+    if (element) element.textContent = String(Number(count) || 0);
+}
+
 function updateInspectionApprovalCounts(counts) {
     if (!counts) return;
     const outstandingElement = document.getElementById("inspectionApprovalOutstandingCount");
@@ -9397,13 +9420,20 @@ async function loadInspectionApprovalQueue() {
         populateInspectionApprovalFilters((queueResult && queueResult.filters) || []);
         renderInspectionApprovalQueue(totalCount);
         setInspectionApprovalLoadingState("hidden");
+        const activeCountKey = getInspectionApprovalCountKey(currentInspectionApprovalTab);
+        updateInspectionApprovalTabCount(currentInspectionApprovalTab, totalCount);
 
         if (cachedCountResult) {
-            updateInspectionApprovalCounts(cachedCountResult);
+            const cachedCountsWithActiveValue = Object.assign({}, cachedCountResult);
+            if (activeCountKey) cachedCountsWithActiveValue[activeCountKey] = totalCount;
+            updateInspectionApprovalCounts(cachedCountsWithActiveValue);
         } else {
             // Fetch badge counts after the grid is visible, so the four count passes
             // do not compete with the queue query during the initial render.
-            inspectionApprovalPost("GetInspectionApprovalCounts", countParameters)
+            inspectionApprovalPost("GetInspectionApprovalCounts", Object.assign({}, countParameters, {
+                activeTab: currentInspectionApprovalTab,
+                activeTabCount: totalCount
+            }))
                 .then(value => {
                     inspectionApprovalCountsCache = { key: countKey, timestamp: Date.now(), value: value };
                     if (requestSequence === inspectionApprovalLoadSequence)
@@ -9777,11 +9807,15 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDate = currentInspectionApprovalTab === "VOID"
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
-                ? (row.ApprovedDate || row.Approved1Date || row.Approved2Date)
+                ? (row.Approved2Date || row.Approved1Date || row.ApprovedDate)
                 : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
-        const actionDateHtml = actionDate
+        const actionDateText = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "—";
+        const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
+            ? '<div class="fw-semibold">' + escInspection(row.ActionApprovedByName || row.ApprovedBy || "—") + '</div>' +
+                '<div class="small text-muted">' + actionDateText + '</div>'
+            : actionDateText;
         return '<tr>' +
             '<td data-label="No." class="text-center text-muted fw-semibold">' + rowNumber + '</td>' +
             selectCell +
