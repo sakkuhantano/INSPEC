@@ -2588,7 +2588,6 @@
 
   body.inspection-motor-picker-open {
     overflow: hidden !important;
-    touch-action: none;
   }
 }
 
@@ -2812,6 +2811,5 @@
 
   body.inspection-motor-picker-open {
     overflow: hidden !important;
-    touch-action: none;
   }
 }
