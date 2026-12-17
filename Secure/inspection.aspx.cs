@@ -3414,7 +3414,8 @@ CREATE TABLE #U
     InspectionPointMode VARCHAR(20) NULL,
     WorkflowStatus VARCHAR(50) NULL,
     CurrentStageCode VARCHAR(30) NULL,
-    BatchStatus VARCHAR(30) NULL
+    BatchStatus VARCHAR(30) NULL,
+    DashboardApprovedToday BIT NULL
 );
 
 INSERT INTO #U
@@ -3426,7 +3427,7 @@ INSERT INTO #U
     IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
-    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
+    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus,DashboardApprovedToday
 )
 SELECT
     I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
@@ -3453,7 +3454,31 @@ SELECT
     CASE WHEN ISNULL(I.IsApproved,0)=0 THEN 'SPV'
          WHEN ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM' AND ISNULL(I.IsApproved1,0)=0 THEN (SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
          ELSE 'COMPLETED' END,
-    CASE WHEN ISNULL(B.ApprovalBatchID,I.ApprovalBatchID) IS NULL THEN NULL ELSE B.BatchStatus END
+    CASE WHEN ISNULL(B.ApprovalBatchID,I.ApprovalBatchID) IS NULL THEN NULL ELSE B.BatchStatus END,
+    CASE WHEN @ApprovalTab='DASHBOARD' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+         AND
+         (
+           (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+             AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=0 AND B.ApprovalBatchID IS NULL
+             AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+             AND (@IsAdministrator=1 OR R.IsSPV=1))
+           OR
+           (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'
+             AND ISNULL(I.IsApproved,0)=1 AND ISNULL(I.IsApproved1,0)=1
+             AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+             AND (@IsAdministrator=1 OR R.IsSPV=1 OR (R.IsBatchChief=1 AND EXISTS
+                 (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='INSPECTION'
+                  AND H.EntityID=I.InspectionID
+                  AND H.StageCode=(SELECT SR.ChiefRole FROM #ApprovalSectionRole SR WHERE SR.SectionID=I.SectionID)
+                  AND H.HasApprovedInRange=1))))
+           OR
+           (NOT (ISNULL(IT.InspectionMode,'STANDARD')='BATCH' AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')
+             AND ISNULL(I.IsApproved,0)=1
+             AND (B.ApprovalBatchID IS NULL OR B.BatchStatus='APPROVED')
+             AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru)
+             AND (@IsAdministrator=1 OR R.IsSPV=1))
+         )
+         THEN 1 ELSE 0 END
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
@@ -3617,7 +3642,7 @@ INSERT INTO #U
     IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
-    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
+    InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus,DashboardApprovedToday
 )
 SELECT
     I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.LocationID,I.SectionID,
@@ -3638,7 +3663,21 @@ SELECT
          WHEN I.IsApproved=1 THEN 'VERIFIED' ELSE 'CHECKED' END,
     CASE WHEN I.IsApproved=0 THEN 'SPV' WHEN I.IsApproved1=0 THEN 'CHIEF_SEC'
          WHEN I.IsApproved2=0 THEN 'CHIEF_ENG' ELSE 'COMPLETED' END,
-    NULL
+    NULL,
+    CASE WHEN @ApprovalTab='DASHBOARD' AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+         AND
+         (
+           (@IsAdministrator=1 AND
+             ((ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+              OR (ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru))
+              OR (ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru))))
+           OR (R.IsSPV=1 AND ISNULL(I.IsApproved,0)=1 AND I.ApprovedDate>=@DateFrom AND I.ApprovedDate<DATEADD(DAY,1,@DateThru))
+           OR (R.IsCS=1 AND ISNULL(I.IsApproved1,0)=1 AND I.Approved1Date>=@DateFrom AND I.Approved1Date<DATEADD(DAY,1,@DateThru)
+               AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_SEC' AND H.HasApprovedInRange=1))
+           OR (R.IsCE=1 AND ISNULL(I.IsApproved2,0)=1 AND I.Approved2Date>=@DateFrom AND I.Approved2Date<DATEADD(DAY,1,@DateThru)
+               AND EXISTS (SELECT 1 FROM #ApprovalHistorySummary H WHERE H.EntityType='LIGHTNING' AND H.EntityID=I.InspectionID AND H.StageCode='CHIEF_ENG' AND H.HasApprovedInRange=1))
+         )
+         THEN 1 ELSE 0 END
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
@@ -3784,8 +3823,7 @@ BEGIN
                 AND ((ScheduleSelectionMode='INSPECT' AND CurrentStageCode<>'COMPLETED')
                      OR (ISNULL(ScheduleSelectionMode,'PARAM')<>'INSPECT' AND ISNULL(IsApproved,0)=0))
                 THEN 1 ELSE 0 END) AS PendingApproval,
-            SUM(CASE WHEN Status='DONE' AND ISNULL(IsSubmitted,0)=1
-                AND ISNULL(IsApproved,0)=1
+            SUM(CASE WHEN ISNULL(DashboardApprovedToday,0)=1
                 THEN 1 ELSE 0 END) AS ApprovedToday,
             SUM(CASE WHEN Status='DRAFT' AND ISNULL(IsSubmitted,0)=0
                 AND ISNULL(IsApproved,0)=0 AND ISNULL(IsApproved1,0)=0 AND ISNULL(IsApproved2,0)=0
