@@ -92,7 +92,7 @@ BEGIN
         IDItem INT NOT NULL,
         ItemLabel VARCHAR(500) NOT NULL,
         ItemType VARCHAR(20) NOT NULL,
-        Value VARCHAR(50) NULL,
+        Value VARCHAR(1000) NULL,
         Remark1 VARCHAR(500) NULL,
         Remark2 VARCHAR(500) NULL,
         IsAnomali BIT NOT NULL,
