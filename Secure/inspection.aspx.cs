@@ -4334,55 +4334,28 @@ DROP TABLE #InspectionApprovalQueue",
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Supervisor identity is required.");
 
-            // Use the browser's local date so Dashboard matches the SPV date filters.
             DateTime dashboardToday;
             if (!DateTime.TryParseExact(today, "yyyy-MM-dd",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out dashboardToday))
                 dashboardToday = DateTime.Today;
             string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-            // Pending Approval uses exactly the same unfiltered OUTSTANDING queue
-            // as the SPV badge (All Sections / All Types / All Profitcenters).
-            // Keep the other two dashboard buckets on their matching SPV tab filters.
-            System.Threading.Tasks.Task<int> pendingTask =
-                System.Threading.Tasks.Task.Factory.StartNew<int>(
-                    delegate
-                    {
-                        return GetInspectionDashboardQueueCount(
-                            employeeId, companyId, locationId, "OUTSTANDING", "", "");
-                    },
-                    System.Threading.CancellationToken.None,
-                    System.Threading.Tasks.TaskCreationOptions.None,
-                    System.Threading.Tasks.TaskScheduler.Default);
-            System.Threading.Tasks.Task<int> approvedTask =
-                System.Threading.Tasks.Task.Factory.StartNew<int>(
-                    delegate
-                    {
-                        return GetInspectionDashboardQueueCount(
-                            employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
-                    },
-                    System.Threading.CancellationToken.None,
-                    System.Threading.Tasks.TaskCreationOptions.None,
-                    System.Threading.Tasks.TaskScheduler.Default);
-            System.Threading.Tasks.Task<int> voidTask =
-                System.Threading.Tasks.Task.Factory.StartNew<int>(
-                    delegate
-                    {
-                        return GetInspectionDashboardQueueCount(
-                            employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
-                    },
-                    System.Threading.CancellationToken.None,
-                    System.Threading.Tasks.TaskCreationOptions.None,
-                    System.Threading.Tasks.TaskScheduler.Default);
-
-            System.Threading.Tasks.Task.WaitAll(pendingTask, approvedTask, voidTask);
+            // Keep these queue reads on the ASP.NET request thread. The queue method
+            // reads the current login/session context, so moving it to worker threads
+            // can fail under ASP.NET and turn this WebMethod into HTTP 500.
+            int pendingApproval = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "OUTSTANDING", "", "");
+            int approvedToday = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
+            int voidCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
 
             return new
             {
                 success = true,
-                pendingApproval = pendingTask.Result,
-                approvedToday = approvedTask.Result,
-                voidCount = voidTask.Result,
+                pendingApproval = pendingApproval,
+                approvedToday = approvedToday,
+                voidCount = voidCount,
                 showApprovalCards = true
             };
         }
