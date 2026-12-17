@@ -512,7 +512,12 @@ WHERE ClientInspectionID=@ClientInspectionID",
                             pointRow["C2"] = !isDynamicPoints ? masterPointID.ToString(CultureInfo.InvariantCulture) : "";
                             pointRow["C3"] = TokenString(point, "InspectionDateTime");
                             pointRow["C4"] = pointStatus;
-                            pointRow["C5"] = DbString(Limit(TokenString(point, "AbnormalRemark").Trim(), 500));
+                            // Dynamic Motor uses the existing point remark storage for its per-vehicle Summary.
+                            // MAP inspections retain the original AbnormalRemark meaning.
+                            string pointRemark = isDynamicPoints
+                                ? TokenString(point, "Summary")
+                                : TokenString(point, "AbnormalRemark");
+                            pointRow["C5"] = DbString(Limit(pointRemark.Trim(), 500));
                             pointRow["C6"] = TokenString(point, "PointCondition").ToUpperInvariant();
                             pointRow["C7"] = pointScheduleTime;
                             pointRow["C8"] = "";
@@ -4985,6 +4990,9 @@ new SqlParameter("@InspectionID", inspectionId) });
                 string approvalInspectionMode = Convert.ToString(header.Rows[0]["InspectionMode"]);
                 string approvalScheduleMode = GF.GetString(header.Rows[0]["ScheduleSelectionMode"]).ToUpperInvariant();
                 bool isLightningApproval = String.Equals(approvalInspectionMode, "BATCH", StringComparison.OrdinalIgnoreCase) && approvalScheduleMode == "INSPECT";
+                string approvalPointMode = GF.GetString(header.Rows[0]["InspectionPointMode"]).ToUpperInvariant();
+                bool isDynamicMotorPoints = String.Equals(approvalInspectionMode, "BATCH", StringComparison.OrdinalIgnoreCase) &&
+                    approvalPointMode == "DYNAMIC";
                 if (String.Equals(approvalInspectionMode, "BATCH", StringComparison.OrdinalIgnoreCase))
                 {
                     DataTable pointMasterRows = br.EQueryP(@"
@@ -5070,8 +5078,9 @@ ORDER BY R.InspectionPointSeqNo,R.DisplayOrder,V.FieldName",
                             { "ScheduleTime", GF.GetString(pointRow["ScheduleTime"]) },
                             { "InspectionDateTime", pointRow["InspectionDateTime"] == DBNull.Value ? "" : Convert.ToDateTime(pointRow["InspectionDateTime"]).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture) },
                             { "Status", GF.GetString(pointRow["Status"]) },
-                            { "AbnormalRemark", GF.GetString(pointRow["AbnormalRemark"]) },
-                            { "PointCondition", String.IsNullOrWhiteSpace(GF.GetString(pointRow["AbnormalRemark"])) ? (String.Equals(GF.GetString(pointRow["Status"]), "DONE", StringComparison.OrdinalIgnoreCase) || String.Equals(GF.GetString(pointRow["Status"]), "ABNORMAL", StringComparison.OrdinalIgnoreCase) ? "NORMAL" : "") : "ABNORMAL" },
+                            { "AbnormalRemark", isDynamicMotorPoints ? "" : GF.GetString(pointRow["AbnormalRemark"]) },
+                            { "Summary", isDynamicMotorPoints ? GF.GetString(pointRow["AbnormalRemark"]) : "" },
+                            { "PointCondition", isDynamicMotorPoints ? "" : (String.IsNullOrWhiteSpace(GF.GetString(pointRow["AbnormalRemark"])) ? (String.Equals(GF.GetString(pointRow["Status"]), "DONE", StringComparison.OrdinalIgnoreCase) || String.Equals(GF.GetString(pointRow["Status"]), "ABNORMAL", StringComparison.OrdinalIgnoreCase) ? "NORMAL" : "") : "ABNORMAL") },
                             { "IsNormalAbnormalRequired", pointRow["IsNormalAbnormalRequired"] != DBNull.Value && Convert.ToBoolean(pointRow["IsNormalAbnormalRequired"]) },
                             { "PointCode", GF.GetString(pointRow["PointCode"]) },
                             { "PointName", GF.GetString(pointRow["PointName"]) },
