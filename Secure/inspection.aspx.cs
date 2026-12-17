@@ -416,7 +416,7 @@ WHERE ClientInspectionID=@ClientInspectionID",
                         row["C1"] = TokenInt(item, "IDItem").ToString(CultureInfo.InvariantCulture);
                         row["C2"] = Limit(TokenString(item, "ItemLabel"), 500);
                         row["C3"] = Limit(TokenString(item, "Type"), 20);
-                        row["C4"] = DbString(Limit(TokenString(item, "Value"), 50));
+                        row["C4"] = DbString(Limit(TokenString(item, "Value"), 1000));
                         row["C5"] = DbString(Limit((TokenString(item, "Remark1") == "" ? TokenString(item, "Remark") : TokenString(item, "Remark1")), 500));
                         row["C8"] = DbString(Limit(TokenString(item, "Remark2"), 500));
                         row["C6"] = TokenBool(item, "IsAnomali") ? "1" : "0";
@@ -533,7 +533,7 @@ WHERE ClientInspectionID=@ClientInspectionID",
                                 itemRow["C2"] = TokenInt(item, "IDItem").ToString(CultureInfo.InvariantCulture);
                                 itemRow["C3"] = Limit(TokenString(item, "ItemLabel"), 500);
                                 itemRow["C4"] = Limit(TokenString(item, "Type"), 20);
-                                itemRow["C5"] = DbString(Limit(TokenString(item, "Value"), 50));
+                                itemRow["C5"] = DbString(Limit(TokenString(item, "Value"), 1000));
                                 itemRow["C6"] = DbString(Limit((TokenString(item, "Remark1") == "" ? TokenString(item, "Remark") : TokenString(item, "Remark1")), 500));
                                 itemRow["C7"] = TokenBool(item, "IsAnomali") ? "1" : "0";
                                 itemRow["C8"] = (item["DisplayOrder"] == null ? batchItems.Rows.Count + 1 : TokenInt(item, "DisplayOrder")).ToString(CultureInfo.InvariantCulture);
