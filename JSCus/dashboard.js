@@ -31,24 +31,6 @@ function applyInspectionDashboardSummary(result) {
     setDashboardCount("inspectionVoidCount", result.voidCount != null ? result.voidCount : 0);
 }
 
-function applyCachedInspectionDashboardSummary(loginData) {
-    if (!loginData) return;
-    var scope = (loginData.curcompany || "").split(";");
-    var today = getInspectionDashboardDate();
-    var key = getInspectionDashboardSummaryStorageKey(loginData, scope, today);
-    try {
-        var cached = JSON.parse(localStorage.getItem(key) || "null");
-        if (!cached || !cached.result || !cached.updatedAt ||
-            (Date.now() - cached.updatedAt) >= INSPECTION_DASHBOARD_SUMMARY_CACHE_TTL) {
-            if (cached) localStorage.removeItem(key);
-            return;
-        }
-        applyInspectionDashboardSummary(cached.result);
-    } catch (e) {
-        // Storage may be disabled; the live request still supplies the counts.
-    }
-}
-
 function refreshInspectionDashboardSummary(loginData) {
     if (!loginData || !navigator.onLine) return Promise.resolve();
     if (inspectionDashboardSummaryPromise) return inspectionDashboardSummaryPromise;
