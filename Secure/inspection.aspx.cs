@@ -4306,6 +4306,24 @@ DROP TABLE #InspectionApprovalQueue",
             }
         }
 
+        private static int GetInspectionDashboardQueueCount(
+            string employeeId, string companyId, string locationId,
+            string approvalTab, string dateFrom, string dateThru,
+            string voidDateFrom = "", string voidDateThru = "")
+        {
+            // Keep dashboard cards on the same queue/count path used by the SPV tabs.
+            object queue = GetInspectionApprovalQueueUnified(
+                employeeId, companyId, locationId, approvalTab, dateFrom, dateThru,
+                "", "", "", "", "", "", "", "",
+                1, 0, "InspectionDate", "DESC", "",
+                "", "", voidDateFrom, voidDateThru);
+
+            System.Reflection.PropertyInfo countProperty = queue == null
+                ? null : queue.GetType().GetProperty("totalCount");
+            return countProperty == null
+                ? 0 : Convert.ToInt32(countProperty.GetValue(queue, null));
+        }
+
         [WebMethod]
         public static object GetInspectionDashboardSummary(string employeeId, string companyId, string locationId, string today = "")
         {
@@ -4323,31 +4341,22 @@ DROP TABLE #InspectionApprovalQueue",
                 dashboardToday = DateTime.Today;
             string dashboardDate = dashboardToday.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-            // One dashboard-mode queue execution calculates all three cards together.
-            // Its SQL path shares role scope and materialized approval history across buckets.
-            object summary = GetInspectionApprovalQueueUnified(
-                employeeId, companyId, locationId, "DASHBOARD", dashboardDate, dashboardDate,
-                "", "", "", "", "", "", "", "",
-                1, 0, "InspectionDate", "DESC", "",
-                "", "", dashboardDate, dashboardDate);
+            // Reuse the proven queue filters exactly: all outstanding, today's approvals,
+            // and voids dated today. This avoids a separate dashboard-only SQL bucket
+            // drifting from the queues users open to verify these numbers.
+            int pendingApprovalCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "OUTSTANDING", "", "");
+            int approvedTodayCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "APPROVED", dashboardDate, dashboardDate);
+            int voidCount = GetInspectionDashboardQueueCount(
+                employeeId, companyId, locationId, "VOID", "", "", dashboardDate, dashboardDate);
 
-            Func<string, int> readCount = delegate(string propertyName)
-            {
-                System.Reflection.PropertyInfo property = summary == null
-                    ? null : summary.GetType().GetProperty(propertyName);
-                if (property == null) return 0;
-                object value = property.GetValue(summary, null);
-                return value == null || value == DBNull.Value ? 0 : Convert.ToInt32(value);
-            };
-
-            // The endpoint has already validated either the administrator role or
-            // Approval menu access. Card visibility itself remains controlled by dashboard.js.
             return new
             {
                 success = true,
-                pendingApproval = readCount("pendingApproval"),
-                approvedToday = readCount("approvedToday"),
-                voidCount = readCount("voidCount"),
+                pendingApproval = pendingApprovalCount,
+                approvedToday = approvedTodayCount,
+                voidCount = voidCount,
                 showApprovalCards = true
             };
         }
@@ -4639,46 +4648,25 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
 
             string activeTabKey = (activeTab ?? "").Trim().ToUpperInvariant();
 
-            // Run the remaining tab counts concurrently. The active tab's count
-            // already came with the queue response, so it is not queried again.
-            // This preserves each tab's own filters while avoiding serial DB waits.
-            Func<string, string, string, System.Threading.Tasks.Task<int>> startCount =
-                delegate(string tab, string from, string thru)
-                {
-                    return System.Threading.Tasks.Task.Factory.StartNew<int>(
-                        delegate { return getUnifiedCount(tab, from, thru); },
-                        System.Threading.CancellationToken.None,
-                        System.Threading.Tasks.TaskCreationOptions.None,
-                        System.Threading.Tasks.TaskScheduler.Default);
-                };
-
-            System.Threading.Tasks.Task<int> outstandingTask =
-                activeTabKey == "OUTSTANDING" && activeTabCount >= 0
-                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
-                    : startCount("OUTSTANDING", "", "");
-            System.Threading.Tasks.Task<int> approvedTask =
-                activeTabKey == "APPROVED" && activeTabCount >= 0
-                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
-                    : startCount("APPROVED", dateFrom, dateThru);
-            System.Threading.Tasks.Task<int> voidedTask =
-                activeTabKey == "VOID" && activeTabCount >= 0
-                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
-                    : startCount("VOID", "", "");
-            System.Threading.Tasks.Task<int> batchSubmittedTask =
-                activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
-                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
-                    : startCount("BATCH_SUBMITTED", "", "");
-
-            System.Threading.Tasks.Task.WaitAll(
-                outstandingTask, approvedTask, voidedTask, batchSubmittedTask);
+            // Execute the remaining counts on this ASP.NET request thread.
+            // The unified queue reads the authenticated user from HttpContext;
+            // moving it to worker tasks can lose that request context.
+            int outstanding = activeTabKey == "OUTSTANDING" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("OUTSTANDING", "", "");
+            int approved = activeTabKey == "APPROVED" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("APPROVED", dateFrom, dateThru);
+            int voided = activeTabKey == "VOID" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("VOID", "", "");
+            int batchSubmitted = activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("BATCH_SUBMITTED", "", "");
 
             return new
             {
                 success = true,
-                outstanding = outstandingTask.Result,
-                approved = approvedTask.Result,
-                batchSubmitted = batchSubmittedTask.Result,
-                voided = voidedTask.Result
+                outstanding = outstanding,
+                approved = approved,
+                batchSubmitted = batchSubmitted,
+                voided = voided
             };
         }
 
