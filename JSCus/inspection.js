@@ -10737,16 +10737,6 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
     const beforePhoto = (photoRequirement === "BEFORE" || photoRequirement === "BOTH" || hasBeforePhoto) ? photoStage("BEFORE") : "";
     const afterPhoto = (photoRequirement === "AFTER" || photoRequirement === "BOTH" || hasAfterPhoto) ? photoStage("AFTER") : "";
     const header = data.header || {};
-    const templateSummaryText = data.template && (data.template.SummarySampleText || data.template.summarySampleText ||
-        (data.template.VersionInfo && data.template.VersionInfo.SummarySampleText)) || "";
-    const summaryHtml = inspectionTemplateRequiresSummary(data.template)
-        ? '<div class="inspection-item border rounded-3 p-3 mb-3" id="inspectionApprovalMotorSummaryPanel">' +
-            '<div class="fw-bold mb-2"><i class="bi bi-clipboard2-check me-2"></i>FINAL INSPECTION SUMMARY</div>' +
-            '<textarea class="form-control" rows="4" maxlength="500" disabled placeholder="' +
-                escInspection(templateSummaryText) + '">' + escInspection(point.Summary || "") + '</textarea>' +
-            '<div class="small text-muted text-end mt-1">' + String((point.Summary || "").length) + ' / 500</div>' +
-          '</div>'
-        : "";
     host.innerHTML = '<div class="card border mb-3" id="inspectionApprovalPoint_' + escInspection(id) + '">' +
         '<div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">' +
             '<div><div class="fw-bold">' + escInspection(point.PointName || point.PointCode || "Inspection Point") + '</div>' +
