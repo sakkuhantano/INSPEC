@@ -2206,6 +2206,9 @@
 
 /* Mobile SPV approval detail: a readable vertical workflow and a compact,
    collapsible motor picker that gives the selected checklist the main space. */
+.inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-state {
+  display: none;
+}
 @media (max-width: 767.98px) {
   .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail {
     width: 100% !important;
@@ -2309,6 +2312,8 @@
   }
 
   .inspection-modern-shell #inspectionApprovalWorkflowPanelDetail .inspection-approval-workflow-state {
+    display: inline-flex;
+    align-items: center;
     flex: 0 0 auto;
     padding: .18rem .42rem;
     border-radius: 999px;
