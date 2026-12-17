@@ -2741,81 +2741,30 @@ window.mountInspectionBatchSummary = function (record) {
     const summary = document.getElementById("inspectionSummaryPanel");
     const reasonVoid = document.getElementById("inspectionReasonVoidPanel");
     if (!host || !checklistPane || !followUp || !summary) return;
+
     const isBatch = record && isInspectionMapMode(record.InspectionMode);
+    const oldMotorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
+    if (oldMotorSummaryPanel) oldMotorSummaryPanel.remove();
+
     if (isBatch) {
         host.appendChild(followUp);
-        if (isMotor) {
-            summary.classList.add("d-none");
-            let motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
-            if (!motorSummaryPanel) {
-                motorSummaryPanel = document.createElement("div");
-                motorSummaryPanel.id = "inspectionMotorSummaryPanel";
-                motorSummaryPanel.className = "inspection-item";
-                motorSummaryPanel.innerHTML =
-                    '<label class="inspection-item-label" for="txtInspectionMotorSummary">Summary</label>' +
-                    '<textarea id="txtInspectionMotorSummary" class="form-control" rows="3" maxlength="500" placeholder="Ringkasan hasil inspeksi motor..." style="font-size:.75rem;padding:.35rem .5rem"></textarea>' +
-                    '<div class="small text-muted text-end mt-1"><span id="inspectionMotorSummaryCounter">0 / 500</span></div>';
-                host.appendChild(motorSummaryPanel);
-            }
-
-            // Normalize an already-existing panel too. Older markup may retain
-            // the original Bootstrap card classes from a previous render.
-            motorSummaryPanel.className = "inspection-item";
-            const motorSummaryLabel = motorSummaryPanel.querySelector("label");
-            if (motorSummaryLabel) motorSummaryLabel.className = "inspection-item-label";
-            const existingSummaryInput = motorSummaryPanel.querySelector("#txtInspectionMotorSummary");
-            if (existingSummaryInput) {
-                existingSummaryInput.className = "form-control form-control-sm";
-                existingSummaryInput.style.fontSize = ".75rem";
-                existingSummaryInput.style.padding = ".35rem .5rem";
-            }
-            const existingSummaryCounter = motorSummaryPanel.querySelector(".small");
-            if (existingSummaryCounter) existingSummaryCounter.className = "inspection-muted text-end mt-1";
-
-            const motorSummaryInput = document.getElementById("txtInspectionMotorSummary");
-            const motorSummaryCounter = document.getElementById("inspectionMotorSummaryCounter");
-            const activeMotorSummary = typeof window.getActiveInspectionMotorSummary === "function"
-                ? window.getActiveInspectionMotorSummary() : "";
-            if (motorSummaryInput) {
-                // Dynamic Motor Summary belongs to the selected vehicle, not
-                // the parent Inspection header. The workspace writes it to the
-                // matching point transaction so every Motor retains its own text.
-                motorSummaryInput.value = activeMotorSummary;
-                motorSummaryInput.disabled = currentInspectionReadOnly;
-                motorSummaryInput.oninput = function () {
-                    if (typeof window.setActiveInspectionMotorSummary === "function")
-                        window.setActiveInspectionMotorSummary(this.value);
-                    if (motorSummaryCounter) motorSummaryCounter.textContent = this.value.length + " / 500";
-                    const activeRecord = currentInspectionRecord || record;
-                    activeRecord.SyncStatus = "PENDING";
-                    activeRecord.UpdatedAt = new Date().toISOString();
-                    scheduleInspectionAutosave();
-                };
-            }
-            if (motorSummaryCounter)
-                motorSummaryCounter.textContent = String(activeMotorSummary.length) + " / 500";
-            motorSummaryPanel.classList.toggle("d-none", !inspectionTemplateRequiresSummary(
-                getInspectionSummaryRequirementTemplate(record)));
-        } else {
-            const motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
-            if (motorSummaryPanel) motorSummaryPanel.remove();
-            host.appendChild(summary);
-            summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
-        }
+        host.appendChild(summary);
         if (reasonVoid) host.appendChild(reasonVoid);
-        if (isMotor) host.classList.add("d-none");
-        else host.classList.remove("d-none");
+        host.classList.remove("d-none");
+
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
+        summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+
         const readOnly = currentInspectionReadOnly;
         document.querySelectorAll('input[name="inspectionFollowUp"]').forEach(el => { el.disabled = readOnly; });
-        document.getElementById("inspectionFollowUpSection").disabled = readOnly;
+        const followUpSection = document.getElementById("inspectionFollowUpSection");
+        if (followUpSection) followUpSection.disabled = readOnly;
         document.querySelectorAll('input[name="inspectionFollowUpSectionChoice"]').forEach(el => { el.disabled = readOnly; });
-        document.getElementById("txtInspectionFollowUpRemark").disabled = readOnly;
+        const followUpRemark = document.getElementById("txtInspectionFollowUpRemark");
+        if (followUpRemark) followUpRemark.disabled = readOnly;
         const summaryInput = document.getElementById("txtInspectionSummary");
         if (summaryInput) summaryInput.disabled = readOnly;
     } else {
-        const motorSummaryPanel = document.getElementById("inspectionMotorSummaryPanel");
-        if (motorSummaryPanel) motorSummaryPanel.remove();
         const formPanel = document.getElementById("inspectionFormPanel");
         const actionRow = document.getElementById("btnSaveInspectionDraft");
         const actionContainer = actionRow ? actionRow.parentElement : null;
