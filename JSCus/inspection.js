@@ -2774,20 +2774,26 @@ window.mountInspectionBatchSummary = function (record) {
 
             const motorSummaryInput = document.getElementById("txtInspectionMotorSummary");
             const motorSummaryCounter = document.getElementById("inspectionMotorSummaryCounter");
+            const activeMotorSummary = typeof window.getActiveInspectionMotorSummary === "function"
+                ? window.getActiveInspectionMotorSummary() : "";
             if (motorSummaryInput) {
-                motorSummaryInput.value = record.Summary || "";
+                // Dynamic Motor Summary belongs to the selected vehicle, not
+                // the parent Inspection header. The workspace writes it to the
+                // matching point transaction so every Motor retains its own text.
+                motorSummaryInput.value = activeMotorSummary;
                 motorSummaryInput.disabled = currentInspectionReadOnly;
                 motorSummaryInput.oninput = function () {
-                    const activeRecord = currentInspectionRecord || record;
-                    activeRecord.Summary = this.value;
+                    if (typeof window.setActiveInspectionMotorSummary === "function")
+                        window.setActiveInspectionMotorSummary(this.value);
                     if (motorSummaryCounter) motorSummaryCounter.textContent = this.value.length + " / 500";
+                    const activeRecord = currentInspectionRecord || record;
                     activeRecord.SyncStatus = "PENDING";
                     activeRecord.UpdatedAt = new Date().toISOString();
                     scheduleInspectionAutosave();
                 };
             }
             if (motorSummaryCounter)
-                motorSummaryCounter.textContent = String((record.Summary || "").length) + " / 500";
+                motorSummaryCounter.textContent = String(activeMotorSummary.length) + " / 500";
             motorSummaryPanel.classList.toggle("d-none", !inspectionTemplateRequiresSummary(
                 getInspectionSummaryRequirementTemplate(record)));
         } else {
@@ -10689,8 +10695,8 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
         ? '<div class="inspection-item border rounded-3 p-3 mb-3" id="inspectionApprovalMotorSummaryPanel">' +
             '<div class="fw-bold mb-2"><i class="bi bi-clipboard2-check me-2"></i>FINAL INSPECTION SUMMARY</div>' +
             '<textarea class="form-control" rows="4" maxlength="500" disabled placeholder="' +
-                escInspection(templateSummaryText) + '">' + escInspection(header.Summary || "") + '</textarea>' +
-            '<div class="small text-muted text-end mt-1">' + String((header.Summary || "").length) + ' / 500</div>' +
+                escInspection(templateSummaryText) + '">' + escInspection(point.Summary || "") + '</textarea>' +
+            '<div class="small text-muted text-end mt-1">' + String((point.Summary || "").length) + ' / 500</div>' +
           '</div>'
         : "";
     host.innerHTML = '<div class="card border mb-3" id="inspectionApprovalPoint_' + escInspection(id) + '">' +
