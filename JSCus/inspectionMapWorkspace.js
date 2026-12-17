@@ -572,6 +572,13 @@
     }
 
     function renderDynamicMotorList(host, points) {
+        // The bottom sheet is portaled to <body>; remove its previous instance
+        // before rebuilding search results or the selected Motor.
+        var oldPickerSheet = document.getElementById("inspectionMotorPickerSheet");
+        var oldPickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
+        if (oldPickerSheet) oldPickerSheet.remove();
+        if (oldPickerBackdrop) oldPickerBackdrop.remove();
+
         var record = currentMapRecord;
         var readOnly = !!currentInspectionReadOnly || !record ||
             String(record.Status || "DRAFT").toUpperCase() !== "DRAFT" || flagEnabled(record.IsSubmitted);
@@ -1414,6 +1421,7 @@
             backdrop.className = "inspection-motor-picker-backdrop" + (motorPickerOpen ? " is-open" : "");
             backdrop.setAttribute("aria-label", "Tutup daftar motor");
             var sheet = document.createElement("div");
+            sheet.id = "inspectionMotorPickerSheet";
             sheet.className = "inspection-motor-picker-sheet" + (motorPickerOpen ? " is-open" : "");
             sheet.setAttribute("role", "dialog");
             sheet.setAttribute("aria-modal", "true");
@@ -1429,9 +1437,22 @@
             sheet.appendChild(sheetContent);
             host.appendChild(pickerBar);
             host.appendChild(mobileMain);
-            host.appendChild(backdrop);
-            host.appendChild(sheet);
+
+            // A fixed sheet nested inside the inspection workspace can be
+            // trapped by ancestor stacking/overflow contexts. Portal both
+            // overlays to BODY so the sheet always sits above its backdrop.
+            document.body.appendChild(backdrop);
+            document.body.appendChild(sheet);
             document.body.classList.toggle("inspection-motor-picker-open", !!motorPickerOpen);
+
+            var closePicker = function () {
+                if (!motorPickerOpen) return;
+                motorPickerOpen = false;
+                renderList();
+            };
+            backdrop.addEventListener("click", closePicker);
+            var sheetCloseButton = sheet.querySelector("#btnCloseInspectionMotorPicker");
+            if (sheetCloseButton) sheetCloseButton.addEventListener("click", closePicker);
         }
 
         if (!host.dataset.mobileMotorPickerWired) {
