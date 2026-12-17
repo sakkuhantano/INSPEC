@@ -10500,6 +10500,8 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
             }
         }
         if (panel) panel.classList.toggle("is-expanded", !!data.mobileListExpanded);
+        if (document.body) document.body.classList.toggle("inspection-motor-picker-open",
+            !!data.mobileListExpanded && window.matchMedia && window.matchMedia("(max-width: 991.98px)").matches);
         if (toggle) toggle.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
         if (closeButton) closeButton.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
         if (toggleText) toggleText.textContent = "Ganti Motor";
