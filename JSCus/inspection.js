@@ -10428,6 +10428,14 @@ async function processBatchInspectionApproval(action) {
 }
 
 function renderInspectionApprovalBatchPoints(template, points, photos, isDynamicList, header) {
+    // Remove the previous mobile picker portal before a new approval detail
+    // is mounted; IDs for the active approval must remain unique.
+    ["inspectionApprovalMotorListBackdrop", "inspectionApprovalMotorListBody"].forEach(function (id) {
+        const stale = document.getElementById(id);
+        if (stale) stale.remove();
+    });
+    if (document.body) document.body.classList.remove("inspection-motor-picker-open");
+
     window._inspectionApprovalBatchData = {
         header: header || {},
         template: template, points: Array.isArray(points) ? points : [],
@@ -10499,14 +10507,87 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
                 selectedSummary.textContent = "Belum ada motor yang cocok.";
             }
         }
+        const isMobilePicker = window.matchMedia &&
+            window.matchMedia("(max-width: 991.98px)").matches;
         if (panel) panel.classList.toggle("is-expanded", !!data.mobileListExpanded);
         if (document.body) document.body.classList.toggle("inspection-motor-picker-open",
-            !!data.mobileListExpanded && window.matchMedia && window.matchMedia("(max-width: 991.98px)").matches);
+            !!data.mobileListExpanded && isMobilePicker);
         if (toggle) toggle.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
         if (closeButton) closeButton.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
         if (toggleText) toggleText.textContent = "Ganti Motor";
         const toggleIcon = toggle ? toggle.querySelector("i") : null;
         if (toggleIcon) toggleIcon.className = data.mobileListExpanded ? "bi bi-chevron-up" : "bi bi-chevron-down";
+
+        const backdrop = document.getElementById("inspectionApprovalMotorListBackdrop");
+        const listBody = document.getElementById("inspectionApprovalMotorListBody");
+        if (isMobilePicker && backdrop && listBody) {
+            // Portal the backdrop and sheet to BODY so fixed positioning cannot
+            // be clipped by the sticky approval panel or its stacking context.
+            if (backdrop.parentNode !== document.body) document.body.appendChild(backdrop);
+            if (listBody.parentNode !== document.body) document.body.appendChild(listBody);
+
+            const closePicker = function () {
+                if (!data.mobileListExpanded) return;
+                data.mobileListExpanded = false;
+                renderMotorList();
+            };
+            if (!backdrop.dataset.closeWired) {
+                backdrop.dataset.closeWired = "1";
+                backdrop.addEventListener("click", closePicker);
+            }
+            if (closeButton && !closeButton.dataset.closeWired) {
+                closeButton.dataset.closeWired = "1";
+                closeButton.addEventListener("click", closePicker);
+            }
+            if (!listBody.dataset.selectionWired) {
+                listBody.dataset.selectionWired = "1";
+                listBody.addEventListener("click", function (event) {
+                    const pointButton = event.target.closest("[data-approval-dynamic-point-id]");
+                    if (!pointButton) return;
+                    const selectedId = String(pointButton.dataset.approvalDynamicPointId || "");
+                    data.selectedPointId = selectedId;
+                    data.mobileListExpanded = false;
+                    renderMotorList();
+                    if (typeof window.renderInspectionApprovalSelectedPoint === "function")
+                        window.renderInspectionApprovalSelectedPoint(selectedId);
+                    window.requestAnimationFrame(function () {
+                        const selectedHost = document.getElementById("inspectionApprovalSelectedPointHost");
+                        if (selectedHost && typeof selectedHost.scrollIntoView === "function")
+                            selectedHost.scrollIntoView({ behavior: "smooth", block: "start" });
+                    });
+                });
+            }
+            const mobileSearch = document.getElementById("inspectionApprovalDynamicPointSearch");
+            if (mobileSearch && !mobileSearch.dataset.mobilePickerSearchWired) {
+                mobileSearch.dataset.mobilePickerSearchWired = "1";
+                mobileSearch.addEventListener("input", function () {
+                    data.listKeyword = String(mobileSearch.value || "");
+                    data.listPage = 1;
+                    const searchKeyword = data.listKeyword.trim().toLocaleLowerCase();
+                    const matches = data.points.filter(point =>
+                        !searchKeyword || [point.PointName, point.PointCode, point.Nopol].join(" ").toLocaleLowerCase().indexOf(searchKeyword) >= 0);
+                    if (!matches.some(point => String(point.InspectionPointTransactionID || "") === String(data.selectedPointId || ""))) {
+                        data.selectedPointId = matches.length ? String(matches[0].InspectionPointTransactionID || "") : "";
+                        if (data.selectedPointId && typeof window.renderInspectionApprovalSelectedPoint === "function")
+                            window.renderInspectionApprovalSelectedPoint(data.selectedPointId);
+                        else {
+                            const selectedHost = document.getElementById("inspectionApprovalSelectedPointHost");
+                            if (selectedHost) selectedHost.innerHTML = '<div class="alert alert-light small">Motor tidak ditemukan.</div>';
+                        }
+                    }
+                    renderMotorList();
+                });
+            }
+            if (!document.body.dataset.approvalMotorEscapeWired) {
+                document.body.dataset.approvalMotorEscapeWired = "1";
+                document.addEventListener("keydown", function (event) {
+                    if (event.key !== "Escape" || !data.mobileListExpanded) return;
+                    data.mobileListExpanded = false;
+                    renderMotorList();
+                });
+            }
+        }
+
         if (pager) {
             pager.innerHTML = pageCount > 1
                 ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
