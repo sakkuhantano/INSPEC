@@ -11471,7 +11471,7 @@ function renderChiefBatchInspectionRows() {
                 const inspectionNo = row.InspectionNo || ("#" + id);
                 const approver = '<div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
-                    (row.ApprovedBy ? 'NIK: ' + escInspection(row.ApprovedBy) + ' · ' : '') +
+                    (row.ApprovedBy ? 'NIK ' + escInspection(row.ApprovedBy) + ' · ' : '') +
                     escInspection(formatInspectionDateTimeDMY(row.ApprovedDate) || "") + '</div>';
                 return '<article class="chief-batch-mobile-card">' +
                     '<div class="chief-batch-mobile-card-heading">' +
@@ -11492,7 +11492,7 @@ function renderChiefBatchInspectionRows() {
                             escInspection(row.TemplateNo || "—") + '</span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Technician</span><span class="chief-batch-mobile-card-field-value">' +
                             '<div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                            '<div class="small text-muted">Inspection Date: ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></span></div>' +
+                            '<div class="small text-muted">Inspection Date ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">SPV Approved</span><span class="chief-batch-mobile-card-field-value">' +
                             approver + '</span></div>' +
                     '</div>' +
