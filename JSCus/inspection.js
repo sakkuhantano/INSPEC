@@ -8931,14 +8931,14 @@ function wireInspectionApprovalEvents() {
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalSection", "change", function () {
-        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        invalidateInspectionApprovalCountsCache();
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalType", "change", function () {
-        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        invalidateInspectionApprovalCountsCache();
         document.getElementById("selApprovalDetail").value = "";
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
@@ -8948,7 +8948,7 @@ function wireInspectionApprovalEvents() {
         loadInspectionApprovalQueue();
     });
     addInspectionApprovalListener("selApprovalDetail", "change", function () {
-        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        invalidateInspectionApprovalCountsCache();
         document.getElementById("selApprovalTemplate").value = "";
         document.getElementById("selApprovalScheduleTime").value = "";
         selectedInspectionApprovalIds.clear();
@@ -8958,7 +8958,7 @@ function wireInspectionApprovalEvents() {
     });
     ["selApprovalTemplate", "selApprovalScheduleTime"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
-            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            invalidateInspectionApprovalCountsCache();
             selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
@@ -8967,14 +8967,14 @@ function wireInspectionApprovalEvents() {
     // Approved Date is a server-side filter, so it reloads the queue.
     ["txtApprovalDateFrom", "txtApprovalDateThru"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
-            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            invalidateInspectionApprovalCountsCache();
             loadInspectionApprovalQueue();
         }));
 
     ["txtApprovalSubmittedDateFrom", "txtApprovalSubmittedDateThru",
         "txtApprovalVoidDateFrom", "txtApprovalVoidDateThru"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
-            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            invalidateInspectionApprovalCountsCache();
             selectedInspectionApprovalIds.clear();
             selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
@@ -8985,7 +8985,7 @@ function wireInspectionApprovalEvents() {
     // Reload only when this filter changes; badge counts remain independently cached.
     ["txtApprovalInspectionDateFrom", "txtApprovalInspectionDateThru"].forEach(id =>
         addInspectionApprovalListener(id, "change", function () {
-            inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+            invalidateInspectionApprovalCountsCache();
             selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
             inspectionApprovalPage = 1;
@@ -8993,7 +8993,7 @@ function wireInspectionApprovalEvents() {
         }));
 
     addInspectionApprovalListener("selApprovalBatchStatus", "change", function () {
-        inspectionApprovalCountsCache = { key: "", timestamp: 0, value: null };
+        invalidateInspectionApprovalCountsCache();
         selectedInspectionApprovalIds.clear();
         selectedInspectionApprovalRowCache.clear();
         inspectionApprovalPage = 1;
