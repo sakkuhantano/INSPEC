@@ -847,8 +847,9 @@ WHERE V.IDTemplate=@IDTemplate AND V.IDVersion=@IDVersion",
                                 photoRequirement != "AFTER" && photoRequirement != "BOTH")
                                 throw new Exception("Photo Requirement pada Master Checklist Version tidak valid.");
 
-                            // Motor BATCH Summary is optional even when the template flag is enabled.
-                            if (!isDynamicPoints && Convert.ToBoolean(versionRule["IsSummaryRequired"]) &&
+                            // Final Inspection Summary is inspection-wide for every BATCH layout,
+                            // including Dynamic Motor; it follows the master version flag.
+                            if (Convert.ToBoolean(versionRule["IsSummaryRequired"]) &&
                                 String.IsNullOrWhiteSpace(TokenString(record, "Summary")))
                                 throw new Exception("Final Inspection Summary wajib diisi sesuai Master Checklist Version.");
 
