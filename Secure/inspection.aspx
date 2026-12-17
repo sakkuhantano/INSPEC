@@ -643,6 +643,8 @@
         min-width: 0 !important;
     }
     #inspectionApprovalTable thead th { font-size: .72rem; }
+    /* data-label captions belong to mobile cards only, never to desktop table cells. */
+    #inspectionApprovalTable tbody td[data-label]::before { content:none !important; display:none !important; }
     #inspectionApprovalTable td[data-label="Status"] { white-space: normal; text-align: center; }
     #inspectionApprovalTable td[data-label="Status"] .badge {
         display: inline-block;
@@ -678,22 +680,21 @@
         #inspectionApprovalTable th:nth-child(1), #inspectionApprovalTable td:nth-child(1) { width: 3.2%; }
         #inspectionApprovalTable th:nth-child(2), #inspectionApprovalTable td:nth-child(2) { width: 3%; }
         #inspectionApprovalTable th:nth-child(3), #inspectionApprovalTable td:nth-child(3) { width: 11%; }
-        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 10.5%; }
-        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 11.5%; }
-        #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 8.5%; }
-        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 5.5%; }
+        #inspectionApprovalTable th:nth-child(4), #inspectionApprovalTable td:nth-child(4) { width: 22%; }
+        #inspectionApprovalTable th:nth-child(5), #inspectionApprovalTable td:nth-child(5) { width: 8.5%; }
+        #inspectionApprovalTable th:nth-child(6), #inspectionApprovalTable td:nth-child(6) { width: 5.5%; }
+        #inspectionApprovalTable th:nth-child(7), #inspectionApprovalTable td:nth-child(7) { width: 11%; }
         #inspectionApprovalTable th:nth-child(8), #inspectionApprovalTable td:nth-child(8) { width: 11%; }
-        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 11%; }
-        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 15%; }
-        #inspectionApprovalTable th:nth-child(11), #inspectionApprovalTable td:nth-child(11) { width: 9.8%; }
+        #inspectionApprovalTable th:nth-child(9), #inspectionApprovalTable td:nth-child(9) { width: 15%; }
+        #inspectionApprovalTable th:nth-child(10), #inspectionApprovalTable td:nth-child(10) { width: 9.8%; }
 
         #inspectionApprovalTable th:nth-child(1),
         #inspectionApprovalTable th:nth-child(2),
         #inspectionApprovalTable th:nth-child(3),
+        #inspectionApprovalTable th:nth-child(5),
         #inspectionApprovalTable th:nth-child(6),
         #inspectionApprovalTable th:nth-child(7),
-        #inspectionApprovalTable th:nth-child(8),
-        #inspectionApprovalTable th:nth-child(10) {
+        #inspectionApprovalTable th:nth-child(9) {
             white-space: nowrap;
         }
         #inspectionApprovalTable td[data-label="Trans No."] {
@@ -1020,9 +1021,19 @@
             white-space: normal;
             overflow-wrap: anywhere;
         }
-        /* Keep SPV cells value-only; do not prepend field names to cell values. */
+        /* Mobile SPV cards keep each column title above its value. */
         #inspectionApprovalTable tbody td[data-label]::before {
+            content: attr(data-label) !important;
+            display: block !important;
+            margin-bottom: .08rem;
+            color: var(--bs-secondary-color);
+            font-size: .72rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+        #inspectionApprovalTable tbody td[data-label="No."]::before {
             content: none !important;
+            display: none !important;
         }
         #inspectionApprovalTable tbody td[data-label="No."] {
             display: flex;
@@ -3294,14 +3305,13 @@
         #inspectionApprovalTable th:nth-child(1),#inspectionApprovalTable td:nth-child(1) { width:42px; }
         #inspectionApprovalTable th:nth-child(2),#inspectionApprovalTable td:nth-child(2) { width:38px; }
         #inspectionApprovalTable th:nth-child(3),#inspectionApprovalTable td:nth-child(3) { width:125px; }
-        #inspectionApprovalTable th:nth-child(4),#inspectionApprovalTable td:nth-child(4) { width:135px; }
-        #inspectionApprovalTable th:nth-child(5),#inspectionApprovalTable td:nth-child(5) { width:130px; }
-        #inspectionApprovalTable th:nth-child(6),#inspectionApprovalTable td:nth-child(6) { width:105px; }
-        #inspectionApprovalTable th:nth-child(7),#inspectionApprovalTable td:nth-child(7) { width:65px; }
-        #inspectionApprovalTable th:nth-child(8),#inspectionApprovalTable td:nth-child(8) { width:125px; }
-        #inspectionApprovalTable th:nth-child(9),#inspectionApprovalTable td:nth-child(9) { width:145px; }
-        #inspectionApprovalTable th:nth-child(10),#inspectionApprovalTable td:nth-child(10) { width:130px; }
-        #inspectionApprovalTable th:nth-child(11),#inspectionApprovalTable td:nth-child(11) { width:100px; }
+        #inspectionApprovalTable th:nth-child(4),#inspectionApprovalTable td:nth-child(4) { width:265px; }
+        #inspectionApprovalTable th:nth-child(5),#inspectionApprovalTable td:nth-child(5) { width:105px; }
+        #inspectionApprovalTable th:nth-child(6),#inspectionApprovalTable td:nth-child(6) { width:65px; }
+        #inspectionApprovalTable th:nth-child(7),#inspectionApprovalTable td:nth-child(7) { width:125px; }
+        #inspectionApprovalTable th:nth-child(8),#inspectionApprovalTable td:nth-child(8) { width:145px; }
+        #inspectionApprovalTable th:nth-child(9),#inspectionApprovalTable td:nth-child(9) { width:130px; }
+        #inspectionApprovalTable th:nth-child(10),#inspectionApprovalTable td:nth-child(10) { width:100px; }
 
         #inspectionApprovalListView #inspectionApprovalBatchActions .btn {
             min-height:38px; padding-inline:.9rem; white-space:nowrap;
@@ -3753,7 +3763,7 @@
                 <thead><tr>
                     <th class="text-center text-nowrap">No.</th>
                     <th id="thInspectionApprovalSelectAll"><input type="checkbox" id="chkAllInspectionApproval" class="form-check-input" aria-label="Select all filtered inspections"></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">TRANS NO. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Type <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeDetailName">Detail Type <span class="approval-sort-indicator"></span></th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">TRANS NO. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Inspection Type <span class="approval-sort-indicator"></span></th>
                     <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th id="thInspectionApprovalActionDate" class="text-nowrap">Approved / Sent</th><th>Status</th>
                 </tr></thead>
                 <tbody id="inspectionApprovalQueue"><tr><td colspan="11" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
