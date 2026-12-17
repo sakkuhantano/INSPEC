@@ -183,6 +183,9 @@ function handleDashboardDatabaseReady() {
     refreshDashboardMasterCounters();
 }
 
+// Render as soon as the master page restores authenticated login data.
+// DOMContentLoaded remains as a fallback for other login initialization paths.
+document.addEventListener("inspecLoginDataReady", initializeDashboardPage);
 document.addEventListener("DOMContentLoaded", initializeDashboardPage);
 document.addEventListener("dbReady", handleDashboardDatabaseReady);
 
