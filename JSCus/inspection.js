@@ -10479,7 +10479,7 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
                     (selectedPoint.Items || []).some(item => item.IsAnomali === true || item.IsAnomali === 1 || String(item.IsAnomali || "") === "1");
                 const selectedStatusText = selectedAbnormal ? "Perlu perhatian" :
                     (selectedStatus === "DONE" ? "Selesai" : (selectedStatus === "INCOMPLETE" ? "Belum lengkap" : "Menunggu"));
-                const selectedStatusClass = selectedAbnormal ? "text-bg-warning" :
+                const selectedStatusClass = (selectedAbnormal || selectedStatus === "INCOMPLETE") ? "text-bg-warning" :
                     (selectedStatus === "DONE" ? "text-bg-success" : "text-bg-secondary");
                 selectedSummary.innerHTML =
                     '<span class="inspection-approval-selected-motor-name">' + escInspection(selectedName) + '</span>' +
