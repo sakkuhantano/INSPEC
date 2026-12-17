@@ -3198,7 +3198,10 @@ BEGIN
 END
 ELSE IF @ApprovalTab='DASHBOARD'
 BEGIN
-    -- Dashboard cards need both today's approvals and the latest void/resubmit state.
+    -- Dashboard counts do not need every approval-history row in the location.
+    -- For void cards, read the history only for records that are still in the
+    -- current draft/void state. Retain the full event sequence so a later
+    -- submit/resubmit can still supersede an earlier void.
     INSERT INTO #ApprovalHistorySummary
     (
         EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
@@ -3209,17 +3212,38 @@ BEGIN
            MAX(CASE WHEN H.ActionCode IN ('SUBMITTED','RESUBMITTED') THEN H.ActionDate END),
            MAX(CASE WHEN H.ActionCode='VOIDED' THEN 1 ELSE 0 END),
            MAX(CASE WHEN H.ActionCode='VOIDED' AND H.ActionDate IS NULL THEN 1 ELSE 0 END),
-           MAX(CASE WHEN H.ActionCode='APPROVED' AND H.ActionDate>=@DateFrom
-                         AND H.ActionDate<DATEADD(DAY,1,@DateThru)
-                    THEN 1 ELSE 0 END),
-           MAX(CASE WHEN H.ActionCode='APPROVED' AND H.ActionDate>=@ApprovalToday
+           0,0
+    FROM dbo.PIP_T_InspectionApprovalHistory H
+    INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
+    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+      AND I.Status='DRAFT' AND ISNULL(I.IsSubmitted,0)=0
+      AND ISNULL(I.IsApproved,0)=0 AND ISNULL(I.IsApproved1,0)=0
+      AND ISNULL(I.IsApproved2,0)=0
+      AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
+      AND H.EntityType IN ('INSPECTION','LIGHTNING')
+      AND H.ActionCode IN ('VOIDED','SUBMITTED','RESUBMITTED')
+    GROUP BY H.EntityType,H.InspectionID,H.StageCode;
+
+    -- Approved Today only needs current approvals in the dashboard date range.
+    -- Older approval events cannot affect today's counters or Chief-stage checks.
+    INSERT INTO #ApprovalHistorySummary
+    (
+        EntityType,EntityID,StageCode,LastVoidDate,LastResubmitDate,
+        HasVoid,HasVoidWithoutDate,HasApprovedInRange,HasApprovedToday
+    )
+    SELECT H.EntityType,H.InspectionID AS EntityID,H.StageCode,
+           NULL,NULL,0,0,1,
+           MAX(CASE WHEN H.ActionDate>=@ApprovalToday
                          AND H.ActionDate<DATEADD(DAY,1,@ApprovalToday)
                     THEN 1 ELSE 0 END)
     FROM dbo.PIP_T_InspectionApprovalHistory H
     INNER JOIN dbo.PIP_T_Inspection I ON I.InspectionID=H.InspectionID
     WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+      AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
       AND H.EntityType IN ('INSPECTION','LIGHTNING')
-      AND H.ActionCode IN ('VOIDED','SUBMITTED','RESUBMITTED','APPROVED')
+      AND H.ActionCode='APPROVED'
+      AND H.ActionDate>=@DateFrom
+      AND H.ActionDate<DATEADD(DAY,1,@DateThru)
     GROUP BY H.EntityType,H.InspectionID,H.StageCode;
 END;
 
