@@ -1,7 +1,7 @@
 var inspectionDashboardInitialized = false;
 var inspectionDashboardSummaryPromise = null;
 var inspectionDashboardPendingSyncInProgress = false;
-const INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX = "INSPEC.DashboardSummary.v1.";
+const INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX = "INSPEC.DashboardSummary.v2.";
 const INSPECTION_DASHBOARD_SUMMARY_CACHE_TTL = 5 * 60 * 1000;
 
 // Keep the last confirmed dashboard count during refresh; never flash a false zero.
