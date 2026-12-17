@@ -9,6 +9,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net.Mail;
 using System.Text;
+using System.Threading.Tasks;
 using System.Security.Cryptography;
 using System.Web;
 using System.Web.Services;
@@ -4637,21 +4638,47 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             };
 
             string activeTabKey = (activeTab ?? "").Trim().ToUpperInvariant();
-            int outstanding = activeTabKey == "OUTSTANDING" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("OUTSTANDING", "", "");
-            int approved = activeTabKey == "APPROVED" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("APPROVED", dateFrom, dateThru);
-            int voided = activeTabKey == "VOID" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("VOID", "", "");
-            int batchSubmitted = activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
-                ? activeTabCount : getUnifiedCount("BATCH_SUBMITTED", "", "");
+
+            // Run the remaining tab counts concurrently. The active tab's count
+            // already came with the queue response, so it is not queried again.
+            // This preserves each tab's own filters while avoiding serial DB waits.
+            Func<string, string, string, System.Threading.Tasks.Task<int>> startCount =
+                delegate(string tab, string from, string thru)
+                {
+                    return System.Threading.Tasks.Task.Factory.StartNew<int>(
+                        delegate { return getUnifiedCount(tab, from, thru); },
+                        System.Threading.CancellationToken.None,
+                        System.Threading.Tasks.TaskCreationOptions.None,
+                        System.Threading.Tasks.TaskScheduler.Default);
+                };
+
+            System.Threading.Tasks.Task<int> outstandingTask =
+                activeTabKey == "OUTSTANDING" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("OUTSTANDING", "", "");
+            System.Threading.Tasks.Task<int> approvedTask =
+                activeTabKey == "APPROVED" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("APPROVED", dateFrom, dateThru);
+            System.Threading.Tasks.Task<int> voidedTask =
+                activeTabKey == "VOID" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("VOID", "", "");
+            System.Threading.Tasks.Task<int> batchSubmittedTask =
+                activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
+                    ? System.Threading.Tasks.Task.FromResult(activeTabCount)
+                    : startCount("BATCH_SUBMITTED", "", "");
+
+            System.Threading.Tasks.Task.WaitAll(
+                outstandingTask, approvedTask, voidedTask, batchSubmittedTask);
+
             return new
             {
                 success = true,
-                outstanding = outstanding,
-                approved = approved,
-                batchSubmitted = batchSubmitted,
-                voided = voided
+                outstanding = outstandingTask.Result,
+                approved = approvedTask.Result,
+                batchSubmitted = batchSubmittedTask.Result,
+                voided = voidedTask.Result
             };
         }
 
