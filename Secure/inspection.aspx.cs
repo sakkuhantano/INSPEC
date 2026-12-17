@@ -3390,6 +3390,7 @@ CREATE TABLE #U
     SubmittedDate DATETIME NULL,
     IsApproved BIT NULL,
     ApprovedBy VARCHAR(50) NULL,
+    ActionApprovedByName VARCHAR(255) NULL,
     ApprovedDate DATETIME NULL,
     SentDate DATETIME NULL,
     ApprovalBatchID BIGINT NULL,
@@ -3421,7 +3422,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ApprovedDate,SentDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus
@@ -3431,7 +3432,10 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 THEN ISNULL(A2E.Name,I.Approved2By)
+         WHEN ISNULL(I.IsApproved1,0)=1 THEN ISNULL(A1E.Name,I.Approved1By)
+         WHEN ISNULL(I.IsApproved,0)=1 THEN ISNULL(AE.Name,I.ApprovedBy)
+         ELSE ISNULL(AE.Name,I.ApprovedBy) END,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -3452,6 +3456,9 @@ SELECT
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
+LEFT JOIN dbo.M_HRD_Employee AE ON AE.EmployeeID=I.ApprovedBy
+LEFT JOIN dbo.M_HRD_Employee A1E ON A1E.EmployeeID=I.Approved1By
+LEFT JOIN dbo.M_HRD_Employee A2E ON A2E.EmployeeID=I.Approved2By
 LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B
     ON B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID
 CROSS APPLY
@@ -3582,7 +3589,10 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,I.ApprovedDate,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 THEN ISNULL(A2E.Name,I.Approved2By)
+         WHEN ISNULL(I.IsApproved1,0)=1 THEN ISNULL(A1E.Name,I.Approved1By)
+         WHEN ISNULL(I.IsApproved,0)=1 THEN ISNULL(AE.Name,I.ApprovedBy)
+         ELSE ISNULL(AE.Name,I.ApprovedBy) END,I.ApprovedDate,
     CAST(NULL AS DATETIME),CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
@@ -3728,7 +3738,7 @@ SELECT
     U.TenantID,U.SuiteNo,U.IDTemplate,U.ScheduledTime,U.TemplateNo,
     U.InspectionDate,U.StartDateTime,U.EndDateTime,
     U.OwnerEmployeeID,U.TechnicianName,U.Status,U.IsSubmitted,U.SubmittedDate,
-    U.IsApproved,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
+    U.IsApproved,U.ApprovedBy,U.ActionApprovedByName,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
     U.IsApproved1,U.Approved1Date,U.IsApproved2,U.Approved2Date,
     U.ReasonVoid,U.ReasonVoid1,U.ReasonVoid2,
     U.InspectionMode,U.ScheduleSelectionMode,U.InspectionPointMode,
@@ -4454,7 +4464,8 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
             string scheduleTime = "", string inspectionDateFrom = "", string inspectionDateThru = "",
             string sectionId = "", string batchStatus = "",
             string submittedDateFrom = "", string submittedDateThru = "",
-            string voidDateFrom = "", string voidDateThru = "")
+            string voidDateFrom = "", string voidDateThru = "",
+            string activeTab = "", int activeTabCount = -1)
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -4490,10 +4501,15 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
                 return countProperty == null ? 0 : Convert.ToInt32(countProperty.GetValue(result, null));
             };
 
-            int outstanding = getUnifiedCount("OUTSTANDING", "", "");
-            int approved = getUnifiedCount("APPROVED", dateFrom, dateThru);
-            int voided = getUnifiedCount("VOID", "", "");
-            int batchSubmitted = getUnifiedCount("BATCH_SUBMITTED", "", "");
+            string activeTabKey = (activeTab ?? "").Trim().ToUpperInvariant();
+            int outstanding = activeTabKey == "OUTSTANDING" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("OUTSTANDING", "", "");
+            int approved = activeTabKey == "APPROVED" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("APPROVED", dateFrom, dateThru);
+            int voided = activeTabKey == "VOID" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("VOID", "", "");
+            int batchSubmitted = activeTabKey == "BATCH_SUBMITTED" && activeTabCount >= 0
+                ? activeTabCount : getUnifiedCount("BATCH_SUBMITTED", "", "");
             return new
             {
                 success = true,
