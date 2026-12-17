@@ -9124,10 +9124,11 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnConfirmInspectionApprovalAction", "click", confirmInspectionApprovalAction);
     addInspectionApprovalListener("inspectionApprovalDetail", "click", function (event) {
         const toggle = event.target.closest("#inspectionApprovalMotorListToggle");
-        if (toggle) {
+        const backdrop = event.target.closest("#inspectionApprovalMotorListBackdrop");
+        if (toggle || backdrop) {
             const data = window._inspectionApprovalBatchData;
             if (!data) return;
-            data.mobileListExpanded = !data.mobileListExpanded;
+            data.mobileListExpanded = toggle ? !data.mobileListExpanded : false;
             if (typeof window.renderInspectionApprovalMotorList === "function")
                 window.renderInspectionApprovalMotorList();
             return;
@@ -9150,6 +9151,14 @@ function wireInspectionApprovalEvents() {
                     selectedHost.scrollIntoView({ behavior: "smooth", block: "start" });
                 });
         }
+    });
+    addInspectionApprovalListener("inspectionApprovalDetail", "keydown", function (event) {
+        if (event.key !== "Escape") return;
+        const data = window._inspectionApprovalBatchData;
+        if (!data || !data.mobileListExpanded) return;
+        data.mobileListExpanded = false;
+        if (typeof window.renderInspectionApprovalMotorList === "function")
+            window.renderInspectionApprovalMotorList();
     });
     addInspectionApprovalListener("inspectionApprovalDetail", "input", function (event) {
         if (event.target && event.target.id === "inspectionApprovalDynamicPointSearch") {
@@ -10463,6 +10472,7 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
         const pager = document.getElementById("inspectionApprovalDynamicPointPager");
         const panel = document.querySelector(".inspection-approval-motor-list-panel");
         const toggle = document.getElementById("inspectionApprovalMotorListToggle");
+        const closeButton = document.getElementById("inspectionApprovalMotorListClose");
         const toggleText = document.getElementById("inspectionApprovalMotorListToggleText");
         const selectedSummary = document.getElementById("inspectionApprovalSelectedMotorSummary");
         const selectedPoint = data.points.find(point =>
@@ -10491,7 +10501,8 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
         }
         if (panel) panel.classList.toggle("is-expanded", !!data.mobileListExpanded);
         if (toggle) toggle.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
-        if (toggleText) toggleText.textContent = data.mobileListExpanded ? "Tutup daftar" : "Ganti motor";
+        if (closeButton) closeButton.setAttribute("aria-expanded", data.mobileListExpanded ? "true" : "false");
+        if (toggleText) toggleText.textContent = "Ganti Motor";
         const toggleIcon = toggle ? toggle.querySelector("i") : null;
         if (toggleIcon) toggleIcon.className = data.mobileListExpanded ? "bi bi-chevron-up" : "bi bi-chevron-down";
         if (pager) {
@@ -10522,7 +10533,12 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
                     '<i class="bi bi-chevron-down" aria-hidden="true"></i><span id="inspectionApprovalMotorListToggleText">Ganti motor</span>' +
                 '</button>' +
             '</div>' +
-            '<div id="inspectionApprovalMotorListBody" class="inspection-approval-motor-list-body">' +
+            '<button type="button" id="inspectionApprovalMotorListBackdrop" class="inspection-approval-motor-list-backdrop" aria-label="Tutup daftar motor"></button>' +
+            '<div id="inspectionApprovalMotorListBody" class="inspection-approval-motor-list-body" aria-label="Pilih motor">' +
+                '<div class="inspection-approval-motor-sheet-heading">' +
+                    '<strong>PILIH MOTOR</strong>' +
+                    '<button type="button" class="btn btn-sm btn-light border" id="inspectionApprovalMotorListClose" aria-label="Tutup daftar motor"><i class="bi bi-x-lg"></i></button>' +
+                '</div>' +
                 '<input type="search" id="inspectionApprovalDynamicPointSearch" class="form-control form-control-sm mb-2" ' +
                     'placeholder="Cari nomor polisi / motor..." autocomplete="off" aria-label="Cari Motor">' +
                 '<div class="list-group" id="inspectionApprovalDynamicPointList"></div>' +
