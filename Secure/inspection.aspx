@@ -3631,7 +3631,7 @@
     }
 
 </style>
-<link rel="stylesheet" href="../CSSCus/inspection-workspace.css?v=20261217-gridfix5" />
+<link rel="stylesheet" href="../CSSCus/inspection-workspace.css" />
 </asp:Content>
 
 <asp:Content ID="Content3" ContentPlaceHolderID="stickybar" runat="server">
