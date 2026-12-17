@@ -2158,21 +2158,23 @@
 }
 
 @container inspection-workspace (max-width: 800px) {
+  /* Keep SPV body text readable even when the sidebar narrows the workspace.
+     This block is intentionally the final responsive font override. */
   .inspection-modern-shell #inspectionApprovalTable,
   .inspection-modern-shell #inspectionApprovalTable th,
   .inspection-modern-shell #inspectionApprovalTable td,
   .inspection-modern-shell #inspectionApprovalTable td * {
-    font-size: .64rem !important;
+    font-size: .67rem !important;
   }
   .inspection-modern-shell #inspectionApprovalTable thead th {
-    font-size: .60rem !important;
+    font-size: .63rem !important;
   }
   .inspection-modern-shell #inspectionApprovalTable th,
   .inspection-modern-shell #inspectionApprovalTable td {
     padding: .19rem .11rem !important;
   }
   .inspection-modern-shell #inspectionApprovalTable td[data-label="Status"] .badge {
-    font-size: .60rem !important;
+    font-size: .62rem !important;
   }
 }
 
