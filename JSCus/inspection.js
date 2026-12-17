@@ -11748,11 +11748,11 @@ function getChiefBatchFilteredInspectionRows() {
             const getValue = function (row) {
                 switch (key) {
                     case "InspectionNo": return String(row.InspectionNo || row.InspectionID || "");
-                    case "InspectionTypeName": return String(row.InspectionTypeName || row.InspectionTypeCode || "");
-                    case "InspectionTypeDetailName": return String(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "");
-                    case "TemplateNo": return String(row.TemplateNo || "");
+                    case "InspectionTypeCombined": return [
+                        row.InspectionTypeName || row.InspectionTypeCode || "",
+                        row.InspectionTypeDetailName || row.InspectionTypeDetailCode || ""
+                    ].filter(Boolean).join(" — ");
                     case "TechnicianName": return String(row.TechnicianName || row.OwnerEmployeeID || "");
-                    case "InspectionDate": return String(row.InspectionDate || "");
                     case "ApprovedByName": return String(row.ApprovedByName || row.ApprovedBy || "");
                     case "ApprovedDate": return String(row.ApprovedDate || "");
                     default: return "";
@@ -11841,10 +11841,10 @@ function renderChiefBatchInspectionRows() {
     const filteredRows = getChiefBatchFilteredInspectionRows();
     const mobileCards = document.getElementById("chiefBatchInspectionCards");
     if (!chiefApprovalBatchRows.length) {
-        host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">This batch has no inspections.</td></tr>';
+        host.innerHTML = '<tr><td colspan="6" class="text-muted text-center py-3">This batch has no inspections.</td></tr>';
         if (mobileCards) mobileCards.innerHTML = '<div class="text-muted py-2">This batch has no inspections.</div>';
     } else if (!filteredRows.length) {
-        host.innerHTML = '<tr><td colspan="8" class="text-muted text-center py-3">Tidak ada inspeksi yang sesuai dengan filter.</td></tr>';
+        host.innerHTML = '<tr><td colspan="6" class="text-muted text-center py-3">Tidak ada inspeksi yang sesuai dengan filter.</td></tr>';
         if (mobileCards) mobileCards.innerHTML = '<div class="text-muted py-2">Tidak ada inspeksi yang sesuai dengan filter.</div>';
     } else {
         host.innerHTML = rows.map((row, pageIndex) => {
@@ -11856,11 +11856,11 @@ function renderChiefBatchInspectionRows() {
                 '</td><td>' + (start + pageIndex + 1) + '</td>' +
                 '<td><button type="button" class="btn btn-link p-0 fw-semibold" data-chief-inspection-id="' + id + '">' +
                     escInspection(row.InspectionNo || ("#" + id)) + '</button></td>' +
-                '<td>' + escInspection(row.InspectionTypeName || row.InspectionTypeCode || "") + '</td>' +
-                '<td>' + escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "") + '</td>' +
-                '<td>' + escInspection(row.TemplateNo || "") + '</td>' +
-                '<td><div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                    '<div class="small text-muted">Inspection Date ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></td>' +
+                '<td>' + escInspection([
+                    row.InspectionTypeName || row.InspectionTypeCode || "",
+                    row.InspectionTypeDetailName || row.InspectionTypeDetailCode || ""
+                ].filter(Boolean).join(" — ")) + '</td>' +
+                '<td><div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div></td>' +
                 '<td><div class="fw-semibold">' + escInspection(row.ApprovedByName || row.ApprovedBy || "-") + '</div>' +
                     '<div class="small text-muted">' +
                     (row.ApprovedBy ? 'NIK ' + escInspection(row.ApprovedBy) + ' · ' : '') +
@@ -11887,14 +11887,12 @@ function renderChiefBatchInspectionRows() {
                     '</div>' +
                     '<div class="chief-batch-mobile-card-fields">' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Inspection Type</span><span class="chief-batch-mobile-card-field-value">' +
-                            escInspection(row.InspectionTypeName || row.InspectionTypeCode || "—") + '</span></div>' +
-                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Detail</span><span class="chief-batch-mobile-card-field-value">' +
-                            escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode || "—") + '</span></div>' +
-                        '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Template</span><span class="chief-batch-mobile-card-field-value">' +
-                            escInspection(row.TemplateNo || "—") + '</span></div>' +
+                            escInspection([
+                                row.InspectionTypeName || row.InspectionTypeCode || "",
+                                row.InspectionTypeDetailName || row.InspectionTypeDetailCode || ""
+                            ].filter(Boolean).join(" — ") || "—") + '</span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">Technician</span><span class="chief-batch-mobile-card-field-value">' +
-                            '<div class="fw-semibold">' + escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</div>' +
-                            '<div class="small text-muted">Inspection Date ' + escInspection(formatInspectionDateDMY(row.InspectionDate) || "—") + '</div></span></div>' +
+                            escInspection(formatInspectionEmployeeLabel(row.TechnicianName, row.OwnerEmployeeID)) + '</span></div>' +
                         '<div class="chief-batch-mobile-card-field"><span class="chief-batch-mobile-card-field-label">SPV Approved</span><span class="chief-batch-mobile-card-field-value">' +
                             approver + '</span></div>' +
                     '</div>' +
