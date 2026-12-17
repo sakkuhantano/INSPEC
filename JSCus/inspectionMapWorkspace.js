@@ -1389,7 +1389,7 @@
                     '<strong><i class="bi bi-signpost-split me-1"></i>POINT NAVIGATOR</strong>' +
                     '<span>' + filteredPoints.length + ' MOTOR</span>' +
                 '</div>' +
-                '<div class="inspection-motor-mobile-navigator-grid">' +
+                '<div class="inspection-motor-mobile-navigator-list">' +
                     motorPageRows.map(function (point, index) {
                         var pointId = String(point.InspectionPointID);
                         var isSelected = pointId === String(motorExpandedPointId);
@@ -1399,7 +1399,7 @@
                             pointStatus === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
                         var pointLabel = getMotorPlate(point) ||
                             String(point.PointName || "Nopol belum diisi");
-                        return '<button type="button" class="inspection-motor-navigator-point' +
+                        return '<button type="button" class="inspection-motor-navigator-row' +
                             (isSelected ? ' is-active' : '') + '" data-motor-navigator-point="' +
                             esc(pointId) + '"' + (isSelected ? ' aria-current="true"' : '') + '>' +
                             '<span class="inspection-motor-navigator-code">' +
