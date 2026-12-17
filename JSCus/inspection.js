@@ -10267,8 +10267,9 @@ async function processBatchInspectionApproval(action) {
     openInspectionApprovalAction(action, true);
 }
 
-function renderInspectionApprovalBatchPoints(template, points, photos, isDynamicList) {
+function renderInspectionApprovalBatchPoints(template, points, photos, isDynamicList, header) {
     window._inspectionApprovalBatchData = {
+        header: header || {},
         template: template, points: Array.isArray(points) ? points : [],
         photos: Array.isArray(photos) ? photos : [], selectedPointId: "",
         listKeyword: "", listPage: 1, listPageSize: 10
@@ -10390,6 +10391,17 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
     // Always show an uploaded stage even if the template requirement changed later.
     const beforePhoto = (photoRequirement === "BEFORE" || photoRequirement === "BOTH" || hasBeforePhoto) ? photoStage("BEFORE") : "";
     const afterPhoto = (photoRequirement === "AFTER" || photoRequirement === "BOTH" || hasAfterPhoto) ? photoStage("AFTER") : "";
+    const header = data.header || {};
+    const templateSummaryText = data.template && (data.template.SummarySampleText || data.template.summarySampleText ||
+        (data.template.VersionInfo && data.template.VersionInfo.SummarySampleText)) || "";
+    const summaryHtml = inspectionTemplateRequiresSummary(data.template)
+        ? '<div class="inspection-item border rounded-3 p-3 mb-3" id="inspectionApprovalMotorSummaryPanel">' +
+            '<div class="fw-bold mb-2"><i class="bi bi-clipboard2-check me-2"></i>FINAL INSPECTION SUMMARY</div>' +
+            '<textarea class="form-control" rows="4" maxlength="500" disabled placeholder="' +
+                escInspection(templateSummaryText) + '">' + escInspection(header.Summary || "") + '</textarea>' +
+            '<div class="small text-muted text-end mt-1">' + String((header.Summary || "").length) + ' / 500</div>' +
+          '</div>'
+        : "";
     host.innerHTML = '<div class="card border mb-3" id="inspectionApprovalPoint_' + escInspection(id) + '">' +
         '<div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap">' +
             '<div><div class="fw-bold">' + escInspection(point.PointName || point.PointCode || "Inspection Point") + '</div>' +
@@ -10397,7 +10409,7 @@ window.renderInspectionApprovalSelectedPoint = function (pointId) {
             '<span class="badge ' + statusClass + '">' + escInspection(statusLabel) + '</span>' +
         '</div><div class="card-body">' +
             (isAbnormal ? '<div class="alert alert-danger py-2 small"><strong>ABNORMAL REMARK</strong><div class="mt-1" style="white-space:pre-wrap">' + escInspection(point.AbnormalRemark) + '</div></div>' : '') +
-            beforePhoto + checklist + afterPhoto + '</div></div>';
+            beforePhoto + checklist + summaryHtml + afterPhoto + '</div></div>';
 };
 
 async function renderInspectionApprovalBatchMap(maps, points, schedules, workflowHeader) {
@@ -11866,7 +11878,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
         const checklistHtml = !templateAvailable
             ? '<div class="alert alert-danger small">Struktur checklist untuk template versi ini tidak ditemukan di server. Checklist tidak ditampilkan dalam format cadangan agar hasil approval tidak salah format. Muat ulang detail atau hubungi administrator.</div>'
             : isBatchApproval
-                ? renderInspectionApprovalBatchPoints(template, batchPoints, photos, isDynamicMotorApproval)
+                ? renderInspectionApprovalBatchPoints(template, batchPoints, photos, isDynamicMotorApproval, h)
                 : renderInspectionSections(template, items, true, "inspectionApprovalSection");
         const followUpValue = String(h.FollowUp || "No Follow Up");
         const followUpWONo = String(h.FollowUpWONo || "").trim();
@@ -11897,7 +11909,8 @@ async function loadInspectionApprovalDetail(inspectionId) {
             : "";
         checklistHost.innerHTML = (isBatchMapApproval ? '<div id="inspectionApprovalBatchMap"></div>' :
             (isDynamicMotorApproval ? "" : beforePhotoHtml)) +
-            checklistHtml + (isBatchMapApproval || isDynamicMotorApproval ? "" : afterPhotoHtml) + followUpHtml + summaryHtml + reasonVoidHtml;
+            checklistHtml + (isBatchMapApproval || isDynamicMotorApproval ? "" : afterPhotoHtml) +
+            followUpHtml + (isDynamicMotorApproval ? "" : summaryHtml) + reasonVoidHtml;
         if (isBatchMapApproval) {
             renderInspectionApprovalBatchMap(batchMaps, batchPoints, result.schedules || [], h);
         } else if (isDynamicMotorApproval && batchPoints.length) {
