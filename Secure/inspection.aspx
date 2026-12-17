@@ -4182,13 +4182,11 @@
                         <th class="chief-batch-void-select-col"><input type="checkbox" id="chkSelectAllChiefBatchVoid" aria-label="Select all inspections on this page" /></th>
                         <th>No.</th>
                         <th role="button" tabindex="0" data-chief-inspection-sort="InspectionNo" aria-sort="ascending">Inspect No. <span class="chief-inspection-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeName" aria-sort="none">Inspection Type <span class="chief-inspection-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeDetailName" aria-sort="none">Detail <span class="chief-inspection-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-inspection-sort="TemplateNo" aria-sort="none">Template <span class="chief-inspection-sort-indicator">↕</span></th>
-                        <th role="button" tabindex="0" data-chief-inspection-sort="TechnicianName" aria-sort="none">Technician / Inspection Date <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="InspectionTypeCombined" aria-sort="none">Inspection Type <span class="chief-inspection-sort-indicator">↕</span></th>
+                        <th role="button" tabindex="0" data-chief-inspection-sort="TechnicianName" aria-sort="none">Technician <span class="chief-inspection-sort-indicator">↕</span></th>
                         <th role="button" tabindex="0" data-chief-inspection-sort="ApprovedDate" aria-sort="none">SPV Approved <span class="chief-inspection-sort-indicator">↕</span></th>
                     </tr></thead>
-                    <tbody id="chiefBatchInspectionRows"><tr><td colspan="8" class="text-muted text-center py-3">Select a batch.</td></tr></tbody>
+                    <tbody id="chiefBatchInspectionRows"><tr><td colspan="6" class="text-muted text-center py-3">Select a batch.</td></tr></tbody>
                 </table>
             </div>
             <div id="chiefBatchInspectionCards" aria-label="Chief batch inspections"></div>
