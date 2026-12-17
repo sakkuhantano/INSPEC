@@ -736,9 +736,6 @@
             if (!point.PointName) point.PointName = String(masterPoint.PointName || masterPoint.Nopol || "");
             if (!point.Nopol) point.Nopol = String(point.PointName || masterPoint.Nopol || "");
             if (!Array.isArray(point.Items)) point.Items = [];
-            if (point.Summary == null)
-                point.Summary = String(masterPoint.Summary || point.AbnormalRemark || "");
-            masterPoint.Summary = String(point.Summary || "");
 
             usedMotorTransactions.push(point);
             masterPoint.InspectionPointID = pointId;
@@ -764,46 +761,7 @@
             motorPickerOpen = false;
         }
 
-        function findMotorTransactionForSummary(masterPoint) {
-            if (!masterPoint) return null;
-            var clientPointId = String(masterPoint.ClientPointID || "").trim();
-            return record.Points.find(function (item) {
-                return String(item.ScheduleTime || "") === "" &&
-                    ((clientPointId && String(item.ClientPointID || "").trim() === clientPointId) ||
-                     Number(item.InspectionPointID) === Number(masterPoint.InspectionPointID));
-            }) || null;
-        }
 
-        window.getActiveInspectionMotorSummary = function () {
-            var activePoint = visiblePoints.find(function (item) {
-                return String(item.InspectionPointID) === String(motorExpandedPointId);
-            });
-            var transaction = findMotorTransactionForSummary(activePoint);
-            return String(activePoint && activePoint.Summary != null
-                ? activePoint.Summary
-                : (transaction && (transaction.Summary != null ? transaction.Summary : transaction.AbnormalRemark)) || "");
-        };
-        window.setActiveInspectionMotorSummary = function (value) {
-            var summaryValue = String(value == null ? "" : value).substring(0, 500);
-            var activePoint = visiblePoints.find(function (item) {
-                return String(item.InspectionPointID) === String(motorExpandedPointId);
-            });
-            if (!activePoint) return false;
-            var transaction = findMotorTransactionForSummary(activePoint);
-            activePoint.Summary = summaryValue;
-            if (transaction) transaction.Summary = summaryValue;
-            record.SyncStatus = "PENDING";
-            record.UpdatedAt = new Date().toISOString();
-            return true;
-        };
-        window.refreshInspectionMotorSummaryInput = function () {
-            var input = document.getElementById("txtInspectionMotorSummary");
-            var counter = document.getElementById("inspectionMotorSummaryCounter");
-            var summaryValue = window.getActiveInspectionMotorSummary
-                ? window.getActiveInspectionMotorSummary() : "";
-            if (input && input.value !== summaryValue) input.value = summaryValue;
-            if (counter) counter.textContent = summaryValue.length + " / 500";
-        };
 
         // Validation-report navigation for Motor must stay inside the compact
         // Motor workspace; never route a dynamic Motor to the standard point sheet.
