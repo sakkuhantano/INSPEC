@@ -3540,7 +3540,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 '</div></div>';
         }).join("");
     } else if (type === "TEXT") {
-        control = '<input type="text" maxlength="50" data-role="value" class="form-control form-control-sm" value="' +
+        control = '<input type="text" maxlength="1000" data-role="value" class="form-control form-control-sm" value="' +
             escInspection(saved.Value == null ? "" : saved.Value) + '"' + disabled + required + '>';
     } else if (type === "TIME") {
         control = '<input type="time" step="60" data-role="value" class="form-control form-control-sm" value="' +
