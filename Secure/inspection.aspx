@@ -3961,7 +3961,7 @@
                 <thead><tr>
                     <th class="text-center text-nowrap">No.</th>
                     <th id="thInspectionApprovalSelectAll"><input type="checkbox" id="chkAllInspectionApproval" class="form-check-input" aria-label="Select all filtered inspections"></th>
-                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">TRANS NO. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeName">Inspection Type <span class="approval-sort-indicator"></span></th>
+                    <th role="button" tabindex="0" data-approval-sort="InspectionNo" class="text-nowrap">TRANS NO. <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="InspectionTypeCombined">Inspection Type <span class="approval-sort-indicator"></span></th>
                     <th role="button" tabindex="0" data-approval-sort="InspectionDate" class="text-nowrap">Date <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="ScheduledTime">Time <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="StartDateTime" class="text-nowrap">Start – End <span class="approval-sort-indicator"></span></th><th role="button" tabindex="0" data-approval-sort="TechnicianName">Technician <span class="approval-sort-indicator"></span></th><th id="thInspectionApprovalActionDate" class="text-nowrap">Approved / Sent</th><th>Status</th>
                 </tr></thead>
                 <tbody id="inspectionApprovalQueue"><tr><td colspan="11" class="text-muted py-3">Memuat antrean...</td></tr></tbody>
