@@ -1,4 +1,8 @@
 var inspectionDashboardInitialized = false;
+var inspectionDashboardSummaryPromise = null;
+var inspectionDashboardPendingSyncInProgress = false;
+const INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX = "INSPEC.DashboardSummary.v1.";
+const INSPECTION_DASHBOARD_SUMMARY_CACHE_TTL = 5 * 60 * 1000;
 
 // Keep the last confirmed dashboard count during refresh; never flash a false zero.
 function setDashboardCount(id, value) {
@@ -12,78 +16,211 @@ function setDashboardCount(id, value) {
     window.setTimeout(function () { el.classList.remove("dashboard-count-updated"); }, 700);
 }
 
-async function initializeDashboardPage() {
+function isDashboardDatabaseReady() {
+    return typeof db !== "undefined" && db && db.objectStoreNames;
+}
+
+function getInspectionDashboardDate() {
+    var now = new Date();
+    return now.getFullYear() + "-" +
+        String(now.getMonth() + 1).padStart(2, "0") + "-" +
+        String(now.getDate()).padStart(2, "0");
+}
+
+function getInspectionDashboardSummaryStorageKey(loginData, scope, today) {
+    return INSPECTION_DASHBOARD_SUMMARY_CACHE_PREFIX + encodeURIComponent([
+        loginData.employeeid || "",
+        scope[0] || "",
+        scope[1] || "",
+        today
+    ].join("|"));
+}
+
+function applyInspectionDashboardSummary(result) {
+    if (!result) return;
+    setDashboardCount("inspectionPendingApproval", result.pendingApproval != null ? result.pendingApproval : 0);
+    setDashboardCount("inspectionApprovedToday", result.approvedToday != null ? result.approvedToday : 0);
+    setDashboardCount("inspectionVoidCount", result.voidCount != null ? result.voidCount : 0);
+}
+
+function applyCachedInspectionDashboardSummary(loginData) {
+    if (!loginData) return;
+    var scope = (loginData.curcompany || "").split(";");
+    var today = getInspectionDashboardDate();
+    var key = getInspectionDashboardSummaryStorageKey(loginData, scope, today);
+    try {
+        var cached = JSON.parse(localStorage.getItem(key) || "null");
+        if (!cached || !cached.result || !cached.updatedAt ||
+            (Date.now() - cached.updatedAt) >= INSPECTION_DASHBOARD_SUMMARY_CACHE_TTL) {
+            if (cached) localStorage.removeItem(key);
+            return;
+        }
+        applyInspectionDashboardSummary(cached.result);
+    } catch (e) {
+        // Storage may be disabled; the live request still supplies the counts.
+    }
+}
+
+function refreshInspectionDashboardSummary(loginData) {
+    if (!loginData || !navigator.onLine) return Promise.resolve();
+    if (inspectionDashboardSummaryPromise) return inspectionDashboardSummaryPromise;
+
+    var scope = (loginData.curcompany || "").split(";");
+    var today = getInspectionDashboardDate();
+    var key = getInspectionDashboardSummaryStorageKey(loginData, scope, today);
+    var request = fetch("inspection.aspx/GetInspectionDashboardSummary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+            employeeId: loginData.employeeid,
+            companyId: scope[0] || "",
+            locationId: scope[1] || "",
+            today: today
+        })
+    }).then(function (response) {
+        return response.json().then(function (payload) {
+            if (!response.ok) throw new Error("Inspection dashboard summary request failed");
+            return payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        });
+    }).then(function (result) {
+        applyInspectionDashboardSummary(result);
+        try {
+            localStorage.setItem(key, JSON.stringify({ updatedAt: Date.now(), result: result }));
+        } catch (e) {
+            // Live values have already been applied; ignore unavailable storage.
+        }
+    }).catch(function (err) {
+        console.warn("Unable to load Inspection dashboard summary:", err);
+    }).finally(function () {
+        inspectionDashboardSummaryPromise = null;
+    });
+
+    inspectionDashboardSummaryPromise = request;
+    return request;
+}
+
+function refreshInspectionDashboardPendingSync(loginData) {
+    if (inspectionDashboardPendingSyncInProgress || !loginData || !isDashboardDatabaseReady() ||
+        !db.objectStoreNames.contains("inspection_records")) return;
+
+    inspectionDashboardPendingSyncInProgress = true;
+    try {
+        var scope = (loginData.curcompany || "").split(";");
+        var allowedSectionIds = new Set(
+            String(loginData.section || "").split(";")
+                .map(function (section) { return section.trim().toUpperCase(); })
+                .filter(Boolean)
+        );
+        var pending = 0;
+        var tx = db.transaction("inspection_records", "readonly");
+        var store = tx.objectStore("inspection_records");
+        var accept = function (record) {
+            return record.OwnerEmployeeID === loginData.employeeid &&
+                allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase()) &&
+                record.CompanyID === (scope[0] || "") &&
+                record.LocationID === (scope[1] || "") &&
+                record.Status === "DONE" &&
+                record.SyncStatus !== "SYNCED" &&
+                record.SyncStatus !== "CONFLICT" &&
+                record.SyncStatus !== "DELETE_PENDING";
+        };
+        var index = store.indexNames.contains("by_owner_status") ? store.index("by_owner_status") : null;
+        var request = index && window.IDBKeyRange
+            ? index.openCursor(IDBKeyRange.only([loginData.employeeid, "DONE"]))
+            : store.openCursor();
+
+        request.onsuccess = function (event) {
+            var cursor = event.target.result;
+            if (!cursor) {
+                setDashboardCount("inspectionPendingSync", pending);
+                inspectionDashboardPendingSyncInProgress = false;
+                return;
+            }
+            if (accept(cursor.value)) pending++;
+            cursor.continue();
+        };
+        request.onerror = function (event) {
+            console.warn("Unable to count local inspection sync queue:", event.target.error);
+            inspectionDashboardPendingSyncInProgress = false;
+        };
+        tx.onerror = function () {
+            inspectionDashboardPendingSyncInProgress = false;
+        };
+    } catch (err) {
+        inspectionDashboardPendingSyncInProgress = false;
+        console.warn("Unable to count local inspection sync queue:", err);
+    }
+}
+
+function refreshDashboardMasterCounters() {
+    if (!navigator.onLine || !isDashboardDatabaseReady() ||
+        typeof refreshDashboardCounts !== "function" ||
+        window.dashboardCardsRefreshInProgress) return;
+
+    window.dashboardCardsRefreshInProgress = true;
+    Promise.resolve().then(function () {
+        return refreshDashboardCounts();
+    }).catch(function (err) {
+        console.warn("Unable to refresh dashboard counters:", err);
+    }).finally(function () {
+        window.dashboardCardsRefreshInProgress = false;
+    });
+}
+
+function runDashboardRefresh() {
+    if (!navigator.onLine) return;
+    var loginData = getLoginData() || {};
+    renderInspectionDashboardCards();
+    refreshInspectionDashboardSummary(loginData);
+    refreshInspectionDashboardPendingSync(loginData);
+    refreshDashboardMasterCounters();
+}
+
+function initializeDashboardPage() {
     if (inspectionDashboardInitialized) return;
     inspectionDashboardInitialized = true;
+
     var data = getLoginData();
     if (data) {
         var userLabel = document.getElementById("lblUserNameDashboard");
         if (userLabel) userLabel.innerText = data.username;
     }
+
     updateDashboardConnectionState();
+
+    // Render the visible cards immediately. Neither IndexedDB nor the server
+    // summary request is allowed to delay the first dashboard paint.
     renderCards();
-    await renderInspectionDashboardCards();
-// renderCards() creates the WO counters with a temporary zero.
-    // Populate them immediately after IndexedDB is ready instead of waiting
-    // for the first 15-second polling interval (which made F5 show 0).
-    // Dashboard server counters are refreshed only while the device reports
-    // an active network connection. Local IndexedDB counters remain available
-    // offline and must not trigger server fetches.
-    if (navigator.onLine && typeof refreshDashboardCounts === "function") {
-        try {
-            await refreshDashboardCounts();
-        } catch (err) {
-            console.warn("Unable to initialize dashboard counters:", err);
-        }
-    }
+    renderInspectionDashboardCards();
+
+    // Existing meter/work-order counters still depend on IndexedDB, but run
+    // independently from the visible Inspection card shell.
+    refreshDashboardMasterCounters();
 
     setInterval(function () {
-        if (!navigator.onLine) return;
-
-        // Avoid overlapping refreshes if a previous request is still running.
-        if (window.dashboardCardsRefreshInProgress) return;
-        window.dashboardCardsRefreshInProgress = true;
-
-        Promise.allSettled([
-            typeof refreshDashboardCounts === "function"
-                ? refreshDashboardCounts()
-                : Promise.resolve(),
-            renderInspectionDashboardCards()
-        ]).finally(function () {
-            window.dashboardCardsRefreshInProgress = false;
-        });
+        if (!navigator.onLine || window.dashboardCardsRefreshInProgress) return;
+        runDashboardRefresh();
     }, 15000);
-
-    // Resume polling promptly when connectivity returns; no polling is done
-    // while offline. The normal interval remains the fallback.
-    window.addEventListener("online", function () {
-        updateDashboardConnectionState();
-        if (window.dashboardCardsRefreshInProgress) return;
-        window.dashboardCardsRefreshInProgress = true;
-        Promise.allSettled([
-            typeof refreshDashboardCounts === "function"
-                ? refreshDashboardCounts()
-                : Promise.resolve(),
-            renderInspectionDashboardCards()
-        ]).finally(function () {
-            window.dashboardCardsRefreshInProgress = false;
-        });
-    });
 }
 
-document.addEventListener("dbReady", initializeDashboardPage);
-document.addEventListener("DOMContentLoaded", function () {
-    if (typeof db !== "undefined" && db && db.objectStoreNames) initializeDashboardPage();
-});
-if (document.readyState !== "loading" && typeof db !== "undefined" && db && db.objectStoreNames) {
+function handleDashboardDatabaseReady() {
+    if (!inspectionDashboardInitialized) {
+        initializeDashboardPage();
+        return;
+    }
+
+    var loginData = getLoginData() || {};
+    refreshInspectionDashboardPendingSync(loginData);
+    refreshDashboardMasterCounters();
+}
+
+document.addEventListener("DOMContentLoaded", initializeDashboardPage);
+document.addEventListener("dbReady", handleDashboardDatabaseReady);
+
+if (document.readyState !== "loading") {
     initializeDashboardPage();
+    if (isDashboardDatabaseReady()) handleDashboardDatabaseReady();
 }
-// document.addEventListener(
-    // "DOMContentLoaded",
-    // async function () {
-		// renderCards();
-    // }
-// );
 function updateDashboardConnectionState() {
     var online = navigator.onLine;
     var label = document.getElementById("lblConnection");
@@ -214,11 +351,11 @@ function renderCards() {
 }
 
 
-async function renderInspectionDashboardCards() {
+function renderInspectionDashboardCards() {
     const loginData = getLoginData() || {};
     const role = getAuthorizedAppFeatures();
     const authorizedMenus = Array.isArray(loginData.menus) ? loginData.menus : [];
-    const hasApprovalMenu = authorizedMenus.some(menu => {
+    const hasApprovalMenu = authorizedMenus.some(function (menu) {
         if (!menu) return false;
         const menuId = menu.MenuID != null ? menu.MenuID :
             (menu.menuId != null ? menu.menuId :
@@ -257,77 +394,24 @@ async function renderInspectionDashboardCards() {
             '<div class="dashboard-value" id="inspectionVoidCount">—</div></div></div></div>'
         );
     }
+
     if (!cards.length) {
         section.classList.add("d-none");
         return;
     }
+
     section.classList.remove("d-none");
     if (host.dataset.cardsRendered !== "true") {
         host.innerHTML = cards.join("");
         host.dataset.cardsRendered = "true";
+        if (canViewApprovalDashboard)
+            applyCachedInspectionDashboardSummary(loginData);
     }
 
-    if (role.canInputInspection && typeof db !== "undefined" && db &&
-        db.objectStoreNames.contains("inspection_records")) {
-        try {
-            const scope = (loginData.curcompany || "").split(";");
-            const allowedSectionIds = new Set(
-                String(loginData.section || "").split(";")
-                    .map(section => section.trim().toUpperCase())
-                    .filter(Boolean)
-            );
-            const pending = await new Promise((resolve, reject) => {
-                const tx = db.transaction("inspection_records", "readonly");
-                const req = tx.objectStore("inspection_records").getAll();
-                req.onsuccess = () => resolve((req.result || []).filter(x =>
-                    x.OwnerEmployeeID === loginData.employeeid &&
-                    allowedSectionIds.has(String(x.SectionID || "").trim().toUpperCase()) &&
-                    x.CompanyID === (scope[0] || "") &&
-                    x.LocationID === (scope[1] || "") &&
-                    x.Status === "DONE" &&
-                    x.SyncStatus !== "SYNCED" &&
-                    x.SyncStatus !== "CONFLICT" &&
-                    x.SyncStatus !== "DELETE_PENDING").length);
-                req.onerror = () => reject(req.error);
-            });
-            const count = document.getElementById("inspectionPendingSync");
-            if (count) setDashboardCount("inspectionPendingSync", pending);
-        } catch (err) {
-            console.warn("Unable to count local inspection sync queue:", err);
-        }
-    }
-
-    if (canViewApprovalDashboard && navigator.onLine) {
-        try {
-            const scope = (loginData.curcompany || "").split(";");
-            const currentDate = new Date();
-            const dashboardToday = currentDate.getFullYear() + "-" +
-                String(currentDate.getMonth() + 1).padStart(2, "0") + "-" +
-                String(currentDate.getDate()).padStart(2, "0");
-            const response = await fetch("inspection.aspx/GetInspectionDashboardSummary", {
-                method: "POST",
-                headers: { "Content-Type": "application/json; charset=utf-8" },
-                body: JSON.stringify({
-                    employeeId: loginData.employeeid,
-                    companyId: scope[0] || "",
-                    locationId: scope[1] || "",
-                    today: dashboardToday
-                })
-            });
-            const payload = await response.json();
-            if (!response.ok) throw new Error("Inspection dashboard summary request failed");
-            const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
-            const pending = document.getElementById("inspectionPendingApproval");
-            const approved = document.getElementById("inspectionApprovedToday");
-            const voided = document.getElementById("inspectionVoidCount");
-            if (pending) setDashboardCount("inspectionPendingApproval", result.pendingApproval != null ? result.pendingApproval : 0);
-            if (approved) setDashboardCount("inspectionApprovedToday", result.approvedToday != null ? result.approvedToday : 0);
-            if (voided) setDashboardCount("inspectionVoidCount", result.voidCount != null ? result.voidCount : 0);
-            // Visibility is controlled by the authenticated menu above.
-            // The summary endpoint only supplies counts; a transient API error
-            // must not hide cards from an employee who has menu 20022.
-        } catch (err) {
-            console.warn("Unable to load Inspection dashboard summary:", err);
-        }
-    }
+    // Both refreshes are intentionally fire-and-forget: render the card shell
+    // first, then update local/server values as soon as each source is ready.
+    if (role.canInputInspection)
+        refreshInspectionDashboardPendingSync(loginData);
+    if (canViewApprovalDashboard)
+        refreshInspectionDashboardSummary(loginData);
 }
