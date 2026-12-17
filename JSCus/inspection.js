@@ -9858,7 +9858,14 @@ function getSortedInspectionApprovalRows() {
     rows.sort((left, right) => {
         const sortKey = inspectionApprovalSort.key;
         let a = left[sortKey], b = right[sortKey];
-        if (sortKey === "InspectionDate" || sortKey === "StartDateTime" || sortKey === "EndDateTime") {
+        if (sortKey === "InspectionTypeCombined") {
+            const getCombinedInspectionType = row => [
+                row.InspectionTypeName || row.InspectionTypeCode || "",
+                row.InspectionTypeDetailName || row.InspectionTypeDetailCode || ""
+            ].filter(Boolean).join(" — ").toLocaleLowerCase();
+            a = getCombinedInspectionType(left);
+            b = getCombinedInspectionType(right);
+        } else if (sortKey === "InspectionDate" || sortKey === "StartDateTime" || sortKey === "EndDateTime") {
             const toSortTimestamp = value => {
                 if (value == null || value === "") return 0;
                 if (typeof value === "string" && value.indexOf("/Date(") === 0) {
