@@ -10037,7 +10037,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDate = currentInspectionApprovalTab === "VOID"
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
-                ? (row.Approved2Date || row.Approved1Date || row.ApprovedDate)
+                ? row.ApprovedDate
                 : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
         const actionDateText = actionDate
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
