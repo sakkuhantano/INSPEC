@@ -10034,10 +10034,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
             (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
                 (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
+        const isChief2Approved = isInspectionFlagEnabled(row.IsApproved2, false);
+        const isChief1Approved = isInspectionFlagEnabled(row.IsApproved1, false);
         const actionDate = currentInspectionApprovalTab === "VOID"
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
-                ? row.ApprovedDate
+                ? (isChief2Approved ? row.Approved2Date : (isChief1Approved ? row.Approved1Date : row.ApprovedDate))
                 : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
         const actionDateRaw = String(actionDate || "").trim();
         const actionDateYear = Number((actionDateRaw.match(/^(\d{4})/) || [])[1] || 0);
@@ -10046,7 +10048,7 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "-";
         const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
-            ? '<div class="fw-semibold">' + escInspection(row.ActionApprovedByName || row.ApprovedBy || "—") + '</div>' +
+            ? '<div class="fw-semibold">' + escInspection((isChief2Approved ? (row.Approved2ByName || row.Approved2By) : (isChief1Approved ? (row.Approved1ByName || row.Approved1By) : (row.ApprovedByName || row.ApprovedBy))) || "—") + '</div>' +
                 '<div class="small text-muted">' + actionDateText + '</div>'
             : actionDateText;
         return '<tr>' +
