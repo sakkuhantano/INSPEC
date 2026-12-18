@@ -10039,7 +10039,10 @@ function renderInspectionApprovalQueue(serverTotalCount) {
             : (currentInspectionApprovalTab === "APPROVED"
                 ? row.ApprovedDate
                 : (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? row.SentDate : null));
-        const actionDateText = actionDate
+        const actionDateRaw = String(actionDate || "").trim();
+        const actionDateYear = Number((actionDateRaw.match(/^(\\d{4})/) || [])[1] || 0);
+        const actionDateIsPlaceholder = actionDateYear > 0 && actionDateYear <= 1900;
+        const actionDateText = actionDate && !actionDateIsPlaceholder
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "-";
         const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
