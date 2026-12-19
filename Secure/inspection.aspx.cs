@@ -6133,6 +6133,38 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             }
         }
 
+        private static void CleanupExpiredScheduledChiefFailureReports()
+        {
+            try
+            {
+                string failureRoot = Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX", "Failure");
+                if (!Directory.Exists(failureRoot)) return;
+
+                DateTime cutoffDate = GF.DBSDatetime().Date.AddDays(-InspectionApprovalBatchReportRetentionDays);
+                foreach (string dateFolder in Directory.GetDirectories(failureRoot))
+                {
+                    DateTime folderDate;
+                    if (!DateTime.TryParseExact(Path.GetFileName(dateFolder), "yyyyMMdd",
+                        CultureInfo.InvariantCulture, DateTimeStyles.None, out folderDate) ||
+                        folderDate.Date >= cutoffDate.Date)
+                        continue;
+
+                    try { Directory.Delete(dateFolder, true); }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Trace.TraceWarning(
+                            "Expired Scheduled Chief failure XLSX cleanup skipped for " +
+                            dateFolder + ": " + ex.Message);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning(
+                    "Scheduled Chief failure XLSX cleanup failed: " + ex.Message);
+            }
+        }
+
         private static void CleanupExpiredInspectionApprovalBatchSnapshots(long preserveBatchId)
         {
             try
@@ -8817,8 +8849,17 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
             }
             catch
             {
-                // Keep the XLSX for the 30-day download window only after a successful
-                // notification. A failed email must not leave an orphaned report folder.
+                try
+                {
+                    if (Directory.Exists(xlsxFolder))
+                        Directory.Delete(xlsxFolder, true);
+                }
+                catch (Exception cleanupError)
+                {
+                    System.Diagnostics.Trace.TraceWarning(
+                        "Unable to clean failed Chief failure XLSX notification folder {0}: {1}",
+                        xlsxFolder, cleanupError.Message);
+                }
                 throw;
             }
         }
@@ -9120,8 +9161,9 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
 
             try
             {
-                // Remove only ZIP files older than 24 hours. Recent or active downloads remain intact.
+                // Keep Chief download ZIPs for 24 hours and failure XLSX reports for 30 days.
                 CleanupScheduledChiefZipFiles();
+                CleanupExpiredScheduledChiefFailureReports();
 
                 using (var br = new WAL.BR.CF())
                 {
