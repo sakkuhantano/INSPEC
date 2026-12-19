@@ -207,6 +207,11 @@ WHERE AppID='INSPEC'
                 DownloadScheduledChiefReports(chiefToken);
                 return;
             }
+            if (chiefAction == "failure-download")
+            {
+                DownloadScheduledChiefFailureReport(chiefToken);
+                return;
+            }
             if (chiefAction == "approve")
             {
                 ApproveScheduledChiefBatch(chiefToken);
@@ -8478,6 +8483,119 @@ WHERE ApprovalBatchID=@BatchID",
         // One consolidated notice is sent to the NIK list configured in COMVAL:
         // AppID=INSPEC, CommonGroup=Scheduler, ID=CHIEF_BATCH_FAILURE_NOTIFY.
         // Description contains one or more EmployeeID values separated by semicolons.
+        private static string CreateScheduledChiefFailureDownloadToken(Guid runId, DateTime expiresUtc)
+        {
+            string payload = runId.ToString("N") + "|FAILURE-DOWNLOAD|" +
+                expiresUtc.Ticks.ToString(CultureInfo.InvariantCulture);
+            byte[] protectedBytes = System.Web.Security.MachineKey.Protect(
+                Encoding.UTF8.GetBytes(payload), "INSPEC", "ScheduledChiefFailureDownload", "v1");
+            return HttpServerUtility.UrlTokenEncode(protectedBytes);
+        }
+
+        private static bool TryReadScheduledChiefFailureDownloadToken(string token, out Guid runId)
+        {
+            runId = Guid.Empty;
+            try
+            {
+                if (String.IsNullOrWhiteSpace(token)) return false;
+                byte[] protectedBytes = HttpServerUtility.UrlTokenDecode(token);
+                if (protectedBytes == null || protectedBytes.Length == 0) return false;
+                byte[] raw = System.Web.Security.MachineKey.Unprotect(
+                    protectedBytes, "INSPEC", "ScheduledChiefFailureDownload", "v1");
+                string[] parts = Encoding.UTF8.GetString(raw ?? new byte[0]).Split('|');
+                Guid parsedRunId;
+                long expiresTicks;
+                if (parts.Length != 3 ||
+                    !Guid.TryParseExact(parts[0], "N", out parsedRunId) ||
+                    !String.Equals(parts[1], "FAILURE-DOWNLOAD", StringComparison.Ordinal) ||
+                    !Int64.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out expiresTicks) ||
+                    DateTime.UtcNow > new DateTime(expiresTicks, DateTimeKind.Utc))
+                    return false;
+                runId = parsedRunId;
+                return true;
+            }
+            catch { return false; }
+        }
+
+        private static string GetScheduledChiefFailureXlsxFolder(Guid runId, DateTime reportDate)
+        {
+            return Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX", "Failure",
+                reportDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture), runId.ToString("N"));
+        }
+
+        private static void DownloadScheduledChiefFailureReport(string token)
+        {
+            Guid runId;
+            if (!TryReadScheduledChiefFailureDownloadToken(token, out runId))
+            {
+                WritePublicChiefActionPage("Link tidak valid", "Link download failure report sudah tidak valid atau sudah kedaluwarsa.");
+                return;
+            }
+
+            string xlsxFolder = GetScheduledChiefFailureXlsxFolder(runId, DateTime.UtcNow.AddHours(7).Date);
+            // The date is part of the storage path. Resolve by run ID under the dedicated
+            // Failure folder so a link remains valid across midnight and server time zones.
+            string failureRoot = Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX", "Failure");
+            string[] runFolders = Directory.Exists(failureRoot)
+                ? Directory.GetDirectories(failureRoot, runId.ToString("N"), SearchOption.AllDirectories)
+                : new string[0];
+            if (runFolders.Length != 1)
+            {
+                WritePublicChiefActionPage("Report tidak tersedia", "File failure report sudah tidak tersedia.");
+                return;
+            }
+            xlsxFolder = runFolders[0];
+            string[] reports = Directory.GetFiles(xlsxFolder, "*.xlsx", SearchOption.TopDirectoryOnly);
+            if (reports.Length != 1)
+            {
+                WritePublicChiefActionPage("Report tidak tersedia", "File XLSX failure report tidak ditemukan.");
+                return;
+            }
+
+            string zipFolder = GetScheduledChiefZipFolder();
+            string zipPath = Path.Combine(zipFolder,
+                "INSPEC_CHIEF_FAILURE_" + runId.ToString("N") + "_" + Guid.NewGuid().ToString("N") + ".zip");
+            string zipLockPath = zipPath + ".lock";
+            FileStream zipLease = null;
+            try
+            {
+                CleanupScheduledChiefZipFiles();
+                if (!Directory.Exists(zipFolder)) Directory.CreateDirectory(zipFolder);
+                zipLease = new FileStream(zipLockPath, FileMode.OpenOrCreate,
+                    FileAccess.ReadWrite, FileShare.None);
+                ZipFile.CreateFromDirectory(xlsxFolder, zipPath, CompressionLevel.Fastest, false);
+
+                HttpResponse response = HttpContext.Current.Response;
+                response.Clear();
+                response.ClearHeaders();
+                response.BufferOutput = false;
+                response.ContentType = "application/zip";
+                response.AddHeader("Content-Disposition",
+                    "attachment; filename=\"" + Path.GetFileNameWithoutExtension(reports[0]) + ".zip\"");
+                response.AddHeader("Content-Length",
+                    new FileInfo(zipPath).Length.ToString(CultureInfo.InvariantCulture));
+                response.TransmitFile(zipPath);
+                response.Flush();
+                response.SuppressContent = true;
+                HttpContext.Current.ApplicationInstance.CompleteRequest();
+            }
+            catch (Exception ex)
+            {
+                try { if (File.Exists(zipPath)) File.Delete(zipPath); } catch { }
+                System.Diagnostics.Trace.TraceError("DownloadScheduledChiefFailureReport: " + ex);
+                WritePublicChiefActionPage("Gagal download report", "Failure report tidak dapat dipaketkan. Silakan hubungi Admin.");
+            }
+            finally
+            {
+                if (zipLease != null) zipLease.Dispose();
+                try { if (File.Exists(zipLockPath)) File.Delete(zipLockPath); }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceWarning("Scheduled Chief failure ZIP lock cleanup skipped: " + ex.Message);
+                }
+            }
+        }
+
         private static void SendScheduledChiefFailureNotification(
             Guid runId, DateTime inspectionDate, IList<ScheduledChiefFailure> failures)
         {
@@ -8594,10 +8712,10 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 TimeZoneInfo.FindSystemTimeZoneById("SE Asia Standard Time"));
             string reportDate = reportGeneratedAt.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
             string reportBaseName = "INSPEC_ChiefBatchReportErrors_" + reportDate;
-            string tempFolder = Path.Combine(Path.GetTempPath(), runId.ToString("N"));
-            Directory.CreateDirectory(tempFolder);
-            string excelPath = Path.Combine(tempFolder, reportBaseName + ".xlsx");
-            string attachmentPath = Path.Combine(tempFolder, reportBaseName + ".zip");
+            string xlsxFolder = GetScheduledChiefFailureXlsxFolder(runId, reportGeneratedAt.Date);
+            if (!Directory.Exists(xlsxFolder))
+                Directory.CreateDirectory(xlsxFolder);
+            string excelPath = Path.Combine(xlsxFolder, reportBaseName + ".xlsx");
             try
             {
                 using (var package = new OfficeOpenXml.ExcelPackage())
@@ -8652,19 +8770,12 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     package.SaveAs(new FileInfo(excelPath));
                 }
 
-                // Send the workbook inside a ZIP archive so SMTP gateways that
-                // block direct .xlsx attachments can accept the notification.
-                using (FileStream zipFile = new FileStream(attachmentPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
-                using (ZipArchive archive = new ZipArchive(zipFile, ZipArchiveMode.Create, false))
-                {
-                    ZipArchiveEntry entry = archive.CreateEntry(
-                        Path.GetFileName(excelPath), CompressionLevel.Optimal);
-                    using (Stream entryStream = entry.Open())
-                    using (FileStream excelFile = new FileStream(excelPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                    {
-                        excelFile.CopyTo(entryStream);
-                    }
-                }
+                DateTime tokenExpiresUtc = DateTime.UtcNow.AddDays(30);
+                string downloadToken = CreateScheduledChiefFailureDownloadToken(runId, tokenExpiresUtc);
+                string appRoot = VirtualPathUtility.ToAbsolute("~/");
+                string downloadUrl = HttpContext.Current.Request.Url.GetLeftPart(UriPartial.Authority) +
+                    appRoot.TrimEnd('/') + "/Secure/inspection.aspx?chiefAction=failure-download&token=" +
+                    HttpUtility.UrlEncode(downloadToken);
 
                 var body = new StringBuilder();
                 body.Append("<p>Scheduled Chief Batch INSPEC menemukan ")
@@ -8673,7 +8784,10 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     .Append("<p><b>Job Run ID:</b> ").Append(HttpUtility.HtmlEncode(runId.ToString("D")))
                     .Append("<br/><b>Approved Date:</b> ")
                     .Append(HttpUtility.HtmlEncode(inspectionDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture)))
-                    .Append("</p><p>Rincian kegagalan terlampir dalam file ZIP yang berisi file Excel (.xlsx).</p>")
+                    .Append("</p><p>Rincian kegagalan tersedia dalam file Excel melalui link berikut:</p>")
+                    .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
+                    .Append("\"><b>Download Failure Report (XLSX)</b></a></p>")
+                    .Append("<p>Link download berlaku selama 30 hari.</p>")
                     .Append("<p>Best Regards,<br/>IT Software</p>");
 
                 string smtpPort = ConfigurationManager.AppSettings["smtpPort"];
@@ -8692,7 +8806,7 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         "",
                         String.Join(";", failureBccAddresses),
                         "",
-                        attachmentPath,
+                        "",
                         MailPriority.Normal,
                         smtpPort,
                         smtpUseSSL,
@@ -8701,23 +8815,11 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                         smtpPassword))
                     throw new InvalidOperationException("GF.SendEmail returned false.");
             }
-            finally
+            catch
             {
-                try
-                {
-                    if (File.Exists(attachmentPath))
-                        File.Delete(attachmentPath);
-                    if (File.Exists(excelPath))
-                        File.Delete(excelPath);
-                    if (Directory.Exists(tempFolder))
-                        Directory.Delete(tempFolder, false);
-                }
-                catch (Exception cleanupError)
-                {
-                    System.Diagnostics.Trace.TraceWarning(
-                        "Unable to delete temporary Chief Batch failure attachment {0}: {1}",
-                        attachmentPath, cleanupError.Message);
-                }
+                // Keep the XLSX for the 30-day download window only after a successful
+                // notification. A failed email must not leave an orphaned report folder.
+                throw;
             }
         }
 
