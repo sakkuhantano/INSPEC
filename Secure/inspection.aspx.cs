@@ -8564,9 +8564,8 @@ WHERE ApprovalBatchID=@BatchID",
                 return;
             }
 
-            string xlsxFolder = GetScheduledChiefFailureXlsxFolder(runId, DateTime.UtcNow.AddHours(7).Date);
-            // The date is part of the storage path. Resolve by run ID under the dedicated
-            // Failure folder so a link remains valid across midnight and server time zones.
+            // Resolve by run ID under the dedicated Failure folder so a link remains
+            // valid across midnight and server time zones.
             string failureRoot = Path.Combine(GetInspectionApprovalBatchRoot(), "XLSX", "Failure");
             string[] runFolders = Directory.Exists(failureRoot)
                 ? Directory.GetDirectories(failureRoot, runId.ToString("N"), SearchOption.AllDirectories)
@@ -8576,7 +8575,7 @@ WHERE ApprovalBatchID=@BatchID",
                 WritePublicChiefActionPage("Report tidak tersedia", "File failure report sudah tidak tersedia.");
                 return;
             }
-            xlsxFolder = runFolders[0];
+            string xlsxFolder = runFolders[0];
             string[] reports = Directory.GetFiles(xlsxFolder, "*.xlsx", SearchOption.TopDirectoryOnly);
             if (reports.Length != 1)
             {
