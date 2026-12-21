@@ -5447,7 +5447,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        CONVERT(VARCHAR(10),I.InspectionDate,120) InspectionDate,
        CONVERT(VARCHAR(23),I.StartDateTime,126) StartDateTime,
        CONVERT(VARCHAR(23),I.EndDateTime,126) EndDateTime,
-       I.Status, I.Summary, I.OwnerEmployeeID,
+       I.Status, I.Summary, I.InspectionAvailability, I.InspectionExceptionReason, I.InspectionExceptionRemark, I.OwnerEmployeeID,
        I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
        ISNULL(NULLIF(I.ReasonVoid,''),ISNULL(NULLIF(I.ReasonVoid1,''),ISNULL(I.ReasonVoid2,''))) AS ReasonVoid,
        I.ReasonVoid1, I.ReasonVoid2, I.IsSubmitted, I.SubmittedBy, I.SubmittedDate,
