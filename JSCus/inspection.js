@@ -436,11 +436,12 @@ document.addEventListener("DOMContentLoaded", async function () {
             throw new Error("IndexedDB belum memiliki store inspeksi. Refresh halaman setelah aplikasi diperbarui.");
         }
 
+        const inspectionToday = localDateString(new Date());
         document.getElementById("txtSubmittedFrom").value = "";
         document.getElementById("txtSubmittedThru").value = "";
         wireInspectionDatePicker("txtSubmittedFrom", "pickerSubmittedFrom");
         wireInspectionDatePicker("txtSubmittedThru", "pickerSubmittedThru");
-        document.getElementById("txtInspectionDate").value = formatInspectionDateDMY(submittedToday);
+        document.getElementById("txtInspectionDate").value = formatInspectionDateDMY(inspectionToday);
         document.getElementById("txtInspectionDate").disabled = true;
         document.getElementById("txtInspectionDate").setAttribute("aria-readonly", "true");
         wireInspectionEvents();
