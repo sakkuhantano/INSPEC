@@ -2991,12 +2991,11 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     renderInspectionApprovalWorkflowCards(record);
     const summaryInput = document.getElementById("txtInspectionSummary");
     if (summaryInput) {
-        // Older Exception drafts stored their explanation in the legacy PARAM remark field.
         // Exception explanation is stored only in the existing Final Inspection Summary.
         // This shared field may still carry readOnly=true from the server-submitted detail view.
         // Reset it for the technician form; currentInspectionReadOnly controls actual access.
         summaryInput.readOnly = false;
-        summaryInput.value = savedSummary;
+        summaryInput.value = record.Summary || "";
     }
     const followUpValue = record.FollowUp === "Recommend Follow Up" ? "Recommend Follow Up" : "No Follow Up";
     const existingFollowUpWONo = String(record.FollowUpWONo || "").trim();
