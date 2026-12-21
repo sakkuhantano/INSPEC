@@ -6836,9 +6836,20 @@ async function openServerSubmittedInspection(inspectionId) {
         });
         const h = result.header || {};
 
+        serverInspectionPhotoPreview = Array.isArray(result.photos) ? result.photos.slice() : [];
+        const template = result.template || result.TemplateSnapshot;
+        if (!template || !Array.isArray(template.sections) || !template.sections.length) {
+            showToast("Struktur template checklist tidak tersedia dari server.", "warning");
+            return;
+        }
+        stopInspectionGpsWatch();
+        inspectionLatestGps = null;
+        currentInspectionRecord = null;
+        currentInspectionReadOnly = true;
+
         // The server-submitted detail path does not call populateInspectionParameters().
-        // Restore availability from the authoritative inspection header explicitly so
-        // the dropdown cannot retain the previous inspection's selection.
+        // Restore availability from the authoritative inspection header after entering
+        // read-only mode, so the dropdown cannot retain the previous selection and stays locked.
         const savedAvailability = String(h.InspectionAvailability || "AVAILABLE").trim().toUpperCase();
         const normalizedAvailability = savedAvailability === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE";
         const savedExceptionReason = normalizedAvailability === "EXCEPTION"
@@ -6852,16 +6863,6 @@ async function openServerSubmittedInspection(inspectionId) {
             InspectionExceptionReason: savedExceptionReason
         });
 
-        serverInspectionPhotoPreview = Array.isArray(result.photos) ? result.photos.slice() : [];
-        const template = result.template || result.TemplateSnapshot;
-        if (!template || !Array.isArray(template.sections) || !template.sections.length) {
-            showToast("Struktur template checklist tidak tersedia dari server.", "warning");
-            return;
-        }
-        stopInspectionGpsWatch();
-        inspectionLatestGps = null;
-        currentInspectionRecord = null;
-        currentInspectionReadOnly = true;
         renderInspectionApprovalWorkflowCards(null);
         inspectionPhotoBaseline = null;
         showInspectionInputScreen();
