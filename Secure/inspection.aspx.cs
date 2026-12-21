@@ -2989,14 +2989,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
                 var filterRows = br.EQueryP(@"
 SELECT DISTINCT S.SectionID, LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))) ProfitCenterNo
 FROM dbo.PIP_M_Section S
-WHERE EXISTS (
-    SELECT 1 FROM dbo.PIP_T_Inspection I
-    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
-      AND I.SectionID=S.SectionID
-      AND ISNULL(I.IsActive,1)=1
-      AND ISNULL(I.IsSubmitted,0)=1
-      AND ISNULL(I.Status,'')<>'DRAFT'
-)
+WHERE ISNULL(S.SectionID,'')<>''
 ORDER BY S.SectionID",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
