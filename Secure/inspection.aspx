@@ -4293,7 +4293,7 @@
                 <i class="bi bi-plus-circle"></i> New
             </button>
         </div>
-        <div class="inspection-record-tabbar d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div class="inspection-record-tabbar mb-2">
             <ul class="nav nav-tabs mb-0" id="inspectionRecordTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="inspectionDraftTab" data-bs-toggle="tab" data-bs-target="#inspectionDraftPane" type="button" role="tab">DRAFT</button>
@@ -4302,7 +4302,8 @@
                     <button class="nav-link" id="inspectionSubmittedTab" data-bs-toggle="tab" data-bs-target="#inspectionSubmittedPane" type="button" role="tab">SUBMITTED</button>
                 </li>
             </ul>
-            <div id="inspectionSubmittedFilters" class="d-none align-items-end gap-2 flex-wrap">
+        </div>
+        <div id="inspectionSubmittedFilters" class="inspection-record-filter-row d-none mb-3">
                 <div class="inspection-date-control">
                     <label for="txtSubmittedFrom" class="form-label small mb-1">From</label>
                     <div class="input-group input-group-sm"><input type="text" id="txtSubmittedFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Submitted date from" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerSubmittedFrom" class="inspection-native-date-overlay" aria-label="Open submitted date from calendar" /></span></div>
@@ -4318,7 +4319,6 @@
                     <i class="bi bi-search"></i> Filter
                 </button>
             </div>
-        </div>
         <div class="tab-content">
             <div class="tab-pane fade show active" id="inspectionDraftPane" role="tabpanel">
                 <div id="inspectionDraftList" class="small">
