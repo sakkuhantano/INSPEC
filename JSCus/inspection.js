@@ -5763,9 +5763,9 @@ window.submitInspectionBatch = async function () {
     });
     if (!confirmed) return;
 
-    await ensureInspectionGpsBeforeSubmit(record);
-    applyLatestInspectionGps(record);
-
+    // Persist the completed checklist before waiting for optional GPS metadata.
+    // A session timeout/navigation during GPS acquisition must not lose the submission.
+    // GPS is appended in a second local transaction below.
     // Finalize every Motor from the already validated IndexedDB point data.
     // This deliberately covers all pages, not only the currently rendered card.
     if (isDynamicInspectionType(record)) {
@@ -5807,6 +5807,12 @@ window.submitInspectionBatch = async function () {
     record.SyncStatus = "PENDING";
     record.UpdatedAt = new Date().toISOString();
     await persistInspectionRecord(record);
+
+    // The submission is now durable offline. GPS must never delay the first save.
+    await ensureInspectionGpsBeforeSubmit(record);
+    applyLatestInspectionGps(record);
+    await persistInspectionRecord(record);
+
     showToast(lightning
         ? "Lightning daily inspection tersimpan offline. Seluruh jadwal akan dikirim sebagai satu transaksi saat Sync."
         : "Inspection Batch tersimpan offline. Jalankan Sync untuk mengirim seluruh point, checklist, dan foto.", "success");
@@ -5912,8 +5918,8 @@ async function saveInspection(status) {
         if (!confirmed) return;
     }
 
-    await ensureInspectionGpsBeforeSubmit(currentInspectionRecord);
-    applyLatestInspectionGps(currentInspectionRecord);
+    // Save the submitted checklist first. GPS is audit metadata and must not
+    // be able to block the durable offline submission if the session expires.
     currentInspectionRecord.Items = items;
     currentInspectionRecord.Summary = document.getElementById("txtInspectionSummary").value.trim();
     Object.assign(currentInspectionRecord, collectInspectionFollowUp());
@@ -5926,6 +5932,12 @@ async function saveInspection(status) {
     }
 
     if (inspectionAutoSaveTimer) clearTimeout(inspectionAutoSaveTimer);
+    await persistInspectionRecord(currentInspectionRecord);
+
+    // The checklist is committed to IndexedDB at this point. GPS may take several
+    // seconds or fail; either outcome must not undo/lose the submitted record.
+    await ensureInspectionGpsBeforeSubmit(currentInspectionRecord);
+    applyLatestInspectionGps(currentInspectionRecord);
     await persistInspectionRecord(currentInspectionRecord);
     inspectionPhotoBaseline = null;
 
