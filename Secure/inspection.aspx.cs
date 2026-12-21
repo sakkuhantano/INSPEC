@@ -9810,19 +9810,20 @@ INNER JOIN dbo.SysWebUser SU
     ON SU.EmployeeID=@EmployeeID AND SU.IsActive=1
 LEFT JOIN dbo.PIP_M_InspectionType IT
     ON IT.InspectionTypeCode=I.InspectionTypeCode
-INNER JOIN dbo.PIP_M_CheckListWOPM T
-    ON T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
 WHERE I.InspectionID=@InspectionID
   AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND I.OwnerEmployeeID=@EmployeeID
   AND ISNULL(I.IsActive,1)=1
   AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
   AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')<>'INSPECT'
-  AND ISNULL(T.TemplateType,'W')='I'
-  AND (ISNULL(T.CompanyScope,'S')='A'
-       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
-  AND (ISNULL(T.EmployeeList,'')=''
-       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
+  AND EXISTS
+      (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
+       WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
+         AND ISNULL(T.TemplateType,'W')='I'
+         AND (ISNULL(T.CompanyScope,'S')='A'
+              OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
+         AND (ISNULL(T.EmployeeList,'')=''
+              OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%')))
   AND EXISTS
       (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S
        WHERE S.val=I.SectionID)
@@ -9859,6 +9860,7 @@ WHERE I.InspectionID=@InspectionID
 
                 var report = R_Report.GenerateInspectionXlsx(
                     selectedInspection, companyId, locationId, employeeId);
+                storagePath = report == null ? "" : report.StoragePath;
 
                 if (report == null || !report.Success ||
                     String.IsNullOrWhiteSpace(report.StoragePath) ||
@@ -9885,7 +9887,6 @@ WHERE I.InspectionID=@InspectionID
                         technicalMessage);
                 }
 
-                storagePath = report.StoragePath;
                 string sourceName = String.IsNullOrWhiteSpace(report.FileName)
                     ? "Inspection_Report.xlsx"
                     : Path.GetFileName(report.FileName);
