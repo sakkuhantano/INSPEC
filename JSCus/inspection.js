@@ -10288,7 +10288,7 @@ async function previewSelectedInspections() {
         hideReportProgress();
         if (result.isZip) {
             showToast("Berhasil membuat satu ZIP berisi " + Number(result.reportCount || reports.length) +
-                " file Excel, termasuk " + Number(result.dailyLogCount || 0) + " Daily Log.", "success");
+                " file Inspection Report.", "success");
             window.location.href = reports[0].filePath;
         } else if (reports.length === 1) {
             showToast("Report berhasil dibuat: " + reports[0].fileName, "success");
