@@ -4094,6 +4094,18 @@
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefOutstandingInspectionDate" class="inspection-native-date-overlay" aria-label="Open Inspection Date calendar" /></span>
                     </div>
                 </div>
+                <div id="chiefBatchOutstandingTypeFilter" class="inspection-filter-control d-none">
+                    <label for="selChiefOutstandingInspectionType" class="form-label small mb-1">Inspection Type</label>
+                    <select id="selChiefOutstandingInspectionType" class="form-select form-select-sm">
+                        <option value="">All Inspection Types</option>
+                    </select>
+                </div>
+                <div id="chiefBatchOutstandingDetailFilter" class="inspection-filter-control d-none">
+                    <label for="selChiefOutstandingInspectionDetail" class="form-label small mb-1">Detail Type</label>
+                    <select id="selChiefOutstandingInspectionDetail" class="form-select form-select-sm" disabled>
+                        <option value="">All Detail Types</option>
+                    </select>
+                </div>
                 <div id="chiefBatchApprovedDateFilters" class="d-flex flex-wrap align-items-end gap-2 d-none">
                     <div class="inspection-date-control">
                         <label for="txtChiefBatchApprovedDateFrom" class="form-label small mb-1">Chief Approved From</label>
