@@ -3233,8 +3233,8 @@
   white-space: nowrap;
 }
 
-/* Staff Submitted filters follow the SPV toolbar pattern: the DRAFT/SUBMITTED
-   tabs occupy their own row and the filter controls use a responsive grid below. */
+/* Staff Submitted filters use the same inspection-approval-toolbar shell,
+   field typography, and responsive layout as the SPV workspace. */
 .inspection-modern-shell #inspectionRecordsPanel .inspection-record-tabbar {
     display: block !important;
     width: 100%;
@@ -3261,28 +3261,29 @@
     align-items: center;
     justify-content: center;
     min-height: 36px;
-    padding: .42rem .8rem;
+    padding: .42rem .7rem;
     white-space: nowrap;
 }
-.inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: end;
-    gap: .55rem !important;
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar {
+    display: block !important;
     width: 100%;
     min-width: 0;
     margin: 0 0 .7rem !important;
-    padding: .75rem;
-    border: 1px solid var(--inspec-line, var(--bs-border-color));
-    border-radius: 10px;
-    background: var(--bs-body-bg);
-    flex: none !important;
-    flex-wrap: unset !important;
-    white-space: normal !important;
+    padding: .75rem !important;
+    overflow: visible !important;
     box-sizing: border-box;
 }
-.inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters .inspection-filter-control,
-.inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters .inspection-date-control {
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: end !important;
+    width: 100%;
+    min-width: 0;
+    gap: .55rem !important;
+    margin: 0 !important;
+}
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .inspection-filter-control,
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .inspection-date-control {
     display: block;
     width: 100%;
     min-width: 0 !important;
@@ -3290,19 +3291,34 @@
     flex: none !important;
     box-sizing: border-box;
 }
-.inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters .input-group {
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .inspection-date-control .input-group {
     display: flex;
     width: 100%;
     min-width: 0;
 }
-.inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters .input-group > .form-control {
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .inspection-date-control .input-group > .form-control {
     flex: 1 1 auto;
     width: 1%;
     min-width: 0;
 }
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .form-label {
+    display: block;
+    min-height: 1.15rem;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-size: .72rem;
+    font-weight: 750;
+}
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar select.form-select,
+.inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar .form-control {
+    min-height: 42px;
+    font-size: .82rem;
+}
 @media (min-width: 768px) and (max-width: 1199.98px) {
-    .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     }
 }
 @media (max-width: 767.98px) {
@@ -3317,28 +3333,100 @@
     }
     .inspection-modern-shell #inspectionRecordsPanel #inspectionRecordTabs .nav-link {
         width: 100%;
-        padding: .55rem .45rem;
-        font-size: .82rem;
+        padding: .48rem .55rem;
+        font-size: .76rem;
     }
-    .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar {
+        padding: .65rem !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
         gap: .5rem !important;
-        padding: .65rem;
     }
 }
 @media (max-width: 420px) {
-    .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: minmax(0, 1fr);
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: minmax(0, 1fr) !important;
     }
 }
-@container inspection-workspace (max-width: 680px) {
-    .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+@container inspection-workspace (max-width: 1100px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     }
 }
-@container inspection-workspace (max-width: 420px) {
-    .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: minmax(0, 1fr);
+@container inspection-workspace (max-width: 850px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+@container inspection-workspace (max-width: 560px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-toolbar > .d-flex:first-child {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+}
+
+/* Staff desktop table shares SPV grid typography, row spacing and cell rhythm.
+   The seven staff columns use their own widths; the mobile div-based cards stay untouched. */
+@media (min-width: 576px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid {
+        display: table !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        table-layout: fixed !important;
+        border-spacing: 0 .22rem !important;
+        font-size: .70rem !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid tbody td {
+        min-width: 0 !important;
+        padding: .22rem .12rem !important;
+        font-size: .70rem !important;
+        line-height: 1.16 !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere !important;
+        word-break: normal !important;
+        vertical-align: middle !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th {
+        font-size: .66rem !important;
+        letter-spacing: -.02em !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(1),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(1) { width: 16% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(2),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(2) { width: 14% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(3),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(3) { width: 11% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(4),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(4) { width: 18% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(5),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(5) { width: 17% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(6),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(6) { width: 16% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(7),
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(7) { width: 8% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th::before,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th::after {
+        content: none !important;
+        display: none !important;
+    }
+}
+@container inspection-workspace (max-width: 1000px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td * {
+        font-size: .67rem !important;
+    }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th {
+        font-size: .63rem !important;
+    }
+}
+@container inspection-workspace (max-width: 800px) {
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th,
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td {
+        padding: .19rem .11rem !important;
     }
 }
 
