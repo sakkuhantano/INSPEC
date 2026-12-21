@@ -591,7 +591,9 @@ function wireInspectionEvents() {
         updateInspectionAvailabilityControls(currentInspectionRecord);
         applyInspectionPhotoRequirement(currentInspectionRecord || { InspectionAvailability: this.value });
         renderInspectionPhotos().catch(error => console.warn("Unable to refresh exception evidence controls:", error));
+        updateStartButton();
         updateInspectionChecklistGate();
+        updateInspectionParameterTabGate();
     });
     ["selInspectionExceptionReason", "txtInspectionExceptionRemark"].forEach(id => {
         const input = document.getElementById(id);
@@ -603,6 +605,9 @@ function wireInspectionEvents() {
                 String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
             currentInspectionRecord.SyncStatus = "PENDING";
             currentInspectionRecord.UpdatedAt = new Date().toISOString();
+            updateStartButton();
+            updateInspectionChecklistGate();
+            updateInspectionParameterTabGate();
         });
     });
     document.getElementById("selInspectionDetail").addEventListener("change", function () {
@@ -1956,7 +1961,12 @@ function updateStartButton() {
     const scheduledTime = document.getElementById("selInspectionScheduleTime").value;
     const tenantRequired = isInspectionTenantDetail(detail);
     const tenantComplete = !tenantRequired || (!!getSelectedInspectionTenantID() && !!getSelectedInspectionSuiteNo());
+    const availabilityException = getInspectionAvailabilityFromInputs() === "EXCEPTION";
+    const exceptionReason = String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase();
+    const exceptionReasonValid = !availabilityException ||
+        ["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason);
     const enabled = !!typeCode && !!detail && !!detailCode && detailMatchesTemplate && tenantComplete &&
+        exceptionReasonValid &&
         (isLightning ? hasScheduledTimes : (!hasScheduledTimes || !!scheduledTime)) && !!templateId;
     document.getElementById("btnStartInspection").disabled = !enabled;
 }
@@ -7477,7 +7487,11 @@ function isInspectionParameterSelectionComplete() {
     const template = inspectionTemplates.find(x => Number(x.IDTemplate) === templateId);
     const scheduleTime = document.getElementById("selInspectionScheduleTime").value || "";
     const hasScheduledTimes = getInspectionScheduleTimes(detail).length > 0;
-    return !!type && !!detail && !!template &&
+    const availabilityException = getInspectionAvailabilityFromInputs() === "EXCEPTION";
+    const exceptionReason = String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase();
+    const exceptionReasonValid = !availabilityException ||
+        ["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason);
+    return !!type && !!detail && !!template && exceptionReasonValid &&
         (!hasScheduledTimes || !!scheduleTime) &&
         template.TemplateType === "I" &&
         template.InspectionTypeCode === typeCode &&
