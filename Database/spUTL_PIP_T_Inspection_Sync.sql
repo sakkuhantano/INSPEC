@@ -55,6 +55,8 @@ BEGIN
     BEGIN RAISERROR('Invalid InspectionAvailability.',16,1); RETURN; END;
     IF @p_InspectionAvailability='EXCEPTION' AND @p_InspectionExceptionReason NOT IN ('UNDER_REPAIR','OUT_OF_SERVICE','ACCESS_RESTRICTED','OTHER')
     BEGIN RAISERROR('A valid InspectionExceptionReason is required.',16,1); RETURN; END;
+    IF @p_InspectionAvailability='EXCEPTION' AND ISNULL(LTRIM(RTRIM(@p_InspectionExceptionRemark)),'')=''
+    BEGIN RAISERROR('Exception Remark is required.',16,1); RETURN; END;
     IF @p_InspectionAvailability<>'EXCEPTION'
     BEGIN
         SET @p_InspectionExceptionReason='';
