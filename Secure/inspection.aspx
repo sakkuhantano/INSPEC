@@ -4299,7 +4299,8 @@
                 </li>
             </ul>
         </div>
-        <div id="inspectionSubmittedFilters" class="inspection-record-filter-row d-none mb-3">
+        <div id="inspectionSubmittedFilters" class="inspection-approval-toolbar d-none mb-3">
+            <div class="d-flex flex-wrap align-items-end gap-2 mb-0">
                 <div class="inspection-date-control">
                     <label for="txtSubmittedFrom" class="form-label small mb-1">From</label>
                     <div class="input-group input-group-sm"><input type="text" id="txtSubmittedFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Submitted date from" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerSubmittedFrom" class="inspection-native-date-overlay" aria-label="Open submitted date from calendar" /></span></div>
@@ -4312,6 +4313,7 @@
                 <div class="inspection-filter-control"><label for="selSubmittedDetail" class="form-label small mb-1">Detail Code</label><select id="selSubmittedDetail" class="form-select form-select-sm"><option value="">All details</option></select></div>
                 <div class="inspection-filter-control"><label for="selSubmittedScheduleTime" class="form-label small mb-1">Schedule Time</label><select id="selSubmittedScheduleTime" class="form-select form-select-sm"><option value="">All schedules</option></select></div>
             </div>
+        </div>
         <div class="tab-content">
             <div class="tab-pane fade show active" id="inspectionDraftPane" role="tabpanel">
                 <div id="inspectionDraftList" class="small">
