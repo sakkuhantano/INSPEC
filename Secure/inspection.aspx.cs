@@ -286,15 +286,17 @@ WHERE AppID='INSPEC'
                     string inspectionAvailability = String.IsNullOrWhiteSpace(TokenString(record, "InspectionAvailability"))
                         ? "AVAILABLE" : TokenString(record, "InspectionAvailability").Trim().ToUpperInvariant();
                     string inspectionExceptionReason = Limit(TokenString(record, "InspectionExceptionReason"), 30).Trim().ToUpperInvariant();
-                    string inspectionExceptionRemark = Limit(TokenString(record, "InspectionExceptionRemark"), 500).Trim();
+                    // Exception explanation is stored in the existing inspection-wide Summary field.
+                    // Keep the legacy DB column blank; it is retained only for compatibility with old rows.
+                    string inspectionExceptionRemark = "";
                     bool isException = inspectionAvailability == "EXCEPTION";
                     if (inspectionAvailability != "AVAILABLE" && !isException)
                         throw new Exception("Inspection Availability tidak valid.");
                     if (isException && !new[] { "UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER" }
                         .Contains(inspectionExceptionReason, StringComparer.OrdinalIgnoreCase))
                         throw new Exception("Exception Reason wajib dipilih.");
-                    if (isException && String.IsNullOrWhiteSpace(inspectionExceptionRemark))
-                        throw new Exception("Exception Remark wajib diisi pada PARAM.");
+                    if (isException && status == "DONE" && String.IsNullOrWhiteSpace(Limit(TokenString(record, "Summary"), 500).Trim()))
+                        throw new Exception("Final Inspection Summary wajib diisi untuk transaksi Exception.");
                     if (!isException)
                     {
                         inspectionExceptionReason = "";
@@ -669,9 +671,6 @@ WHERE ClientInspectionID=@ClientInspectionID",
                             }
                         }
                     }
-
-                    if (isException && inspectionExceptionRemark.Length == 0)
-                        throw new Exception("Exception Remark wajib diisi pada PARAM.");
 
                     string companyId = Limit(TokenString(record, "CompanyID"), 10);
                     string locationId = Limit(TokenString(record, "LocationID"), 3);
