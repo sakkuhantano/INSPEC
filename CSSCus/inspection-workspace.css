@@ -3266,7 +3266,7 @@
 }
 .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
     display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: end;
     gap: .55rem !important;
     width: 100%;
@@ -3300,17 +3300,9 @@
     width: 1%;
     min-width: 0;
 }
-.inspection-modern-shell #inspectionRecordsPanel #btnFilterSubmitted {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    min-height: 36px;
-    white-space: nowrap;
-}
 @media (min-width: 768px) and (max-width: 1199.98px) {
     .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 @media (max-width: 767.98px) {
@@ -3333,32 +3325,20 @@
         gap: .5rem !important;
         padding: .65rem;
     }
-    .inspection-modern-shell #inspectionRecordsPanel #btnFilterSubmitted {
-        grid-column: 1 / -1;
-    }
 }
 @media (max-width: 420px) {
     .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
         grid-template-columns: minmax(0, 1fr);
-    }
-    .inspection-modern-shell #inspectionRecordsPanel #btnFilterSubmitted {
-        grid-column: 1;
     }
 }
 @container inspection-workspace (max-width: 680px) {
     .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .inspection-modern-shell #inspectionRecordsPanel #btnFilterSubmitted {
-        grid-column: 1 / -1;
-    }
 }
 @container inspection-workspace (max-width: 420px) {
     .inspection-modern-shell #inspectionRecordsPanel #inspectionSubmittedFilters:not(.d-none) {
         grid-template-columns: minmax(0, 1fr);
-    }
-    .inspection-modern-shell #inspectionRecordsPanel #btnFilterSubmitted {
-        grid-column: 1;
     }
 }
 
