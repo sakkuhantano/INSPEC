@@ -7365,8 +7365,21 @@ ORDER BY S.SectionID",
                 DataTable rows = br.EQueryP(@"
 SELECT DISTINCT S.SectionID,S.ProfitCenterNo
 FROM dbo.PIP_M_Section S
-WHERE EXISTS (SELECT 1 FROM dbo.PIP_T_Inspection I
+WHERE
+  (
+      EXISTS (SELECT 1 FROM dbo.PIP_T_Inspection I
               WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID AND I.SectionID=S.SectionID)
+      OR EXISTS
+      (
+          SELECT 1
+          FROM dbo.PIP_M_InspectionType IT
+          INNER JOIN dbo.PIP_M_InspectionTypeDetail D
+              ON D.InspectionTypeCode=IT.InspectionTypeCode
+          WHERE IT.SectionID=S.SectionID AND IT.IsActive=1
+            AND D.CompanyID=@CompanyID AND D.LocationID=@LocationID AND D.IsActive=1
+            AND ISNULL(LTRIM(RTRIM(D.ScheduleTime)),'')<>''
+      )
+  )
   AND (@IsAdministrator=1 OR EXISTS
   (
       SELECT 1 FROM dbo.SysWebCommonValue C
