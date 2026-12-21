@@ -9782,6 +9782,165 @@ ORDER BY LTRIM(RTRIM(S.ProfitCenterNo))",
         }
 
         [WebMethod(EnableSession = true)]
+        public static object GenerateStaffInspectionReport(
+            long inspectionId, string employeeId, string companyId, string locationId)
+        {
+            string storagePath = "";
+            string inspectionTypeCode = "";
+            try
+            {
+                RequireSameOriginPost();
+
+                // Staff may preview only a single submitted transaction owned by the logged-in employee.
+                employeeId = GFC.RequireMenuEmployee("20021");
+                GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+                if (inspectionId <= 0)
+                    throw new HttpException(400, "Inspection ID tidak valid.");
+
+                DataTable authorized;
+                using (var br = new WAL.BR.CF())
+                {
+                    authorized = br.EQueryP(@"
+SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID,
+       I.InspectionTypeCode, I.InspectionTypeName, I.InspectionTypeDetailCode,
+       I.InspectionTypeDetailName, I.OwnerEmployeeID, I.Status, I.IsSubmitted
+FROM dbo.PIP_T_Inspection I
+INNER JOIN dbo.SysWebUser SU
+    ON SU.EmployeeID=@EmployeeID AND SU.IsActive=1
+LEFT JOIN dbo.PIP_M_InspectionType IT
+    ON IT.InspectionTypeCode=I.InspectionTypeCode
+INNER JOIN dbo.PIP_M_CheckListWOPM T
+    ON T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
+WHERE I.InspectionID=@InspectionID
+  AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+  AND I.OwnerEmployeeID=@EmployeeID
+  AND ISNULL(I.IsActive,1)=1
+  AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+  AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')<>'INSPECT'
+  AND ISNULL(T.TemplateType,'W')='I'
+  AND (ISNULL(T.CompanyScope,'S')='A'
+       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
+  AND (ISNULL(T.EmployeeList,'')=''
+       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
+  AND EXISTS
+      (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S
+       WHERE S.val=I.SectionID)
+  AND (
+       EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
+               WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                 AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
+       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+                  WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID)
+  )",
+                        new SqlParameter[] {
+                            new SqlParameter("@EmployeeID", employeeId),
+                            new SqlParameter("@InspectionID", inspectionId),
+                            new SqlParameter("@CompanyID", companyId),
+                            new SqlParameter("@LocationID", locationId),
+                            new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId))
+                        });
+                }
+
+                if (authorized == null || authorized.Rows.Count != 1)
+                    throw new HttpException(403,
+                        "Report hanya dapat dibuat untuk inspeksi Submitted milik akun ini yang sudah tersinkron ke server.");
+
+                inspectionTypeCode = Convert.ToString(authorized.Rows[0]["InspectionTypeCode"]).Trim();
+                if (String.IsNullOrWhiteSpace(inspectionTypeCode))
+                    throw new InvalidOperationException("Inspection Type Code tidak tersedia pada transaksi ini.");
+
+                CleanupInspectionReportStorage(0);
+                ClearInspectionPreviewFilesForEmployee(employeeId);
+
+                DataTable selectedInspection = new DataTable();
+                selectedInspection.Columns.Add("InspectionID", typeof(long));
+                selectedInspection.Rows.Add(inspectionId);
+
+                var report = R_Report.GenerateInspectionXlsx(
+                    selectedInspection, companyId, locationId, employeeId);
+
+                if (report == null || !report.Success ||
+                    String.IsNullOrWhiteSpace(report.StoragePath) ||
+                    !File.Exists(report.StoragePath))
+                {
+                    string failureMessage = report != null &&
+                        !String.IsNullOrWhiteSpace(report.Message)
+                            ? report.Message
+                            : "Gagal membuat file Excel untuk inspeksi ini.";
+                    string technicalMessage = report == null
+                        ? "ReportFileResult is null."
+                        : "Generator=R_Report.GenerateInspectionXlsx" + Environment.NewLine +
+                          "InspectionTypeCode=" + inspectionTypeCode + Environment.NewLine +
+                          "Status=" + Convert.ToString(report.Status) + Environment.NewLine +
+                          "Success=" + report.Success.ToString() + Environment.NewLine +
+                          "FileName=" + Convert.ToString(report.FileName) + Environment.NewLine +
+                          "StoragePath=" + Convert.ToString(report.StoragePath) + Environment.NewLine +
+                          "Message=" + Convert.ToString(report.Message) + Environment.NewLine +
+                          "TechnicalMessage:" + Environment.NewLine +
+                          Convert.ToString(report.TechnicalMessage);
+                    throw new InvalidOperationException(
+                        failureMessage + Environment.NewLine + Environment.NewLine +
+                        "----- R_Report Technical Diagnostics -----" + Environment.NewLine +
+                        technicalMessage);
+                }
+
+                storagePath = report.StoragePath;
+                string sourceName = String.IsNullOrWhiteSpace(report.FileName)
+                    ? "Inspection_Report.xlsx"
+                    : Path.GetFileName(report.FileName);
+                string typeFilePart = new string(inspectionTypeCode
+                    .Where(character => Char.IsLetterOrDigit(character) || character == '-' || character == '_')
+                    .ToArray());
+                if (String.IsNullOrWhiteSpace(typeFilePart)) typeFilePart = "TYPE";
+                string extension = Path.GetExtension(sourceName);
+                if (String.IsNullOrWhiteSpace(extension)) extension = ".xlsx";
+                string fileName = Path.GetFileNameWithoutExtension(sourceName) +
+                    "_" + typeFilePart + extension;
+                string downloadUrl = RegisterInspectionReportDownload(storagePath, fileName, false);
+
+                return new
+                {
+                    success = true,
+                    status = "SUCCESS",
+                    inspectionId = inspectionId,
+                    inspectionTypeCode = inspectionTypeCode,
+                    inspectionCount = 1,
+                    fileName = fileName,
+                    filePath = downloadUrl,
+                    message = "Inspection Report berhasil dibuat."
+                };
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    if (!String.IsNullOrWhiteSpace(storagePath) && File.Exists(storagePath))
+                    {
+                        File.Delete(storagePath);
+                        TryDeleteEmptyInspectionExportFolder(storagePath);
+                    }
+                }
+                catch { }
+
+                WriteReportErrorsLog(
+                    "STAFF_MANUAL_REPORT_PREVIEW", 0, "", inspectionTypeCode,
+                    inspectionId.ToString(CultureInfo.InvariantCulture), ex);
+                System.Diagnostics.Trace.TraceError("GenerateStaffInspectionReport: " + ex);
+                return new
+                {
+                    success = false,
+                    status = "FAILED",
+                    fileName = "",
+                    filePath = "",
+                    message = HttpContext.Current != null &&
+                              HttpContext.Current.IsDebuggingEnabled
+                        ? ex.GetBaseException().Message
+                        : "Gagal membuat preview report."
+                };
+            }
+        }
+
+        [WebMethod(EnableSession = true)]
         public static object GenerateReport(
             long[] inspectionIds,
             string employeeId,
