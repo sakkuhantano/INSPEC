@@ -7387,6 +7387,126 @@ ORDER BY S.SectionID",
                         { "SectionID", Convert.ToString(row["SectionID"]) },
                         { "ProfitCenterNo", Convert.ToString(row["ProfitCenterNo"]) }
                     });
+                return new { success = true, data = data, isAdministrator = isAdministrator };
+            }
+        }
+
+        [WebMethod]
+        public static object GetChiefOutstandingInspections(string employeeId, string companyId, string locationId,
+            string inspectionDate, string profitCenterNo, string sectionId)
+        {
+            employeeId = GFC.CurrentEmployeeID();
+            bool isSaLogin = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
+            bool isAdministrator = IsInspectionAdministrator(employeeId) || isSaLogin;
+            if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+
+            DateTime targetDate;
+            if (!DateTime.TryParseExact(inspectionDate, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out targetDate))
+                throw new HttpException(400, "Inspection Date tidak valid. Gunakan format yyyy-MM-dd.");
+
+            profitCenterNo = Limit(profitCenterNo, 20).Trim().ToUpperInvariant();
+            sectionId = Limit(sectionId, 10).Trim().ToUpperInvariant();
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable rows = br.EQueryP(@"
+;WITH MissingSchedule AS
+(
+    SELECT DISTINCT
+           IT.SectionID,
+           IT.InspectionTypeCode,
+           IT.InspectionTypeName,
+           D.InspectionTypeDetailCode,
+           D.InspectionTypeDetailName,
+           LTRIM(RTRIM(T.val)) ScheduleTime
+    FROM dbo.PIP_M_InspectionType IT
+    INNER JOIN dbo.PIP_M_InspectionTypeDetail D
+        ON D.InspectionTypeCode=IT.InspectionTypeCode
+    INNER JOIN dbo.PIP_M_Section S
+        ON S.SectionID=IT.SectionID
+    CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(D.ScheduleTime,''),';') T
+    WHERE IT.IsActive=1
+      AND D.CompanyID=@CompanyID AND D.LocationID=@LocationID AND D.IsActive=1
+      AND ISNULL(LTRIM(RTRIM(T.val)),'')<>''
+      AND (@ProfitCenterNo='' OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo)
+      AND (@SectionID='' OR IT.SectionID=@SectionID)
+      AND
+      (
+          @IsAdministrator=1
+          OR EXISTS
+          (
+              SELECT 1
+              FROM dbo.SysWebCommonValue C
+              CROSS APPLY dbo.SplitStringConvertToTable(C.Description,';') X
+              WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+                AND C.ID=@CompanyID+@LocationID+';'+
+                    CASE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
+                        WHEN 'PENG' THEN 'CHIEF_ENG'
+                        WHEN 'PSEC' THEN 'CHIEF_SEC'
+                        WHEN 'PHKP' THEN 'CHIEF_HK'
+                        ELSE ''
+                    END
+                AND LTRIM(RTRIM(X.val))=@EmployeeID
+          )
+      )
+      AND NOT EXISTS
+      (
+          SELECT 1
+          FROM dbo.PIP_T_Inspection I
+          WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+            AND I.SectionID=IT.SectionID
+            AND I.InspectionTypeCode=IT.InspectionTypeCode
+            AND I.InspectionTypeDetailCode=D.InspectionTypeDetailCode
+            AND I.InspectionDate>=@InspectionDate
+            AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
+            AND LTRIM(RTRIM(ISNULL(I.ScheduledTime,'')))=LTRIM(RTRIM(T.val))
+            AND ISNULL(I.IsActive,1)=1
+            AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+            AND ISNULL(I.ReasonVoid,'')='' AND ISNULL(I.ReasonVoid1,'')='' AND ISNULL(I.ReasonVoid2,'')=''
+      )
+)
+SELECT ROW_NUMBER() OVER (ORDER BY M.InspectionTypeName,M.InspectionTypeDetailName) AS [No],
+       M.InspectionTypeName AS [Type],
+       M.InspectionTypeDetailName AS [Detail Name],
+       STUFF
+       (
+           (
+               SELECT '; ' + X.ScheduleTime
+               FROM
+               (
+                   SELECT DISTINCT M2.ScheduleTime
+                   FROM MissingSchedule M2
+                   WHERE M2.InspectionTypeCode=M.InspectionTypeCode
+                     AND M2.InspectionTypeDetailCode=M.InspectionTypeDetailCode
+               ) X
+               ORDER BY X.ScheduleTime
+               FOR XML PATH(''),TYPE
+           ).value('.','VARCHAR(2000)'),1,2,''
+       ) AS ScheduleTime
+FROM MissingSchedule M
+GROUP BY M.InspectionTypeCode,M.InspectionTypeName,
+         M.InspectionTypeDetailCode,M.InspectionTypeDetailName
+ORDER BY M.InspectionTypeName,M.InspectionTypeDetailName",
+                    new SqlParameter[] {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId),
+                        new SqlParameter("@InspectionDate", targetDate.Date),
+                        new SqlParameter("@ProfitCenterNo", profitCenterNo),
+                        new SqlParameter("@SectionID", sectionId),
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
+                    });
+
+                var data = new List<Dictionary<string, object>>();
+                foreach (DataRow row in rows.Rows)
+                {
+                    var item = new Dictionary<string, object>();
+                    foreach (DataColumn col in rows.Columns)
+                        item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
+                    data.Add(item);
+                }
                 return new { success = true, data = data };
             }
         }
