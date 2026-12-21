@@ -800,6 +800,15 @@ function wireInspectionEvents() {
     document.getElementById("inspectionPhotoAfterList").addEventListener("click", handleInspectionPhotoListClick);
     ["inspectionDraftList", "inspectionSubmittedList"].forEach(function (listId) {
         document.getElementById(listId).addEventListener("click", async function (event) {
+            const previewButton = event.target.closest("[data-preview-staff-inspection]");
+            if (previewButton) {
+                event.preventDefault();
+                await previewStaffInspectionReport(
+                    Number(previewButton.getAttribute("data-preview-staff-inspection")),
+                    previewButton
+                );
+                return;
+            }
             const deleteButton = event.target.closest("[data-delete-conflict]");
             if (deleteButton) {
                 await queueConflictInspectionDelete(deleteButton.dataset.deleteConflict);
@@ -6316,6 +6325,68 @@ function getInspectionRecordGridStatus(record, submitted) {
     return { label: status === "DONE" ? "Submitted" : "Draft", badge: "text-bg-primary" };
 }
 
+async function previewStaffInspectionReport(inspectionId, button) {
+    if (!inspectionId || inspectionId <= 0) {
+        showToast("Inspection ID tidak valid.", "warning");
+        return;
+    }
+    if (!navigator.onLine) {
+        showToast("Preview report memerlukan koneksi ke server.", "warning");
+        return;
+    }
+    if (!button || button.dataset.processing === "1") return;
+
+    const originalHtml = button.innerHTML;
+    const overlay = document.createElement("div");
+    button.dataset.processing = "1";
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Generating...';
+
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(15,23,42,.58);backdrop-filter:blur(3px);";
+    overlay.innerHTML =
+        '<div style="width:min(390px,100%);padding:1.4rem;border-radius:1rem;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#212529);box-shadow:0 1rem 3rem rgba(0,0,0,.25);text-align:center;">' +
+            '<div class="mb-3"><div class="spinner-border text-primary" style="width:2.6rem;height:2.6rem;" role="status"><span class="visually-hidden">Generating...</span></div></div>' +
+            '<div class="fw-bold fs-5 mb-1">Generating Inspection Report</div>' +
+            '<div class="small text-muted">Mohon tunggu, report sedang dibuat dari data yang tersimpan di server.</div>' +
+        '</div>';
+    document.body.appendChild(overlay);
+
+    try {
+        const response = await fetch("inspection.aspx/GenerateStaffInspectionReport", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                inspectionId: inspectionId,
+                employeeId: inspectionLogin.employeeid,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            })
+        });
+        let payload;
+        try {
+            payload = await response.json();
+        } catch (_) {
+            throw new Error("Server tidak mengembalikan response report yang valid.");
+        }
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d")
+            ? payload.d : payload;
+        if (!response.ok || !result || !result.success || !result.filePath)
+            throw new Error(result && result.message ? result.message : "Server gagal membuat Inspection Report.");
+
+        showToast("Report berhasil dibuat: " + (result.fileName || "Inspection Report.xlsx"), "success");
+        window.location.href = result.filePath;
+    } catch (error) {
+        showToast(error.message || "Gagal membuat preview report.", "warning");
+    } finally {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        delete button.dataset.processing;
+        button.disabled = false;
+        button.innerHTML = originalHtml || '<i class="bi bi-file-earmark-excel me-1"></i>Preview';
+    }
+}
+
 function renderInspectionRecordTable(records, host, submitted) {
     if (!records.length) {
         host.innerHTML = '<div class="text-muted py-2">' +
@@ -6372,6 +6443,20 @@ function renderInspectionRecordTable(records, host, submitted) {
                 [record.ReasonVoid, record.ReasonVoid1, record.ReasonVoid2]
                     .some(reason => String(reason || "").trim() !== ""))
         );
+        const previewSyncStatus = String(record.SyncStatus || "").toUpperCase();
+        const isSubmittedOnServer = record.IsSubmitted === true || record.IsSubmitted === 1 ||
+            String(record.IsSubmitted || "").toLowerCase() === "true" || String(record.IsSubmitted || "") === "1";
+        const isLightningRecord = String(record.InspectionMode || "").toUpperCase() === "BATCH" &&
+            String(record.ScheduleSelectionMode || "PARAM").toUpperCase() === "INSPECT";
+        const canPreviewStaffReport = submitted && Number(serverId) > 0 &&
+            String(record.Status || "").toUpperCase() === "DONE" && isSubmittedOnServer &&
+            (!previewSyncStatus || previewSyncStatus === "SYNCED") &&
+            !isReturnedServerDraft && !isLightningRecord;
+        const staffReportPreviewButton = canPreviewStaffReport
+            ? '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-preview-staff-inspection="' +
+                escInspection(serverId) + '" title="Generate and preview your Inspection Report">' +
+                '<i class="bi bi-file-earmark-excel me-1"></i>Preview</button>'
+            : "";
         const numberHtml = isReturnedServerDraft
             ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-returned-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
             : (localExists
@@ -6379,6 +6464,8 @@ function renderInspectionRecordTable(records, host, submitted) {
                 : (submitted && serverId
                     ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-server-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
                     : escInspection(number)));
+        const numberCellHtml = '<div class="d-flex flex-wrap align-items-center gap-2">' +
+            numberHtml + staffReportPreviewButton + '</div>';
         const conflictHtml = record.SyncStatus === "CONFLICT"
             ? '<div class="text-danger small mt-1"><strong>Konflik data:</strong> ' + escInspection(getInspectionConflictDisplayReason(record)) +
               (record.SyncFailureAction ? '<div class="text-muted mt-1"><strong>Tindakan:</strong> ' + escInspection(record.SyncFailureAction) + '</div>' : '') +
@@ -6421,7 +6508,7 @@ function renderInspectionRecordTable(records, host, submitted) {
                 : '');
         const technicianHtml = escInspection(technicianName || "—") + deleteHtml;
         const mainRow = '<tr class="inspection-record-main-row">' +
-            '<td data-label="Inspection No.">' + numberHtml + '</td>' +
+            '<td data-label="Inspection No.">' + numberCellHtml + '</td>' +
             '<td data-label="Inspection Date/Time">' + escInspection(inspectionDateTime) + '</td>' +
             '<td data-label="Start/End">' + escInspection(startEnd) + '</td>' +
             '<td data-label="Inspection Type">' + escInspection(record.InspectionTypeName || "—") + '</td>' +
@@ -6450,7 +6537,7 @@ function renderInspectionRecordTable(records, host, submitted) {
         ).join("");
         const mobileCard = '<article class="inspection-record-mobile-card">' +
             '<div class="inspection-record-mobile-card-head">' +
-                '<div class="inspection-record-mobile-card-number">' + numberHtml + '</div>' +
+                '<div class="inspection-record-mobile-card-number">' + numberCellHtml + '</div>' +
                 '<div class="inspection-record-mobile-card-status">' + statusHtml + '</div>' +
             '</div>' +
             '<div class="inspection-record-mobile-card-fields">' + mobileFields + '</div>' +
