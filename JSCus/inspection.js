@@ -10050,13 +10050,10 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDateText = actionDate && !actionDateIsPlaceholder
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "-";
-        // Prefer the name for the exact approval stage. ActionApprovedByName is
-        // retained only as a compatibility fallback for older queue responses.
-        const approvedPersonName = isChief2Approved
-            ? (row.Approved2ByName || row.ActionApprovedByName || row.Approved2By)
-            : (isChief1Approved
-                ? (row.Approved1ByName || row.ActionApprovedByName || row.Approved1By)
-                : (row.ApprovedByName || row.ActionApprovedByName || row.ApprovedBy));
+        const approvedPersonName = row.ActionApprovedByName ||
+            (isChief2Approved ? (row.Approved2ByName || row.Approved2By) :
+                (isChief1Approved ? (row.Approved1ByName || row.Approved1By) :
+                    (row.ApprovedByName || row.ApprovedBy)));
         const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
             ? '<div class="fw-semibold">' + escInspection(approvedPersonName || "—") + '</div>' +
                 '<div class="small text-muted">' + actionDateText + '</div>'
