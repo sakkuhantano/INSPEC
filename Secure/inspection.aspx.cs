@@ -7461,8 +7461,6 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
                         new SqlParameter("@LocationID", locationId),
                         new SqlParameter("@ProfitCenterNo", profitCenterNo),
                         new SqlParameter("@SectionID", sectionId),
-                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
-                        new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
                     });
@@ -7602,6 +7600,8 @@ ORDER BY M.InspectionTypeName,M.InspectionTypeDetailName",
                         new SqlParameter("@InspectionDate", targetDate.Date),
                         new SqlParameter("@ProfitCenterNo", profitCenterNo),
                         new SqlParameter("@SectionID", sectionId),
+                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                        new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
                     });
