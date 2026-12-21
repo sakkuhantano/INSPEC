@@ -570,6 +570,41 @@ function wireInspectionEvents() {
         onInspectionTypeChanged();
         updateInspectionParameterTabGate();
     });
+    const availabilitySelect = document.getElementById("selInspectionAvailability");
+    if (availabilitySelect) availabilitySelect.addEventListener("change", function () {
+        const isException = this.value === "EXCEPTION";
+        const reason = document.getElementById("selInspectionExceptionReason");
+        const remark = document.getElementById("txtInspectionExceptionRemark");
+        const panel = document.getElementById("inspectionExceptionDetailPanel");
+        if (panel) panel.classList.toggle("d-none", !isException);
+        if (!isException) {
+            if (reason) reason.value = "";
+            if (remark) remark.value = "";
+        }
+        if (currentInspectionRecord && !currentInspectionReadOnly) {
+            currentInspectionRecord.InspectionAvailability = isException ? "EXCEPTION" : "AVAILABLE";
+            currentInspectionRecord.InspectionExceptionReason = isException && reason ? reason.value : "";
+            currentInspectionRecord.InspectionExceptionRemark = isException && remark ? remark.value.trim() : "";
+            currentInspectionRecord.SyncStatus = "PENDING";
+            currentInspectionRecord.UpdatedAt = new Date().toISOString();
+        }
+        updateInspectionAvailabilityControls(currentInspectionRecord);
+        applyInspectionPhotoRequirement(currentInspectionRecord || { InspectionAvailability: this.value });
+        renderInspectionPhotos().catch(error => console.warn("Unable to refresh exception evidence controls:", error));
+        updateInspectionChecklistGate();
+    });
+    ["selInspectionExceptionReason", "txtInspectionExceptionRemark"].forEach(id => {
+        const input = document.getElementById(id);
+        if (input) input.addEventListener("change", function () {
+            if (!currentInspectionRecord || currentInspectionReadOnly) return;
+            currentInspectionRecord.InspectionExceptionReason =
+                String((document.getElementById("selInspectionExceptionReason") || {}).value || "");
+            currentInspectionRecord.InspectionExceptionRemark =
+                String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
+            currentInspectionRecord.SyncStatus = "PENDING";
+            currentInspectionRecord.UpdatedAt = new Date().toISOString();
+        });
+    });
     document.getElementById("selInspectionDetail").addEventListener("change", function () {
         inspectionDetailLastSelectedValue = this.value || "";
         const detailSearch = document.getElementById("txtInspectionDetailSearch");
@@ -2231,7 +2266,10 @@ const scheduledTime = isLightning
         ActiveScheduleTime: isLightning ? scheduledTime : "",
         Points: [],
         ActiveInspectionPointID: 0,
-        Items: []
+        Items: [],
+        InspectionAvailability: "AVAILABLE",
+        InspectionExceptionReason: "",
+        InspectionExceptionRemark: ""
     };
 
     if (typeof window.resetInspectionMapWorkspace === "function")
@@ -2561,13 +2599,41 @@ function renderBatchPointCondition(masterPoint, point, readOnly) {
 }
 
 
+function isInspectionExceptionRecord(record) {
+    return String(record && record.InspectionAvailability || "AVAILABLE").trim().toUpperCase() === "EXCEPTION";
+}
+
+function getInspectionAvailabilityFromInputs() {
+    return String((document.getElementById("selInspectionAvailability") || {}).value || "AVAILABLE").toUpperCase();
+}
+
+function updateInspectionAvailabilityControls(record) {
+    const isException = isInspectionExceptionRecord(record || { InspectionAvailability: getInspectionAvailabilityFromInputs() });
+    const panel = document.getElementById("inspectionExceptionDetailPanel");
+    if (panel) panel.classList.toggle("d-none", !isException);
+    const reason = document.getElementById("selInspectionExceptionReason");
+    const remark = document.getElementById("txtInspectionExceptionRemark");
+    const availability = document.getElementById("selInspectionAvailability");
+    if (reason) { reason.disabled = currentInspectionReadOnly; reason.required = isException; }
+    if (remark) remark.disabled = currentInspectionReadOnly;
+    if (availability) availability.disabled = currentInspectionReadOnly;
+}
+
 function applyInspectionPhotoRequirement(record) {
     const requirement = getInspectionPhotoRequirement(record);
+    const isException = isInspectionExceptionRecord(record);
     const beforePanel = document.getElementById("btnAddInspectionBeforePhoto")?.closest(".inspection-photo-panel");
     const afterPanel = document.getElementById("inspectionAfterPhotoPanel") ||
         document.getElementById("btnAddInspectionAfterPhoto")?.closest(".inspection-photo-panel");
-    if (beforePanel) beforePanel.classList.toggle("d-none", requirement !== "BEFORE" && requirement !== "BOTH");
-    if (afterPanel) afterPanel.classList.toggle("d-none", requirement !== "AFTER" && requirement !== "BOTH");
+    if (beforePanel) beforePanel.classList.toggle("d-none", !isException && requirement !== "BEFORE" && requirement !== "BOTH");
+    if (afterPanel) afterPanel.classList.toggle("d-none", !isException && requirement !== "AFTER" && requirement !== "BOTH");
+    const beforeHeading = beforePanel && beforePanel.querySelector(".fw-bold");
+    const beforeLabel = beforePanel && beforePanel.querySelector("label");
+    if (beforeHeading) beforeHeading.innerHTML = isException
+        ? '<i class="bi bi-camera-fill me-2"></i>INSPECTION EXCEPTION EVIDENCE'
+        : '<i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION BEFORE';
+    if (beforeLabel) beforeLabel.textContent = isException
+        ? "Ambil foto bukti kondisi equipment/area" : "Ambil foto sebelum inspeksi";
     return requirement;
 }
 
@@ -7456,6 +7522,13 @@ async function populateInspectionParameters(record) {
     // exist in this device's IndexedDB, so render the transaction's saved parameter values
     // directly instead of looking them up in the current master dropdown caches.
     if (currentInspectionReadOnly) {
+        const availabilitySelect = document.getElementById("selInspectionAvailability");
+        const exceptionReason = document.getElementById("selInspectionExceptionReason");
+        const exceptionRemark = document.getElementById("txtInspectionExceptionRemark");
+        if (availabilitySelect) availabilitySelect.value = isInspectionExceptionRecord(record) ? "EXCEPTION" : "AVAILABLE";
+        if (exceptionReason) exceptionReason.value = String(record.InspectionExceptionReason || "");
+        if (exceptionRemark) exceptionRemark.value = String(record.InspectionExceptionRemark || "");
+        updateInspectionAvailabilityControls(record);
         const typeCode = String(record.InspectionTypeCode || "");
         const typeName = String(record.InspectionTypeName || "");
         const detailCode = String(record.InspectionTypeDetailCode || "");
@@ -7525,6 +7598,13 @@ async function populateInspectionParameters(record) {
         return;
     }
 
+    const availabilitySelect = document.getElementById("selInspectionAvailability");
+    const exceptionReason = document.getElementById("selInspectionExceptionReason");
+    const exceptionRemark = document.getElementById("txtInspectionExceptionRemark");
+    if (availabilitySelect) availabilitySelect.value = isInspectionExceptionRecord(record) ? "EXCEPTION" : "AVAILABLE";
+    if (exceptionReason) exceptionReason.value = String(record.InspectionExceptionReason || "");
+    if (exceptionRemark) exceptionRemark.value = String(record.InspectionExceptionRemark || "");
+    updateInspectionAvailabilityControls(record);
     typeSelect.value = record.InspectionTypeCode || "";
     onInspectionTypeChanged();
 
