@@ -3428,6 +3428,9 @@ CREATE TABLE #U
     IsApproved BIT NULL,
     ApprovedBy VARCHAR(50) NULL,
     ActionApprovedByName VARCHAR(255) NULL,
+    ApprovedByName VARCHAR(255) NULL,
+    Approved1ByName VARCHAR(255) NULL,
+    Approved2ByName VARCHAR(255) NULL,
     ApprovedDate DATETIME NULL,
     SentDate DATETIME NULL,
     ApprovalBatchID BIGINT NULL,
@@ -3460,7 +3463,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedByName,Approved1ByName,Approved2ByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus,DashboardApprovedToday
@@ -3476,7 +3479,10 @@ SELECT
            THEN ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By)
          WHEN ISNULL(I.IsApproved,0)=1
            THEN ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy)
-         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
+         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,
+    ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy),
+    ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By),
+    ISNULL(NULLIF(LTRIM(RTRIM(A2E.Name)),''),I.Approved2By),I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -3678,7 +3684,7 @@ INSERT INTO #U
     InspectionTypeCode,InspectionTypeName,InspectionTypeDetailCode,InspectionTypeDetailName,
     TenantID,SuiteNo,IDTemplate,IDVersion,ScheduledTime,TemplateNo,TemplateName,TemplateVersion,
     InspectionDate,StartDateTime,EndDateTime,Summary,OwnerEmployeeID,TechnicianName,Status,
-    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedDate,SentDate,ApprovalBatchID,
+    IsSubmitted,SubmittedBy,SubmittedDate,IsApproved,ApprovedBy,ActionApprovedByName,ApprovedByName,Approved1ByName,Approved2ByName,ApprovedDate,SentDate,ApprovalBatchID,
     IsApproved1,Approved1By,Approved1Date,IsApproved2,Approved2By,Approved2Date,
     ApprovalRemark,ReasonVoid,ReasonVoid1,ReasonVoid2,FollowUp,FollowUpSection,FollowUpRemark,FollowUpWONo,
     InspectionMode,ScheduleSelectionMode,InspectionPointMode,WorkflowStatus,CurrentStageCode,BatchStatus,DashboardApprovedToday
@@ -3694,7 +3700,10 @@ SELECT
            THEN ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By)
          WHEN ISNULL(I.IsApproved,0)=1
            THEN ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy)
-         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,I.ApprovedDate,
+         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,
+    ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy),
+    ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By),
+    ISNULL(NULLIF(LTRIM(RTRIM(A2E.Name)),''),I.Approved2By),I.ApprovedDate,
     CAST(NULL AS DATETIME),CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
@@ -3906,8 +3915,8 @@ SELECT
     U.TenantID,U.SuiteNo,U.IDTemplate,U.ScheduledTime,U.TemplateNo,
     U.InspectionDate,U.StartDateTime,U.EndDateTime,
     U.OwnerEmployeeID,U.TechnicianName,U.Status,U.IsSubmitted,U.SubmittedDate,
-    U.IsApproved,U.ApprovedBy,U.ActionApprovedByName,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
-    U.IsApproved1,U.Approved1Date,U.IsApproved2,U.Approved2Date,
+    U.IsApproved,U.ApprovedBy,U.ActionApprovedByName,U.ApprovedByName,U.ApprovedDate,U.SentDate,U.ApprovalBatchID,
+    U.IsApproved1,U.Approved1By,U.Approved1ByName,U.Approved1Date,U.IsApproved2,U.Approved2By,U.Approved2ByName,U.Approved2Date,
     U.ReasonVoid,U.ReasonVoid1,U.ReasonVoid2,
     U.InspectionMode,U.ScheduleSelectionMode,U.InspectionPointMode,
     U.WorkflowStatus,U.CurrentStageCode,U.BatchStatus,
