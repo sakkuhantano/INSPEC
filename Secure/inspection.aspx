@@ -4414,12 +4414,6 @@
                         <option value="OTHER">Other</option>
                     </select>
                 </div>
-                <div class="col-12">
-                    <label for="txtInspectionExceptionRemark" class="form-label small fw-semibold">Exception Remark <span class="text-danger">*</span></label>
-                    <textarea id="txtInspectionExceptionRemark" class="form-control form-control-sm" rows="2" maxlength="500" placeholder="Jelaskan alasan equipment/area tidak dapat diinspeksi. Remark wajib diisi."></textarea>
-                    <div id="inspectionExceptionRemarkFeedback" class="small text-danger d-none mt-1">Exception Remark wajib diisi sebelum inspeksi dapat dimulai.</div>
-                    <div class="small text-muted mt-1">Wajib diisi untuk semua transaksi Exception. Foto bukti dapat ditambahkan pada Checklist.</div>
-                </div>
             </div>
         </div>
         <div id="inspectionTenantPanel" class="mb-3 d-none">
