@@ -561,17 +561,12 @@ function wireInspectionEvents() {
     if (availabilitySelect) availabilitySelect.addEventListener("change", function () {
         const isException = this.value === "EXCEPTION";
         const reason = document.getElementById("selInspectionExceptionReason");
-        const remark = document.getElementById("txtInspectionExceptionRemark");
         const panel = document.getElementById("inspectionExceptionDetailPanel");
         if (panel) panel.classList.toggle("d-none", !isException);
-        if (!isException) {
-            if (reason) reason.value = "";
-            if (remark) remark.value = "";
-        }
+        if (!isException && reason) reason.value = "";
         if (currentInspectionRecord && !currentInspectionReadOnly) {
             currentInspectionRecord.InspectionAvailability = isException ? "EXCEPTION" : "AVAILABLE";
             currentInspectionRecord.InspectionExceptionReason = isException && reason ? reason.value : "";
-            currentInspectionRecord.InspectionExceptionRemark = isException && remark ? remark.value.trim() : "";
             currentInspectionRecord.SyncStatus = "PENDING";
             currentInspectionRecord.UpdatedAt = new Date().toISOString();
         }
@@ -582,27 +577,17 @@ function wireInspectionEvents() {
         updateInspectionChecklistGate();
         updateInspectionParameterTabGate();
     });
-    ["selInspectionExceptionReason", "txtInspectionExceptionRemark"].forEach(id => {
-        const input = document.getElementById(id);
-        const updateExceptionParam = function () {
-            if (currentInspectionRecord && !currentInspectionReadOnly) {
-                currentInspectionRecord.InspectionExceptionReason =
-                    String((document.getElementById("selInspectionExceptionReason") || {}).value || "");
-                currentInspectionRecord.InspectionExceptionRemark =
-                    String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
-                currentInspectionRecord.SyncStatus = "PENDING";
-                currentInspectionRecord.UpdatedAt = new Date().toISOString();
-            }
-            updateInspectionAvailabilityControls(currentInspectionRecord);
-            updateStartButton();
-            updateInspectionChecklistGate();
-            updateInspectionParameterTabGate();
-        };
-        if (input) {
-            input.addEventListener("change", updateExceptionParam);
-            if (id === "txtInspectionExceptionRemark")
-                input.addEventListener("input", updateExceptionParam);
+    const exceptionReasonInput = document.getElementById("selInspectionExceptionReason");
+    if (exceptionReasonInput) exceptionReasonInput.addEventListener("change", function () {
+        if (currentInspectionRecord && !currentInspectionReadOnly) {
+            currentInspectionRecord.InspectionExceptionReason = String(this.value || "").trim().toUpperCase();
+            currentInspectionRecord.SyncStatus = "PENDING";
+            currentInspectionRecord.UpdatedAt = new Date().toISOString();
         }
+        updateInspectionAvailabilityControls(currentInspectionRecord);
+        updateStartButton();
+        updateInspectionChecklistGate();
+        updateInspectionParameterTabGate();
     });
     document.getElementById("selInspectionDetail").addEventListener("change", function () {
         inspectionDetailLastSelectedValue = this.value || "";
@@ -1986,9 +1971,8 @@ function updateStartButton() {
     const tenantComplete = !tenantRequired || (!!getSelectedInspectionTenantID() && !!getSelectedInspectionSuiteNo());
     const availabilityException = getInspectionAvailabilityFromInputs() === "EXCEPTION";
     const exceptionReason = String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase();
-    const exceptionRemark = String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
     const exceptionReasonValid = !availabilityException ||
-        (["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason) && !!exceptionRemark);
+        ["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason);
     const enabled = !!typeCode && !!detail && !!detailCode && detailMatchesTemplate && tenantComplete &&
         exceptionReasonValid &&
         (isLightning ? hasScheduledTimes : (!hasScheduledTimes || !!scheduledTime)) && !!templateId;
@@ -2032,17 +2016,9 @@ const scheduledTime = isLightning
     }
     if (getInspectionAvailabilityFromInputs() === "EXCEPTION") {
         const exceptionReason = String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase();
-        const exceptionRemark = String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
         if (!["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason)) {
             showToast("Pilih Exception Reason sebelum memulai inspeksi.", "warning");
             document.getElementById("selInspectionExceptionReason").focus();
-            return;
-        }
-        if (!exceptionRemark) {
-            showToast("Exception Remark wajib diisi sebelum memulai inspeksi.", "warning");
-            showInspectionEditorTab("param");
-            document.getElementById("txtInspectionExceptionRemark")?.focus();
-            updateInspectionAvailabilityControls({ InspectionAvailability: "EXCEPTION" });
             return;
         }
     }
@@ -2322,8 +2298,6 @@ const scheduledTime = isLightning
         InspectionAvailability: getInspectionAvailabilityFromInputs() === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE",
         InspectionExceptionReason: getInspectionAvailabilityFromInputs() === "EXCEPTION"
             ? String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase() : "",
-        InspectionExceptionRemark: getInspectionAvailabilityFromInputs() === "EXCEPTION"
-            ? String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim() : "",
         StartDateTime: localDateTimeString(new Date()),
         EndDateTime: "",
         Status: "DRAFT",
@@ -2697,18 +2671,8 @@ function updateInspectionAvailabilityControls(record) {
     const panel = document.getElementById("inspectionExceptionDetailPanel");
     if (panel) panel.classList.toggle("d-none", !isException);
     const reason = document.getElementById("selInspectionExceptionReason");
-    const remark = document.getElementById("txtInspectionExceptionRemark");
     const availability = document.getElementById("selInspectionAvailability");
-    const remarkRequired = isException && !String(remark && remark.value || (record && record.InspectionExceptionRemark) || "").trim();
-    const remarkFeedback = document.getElementById("inspectionExceptionRemarkFeedback");
     if (reason) { reason.disabled = currentInspectionReadOnly; reason.required = isException; }
-    if (remark) {
-        remark.disabled = currentInspectionReadOnly;
-        remark.required = isException;
-        remark.setAttribute("aria-required", isException ? "true" : "false");
-        remark.classList.toggle("is-invalid", !currentInspectionReadOnly && remarkRequired);
-    }
-    if (remarkFeedback) remarkFeedback.classList.toggle("d-none", currentInspectionReadOnly || !remarkRequired);
     if (availability) availability.disabled = currentInspectionReadOnly;
 }
 
@@ -3019,10 +2983,16 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     renderInspectionApprovalWorkflowCards(record);
     const summaryInput = document.getElementById("txtInspectionSummary");
     if (summaryInput) {
+        // Older Exception drafts stored their explanation in the legacy PARAM remark field.
+        // Reuse that text as the existing Final Inspection Summary; do not show a second field.
+        const savedSummary = record.Summary ||
+            (isInspectionExceptionRecord(record) ? record.InspectionExceptionRemark : "") || "";
+        if (!String(record.Summary || "").trim() && String(savedSummary).trim())
+            record.Summary = savedSummary;
         // This shared field may still carry readOnly=true from the server-submitted detail view.
         // Reset it for the technician form; currentInspectionReadOnly controls actual access.
         summaryInput.readOnly = false;
-        summaryInput.value = record.Summary || "";
+        summaryInput.value = savedSummary;
     }
     const followUpValue = record.FollowUp === "Recommend Follow Up" ? "Recommend Follow Up" : "No Follow Up";
     const existingFollowUpWONo = String(record.FollowUpWONo || "").trim();
@@ -3104,8 +3074,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
         banner.className = "alert alert-warning small mb-3";
         banner.innerHTML = '<div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
             '<div>Reason: ' + escInspection(getInspectionExceptionReasonLabel(record.InspectionExceptionReason)) + '</div>' +
-            (record.InspectionExceptionRemark ? '<div class="mt-1">' + escInspection(record.InspectionExceptionRemark) + '</div>' : '') +
-            '<div class="mt-1">Checklist mandatory tidak diwajibkan untuk transaksi ini. Bukti exception dilampirkan melalui foto atau remark.</div>';
+            '<div class="mt-1">Keterangan kondisi exception ditulis pada Final Inspection Summary di bawah checklist.</div>';
         host.insertBefore(banner, host.firstChild);
     }
     await initializeInspectionRepeatCalculations(host);
@@ -5763,13 +5732,9 @@ window.submitInspectionBatch = async function () {
     if (exceptionMode && !String(record.InspectionExceptionReason || "")) {
         errors.push({ pointCode: "Inspection Exception", message: "Exception Reason wajib dipilih pada PARAM." });
     }
-    const exceptionPhotos = await getInspectionPhotos(record.LocalInspectionID);
-    if (exceptionMode && !String(record.InspectionExceptionRemark || "").trim()) {
-        errors.push({ pointCode: "Inspection Exception", message: "Exception Remark wajib diisi pada PARAM." });
-    }
     const summary = getInspectionSummaryInputValue(record);
-    if (inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
-        errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi.", target: "summary" });
+    if ((exceptionMode || inspectionTemplateRequiresSummary(record.TemplateSnapshot)) && !summary)
+        errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi untuk transaksi ini.", target: "summary" });
     const followUp = collectInspectionFollowUp();
     if (inspectionTemplateRequiresFollowUp(record.TemplateSnapshot) && followUp.FollowUp === "Recommend Follow Up" &&
         (!followUp.FollowUpSection || !followUp.FollowUpRemark))
@@ -5891,9 +5856,9 @@ async function saveInspection(status) {
             focusInvalidInspectionItem(error);
             return;
         }
-        if (inspectionTemplateRequiresSummary(currentInspectionRecord.TemplateSnapshot) &&
+        if ((isException || inspectionTemplateRequiresSummary(currentInspectionRecord.TemplateSnapshot)) &&
             !String(document.getElementById("txtInspectionSummary").value || "").trim()) {
-            showToast("Final Summary wajib diisi.", "warning");
+            showToast("Final Inspection Summary wajib diisi.", "warning");
             const summaryPanel = document.getElementById("inspectionSummaryPanel");
             if (summaryPanel) summaryPanel.scrollIntoView({ behavior: "smooth", block: "center" });
             document.getElementById("txtInspectionSummary").focus();
@@ -5910,12 +5875,6 @@ async function saveInspection(status) {
         if (isException && !currentInspectionRecord.InspectionExceptionReason) {
             showToast("Exception Reason wajib dipilih pada PARAM.", "warning");
             showInspectionEditorTab("param");
-            return;
-        }
-        if (isException && !String(currentInspectionRecord.InspectionExceptionRemark || "").trim()) {
-            showToast("Exception Remark wajib diisi pada PARAM.", "warning");
-            showInspectionEditorTab("param");
-            document.getElementById("txtInspectionExceptionRemark")?.focus();
             return;
         }
         const missingBefore = !isException && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore;
@@ -7559,9 +7518,8 @@ function isInspectionParameterSelectionComplete() {
     const hasScheduledTimes = getInspectionScheduleTimes(detail).length > 0;
     const availabilityException = getInspectionAvailabilityFromInputs() === "EXCEPTION";
     const exceptionReason = String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase();
-    const exceptionRemark = String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
     const exceptionReasonValid = !availabilityException ||
-        (["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason) && !!exceptionRemark);
+        ["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(exceptionReason);
     return !!type && !!detail && !!template && exceptionReasonValid &&
         (!hasScheduledTimes || !!scheduleTime) &&
         template.TemplateType === "I" &&
@@ -7677,10 +7635,8 @@ async function populateInspectionParameters(record) {
     if (currentInspectionReadOnly) {
         const availabilitySelect = document.getElementById("selInspectionAvailability");
         const exceptionReason = document.getElementById("selInspectionExceptionReason");
-        const exceptionRemark = document.getElementById("txtInspectionExceptionRemark");
         if (availabilitySelect) availabilitySelect.value = isInspectionExceptionRecord(record) ? "EXCEPTION" : "AVAILABLE";
         if (exceptionReason) exceptionReason.value = String(record.InspectionExceptionReason || "");
-        if (exceptionRemark) exceptionRemark.value = String(record.InspectionExceptionRemark || "");
         updateInspectionAvailabilityControls(record);
         const typeCode = String(record.InspectionTypeCode || "");
         const typeName = String(record.InspectionTypeName || "");
@@ -7753,10 +7709,8 @@ async function populateInspectionParameters(record) {
 
     const availabilitySelect = document.getElementById("selInspectionAvailability");
     const exceptionReason = document.getElementById("selInspectionExceptionReason");
-    const exceptionRemark = document.getElementById("txtInspectionExceptionRemark");
     if (availabilitySelect) availabilitySelect.value = isInspectionExceptionRecord(record) ? "EXCEPTION" : "AVAILABLE";
     if (exceptionReason) exceptionReason.value = String(record.InspectionExceptionReason || "");
-    if (exceptionRemark) exceptionRemark.value = String(record.InspectionExceptionRemark || "");
     updateInspectionAvailabilityControls(record);
     typeSelect.value = record.InspectionTypeCode || "";
     onInspectionTypeChanged();
@@ -7888,25 +7842,15 @@ async function applyInspectionParameters() {
     const selectedAvailability = getInspectionAvailabilityFromInputs() === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE";
     const selectedExceptionReason = selectedAvailability === "EXCEPTION"
         ? String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase() : "";
-    const selectedExceptionRemark = selectedAvailability === "EXCEPTION"
-        ? String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim() : "";
     if (selectedAvailability === "EXCEPTION" &&
         !["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(selectedExceptionReason)) {
         showToast("Pilih Exception Reason terlebih dahulu.", "warning");
         document.getElementById("selInspectionExceptionReason").focus();
         return false;
     }
-    if (selectedAvailability === "EXCEPTION" && !selectedExceptionRemark) {
-        showToast("Exception Remark wajib diisi pada PARAM.", "warning");
-        showInspectionEditorTab("param");
-        document.getElementById("txtInspectionExceptionRemark")?.focus();
-        updateInspectionAvailabilityControls({ InspectionAvailability: "EXCEPTION" });
-        return false;
-    }
     const availabilityChanged =
         String(record.InspectionAvailability || "AVAILABLE").toUpperCase() !== selectedAvailability ||
-        String(record.InspectionExceptionReason || "") !== selectedExceptionReason ||
-        String(record.InspectionExceptionRemark || "") !== selectedExceptionRemark;
+        String(record.InspectionExceptionReason || "") !== selectedExceptionReason;
     const requestedMode = String(type.InspectionMode || "STANDARD").trim().toUpperCase();
     const scheduleSelectionMode = String(type.ScheduleSelectionMode || "PARAM").trim().toUpperCase();
     const isLightning = requestedMode === "BATCH" && scheduleSelectionMode === "INSPECT";
@@ -7936,7 +7880,6 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         if (availabilityChanged) {
             record.InspectionAvailability = selectedAvailability;
             record.InspectionExceptionReason = selectedExceptionReason;
-            record.InspectionExceptionRemark = selectedExceptionRemark;
             record.SyncStatus = "PENDING";
             record.UpdatedAt = new Date().toISOString();
             if (await isInspectionRecordPersisted(record.LocalInspectionID))
@@ -7991,7 +7934,6 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         PhotoRequirement: getInspectionPhotoRequirement(template),
         InspectionAvailability: selectedAvailability,
         InspectionExceptionReason: selectedExceptionReason,
-        InspectionExceptionRemark: selectedExceptionRemark,
         SyncStatus: "PENDING",
         UpdatedAt: new Date().toISOString()
     });
@@ -8659,7 +8601,7 @@ async function updateInspectionChecklistGate() {
     const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
     // Exception transactions use the normal checklist workflow, but template
     // mandatory fields and template BEFORE/AFTER photo requirements are optional.
-    // The separate Exception Remark OR evidence-photo rule is checked at Submit.
+    // Their explanation is captured once in Final Inspection Summary at Complete.
     const beforeRequired = !exceptionMode && (requirement === "BEFORE" || requirement === "BOTH");
     const afterRequired = !exceptionMode && (requirement === "AFTER" || requirement === "BOTH");
     const before = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
@@ -8687,7 +8629,7 @@ async function updateInspectionChecklistGate() {
     document.getElementById("inspectionChecklistGateMessage").textContent = checklistLocked
         ? "Ambil minimal satu foto BEFORE untuk membuka checklist."
         : exceptionMode
-            ? "Mode Exception: item checklist dapat dilewati. Isi Exception Remark atau lampirkan minimal satu foto bukti sebelum Submit."
+            ? "Mode Exception: item checklist dapat dilewati. Isi Final Inspection Summary sebagai keterangan exception sebelum Complete."
             : afterRequired
                 ? "Foto yang diwajibkan Template Version harus tersedia sebelum point dapat diselesaikan."
                 : "Lengkapi item checklist sesuai konfigurasi Template Version.";
@@ -12616,9 +12558,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
             ? '<div class="alert alert-warning mt-3 mb-0"><div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
                 '<div><strong>Availability:</strong> Tidak dapat dilakukan inspeksi</div>' +
                 '<div><strong>Reason:</strong> ' + escInspection(getInspectionExceptionReasonLabel(h.InspectionExceptionReason)) + '</div>' +
-                (String(h.InspectionExceptionRemark || "").trim()
-                    ? '<div class="mt-1"><strong>Remark:</strong> ' + escInspection(h.InspectionExceptionRemark) + '</div>' : '') +
-                '<div class="small mt-1">Checklist mandatory tidak diwajibkan pada transaksi ini. Periksa bukti exception sebelum approval.</div></div>'
+                '<div class="small mt-1">Keterangan exception tercatat pada Final Inspection Summary.</div></div>'
             : "";
         document.getElementById("inspectionApprovalParameters").innerHTML =
             '<div class="row g-3">' +
@@ -12684,8 +12624,9 @@ async function loadInspectionApprovalDetail(inspectionId) {
             (followUpWONo ? '<div class="alert alert-success d-flex align-items-center gap-2 mt-3 mb-0"><i class="bi bi-file-earmark-check-fill fs-5"></i><div><div class="small text-muted">Generated Follow Up WO No.</div><div class="fw-bold">' + escInspection(followUpWONo) + '</div></div></div>' : '') +
             '</div></div></div>') : "";
         const templateSummaryText = template && (template.SummarySampleText || template.summarySampleText || (template.VersionInfo && template.VersionInfo.SummarySampleText)) || "";
-        const summaryRequired = !templateAvailable || inspectionTemplateRequiresSummary(template);
-        const summaryHtml = summaryRequired ? '<div class="accordion-item border-info shadow-sm mt-3" id="inspectionApprovalSummaryPanel"><div class="accordion-header"><div class="accordion-button bg-info-subtle text-dark fw-bold"><i class="bi bi-clipboard2-check-fill fs-5 me-2 text-info"></i><div class="d-flex flex-column"><span>FINAL INSPECTION SUMMARY</span><small class="text-muted fw-normal">Ringkasan hasil inspeksi dan pekerjaan yang telah dilakukan.</small></div></div></div><div class="accordion-body p-3"><div class="alert alert-info py-2 px-3 mb-3 small"><i class="bi bi-info-circle-fill me-1"></i>Jelaskan secara singkat hasil pemeriksaan, tindakan yang dilakukan, serta kondisi akhir unit setelah pekerjaan selesai.</div><textarea class="form-control" rows="5" maxlength="500" disabled placeholder="' + escInspection(templateSummaryText) + '">' + escInspection(h.Summary || "") + '</textarea><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">Maksimum 500 karakter.</small><small class="text-muted">' + String((h.Summary || "").length) + ' / 500</small></div></div></div>' : "";
+        const summaryRequired = isInspectionExceptionRecord(h) || !templateAvailable || inspectionTemplateRequiresSummary(template);
+        const displayedSummary = h.Summary || (isInspectionExceptionRecord(h) ? h.InspectionExceptionRemark : "") || "";
+        const summaryHtml = summaryRequired ? '<div class="accordion-item border-info shadow-sm mt-3" id="inspectionApprovalSummaryPanel"><div class="accordion-header"><div class="accordion-button bg-info-subtle text-dark fw-bold"><i class="bi bi-clipboard2-check-fill fs-5 me-2 text-info"></i><div class="d-flex flex-column"><span>FINAL INSPECTION SUMMARY</span><small class="text-muted fw-normal">Ringkasan hasil inspeksi dan pekerjaan yang telah dilakukan.</small></div></div></div><div class="accordion-body p-3"><div class="alert alert-info py-2 px-3 mb-3 small"><i class="bi bi-info-circle-fill me-1"></i>Jelaskan secara singkat hasil pemeriksaan, tindakan yang dilakukan, serta kondisi akhir unit setelah pekerjaan selesai.</div><textarea class="form-control" rows="5" maxlength="500" disabled placeholder="' + escInspection(templateSummaryText) + '">' + escInspection(displayedSummary) + '</textarea><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">Maksimum 500 karakter.</small><small class="text-muted">' + String(displayedSummary.length) + ' / 500</small></div></div></div>' : "";
         const reasonVoidHtml = String(h.ReasonVoid || "").trim()
             ? '<div class="accordion-item border-danger shadow-sm mt-3" id="inspectionApprovalReasonVoidPanel">' +
                 '<div class="accordion-header"><div class="accordion-button bg-danger text-white fw-bold"><i class="bi bi-x-circle-fill fs-5 me-2"></i><div class="d-flex flex-column"><span>REASON VOID</span><small class="text-white-50 fw-normal">Alasan inspeksi dikembalikan menjadi Draft.</small></div></div></div>' +
