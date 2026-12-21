@@ -2950,14 +2950,10 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
         AND (ISNULL(T.EmployeeList,'')=''
              OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
   )
-  AND I.SyncDate >= @FromDate AND I.SyncDate < DATEADD(DAY, 1, @ThruDate)
-  -- A supervisor-voided transaction is surfaced in Draft for technician handling,
-  -- not again in Submitted just because its SyncDate falls in the selected range.
-  AND NOT (
-      I.Status='DRAFT'
-      AND ISNULL(I.IsSubmitted,0)=0
-      AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'')
-  )
+  AND I.InspectionDate >= @FromDate AND I.InspectionDate < DATEADD(DAY, 1, @ThruDate)
+  -- Submitted includes every workflow/approval status, but never unsent drafts.
+  AND ISNULL(I.IsSubmitted,0)=1
+  AND ISNULL(I.Status,'')<>'DRAFT'
   AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
 ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.InspectionID DESC",
                     new SqlParameter[] {
