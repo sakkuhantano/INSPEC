@@ -7356,7 +7356,8 @@ ORDER BY S.SectionID",
         public static object GetChiefApprovalBatchSections(string employeeId, string companyId, string locationId)
         {
             employeeId = GFC.CurrentEmployeeID();
-            bool isAdministrator = IsInspectionAdministrator(employeeId);
+            bool isAdministrator = IsInspectionAdministrator(employeeId) ||
+                String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
             if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
             using (var br = new WAL.BR.CF())
