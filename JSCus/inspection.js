@@ -436,9 +436,8 @@ document.addEventListener("DOMContentLoaded", async function () {
             throw new Error("IndexedDB belum memiliki store inspeksi. Refresh halaman setelah aplikasi diperbarui.");
         }
 
-        const submittedToday = localDateString(new Date());
-        document.getElementById("txtSubmittedFrom").value = formatInspectionDateDMY(submittedToday);
-        document.getElementById("txtSubmittedThru").value = formatInspectionDateDMY(submittedToday);
+        document.getElementById("txtSubmittedFrom").value = "";
+        document.getElementById("txtSubmittedThru").value = "";
         wireInspectionDatePicker("txtSubmittedFrom", "pickerSubmittedFrom");
         wireInspectionDatePicker("txtSubmittedThru", "pickerSubmittedThru");
         document.getElementById("txtInspectionDate").value = formatInspectionDateDMY(submittedToday);
@@ -737,11 +736,10 @@ function wireInspectionEvents() {
     });
     document.getElementById("selSubmittedScheduleTime").addEventListener("change", () =>
         refreshSavedInspectionList().catch(err => showToast(err.message || "Gagal memfilter inspeksi.", "warning")));
-    document.getElementById("btnFilterSubmitted").addEventListener("click", function () {
-        refreshSavedInspectionList().catch(err => {
-            console.error("Unable to filter submitted inspections:", err);
-            showToast(err.message || "Gagal memfilter inspeksi submitted.", "warning");
-        });
+    ["txtSubmittedFrom", "txtSubmittedThru"].forEach(id => {
+        const dateInput = document.getElementById(id);
+        if (dateInput) dateInput.addEventListener("change", () =>
+            refreshSavedInspectionList().catch(err => showToast(err.message || "Gagal memfilter tanggal submitted.", "warning")));
     });
     const submittedFilters = document.getElementById("inspectionSubmittedFilters");
     const updateSubmittedFiltersVisibility = () => {
@@ -5829,15 +5827,18 @@ async function refreshSavedInspectionList() {
     const rawThruDate = thruInput ? thruInput.value : "";
     const parsedFromDate = parseInspectionDateFilter(rawFromDate);
     const parsedThruDate = parseInspectionDateFilter(rawThruDate);
-    if (submittedActive && (!parsedFromDate || !parsedThruDate || parsedFromDate > parsedThruDate)) {
+    const invalidFromDate = !!rawFromDate && !parsedFromDate;
+    const invalidThruDate = !!rawThruDate && !parsedThruDate;
+    if (submittedActive && (invalidFromDate || invalidThruDate ||
+        (parsedFromDate && parsedThruDate && parsedFromDate > parsedThruDate))) {
         showToast("Tanggal From/Thru tidak valid. Pastikan From tidak melewati Thru.", "warning");
         return;
     }
-    // Draft is a work queue, not a date-based report. Keep a harmless date
-    // range for the Submitted server request, but never use it to filter Draft.
+    // Submitted defaults to the full available history. Users can narrow it
+    // with either or both date controls; Draft remains a date-independent queue.
     const today = localDateString(new Date());
-    const fromDate = parsedFromDate || today;
-    const thruDate = parsedThruDate || fromDate;
+    const fromDate = parsedFromDate || "1753-01-01";
+    const thruDate = parsedThruDate || today;
     const all = await readInspectionStore("inspection_records");
     serverSlotRecords = all.filter(record => record.ServerOnly && record.CompanyID === inspectionCompanyID &&
         record.LocationID === inspectionLocationID);
@@ -6388,12 +6389,7 @@ async function previewStaffInspectionReport(inspectionId, button) {
 }
 
 function renderInspectionRecordTable(records, host, submitted) {
-    if (!records.length) {
-        host.innerHTML = '<div class="text-muted py-2">' +
-            (submitted ? "Belum ada inspeksi submitted." : "Belum ada draft inspeksi.") +
-            '</div>';
-        return;
-    }
+    const emptyMessage = submitted ? "Belum ada inspeksi submitted." : "Belum ada draft inspeksi.";
     const columns = [
         { key: "inspectionNo", label: "Inspection No." },
         { key: "inspectionDate", label: "Inspection Date/Time" },
@@ -6545,8 +6541,14 @@ function renderInspectionRecordTable(records, host, submitted) {
             '</article>';
         return { desktop: mainRow + messageRow, mobile: mobileCard };
     });
-    const rows = renderedRecords.map(item => item.desktop).join("");
-    const mobileCards = renderedRecords.map(item => item.mobile).join("");
+    const rows = renderedRecords.length
+        ? renderedRecords.map(item => item.desktop).join("")
+        : '<tr class="inspection-record-empty-row"><td colspan="7" class="text-muted small text-center py-3">' +
+            escInspection(emptyMessage) + '</td></tr>';
+    const mobileCards = renderedRecords.length
+        ? renderedRecords.map(item => item.mobile).join("")
+        : '<div class="inspection-record-empty-state text-muted small text-center py-3">' +
+            escInspection(emptyMessage) + '</div>';
     host.innerHTML =
         '<div class="table-responsive inspection-record-table-wrap inspection-record-desktop-grid">' +
             '<table class="table table-sm table-hover align-middle mb-0 inspection-record-table">' +
