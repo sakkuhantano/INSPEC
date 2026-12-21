@@ -10050,8 +10050,12 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDateText = actionDate && !actionDateIsPlaceholder
             ? escInspection(formatInspectionDateTimeDMY(actionDate))
             : "-";
+        const approvedPersonName = row.ActionApprovedByName ||
+            (isChief2Approved ? (row.Approved2ByName || row.Approved2By) :
+                (isChief1Approved ? (row.Approved1ByName || row.Approved1By) :
+                    (row.ApprovedByName || row.ApprovedBy)));
         const actionDateHtml = currentInspectionApprovalTab === "APPROVED"
-            ? '<div class="fw-semibold">' + escInspection((isChief2Approved ? (row.Approved2ByName || row.Approved2By) : (isChief1Approved ? (row.Approved1ByName || row.Approved1By) : (row.ApprovedByName || row.ApprovedBy))) || "—") + '</div>' +
+            ? '<div class="fw-semibold">' + escInspection(approvedPersonName || "—") + '</div>' +
                 '<div class="small text-muted">' + actionDateText + '</div>'
             : actionDateText;
         return '<tr>' +
