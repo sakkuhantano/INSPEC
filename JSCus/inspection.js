@@ -6393,7 +6393,7 @@ function renderInspectionRecordTable(records, host, submitted) {
     const emptyMessage = submitted ? "Belum ada inspeksi submitted." : "Belum ada draft inspeksi.";
     const columns = [
         { key: "inspectionNo", label: "Inspection No." },
-        { key: "inspectionDate", label: "Inspection Date/Time" },
+        { key: "inspectionDate", label: "Date/Time" },
         { key: "startEnd", label: "Start/End" },
         { key: "inspectionType", label: "Inspection Type" },
         { key: "locationArea", label: "Location/Area" },
