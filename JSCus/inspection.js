@@ -9125,6 +9125,8 @@ let chiefOutstandingInspectionRows = [];
 let chiefOutstandingInspectionPage = 1;
 let chiefOutstandingInspectionPageSize = 20;
 let chiefOutstandingInspectionSort = { direction: "asc" };
+let chiefOutstandingInspectionTypes = [];
+let chiefOutstandingInspectionDetails = [];
 let chiefBatchInspectionSort = { key: "InspectionNo", direction: "asc" };
 let spvApprovalSections = [];
 let chiefApprovalSections = [];
@@ -9226,6 +9228,15 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("selChiefBatchProfitCenter", "change", function () {
         renderChiefBatchSectionOptions("");
         refreshChiefBatchCurrentTab();
+    });
+    addInspectionApprovalListener("selChiefOutstandingInspectionType", "change", function () {
+        renderChiefOutstandingInspectionDetailOptions("");
+        chiefOutstandingInspectionPage = 1;
+        if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
+    });
+    addInspectionApprovalListener("selChiefOutstandingInspectionDetail", "change", function () {
+        chiefOutstandingInspectionPage = 1;
+        if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
     });
     wireInspectionDatePicker("txtChiefBatchDateFrom", "pickerChiefBatchDateFrom");
     wireInspectionDatePicker("txtChiefBatchDateThru", "pickerChiefBatchDateThru");
@@ -11689,9 +11700,69 @@ function renderChiefBatchSectionOptions(preferredSection) {
     if (rows.some(row => String(row.SectionID) === previous)) select.value = previous;
 }
 
+function renderChiefOutstandingInspectionDetailOptions(preferredDetailCode) {
+    const typeSelect = document.getElementById("selChiefOutstandingInspectionType");
+    const detailSelect = document.getElementById("selChiefOutstandingInspectionDetail");
+    if (!typeSelect || !detailSelect) return;
+    const selectedType = String(typeSelect.value || "");
+    const previous = preferredDetailCode !== undefined
+        ? String(preferredDetailCode || "")
+        : String(detailSelect.value || "");
+    const details = selectedType
+        ? chiefOutstandingInspectionDetails.filter(row => String(row.InspectionTypeCode || "") === selectedType)
+        : [];
+    detailSelect.innerHTML = '<option value="">All Detail Types</option>' +
+        details.map(row => '<option value="' + escInspection(row.InspectionTypeDetailCode) + '">' +
+            escInspection(row.InspectionTypeDetailName || row.InspectionTypeDetailCode) + '</option>').join("");
+    detailSelect.disabled = !selectedType || details.length === 0;
+    if (details.some(row => String(row.InspectionTypeDetailCode || "") === previous))
+        detailSelect.value = previous;
+}
+
+async function loadChiefOutstandingInspectionFilters() {
+    const pcSelect = document.getElementById("selChiefBatchProfitCenter");
+    const typeSelect = document.getElementById("selChiefOutstandingInspectionType");
+    const previousType = typeSelect ? String(typeSelect.value || "") : "";
+    const detailSelect = document.getElementById("selChiefOutstandingInspectionDetail");
+    const previousDetail = detailSelect ? String(detailSelect.value || "") : "";
+    const result = await inspectionApprovalPost("GetChiefOutstandingInspectionFilters", {
+        employeeId: inspectionLogin.employeeid,
+        companyId: inspectionCompanyID,
+        locationId: inspectionLocationID,
+        profitCenterNo: pcSelect && !pcSelect.closest(".d-none") ? (pcSelect.value || "") : "",
+        sectionId: document.getElementById("selChiefBatchSection").value || ""
+    });
+    chiefOutstandingInspectionTypes = Array.isArray(result.types) ? result.types : [];
+    chiefOutstandingInspectionDetails = Array.isArray(result.details) ? result.details : [];
+    if (typeSelect) {
+        typeSelect.innerHTML = '<option value="">All Inspection Types</option>' +
+            chiefOutstandingInspectionTypes.map(row =>
+                '<option value="' + escInspection(row.InspectionTypeCode) + '">' +
+                escInspection(row.InspectionTypeName || row.InspectionTypeCode) + '</option>'
+            ).join("");
+        if (chiefOutstandingInspectionTypes.some(row => String(row.InspectionTypeCode || "") === previousType))
+            typeSelect.value = previousType;
+    }
+    renderChiefOutstandingInspectionDetailOptions(previousDetail);
+}
+
 function refreshChiefBatchCurrentTab() {
-    if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
-    else loadChiefApprovalBatchQueue();
+    if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") {
+        loadChiefOutstandingInspectionFilters()
+            .then(function () {
+                chiefOutstandingInspectionPage = 1;
+                return loadChiefOutstandingInspections();
+            })
+            .catch(function (error) {
+                const host = document.getElementById("chiefOutstandingInspectionRows");
+                const pager = document.getElementById("chiefOutstandingInspectionPager");
+                if (host) host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">' +
+                    escInspection(error.message || "Gagal memuat filter Outstanding Inspection.") + '</td></tr>';
+                if (pager) pager.classList.add("d-none");
+            });
+    } else {
+        loadChiefApprovalBatchQueue();
+    }
 }
 
 function setChiefBatchStatus(status) {
@@ -11704,6 +11775,8 @@ function setChiefBatchStatus(status) {
     const spvDateFromFilter = document.getElementById("chiefBatchSpvDateFromFilter");
     const spvDateThruFilter = document.getElementById("chiefBatchSpvDateThruFilter");
     const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
+    const outstandingTypeFilter = document.getElementById("chiefBatchOutstandingTypeFilter");
+    const outstandingDetailFilter = document.getElementById("chiefBatchOutstandingDetailFilter");
     const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
     const pcControl = document.getElementById("chiefBatchProfitCenterControl");
     const pcSelect = document.getElementById("selChiefBatchProfitCenter");
@@ -11721,6 +11794,8 @@ function setChiefBatchStatus(status) {
     if (spvDateFromFilter) spvDateFromFilter.classList.toggle("d-none", isOutstanding);
     if (spvDateThruFilter) spvDateThruFilter.classList.toggle("d-none", isOutstanding);
     if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
+    if (outstandingTypeFilter) outstandingTypeFilter.classList.toggle("d-none", !isOutstanding);
+    if (outstandingDetailFilter) outstandingDetailFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingPanel) outstandingPanel.classList.toggle("d-none", !isOutstanding);
     if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
     if (queueCards) queueCards.classList.toggle("d-none", isOutstanding);
@@ -11778,7 +11853,9 @@ async function loadChiefOutstandingInspections() {
             locationId: inspectionLocationID,
             inspectionDate: inspectionDate,
             profitCenterNo: pcSelect && !pcSelect.closest(".d-none") ? (pcSelect.value || "") : "",
-            sectionId: document.getElementById("selChiefBatchSection").value || ""
+            sectionId: document.getElementById("selChiefBatchSection").value || "",
+            inspectionTypeCode: document.getElementById("selChiefOutstandingInspectionType").value || "",
+            inspectionTypeDetailCode: document.getElementById("selChiefOutstandingInspectionDetail").value || ""
         });
         chiefOutstandingInspectionRows = Array.isArray(result.data) ? result.data : [];
         chiefOutstandingInspectionPage = 1;
