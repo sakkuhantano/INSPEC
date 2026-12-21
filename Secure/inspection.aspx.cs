@@ -2875,7 +2875,8 @@ ORDER BY ISNULL(M.MapCode,''), P.DisplayOrder, P.PointCode",
         }
 
         [WebMethod]
-        public static object GetInspectionEntryList(string employeeId, string companyId, string locationId, string fromDate, string thruDate)
+        public static object GetInspectionEntryList(string employeeId, string companyId, string locationId, string fromDate, string thruDate,
+            string sectionId = "", string profitCenterNo = "")
         {
             employeeId = GFC.RequireMenuEmployee("20021");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
@@ -2913,12 +2914,17 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
                 if (auth.Rows.Count == 0 || !Convert.ToBoolean(auth.Rows[0]["IsWO"]))
                     throw new HttpException(403, "This account is not authorized to view Inspection entry records.");
 
+                bool isSa = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
                 var sections = auth.Rows[0]["Section"].ToString()
                     .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(s => s.Trim()).Where(s => s.Length > 0).ToList();
                 string technicianName = Convert.ToString(auth.Rows[0]["TechnicianName"]);
-                if (sections.Count == 0)
-                    return new { success = true, technicianName = technicianName, data = new List<Dictionary<string, object>>() };
+                sectionId = Limit(sectionId, 10).Trim();
+                profitCenterNo = Limit(profitCenterNo, 20).Trim();
+                if (!isSa && sections.Count == 0)
+                    return new { success = true, technicianName = technicianName, isSa = false,
+                        sections = new List<object>(), profitCenters = new List<string>(),
+                        data = new List<Dictionary<string, object>>() };
 
                 DataTable rows = br.EQueryP(@"
 SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
@@ -2926,7 +2932,8 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.InspectionTypeName, I.InspectionTypeDetailCode, I.InspectionTypeDetailName,
        I.ScheduledTime, I.IDTemplate, I.IDVersion, I.TemplateNo, I.TemplateName,
        I.TemplateVersion, I.InspectionDate, I.StartDateTime, I.EndDateTime,
-       I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName, I.Status,
+       I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName,
+       ISNULL(PS.ProfitCenterNo,'') ProfitCenterNo, I.Status,
        I.IsSubmitted, I.IsApproved, I.IsApproved1, I.IsApproved2,
        I.ApprovedDate, I.SyncDate, I.ReasonVoid, I.ReasonVoid1, I.ReasonVoid2,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
@@ -2934,10 +2941,11 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=I.OwnerEmployeeID
+LEFT JOIN dbo.PIP_M_Section PS ON PS.SectionID=I.SectionID
 LEFT JOIN dbo.M_HRD_Employee ES ON ES.EmployeeID=I.SubmittedBy
 LEFT JOIN dbo.M_HRD_Employee EA ON EA.EmployeeID=I.ApprovedBy
 WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
-  AND I.OwnerEmployeeID=@EmployeeID
+  AND (@IsSa=1 OR I.OwnerEmployeeID=@EmployeeID)
   AND ISNULL(I.IsActive,1)=1
   AND EXISTS (
       SELECT 1
@@ -2954,7 +2962,9 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   -- Submitted includes every workflow/approval status, but never unsent drafts.
   AND ISNULL(I.IsSubmitted,0)=1
   AND ISNULL(I.Status,'')<>'DRAFT'
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+  AND (@IsSa=1 OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
+  AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
+  AND (@ProfitCenterFilter='' OR LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=@ProfitCenterFilter)
 ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.InspectionID DESC",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
@@ -2962,7 +2972,10 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
                         new SqlParameter("@LocationID", locationId),
                         new SqlParameter("@FromDate", submittedFrom),
                         new SqlParameter("@ThruDate", submittedThru),
-                        new SqlParameter("@SectionList", String.Join(";", sections))
+                        new SqlParameter("@SectionList", String.Join(";", sections)),
+                        new SqlParameter("@IsSa", isSa ? 1 : 0),
+                        new SqlParameter("@SectionFilter", isSa ? sectionId : ""),
+                        new SqlParameter("@ProfitCenterFilter", isSa ? profitCenterNo : "")
                     });
 
                 var result = new List<Dictionary<string, object>>();
@@ -2973,7 +2986,43 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
                         item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
                     result.Add(item);
                 }
-                return new { success = true, technicianName = technicianName, data = result };
+                var filterRows = br.EQueryP(@"
+SELECT DISTINCT S.SectionID, LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))) ProfitCenterNo
+FROM dbo.PIP_M_Section S
+WHERE EXISTS (
+    SELECT 1 FROM dbo.PIP_T_Inspection I
+    WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+      AND I.SectionID=S.SectionID
+      AND ISNULL(I.IsActive,1)=1
+      AND ISNULL(I.IsSubmitted,0)=1
+      AND ISNULL(I.Status,'')<>'DRAFT'
+)
+ORDER BY S.SectionID",
+                    new SqlParameter[] {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
+                    });
+                var sectionOptions = new List<Dictionary<string, object>>();
+                var profitCenterOptions = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (filterRows != null)
+                {
+                    foreach (DataRow filterRow in filterRows.Rows)
+                    {
+                        string optionSection = Convert.ToString(filterRow["SectionID"]).Trim();
+                        string optionProfitCenter = Convert.ToString(filterRow["ProfitCenterNo"]).Trim();
+                        if (optionSection.Length == 0) continue;
+                        sectionOptions.Add(new Dictionary<string, object> {
+                            { "SectionID", optionSection }, { "ProfitCenterNo", optionProfitCenter }
+                        });
+                        if (optionProfitCenter.Length > 0) profitCenterOptions.Add(optionProfitCenter);
+                    }
+                }
+                return new {
+                    success = true, technicianName = technicianName, isSa = isSa,
+                    sections = isSa ? sectionOptions : new List<Dictionary<string, object>>(),
+                    profitCenters = isSa ? profitCenterOptions.ToList() : new List<string>(),
+                    data = result
+                };
             }
         }
 
