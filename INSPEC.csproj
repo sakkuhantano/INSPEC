@@ -93,6 +93,19 @@
     <Content Include="MasterPages\Site1.Master" />
     <Content Include="UserControls\toast.ascx" />
     <Content Include="Secure\Help.aspx" />
+    <Content Include="HelpDocs\01-Getting-Started.html" />
+    <Content Include="HelpDocs\02-Inspection-Entry-Staff.html" />
+    <Content Include="HelpDocs\03-Checklist-Photos-Summary.html" />
+    <Content Include="HelpDocs\04-Offline-and-Sync.html" />
+    <Content Include="HelpDocs\05-SPV-Inspection-Approval.html" />
+    <Content Include="HelpDocs\06-Chief-Batch-Approval.html" />
+    <Content Include="HelpDocs\07-Outstanding-Inspection.html" />
+    <Content Include="HelpDocs\08-Work-Orders.html" />
+    <Content Include="HelpDocs\09-Daily-Log.html" />
+    <Content Include="HelpDocs\10-Meter-Reading.html" />
+    <Content Include="HelpDocs\11-Lighting-and-Parking-Inspection.html" />
+    <Content Include="HelpDocs\12-Profile-and-Settings.html" />
+    <Content Include="HelpDocs\13-FAQ-Troubleshooting.html" />
     <Content Include="Secure\dashboard.aspx" />
     <Content Include="Secure\meterreading.aspx" />
     <Content Include="Secure\workorder.aspx" />
@@ -165,6 +178,13 @@
     <Compile Include="MasterPages\Site1.Master.designer.cs" />
     <Compile Include="UserControls\toast.ascx.cs" />
     <Compile Include="UserControls\toast.ascx.designer.cs" />
+    <Compile Include="Secure\Help.aspx.cs">
+      <DependentUpon>Help.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Secure\Help.aspx.designer.cs">
+      <DependentUpon>Help.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Secure\dashboard.aspx.cs" />
     <Compile Include="Secure\dashboard.aspx.designer.cs" />
     <Compile Include="Secure\meterreading.aspx.cs" />
