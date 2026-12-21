@@ -7406,8 +7406,97 @@ ORDER BY S.SectionID",
         }
 
         [WebMethod]
+        public static object GetChiefOutstandingInspectionFilters(string employeeId, string companyId, string locationId,
+            string profitCenterNo, string sectionId)
+        {
+            employeeId = GFC.CurrentEmployeeID();
+            bool isSaLogin = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
+            bool isAdministrator = IsInspectionAdministrator(employeeId) || isSaLogin;
+            if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+
+            profitCenterNo = Limit(profitCenterNo, 20).Trim().ToUpperInvariant();
+            sectionId = Limit(sectionId, 10).Trim().ToUpperInvariant();
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable rows = br.EQueryP(@"
+SELECT DISTINCT
+       IT.InspectionTypeCode,
+       IT.InspectionTypeName,
+       D.InspectionTypeDetailCode,
+       D.InspectionTypeDetailName
+FROM dbo.PIP_M_InspectionType IT
+INNER JOIN dbo.PIP_M_InspectionTypeDetail D
+    ON D.InspectionTypeCode=IT.InspectionTypeCode
+INNER JOIN dbo.PIP_M_Section S
+    ON S.SectionID=IT.SectionID
+WHERE IT.IsActive=1
+  AND D.CompanyID=@CompanyID AND D.LocationID=@LocationID AND D.IsActive=1
+  AND ISNULL(LTRIM(RTRIM(D.ScheduleTime)),'')<>''
+  AND (@ProfitCenterNo='' OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo)
+  AND (@SectionID='' OR IT.SectionID=@SectionID)
+  AND
+  (
+      @IsAdministrator=1
+      OR EXISTS
+      (
+          SELECT 1
+          FROM dbo.SysWebCommonValue C
+          CROSS APPLY dbo.SplitStringConvertToTable(C.Description,';') X
+          WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+            AND C.ID=@CompanyID+@LocationID+';'+
+                CASE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))
+                    WHEN 'PENG' THEN 'CHIEF_ENG'
+                    WHEN 'PSEC' THEN 'CHIEF_SEC'
+                    WHEN 'PHKP' THEN 'CHIEF_HK'
+                    ELSE ''
+                END
+            AND LTRIM(RTRIM(X.val))=@EmployeeID
+      )
+  )
+ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
+                    new SqlParameter[] {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId),
+                        new SqlParameter("@ProfitCenterNo", profitCenterNo),
+                        new SqlParameter("@SectionID", sectionId),
+                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                        new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
+                    });
+
+                var types = new List<Dictionary<string, object>>();
+                var details = new List<Dictionary<string, object>>();
+                var typeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (DataRow row in rows.Rows)
+                {
+                    string typeCode = Convert.ToString(row["InspectionTypeCode"]);
+                    string typeName = Convert.ToString(row["InspectionTypeName"]);
+                    string detailCode = Convert.ToString(row["InspectionTypeDetailCode"]);
+                    string detailName = Convert.ToString(row["InspectionTypeDetailName"]);
+
+                    if (typeKeys.Add(typeCode))
+                        types.Add(new Dictionary<string, object> {
+                            { "InspectionTypeCode", typeCode },
+                            { "InspectionTypeName", typeName }
+                        });
+
+                    details.Add(new Dictionary<string, object> {
+                        { "InspectionTypeCode", typeCode },
+                        { "InspectionTypeDetailCode", detailCode },
+                        { "InspectionTypeDetailName", detailName }
+                    });
+                }
+
+                return new { success = true, types = types, details = details };
+            }
+        }
+
+        [WebMethod]
         public static object GetChiefOutstandingInspections(string employeeId, string companyId, string locationId,
-            string inspectionDate, string profitCenterNo, string sectionId)
+            string inspectionDate, string profitCenterNo, string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode)
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isSaLogin = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
@@ -7422,6 +7511,8 @@ ORDER BY S.SectionID",
 
             profitCenterNo = Limit(profitCenterNo, 20).Trim().ToUpperInvariant();
             sectionId = Limit(sectionId, 10).Trim().ToUpperInvariant();
+            inspectionTypeCode = Limit(inspectionTypeCode, 10).Trim().ToUpperInvariant();
+            inspectionTypeDetailCode = Limit(inspectionTypeDetailCode, 20).Trim().ToUpperInvariant();
 
             using (var br = new WAL.BR.CF())
             {
@@ -7446,6 +7537,8 @@ ORDER BY S.SectionID",
       AND ISNULL(LTRIM(RTRIM(T.val)),'')<>''
       AND (@ProfitCenterNo='' OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo)
       AND (@SectionID='' OR IT.SectionID=@SectionID)
+      AND (@InspectionTypeCode='' OR IT.InspectionTypeCode=@InspectionTypeCode)
+      AND (@InspectionTypeDetailCode='' OR D.InspectionTypeDetailCode=@InspectionTypeDetailCode)
       AND
       (
           @IsAdministrator=1
