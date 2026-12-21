@@ -4298,11 +4298,11 @@ INTO #InspectionApprovalQueue
 UPDATE Q SET Q.TechnicianName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
 UPDATE Q SET Q.ApprovedByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.ApprovedBy)
-FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.ApprovedBy));
 UPDATE Q SET Q.Approved1ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved1By)
-FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved1By;
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.Approved1By));
 UPDATE Q SET Q.Approved2ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved2By)
-FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved2By;
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.Approved2By));
 SELECT * FROM #InspectionApprovalQueue ORDER BY InspectionDate DESC, InspectionID DESC;
 DROP TABLE #InspectionApprovalQueue",
                     new SqlParameter[] {
@@ -4586,11 +4586,11 @@ INTO #LightningApprovalQueue
 UPDATE Q SET Q.TechnicianName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
 UPDATE Q SET Q.ApprovedByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.ApprovedBy)
-FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.ApprovedBy));
 UPDATE Q SET Q.Approved1ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved1By)
-FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved1By;
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.Approved1By));
 UPDATE Q SET Q.Approved2ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved2By)
-FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved2By;
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON LTRIM(RTRIM(E.EmployeeID))=LTRIM(RTRIM(Q.Approved2By));
 SELECT * FROM #LightningApprovalQueue ORDER BY InspectionDate DESC, InspectionID DESC;
 DROP TABLE #LightningApprovalQueue", createParameters(true));
                 var data = new List<Dictionary<string, object>>();
