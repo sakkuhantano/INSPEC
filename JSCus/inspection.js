@@ -11556,7 +11556,7 @@ async function initializeChiefBatchApproval() {
             pcSelect.innerHTML = '<option value="">All Profit Centers</option>' +
                 profitCenters.map(value => '<option value="' + escInspection(value) + '">' +
                     escInspection(value) + '</option>').join("");
-            pcControl.classList.remove("d-none");
+            pcControl.classList.add("d-none");
         } else if (pcControl) {
             pcControl.classList.add("d-none");
         }
@@ -11645,7 +11645,8 @@ function renderChiefBatchSectionOptions(preferredSection) {
     const rows = chiefApprovalSections.filter(row =>
         !selectedPc || String(row.ProfitCenterNo || "").trim().toUpperCase() === selectedPc.toUpperCase());
     const previous = preferredSection !== undefined ? String(preferredSection || "") : String(select.value || "");
-    select.innerHTML = '<option value="">All authorized sections</option>' +
+    const isSaLogin = String(inspectionLogin && inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+    select.innerHTML = '<option value="">' + (isSaLogin ? "All Sections" : "All authorized sections") + '</option>' +
         rows.map(row => '<option value="' + escInspection(row.SectionID) + '">' +
             escInspection(row.SectionID + " (" + (row.ProfitCenterNo || "") + ")") + '</option>').join("");
     if (rows.some(row => String(row.SectionID) === previous)) select.value = previous;
@@ -11666,6 +11667,14 @@ function setChiefBatchStatus(status) {
     const spvDateFilters = document.getElementById("chiefBatchSpvDateFilters");
     const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
     const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
+    const pcControl = document.getElementById("chiefBatchProfitCenterControl");
+    const pcSelect = document.getElementById("selChiefBatchProfitCenter");
+    const isSaLogin = String(inspectionLogin && inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+    if (pcControl) pcControl.classList.toggle("d-none", !(isOutstanding && isSaLogin));
+    if (!isOutstanding && isSaLogin && pcSelect && pcSelect.value) {
+        pcSelect.value = "";
+        renderChiefBatchSectionOptions();
+    }
     const queueGrid = document.getElementById("chiefBatchQueueGrid");
     const queueCards = document.getElementById("chiefBatchQueueCards");
     const queuePager = document.getElementById("chiefBatchQueuePager");
