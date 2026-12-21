@@ -9871,122 +9871,12 @@ ORDER BY LTRIM(RTRIM(S.ProfitCenterNo))",
                     generatedCounts.Add(typeGroup.Count());
                 }
 
-                // SA/Admin Preview also includes Daily Log per distinct InspectionDate.
-                // Reuse the existing R_Report facade; never modify T_DailyLogEmployee or R_Report.
-                // Daily Log failures are diagnostic only and must not cancel Inspection Reports.
-                int dailyLogCount = 0;
-                if (isAdministrator)
-                {
-                    DateTime[] inspectionDates = authorized.AsEnumerable()
-                        .Where(row => row["InspectionDate"] != DBNull.Value)
-                        .Select(row => Convert.ToDateTime(row["InspectionDate"], CultureInfo.InvariantCulture).Date)
-                        .Distinct()
-                        .OrderBy(date => date)
-                        .ToArray();
+                // Manual SPV/Admin Preview intentionally contains only R_Report inspection workbooks.
+                // Daily Log sheets are generated only by the scheduled 06:00 Chief batch process.
+                const int dailyLogCount = 0;
 
-                    string previewFolder = GetInspectionPreviewFolderPath(employeeId);
-                    if (!Directory.Exists(previewFolder))
-                        Directory.CreateDirectory(previewFolder);
+                // Package generated inspection workbooks together when required.
 
-                    foreach (DateTime inspectionDate in inspectionDates)
-                    {
-                        try
-                        {
-                            // This public API already exists in R_Report and delegates workbook
-                            // creation to T_DailyLogEmployee. It returns one result per Profit Center.
-                            ReportFileResult[] dailyLogResults = R_Report.GenerateDailyLogXlsx(
-                                companyId, locationId, inspectionDate, employeeId) ??
-                                new ReportFileResult[0];
-
-                            foreach (ReportFileResult dailyLog in dailyLogResults)
-                            {
-                                if (dailyLog == null) continue;
-
-                                string dailyLogProfitCenter = (dailyLog.ProfitCenterNo ?? "").Trim();
-                                bool matchesProfitCenter =
-                                    String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase) ||
-                                    String.Equals(dailyLogProfitCenter, profitCenterNo, StringComparison.OrdinalIgnoreCase);
-
-                                if (!dailyLog.Success ||
-                                    String.IsNullOrWhiteSpace(dailyLogProfitCenter) ||
-                                    String.IsNullOrWhiteSpace(dailyLog.StoragePath) ||
-                                    !File.Exists(dailyLog.StoragePath))
-                                {
-                                    // A blank ProfitCenterNo means the generator failed before it
-                                    // could resolve a scope; that failure applies to any selection.
-                                    if (matchesProfitCenter || dailyLogProfitCenter.Length == 0)
-                                    {
-                                        string detail = "Daily Log ProfitCenterNo=" + dailyLogProfitCenter +
-                                            "; Status=" + dailyLog.Status +
-                                            "; Success=" + dailyLog.Success +
-                                            "; StoragePath=" + dailyLog.StoragePath +
-                                            "; Message=" + dailyLog.Message +
-                                            "; TechnicalMessage=" + dailyLog.TechnicalMessage;
-                                        System.Diagnostics.Trace.TraceError("SPV Daily Log Preview: " + detail);
-                                        WriteReportErrorsLog("SPV_MANUAL_DAILYLOG_PREVIEW", 0, "",
-                                            companyId + "/" + locationId + "/" +
-                                                inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
-                                            profitCenterNo, new InvalidOperationException(detail));
-                                    }
-                                    continue;
-                                }
-
-                                if (!matchesProfitCenter)
-                                    continue;
-
-                                try
-                                {
-                                    string sourcePath = Path.GetFullPath(dailyLog.StoragePath);
-                                    string sourceName = Path.GetFileName(
-                                        String.IsNullOrWhiteSpace(dailyLog.FileName)
-                                            ? sourcePath : dailyLog.FileName);
-                                    if (String.IsNullOrWhiteSpace(sourceName) ||
-                                        !String.Equals(Path.GetFileName(sourceName), sourceName, StringComparison.Ordinal))
-                                        throw new InvalidOperationException("Nama file Daily Log tidak valid.");
-
-                                    string destinationName = "DAILYLOG_" +
-                                        inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + "_" +
-                                        SafeBatchReportSegment(dailyLogProfitCenter) + "_" +
-                                        Path.GetFileNameWithoutExtension(sourceName) + "_" +
-                                        Guid.NewGuid().ToString("N").Substring(0, 8) +
-                                        (String.IsNullOrWhiteSpace(Path.GetExtension(sourceName))
-                                            ? ".xlsx" : Path.GetExtension(sourceName));
-                                    string destinationPath = Path.Combine(previewFolder, destinationName);
-
-                                    File.Copy(sourcePath, destinationPath, false);
-                                    if (!File.Exists(destinationPath))
-                                        throw new IOException("File Daily Log tidak berhasil disalin ke folder Preview.");
-
-                                    // ZIP creation and cleanup operate only on this user's Preview copy.
-                                    // The generator's original output is deliberately left untouched.
-                                    generatedPaths.Add(destinationPath);
-                                    dailyLogCount++;
-                                }
-                                catch (Exception copyError)
-                                {
-                                    string detail = "Daily Log ProfitCenterNo=" + dailyLogProfitCenter +
-                                        "; Source=" + dailyLog.StoragePath + "; Error=" + copyError;
-                                    System.Diagnostics.Trace.TraceError("SPV Daily Log Preview copy failed: " + detail);
-                                    WriteReportErrorsLog("SPV_MANUAL_DAILYLOG_PREVIEW", 0, "",
-                                        companyId + "/" + locationId + "/" +
-                                            inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
-                                        dailyLogProfitCenter, copyError);
-                                }
-                            }
-                        }
-                        catch (Exception dailyLogError)
-                        {
-                            System.Diagnostics.Trace.TraceError("SPV Daily Log Preview failed for " +
-                                inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + ": " + dailyLogError);
-                            WriteReportErrorsLog("SPV_MANUAL_DAILYLOG_PREVIEW", 0, "",
-                                companyId + "/" + locationId + "/" +
-                                    inspectionDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture),
-                                profitCenterNo, dailyLogError);
-                        }
-                    }
-                }
-
-                // Package inspection and Daily Log workbooks together when required.
                 List<object> reports = new List<object>();
                 bool isZip = generatedPaths.Count > 1;
                 if (isZip)
@@ -10041,7 +9931,7 @@ ORDER BY LTRIM(RTRIM(S.ProfitCenterNo))",
                     dailyLogCount = dailyLogCount,
                     reports = reports,
                     message = isZip
-                        ? "Inspection Report dan Daily Log berhasil digabung ke satu file ZIP."
+                        ? "Inspection Report berhasil digabung ke satu file ZIP."
                         : "Report berhasil dibuat."
                 };
             }
