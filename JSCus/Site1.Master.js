@@ -352,6 +352,10 @@ function loadSidebarMenu() {
             rendered[id] = true;
         });
 
+        // Help is a fixed application-wide entry and does not depend on SysWebMenu authorization.
+        nav.appendChild(makeAnchor("Help", "Help.aspx", "nav-link-custom nav-child",
+            "bi bi-question-circle me-3 fs-5"));
+
         var logout = makeAnchor("Logout", "#", "nav-link-custom",
             "bi bi-box-arrow-right me-3 fs-5");
         logout.id = "menuLogout";
