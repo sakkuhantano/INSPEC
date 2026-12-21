@@ -11645,8 +11645,7 @@ function renderChiefBatchSectionOptions(preferredSection) {
     const rows = chiefApprovalSections.filter(row =>
         !selectedPc || String(row.ProfitCenterNo || "").trim().toUpperCase() === selectedPc.toUpperCase());
     const previous = preferredSection !== undefined ? String(preferredSection || "") : String(select.value || "");
-    const isSaLogin = String(inspectionLogin && inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
-    select.innerHTML = '<option value="">' + (isSaLogin ? "All Sections" : "All authorized sections") + '</option>' +
+    select.innerHTML = '<option value="">All authorized sections</option>' +
         rows.map(row => '<option value="' + escInspection(row.SectionID) + '">' +
             escInspection(row.SectionID + " (" + (row.ProfitCenterNo || "") + ")") + '</option>').join("");
     if (rows.some(row => String(row.SectionID) === previous)) select.value = previous;
@@ -11664,7 +11663,8 @@ function setChiefBatchStatus(status) {
     chiefBatchQueuePage = 1;
     const isOutstanding = currentChiefBatchStatus === "OUTSTANDING_INSPECTION";
     const chiefApprovedDateFilters = document.getElementById("chiefBatchApprovedDateFilters");
-    const spvDateFilters = document.getElementById("chiefBatchSpvDateFilters");
+    const spvDateFromFilter = document.getElementById("chiefBatchSpvDateFromFilter");
+    const spvDateThruFilter = document.getElementById("chiefBatchSpvDateThruFilter");
     const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
     const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
     const pcControl = document.getElementById("chiefBatchProfitCenterControl");
@@ -11680,7 +11680,8 @@ function setChiefBatchStatus(status) {
     const queuePager = document.getElementById("chiefBatchQueuePager");
     if (chiefApprovedDateFilters)
         chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED");
-    if (spvDateFilters) spvDateFilters.classList.toggle("d-none", isOutstanding);
+    if (spvDateFromFilter) spvDateFromFilter.classList.toggle("d-none", isOutstanding);
+    if (spvDateThruFilter) spvDateThruFilter.classList.toggle("d-none", isOutstanding);
     if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingPanel) outstandingPanel.classList.toggle("d-none", !isOutstanding);
     if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
@@ -11746,7 +11747,7 @@ async function loadChiefOutstandingInspections() {
             '<tr><td class="text-center">' + escInspection(row.No) + '</td>' +
             '<td>' + escInspection(row.Type || "") + '</td>' +
             '<td>' + escInspection(row["Detail Name"] || "") + '</td>' +
-            '<td class="text-nowrap">' + escInspection(row.ScheduleTime || "") + '</td></tr>'
+            '<td class="chief-outstanding-schedule-time">' + escInspection(row.ScheduleTime || "") + '</td></tr>'
         ).join("");
     } catch (error) {
         host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
