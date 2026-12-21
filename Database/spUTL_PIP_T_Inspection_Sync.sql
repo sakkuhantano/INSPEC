@@ -33,8 +33,7 @@ ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
     @p_Items dbo.Type_N_Tbl_C13 READONLY,
     @p_ItemValues dbo.Type_N_Tbl_C5 READONLY,
     @p_InspectionAvailability VARCHAR(20) = 'AVAILABLE',
-    @p_InspectionExceptionReason VARCHAR(30) = '',
-    @p_InspectionExceptionRemark VARCHAR(500) = ''
+    @p_InspectionExceptionReason VARCHAR(30) = ''
 )
 AS
 BEGIN
@@ -50,7 +49,6 @@ BEGIN
     SET @p_InspectionMode=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionMode,''),'STANDARD'))));
     SET @p_InspectionAvailability=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionAvailability,''),'AVAILABLE'))));
     SET @p_InspectionExceptionReason=UPPER(LTRIM(RTRIM(ISNULL(@p_InspectionExceptionReason,''))));
-    SET @p_InspectionExceptionRemark=''; -- Legacy column is no longer used; exception explanation is stored in Summary.
     IF @p_InspectionAvailability NOT IN ('AVAILABLE','EXCEPTION')
     BEGIN RAISERROR('Invalid InspectionAvailability.',16,1); RETURN; END;
     IF @p_InspectionAvailability='EXCEPTION' AND @p_InspectionExceptionReason NOT IN ('UNDER_REPAIR','OUT_OF_SERVICE','ACCESS_RESTRICTED','OTHER')
@@ -58,7 +56,6 @@ BEGIN
     IF @p_InspectionAvailability<>'EXCEPTION'
     BEGIN
         SET @p_InspectionExceptionReason='';
-        SET @p_InspectionExceptionRemark='';
     END;
     IF @p_InspectionMode NOT IN ('STANDARD','BATCH','LIGHTNING')
     BEGIN RAISERROR('Invalid InspectionMode for canonical inspection sync.',16,1); RETURN; END;
@@ -795,7 +792,6 @@ BEGIN
                 TemplateName=@V_TemplateName, TemplateVersion=@p_TemplateVersion,
                 InspectionAvailability=@p_InspectionAvailability,
                 InspectionExceptionReason=@p_InspectionExceptionReason,
-                InspectionExceptionRemark=@p_InspectionExceptionRemark,
                 InspectionDate=@p_InspectionDate, StartDateTime=@p_StartDateTime,
                 EndDateTime=@p_EndDateTime, Status=@p_Status, Summary=@p_Summary,
                 FollowUp=@p_FollowUp, FollowUpSection=ISNULL(@p_FollowUpSection,''), FollowUpRemark=ISNULL(@p_FollowUpRemark,''),
@@ -837,7 +833,7 @@ BEGIN
                 InspectionTypeCode, InspectionMode, InspectionTypeName, InspectionTypeDetailCode,
                 InspectionTypeDetailName, ScheduledTime, IDTemplate, IDVersion,
                 TemplateNo, TemplateName, TemplateVersion, InspectionDate,
-                InspectionAvailability, InspectionExceptionReason, InspectionExceptionRemark,
+                InspectionAvailability, InspectionExceptionReason,
                 StartDateTime, EndDateTime, Status, Summary, FollowUp, FollowUpSection, FollowUpRemark, TenantID, SuiteNo, OwnerEmployeeID,
                 GPSLatitude, GPSLongitude, GPSAccuracy, GPSCapturedAt,
                 EntryUser, EntryDate, UpdateUser, UpdateDate, SyncDate, IsActive
@@ -848,7 +844,7 @@ BEGIN
                 @p_InspectionTypeCode, @p_InspectionMode, @V_InspectionTypeName, @p_InspectionTypeDetailCode,
                 @V_InspectionTypeDetailName, @p_ScheduledTime, @p_IDTemplate, @p_IDVersion,
                 @p_TemplateNo, @V_TemplateName, @p_TemplateVersion, @p_InspectionDate,
-                @p_InspectionAvailability, @p_InspectionExceptionReason, @p_InspectionExceptionRemark,
+                @p_InspectionAvailability, @p_InspectionExceptionReason,
                 @p_StartDateTime, @p_EndDateTime, @p_Status, @p_Summary, @p_FollowUp,
                 ISNULL(@p_FollowUpSection,''), ISNULL(@p_FollowUpRemark,''), @p_TenantID, @p_SuiteNo, @p_UpdateUser,
                 @p_GPSLatitude, @p_GPSLongitude, @p_GPSAccuracy, @p_GPSCapturedAt,
