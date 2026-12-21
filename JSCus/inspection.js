@@ -5232,7 +5232,7 @@ async function saveBatchInspectionPoint(status, options) {
     const masterPoint = (record.BatchMapSetup && record.BatchMapSetup.points || []).find(item =>
         Number(item.InspectionPointID) === Number(point.InspectionPointID));
     const exceptionMode = isInspectionExceptionRecord(record);
-    const conditionRequired = !exceptionMode && isInspectionFlagEnabled(masterPoint && masterPoint.IsNormalAbnormalRequired, false);
+    const conditionRequired = isInspectionFlagEnabled(masterPoint && masterPoint.IsNormalAbnormalRequired, false);
     const errors = [];
     if (isDynamicInspectionType(record)) {
         const plateItem = items.find(item => String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
@@ -5645,7 +5645,7 @@ window.submitInspectionBatch = async function () {
                 : (requirement === "AFTER" || requirement === "BOTH");
             if (!exceptionMode && afterRequired && !hasAfter)
                 errors.push(Object.assign({}, errorBase, { message: "Foto AFTER belum dilampirkan.", target: "photo-after" }));
-            if (!exceptionMode && isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
+            if (isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
                 const condition = String(point.PointCondition || "").toUpperCase();
                 if (condition !== "NORMAL" && condition !== "ABNORMAL")
                     errors.push(Object.assign({}, errorBase, { message: "Kondisi NORMAL/ABNORMAL belum dipilih.", target: "condition" }));
