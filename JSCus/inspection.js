@@ -5882,9 +5882,11 @@ async function refreshSavedInspectionList() {
                     if (!record.TechnicianName || record.TechnicianName === record.OwnerEmployeeID) record.TechnicianName = inspectionTechnicianName;
                 });
             }
-            const saFilters = document.getElementById("submittedSaFilters");
             const isSaLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
-            if (saFilters) saFilters.classList.toggle("d-none", !(isSaLogin && result.isSa === true));
+            ["submittedSaProfitCenterWrap", "submittedSaSectionWrap"].forEach(id => {
+                const wrapper = document.getElementById(id);
+                if (wrapper) wrapper.classList.toggle("d-none", !(isSaLogin && result.isSa === true));
+            });
             if (isSaLogin && result.isSa === true) {
                 const populateSaSelect = (id, placeholder, values, valueOf, labelOf) => {
                     const select = document.getElementById(id);
