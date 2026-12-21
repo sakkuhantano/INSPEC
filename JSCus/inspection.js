@@ -2686,11 +2686,18 @@ function applyInspectionPhotoRequirement(record) {
     if (afterPanel) afterPanel.classList.toggle("d-none", !isException && requirement !== "AFTER" && requirement !== "BOTH");
     const beforeHeading = beforePanel && beforePanel.querySelector(".fw-bold");
     const beforeLabel = beforePanel && beforePanel.querySelector("label");
+    const afterHeading = afterPanel && afterPanel.querySelector(".fw-bold");
+    const afterLabel = afterPanel && afterPanel.querySelector("label");
     if (beforeHeading) beforeHeading.innerHTML = isException
         ? '<i class="bi bi-camera-fill me-2"></i>INSPECTION EXCEPTION EVIDENCE'
         : '<i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION BEFORE';
     if (beforeLabel) beforeLabel.textContent = isException
-        ? "Ambil foto bukti kondisi equipment/area" : "Ambil foto sebelum inspeksi";
+        ? "Ambil foto bukti kondisi equipment/area (opsional)" : "Ambil foto sebelum inspeksi";
+    if (afterHeading) afterHeading.innerHTML = isException
+        ? '<i class="bi bi-camera-fill me-2"></i>ADDITIONAL EXCEPTION EVIDENCE'
+        : '<i class="bi bi-camera-fill me-2"></i>FIELD DOCUMENTATION AFTER';
+    if (afterLabel) afterLabel.textContent = isException
+        ? "Ambil foto bukti tambahan (opsional)" : "Ambil foto setelah inspeksi";
     return requirement;
 }
 
@@ -2923,7 +2930,8 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     if (!readOnly && (record.Status !== "DONE" || isVoidedServerInspectionRecord(record))) {
         // Keep optional Motor AFTER photos even when static PhotoRequirement excludes AFTER.
         await cleanupInspectionPhotosByRequirement(record.LocalInspectionID,
-            isDynamicInspectionType(record) ? "BOTH" : getInspectionPhotoRequirement(record));
+            isInspectionExceptionRecord(record) || isDynamicInspectionType(record)
+                ? "BOTH" : getInspectionPhotoRequirement(record));
     }
     const photosAtOpen = await getInspectionPhotos(record.LocalInspectionID);
     inspectionPhotoBaseline = photosAtOpen.map(photo => Object.assign({}, photo));
@@ -8201,8 +8209,8 @@ async function renderInspectionPhotos() {
     const photos = await getCurrentInspectionPhotos();
     const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
     const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
-    const beforeRequired = exceptionMode || requirement === "BEFORE" || requirement === "BOTH";
-    const afterRequired = requirement === "AFTER" || requirement === "BOTH";
+    const beforeAllowed = exceptionMode || requirement === "BEFORE" || requirement === "BOTH";
+    const afterAllowed = exceptionMode || requirement === "AFTER" || requirement === "BOTH";
     const hasBeforePhoto = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
     for (const type of ["BEFORE", "AFTER"]) {
         const host = document.getElementById(type === "BEFORE" ? "inspectionPhotoBeforeList" : "inspectionPhotoAfterList");
@@ -8233,7 +8241,8 @@ async function renderInspectionPhotos() {
         });
         const count = photos.filter(photo => String(photo.Type || "").toUpperCase() === type).length;
         const input = document.getElementById(type === "BEFORE" ? "inspectionPhotoBeforeInput" : "inspectionPhotoAfterInput");
-        const enabled = type === "BEFORE" ? beforeRequired : (afterRequired && (!beforeRequired || hasBeforePhoto));
+        const enabled = type === "BEFORE" ? beforeAllowed :
+            (afterAllowed && (exceptionMode || !beforeAllowed || hasBeforePhoto));
         input.disabled = currentInspectionReadOnly || !enabled;
         const addButton = document.getElementById(type === "BEFORE" ? "btnAddInspectionBeforePhoto" : "btnAddInspectionAfterPhoto");
         addButton.disabled = input.disabled;
@@ -8489,17 +8498,18 @@ async function handleInspectionPhotoInput(event, type, pointIdOverride, photoGal
 
         try {
             const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
-            const beforeRequired = requirement === "BEFORE" || requirement === "BOTH";
-            const afterAllowed = isDynamicInspectionType(currentInspectionRecord) ||
+            const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
+            const beforeAllowed = exceptionMode || requirement === "BEFORE" || requirement === "BOTH";
+            const afterAllowed = exceptionMode || isDynamicInspectionType(currentInspectionRecord) ||
                 requirement === "AFTER" || requirement === "BOTH";
-            if ((type === "BEFORE" && !beforeRequired) || (type === "AFTER" && !afterAllowed)) {
+            if ((type === "BEFORE" && !beforeAllowed) || (type === "AFTER" && !afterAllowed)) {
                 showToast("Foto " + type + " tidak diaktifkan pada Template Version ini.", "warning");
                 return;
             }
 
             const existing = await getInspectionPhotos(currentInspectionRecord.LocalInspectionID, targetPointId);
             const hasBeforePhoto = existing.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
-            if (type === "AFTER" && beforeRequired && !hasBeforePhoto) {
+            if (!exceptionMode && type === "AFTER" && beforeAllowed && !hasBeforePhoto) {
                 showToast("Ambil minimal satu foto BEFORE terlebih dahulu.", "warning");
                 return;
             }
@@ -8623,7 +8633,7 @@ async function updateInspectionChecklistGate() {
         element.disabled = currentInspectionReadOnly || checklistLocked;
     });
     const afterInput = document.getElementById("inspectionPhotoAfterInput");
-    const afterEnabled = afterRequired && (!beforeRequired || before);
+    const afterEnabled = exceptionMode || (afterRequired && (!beforeRequired || before));
     afterInput.disabled = currentInspectionReadOnly || !afterEnabled;
     document.getElementById("btnAddInspectionAfterPhoto").disabled = afterInput.disabled;
     document.getElementById("inspectionChecklistGateMessage").textContent = checklistLocked
