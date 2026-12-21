@@ -3562,6 +3562,24 @@
     }
 
 
+    /* Chief Outstanding Inspection: prioritize Detail Name and allow the
+       semicolon-separated Schedule Time list to wrap naturally. */
+    #chiefOutstandingInspectionPanel > .chief-outstanding-inspection-table {
+        width: 100%;
+        table-layout: fixed;
+    }
+    #chiefOutstandingInspectionPanel .chief-outstanding-inspection-table th,
+    #chiefOutstandingInspectionPanel .chief-outstanding-inspection-table td {
+        vertical-align: top;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    #chiefOutstandingInspectionPanel .chief-outstanding-schedule-time {
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: normal;
+    }
+
     /* Chief batch desktop grids: fit the available content width and improve readability.
        Mobile card layouts and mobile typography remain unchanged. */
     @media (min-width: 768px) {
@@ -4055,21 +4073,19 @@
                     <label for="selChiefBatchSection" class="form-label small mb-1">Section</label>
                     <select id="selChiefBatchSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
                 </div>
-                <div id="chiefBatchSpvDateFilters" class="d-flex flex-wrap align-items-end gap-2">
-                <div class="inspection-date-control">
+                <div id="chiefBatchSpvDateFromFilter" class="inspection-date-control">
                     <label for="txtChiefBatchDateFrom" class="form-label small mb-1">SPV Approved From</label>
                     <div class="input-group input-group-sm">
                         <input type="text" id="txtChiefBatchDateFrom" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="SPV approved date from" title="Format: dd-MMM-yyyy" />
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateFrom" class="inspection-native-date-overlay" aria-label="Open SPV approved date from calendar" /></span>
                     </div>
                 </div>
-                <div class="inspection-date-control">
+                <div id="chiefBatchSpvDateThruFilter" class="inspection-date-control">
                     <label for="txtChiefBatchDateThru" class="form-label small mb-1">SPV Approved Thru</label>
                     <div class="input-group input-group-sm">
                         <input type="text" id="txtChiefBatchDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="SPV approved date thru" title="Format: dd-MMM-yyyy" />
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateThru" class="inspection-native-date-overlay" aria-label="Open SPV approved date thru calendar" /></span>
                     </div>
-                </div>
                 </div>
                 <div id="chiefBatchOutstandingDateFilter" class="inspection-date-control d-none">
                     <label for="txtChiefOutstandingInspectionDate" class="form-label small mb-1">Inspection Date</label>
@@ -4103,8 +4119,14 @@
                 </ul>
             </div>
             <div id="chiefOutstandingInspectionPanel" class="table-responsive d-none">
-                <table class="table table-sm table-hover align-middle">
-                    <thead><tr><th class="text-center" style="width:56px">No.</th><th>Type</th><th>Detail Name</th><th>Schedule Time</th></tr></thead>
+                <table class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
+                    <colgroup>
+                        <col style="width:6%" />
+                        <col style="width:23%" />
+                        <col style="width:44%" />
+                        <col style="width:27%" />
+                    </colgroup>
+                    <thead><tr><th class="text-center">No.</th><th>Type</th><th>Detail Name</th><th>Schedule Time</th></tr></thead>
                     <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="4" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
                 </table>
             </div>
