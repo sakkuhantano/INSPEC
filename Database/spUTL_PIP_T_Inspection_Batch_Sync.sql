@@ -32,8 +32,7 @@ ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
     @p_Items dbo.Type_N_Tbl_C13 READONLY,
     @p_ItemValues dbo.Type_N_Tbl_C5 READONLY,
     @p_InspectionAvailability VARCHAR(20) = 'AVAILABLE',
-    @p_InspectionExceptionReason VARCHAR(30) = '',
-    @p_InspectionExceptionRemark VARCHAR(500) = ''
+    @p_InspectionExceptionReason VARCHAR(30) = ''
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -560,7 +559,6 @@ BEGIN
             @p_SuiteNo=@p_SuiteNo,
             @p_InspectionAvailability=@p_InspectionAvailability,
             @p_InspectionExceptionReason=@p_InspectionExceptionReason,
-            @p_InspectionExceptionRemark=@p_InspectionExceptionRemark,
             @p_InspectionMode='BATCH',
             @p_InspectionNo=@V_InspectionNo,
             @p_Photos=@V_EmptyPhotos,
