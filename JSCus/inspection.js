@@ -2289,10 +2289,7 @@ const scheduledTime = isLightning
         ActiveScheduleTime: isLightning ? scheduledTime : "",
         Points: [],
         ActiveInspectionPointID: 0,
-        Items: [],
-        InspectionAvailability: "AVAILABLE",
-        InspectionExceptionReason: "",
-        InspectionExceptionRemark: ""
+        Items: []
     };
 
     if (typeof window.resetInspectionMapWorkspace === "function")
@@ -2424,7 +2421,8 @@ function getBatchPointQuickOptionBlockReason(point) {
     // because the full checklist is also gated only by the BEFORE photo.
     // AFTER-only templates may select the option first; completion validation
     // still enforces the required AFTER photo before the point/batch is finished.
-    if (requirement === "BEFORE" || requirement === "BOTH") {
+    if (!isInspectionExceptionRecord(record) &&
+        (requirement === "BEFORE" || requirement === "BOTH")) {
         const photoText = requirement === "BOTH" ? "BEFORE dan AFTER" : "BEFORE";
         return "Template Version mewajibkan foto " + photoText + ". Buka checklist lengkap untuk melanjutkan.";
     }
@@ -8579,8 +8577,12 @@ async function updateInspectionChecklistGate() {
     if (!currentInspectionRecord) return;
     const photos = await getCurrentInspectionPhotos();
     const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
-    const beforeRequired = requirement === "BEFORE" || requirement === "BOTH";
-    const afterRequired = requirement === "AFTER" || requirement === "BOTH";
+    const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
+    // Exception transactions use the normal checklist workflow, but template
+    // mandatory fields and template BEFORE/AFTER photo requirements are optional.
+    // The separate Exception Remark OR evidence-photo rule is checked at Submit.
+    const beforeRequired = !exceptionMode && (requirement === "BEFORE" || requirement === "BOTH");
+    const afterRequired = !exceptionMode && (requirement === "AFTER" || requirement === "BOTH");
     const before = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
     // BEFORE is a real prerequisite only when the Template Version explicitly
     // requires BEFORE/BOTH. For AFTER-only templates, the technician must be
@@ -8605,9 +8607,11 @@ async function updateInspectionChecklistGate() {
     document.getElementById("btnAddInspectionAfterPhoto").disabled = afterInput.disabled;
     document.getElementById("inspectionChecklistGateMessage").textContent = checklistLocked
         ? "Ambil minimal satu foto BEFORE untuk membuka checklist."
-        : afterRequired
-            ? "Foto yang diwajibkan Template Version harus tersedia sebelum point dapat diselesaikan."
-            : "Lengkapi item checklist sesuai konfigurasi Template Version.";
+        : exceptionMode
+            ? "Mode Exception: item checklist dapat dilewati. Isi Exception Remark atau lampirkan minimal satu foto bukti sebelum Submit."
+            : afterRequired
+                ? "Foto yang diwajibkan Template Version harus tersedia sebelum point dapat diselesaikan."
+                : "Lengkapi item checklist sesuai konfigurasi Template Version.";
 }
 
 function showInspectionInputScreen() {
