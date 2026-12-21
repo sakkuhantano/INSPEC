@@ -6835,6 +6835,23 @@ async function openServerSubmittedInspection(inspectionId) {
             inspectionId: Number(inspectionId), employeeId: inspectionLogin.employeeid
         });
         const h = result.header || {};
+
+        // The server-submitted detail path does not call populateInspectionParameters().
+        // Restore availability from the authoritative inspection header explicitly so
+        // the dropdown cannot retain the previous inspection's selection.
+        const savedAvailability = String(h.InspectionAvailability || "AVAILABLE").trim().toUpperCase();
+        const normalizedAvailability = savedAvailability === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE";
+        const savedExceptionReason = normalizedAvailability === "EXCEPTION"
+            ? String(h.InspectionExceptionReason || "").trim().toUpperCase() : "";
+        const availabilitySelect = document.getElementById("selInspectionAvailability");
+        const exceptionReasonSelect = document.getElementById("selInspectionExceptionReason");
+        if (availabilitySelect) availabilitySelect.value = normalizedAvailability;
+        if (exceptionReasonSelect) exceptionReasonSelect.value = savedExceptionReason;
+        updateInspectionAvailabilityControls({
+            InspectionAvailability: normalizedAvailability,
+            InspectionExceptionReason: savedExceptionReason
+        });
+
         serverInspectionPhotoPreview = Array.isArray(result.photos) ? result.photos.slice() : [];
         const template = result.template || result.TemplateSnapshot;
         if (!template || !Array.isArray(template.sections) || !template.sections.length) {
@@ -7003,6 +7020,8 @@ async function openServerSubmittedInspection(inspectionId) {
                 InspectionTypeDetailCode: String(h.InspectionTypeDetailCode || ""),
                 InspectionTypeDetailName: String(h.InspectionTypeDetailName || ""),
                 InspectionDate: h.InspectionDate || "",
+                InspectionAvailability: normalizedAvailability,
+                InspectionExceptionReason: savedExceptionReason,
                 StartDateTime: h.StartDateTime || "",
                 EndDateTime: h.EndDateTime || "",
                 OwnerEmployeeID: String(h.OwnerEmployeeID || ""),
