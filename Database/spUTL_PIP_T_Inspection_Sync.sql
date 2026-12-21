@@ -1,7 +1,4 @@
-IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Sync','P') IS NOT NULL
-    DROP PROCEDURE dbo.spUTL_PIP_T_Inspection_Sync;
-GO
-CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
+ALTER PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
 (
     @p_ClientInspectionID VARCHAR(36),
     @p_CompanyID VARCHAR(10),
