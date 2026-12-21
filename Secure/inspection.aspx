@@ -4395,6 +4395,32 @@
                 <option value="">Pilih detail...</option>
             </select>
         </div>
+        <div id="inspectionAvailabilityPanel" class="mb-3">
+            <label for="selInspectionAvailability" class="form-label small fw-semibold">Inspection Availability</label>
+            <select id="selInspectionAvailability" class="form-select form-select-sm">
+                <option value="AVAILABLE">Dapat dilakukan inspeksi</option>
+                <option value="EXCEPTION">Tidak dapat dilakukan inspeksi (Exception)</option>
+            </select>
+        </div>
+        <div id="inspectionExceptionDetailPanel" class="mb-3 d-none">
+            <div class="row g-2">
+                <div class="col-12">
+                    <label for="selInspectionExceptionReason" class="form-label small fw-semibold">Exception Reason</label>
+                    <select id="selInspectionExceptionReason" class="form-select form-select-sm">
+                        <option value="">Pilih alasan...</option>
+                        <option value="UNDER_REPAIR">Under Repair / Dalam Perbaikan</option>
+                        <option value="OUT_OF_SERVICE">Out of Service / Breakdown</option>
+                        <option value="ACCESS_RESTRICTED">Access Restricted</option>
+                        <option value="OTHER">Other</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label for="txtInspectionExceptionRemark" class="form-label small fw-semibold">Exception Remark</label>
+                    <textarea id="txtInspectionExceptionRemark" class="form-control form-control-sm" rows="2" maxlength="500" placeholder="Jelaskan kondisi equipment/area. Wajib diisi bila tidak melampirkan foto bukti."></textarea>
+                    <div class="small text-muted mt-1">Isi remark atau lampirkan minimal 1 foto bukti pada Checklist.</div>
+                </div>
+            </div>
+        </div>
         <div id="inspectionTenantPanel" class="mb-3 d-none">
             <div class="row g-2">
                 <div class="col-12">
