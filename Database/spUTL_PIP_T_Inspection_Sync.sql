@@ -1,3 +1,6 @@
+IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Sync','P') IS NOT NULL
+    DROP PROCEDURE dbo.spUTL_PIP_T_Inspection_Sync;
+GO
 CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
 (
     @p_ClientInspectionID VARCHAR(36),
@@ -31,7 +34,10 @@ CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Sync]
     @p_InspectionNo VARCHAR(10),
     @p_Photos dbo.Type_N_Tbl_C5 READONLY,
     @p_Items dbo.Type_N_Tbl_C13 READONLY,
-    @p_ItemValues dbo.Type_N_Tbl_C5 READONLY
+    @p_ItemValues dbo.Type_N_Tbl_C5 READONLY,
+    @p_InspectionAvailability VARCHAR(20) = 'AVAILABLE',
+    @p_InspectionExceptionReason VARCHAR(30) = '',
+    @p_InspectionExceptionRemark VARCHAR(500) = ''
 )
 AS
 BEGIN
@@ -45,6 +51,18 @@ BEGIN
 
 
     SET @p_InspectionMode=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionMode,''),'STANDARD'))));
+    SET @p_InspectionAvailability=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionAvailability,''),'AVAILABLE'))));
+    SET @p_InspectionExceptionReason=UPPER(LTRIM(RTRIM(ISNULL(@p_InspectionExceptionReason,''))));
+    SET @p_InspectionExceptionRemark=ISNULL(@p_InspectionExceptionRemark,'');
+    IF @p_InspectionAvailability NOT IN ('AVAILABLE','EXCEPTION')
+    BEGIN RAISERROR('Invalid InspectionAvailability.',16,1); RETURN; END;
+    IF @p_InspectionAvailability='EXCEPTION' AND @p_InspectionExceptionReason NOT IN ('UNDER_REPAIR','OUT_OF_SERVICE','ACCESS_RESTRICTED','OTHER')
+    BEGIN RAISERROR('A valid InspectionExceptionReason is required.',16,1); RETURN; END;
+    IF @p_InspectionAvailability<>'EXCEPTION'
+    BEGIN
+        SET @p_InspectionExceptionReason='';
+        SET @p_InspectionExceptionRemark='';
+    END;
     IF @p_InspectionMode NOT IN ('STANDARD','BATCH','LIGHTNING')
     BEGIN RAISERROR('Invalid InspectionMode for canonical inspection sync.',16,1); RETURN; END;
 
@@ -220,7 +238,7 @@ BEGIN
           AND R.RepeatMode='FIELDS'
           AND
           (
-              (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<>1
+              (@p_InspectionAvailability<>'EXCEPTION' AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<>1)
               OR EXISTS (SELECT 1 FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem AND V.ObjectIndex<>0)
           )
     )
@@ -234,8 +252,8 @@ BEGIN
         WHERE I.ItemType='REPEAT' AND R.RepeatMode='OBJECTS'
           AND
           (
-              (R.CountMode='FIXED' AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<>R.FixedCount)
-              OR (R.CountMode='FLEX' AND R.MinCount IS NOT NULL AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<R.MinCount)
+              (@p_InspectionAvailability<>'EXCEPTION' AND R.CountMode='FIXED' AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<>R.FixedCount)
+              OR (@p_InspectionAvailability<>'EXCEPTION' AND R.CountMode='FLEX' AND R.MinCount IS NOT NULL AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)<R.MinCount)
               OR (R.CountMode='FLEX' AND R.MaxCount IS NOT NULL AND (SELECT COUNT(DISTINCT V.ObjectIndex) FROM @tbl_ItemValues V WHERE V.IDItem=I.IDItem)>R.MaxCount)
           )
     )
@@ -269,7 +287,8 @@ BEGIN
         JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=I.IDItem AND F.IsRequired=1
         JOIN (SELECT DISTINCT IDItem,ObjectIndex FROM @tbl_ItemValues) O ON O.IDItem=I.IDItem
         LEFT JOIN @tbl_ItemValues V ON V.IDItem=O.IDItem AND V.ObjectIndex=O.ObjectIndex AND V.FieldName=CONVERT(VARCHAR(11),F.IDRepeat)
-        WHERE I.ItemType='REPEAT' AND ISNULL(LTRIM(RTRIM(V.Value)),'')=''
+        WHERE @p_InspectionAvailability<>'EXCEPTION'
+          AND I.ItemType='REPEAT' AND ISNULL(LTRIM(RTRIM(V.Value)),'')=''
     )
     BEGIN RAISERROR('A required REPEAT child field is missing.',16,1); RETURN; END;
 
@@ -293,7 +312,8 @@ BEGIN
         SELECT 1
         FROM @p_Items V
         JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=CAST(V.C1 AS INT)
-        WHERE I.ItemType='OPTION' AND ISNULL(I.IsValueRequired,0)=1
+        WHERE @p_InspectionAvailability<>'EXCEPTION'
+          AND I.ItemType='OPTION' AND ISNULL(I.IsValueRequired,0)=1
           AND ISNULL(LTRIM(RTRIM(V.C4)),'')=''
     )
     BEGIN RAISERROR('A required OPTION checklist item must be selected before Inspection sync.',16,1); RETURN; END;
@@ -772,6 +792,9 @@ BEGIN
                 InspectionTypeDetailName=@V_InspectionTypeDetailName, ScheduledTime=@p_ScheduledTime,
                 IDTemplate=@p_IDTemplate, IDVersion=@p_IDVersion, TemplateNo=@p_TemplateNo,
                 TemplateName=@V_TemplateName, TemplateVersion=@p_TemplateVersion,
+                InspectionAvailability=@p_InspectionAvailability,
+                InspectionExceptionReason=@p_InspectionExceptionReason,
+                InspectionExceptionRemark=@p_InspectionExceptionRemark,
                 InspectionDate=@p_InspectionDate, StartDateTime=@p_StartDateTime,
                 EndDateTime=@p_EndDateTime, Status=@p_Status, Summary=@p_Summary,
                 FollowUp=@p_FollowUp, FollowUpSection=ISNULL(@p_FollowUpSection,''), FollowUpRemark=ISNULL(@p_FollowUpRemark,''),
@@ -813,6 +836,7 @@ BEGIN
                 InspectionTypeCode, InspectionMode, InspectionTypeName, InspectionTypeDetailCode,
                 InspectionTypeDetailName, ScheduledTime, IDTemplate, IDVersion,
                 TemplateNo, TemplateName, TemplateVersion, InspectionDate,
+                InspectionAvailability, InspectionExceptionReason, InspectionExceptionRemark,
                 StartDateTime, EndDateTime, Status, Summary, FollowUp, FollowUpSection, FollowUpRemark, TenantID, SuiteNo, OwnerEmployeeID,
                 GPSLatitude, GPSLongitude, GPSAccuracy, GPSCapturedAt,
                 EntryUser, EntryDate, UpdateUser, UpdateDate, SyncDate, IsActive
@@ -823,6 +847,7 @@ BEGIN
                 @p_InspectionTypeCode, @p_InspectionMode, @V_InspectionTypeName, @p_InspectionTypeDetailCode,
                 @V_InspectionTypeDetailName, @p_ScheduledTime, @p_IDTemplate, @p_IDVersion,
                 @p_TemplateNo, @V_TemplateName, @p_TemplateVersion, @p_InspectionDate,
+                @p_InspectionAvailability, @p_InspectionExceptionReason, @p_InspectionExceptionRemark,
                 @p_StartDateTime, @p_EndDateTime, @p_Status, @p_Summary, @p_FollowUp,
                 ISNULL(@p_FollowUpSection,''), ISNULL(@p_FollowUpRemark,''), @p_TenantID, @p_SuiteNo, @p_UpdateUser,
                 @p_GPSLatitude, @p_GPSLongitude, @p_GPSAccuracy, @p_GPSCapturedAt,
