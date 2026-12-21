@@ -1275,7 +1275,7 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
 
                                     JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
                                         TokenLong(point, "InspectionPointID") == masterPointID);
-                                    if (!isException && submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
+                                    if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
                                     {
                                         string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
                                         string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
