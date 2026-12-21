@@ -9217,18 +9217,27 @@ function wireInspectionApprovalEvents() {
     addInspectionApprovalListener("btnCreateStandardApprovalBatch", "click", createStandardApprovalBatch);
     addInspectionApprovalListener("btnOpenChiefBatchApproval", "click", showChiefBatchPanel);
     addInspectionApprovalListener("btnSwitchToSpvApproval", "click", showSpvApprovalPanel);
-    addInspectionApprovalListener("btnRefreshChiefBatchQueue", "click", loadChiefApprovalBatchQueue);
-    addInspectionApprovalListener("selChiefBatchSection", "change", loadChiefApprovalBatchQueue);
+    addInspectionApprovalListener("btnRefreshChiefBatchQueue", "click", refreshChiefBatchCurrentTab);
+    addInspectionApprovalListener("selChiefBatchSection", "change", refreshChiefBatchCurrentTab);
+    addInspectionApprovalListener("selChiefBatchProfitCenter", "change", function () {
+        renderChiefBatchSectionOptions("");
+        refreshChiefBatchCurrentTab();
+    });
     wireInspectionDatePicker("txtChiefBatchDateFrom", "pickerChiefBatchDateFrom");
     wireInspectionDatePicker("txtChiefBatchDateThru", "pickerChiefBatchDateThru");
     wireInspectionDatePicker("txtChiefBatchApprovedDateFrom", "pickerChiefBatchApprovedDateFrom");
     wireInspectionDatePicker("txtChiefBatchApprovedDateThru", "pickerChiefBatchApprovedDateThru");
+    wireInspectionDatePicker("txtChiefOutstandingInspectionDate", "pickerChiefOutstandingInspectionDate");
+    addInspectionApprovalListener("txtChiefOutstandingInspectionDate", "change", function () {
+        if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
+    });
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchApprovedDateFrom", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchApprovedDateThru", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("btnChiefBatchPending", "click", () => setChiefBatchStatus("PENDING"));
     addInspectionApprovalListener("btnChiefBatchApproved", "click", () => setChiefBatchStatus("APPROVED"));
+    addInspectionApprovalListener("btnChiefOutstandingInspection", "click", () => setChiefBatchStatus("OUTSTANDING_INSPECTION"));
     addInspectionApprovalListener("selChiefBatchQueuePageSize", "change", function (event) {
         chiefBatchQueuePageSize = Math.max(1, Number(event.target.value) || 20);
         chiefBatchQueuePage = 1;
@@ -11538,12 +11547,23 @@ async function initializeChiefBatchApproval() {
         });
         const rows = Array.isArray(result.data) ? result.data : [];
         chiefApprovalSections = rows;
-        const select = document.getElementById("selChiefBatchSection");
-        if (select) {
-            select.innerHTML = '<option value="">All authorized sections</option>' +
-                rows.map(row => '<option value="' + escInspection(row.SectionID) + '">' +
-                    escInspection(row.SectionID + " (" + (row.ProfitCenterNo || "") + ")") + '</option>').join("");
+        const pcControl = document.getElementById("chiefBatchProfitCenterControl");
+        const pcSelect = document.getElementById("selChiefBatchProfitCenter");
+        const isSaLogin = String(inspectionLogin && inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+        if (pcControl && pcSelect && isSaLogin && result.isAdministrator) {
+            const profitCenters = Array.from(new Set(rows.map(row => String(row.ProfitCenterNo || "").trim())
+                .filter(value => value !== ""))).sort();
+            pcSelect.innerHTML = '<option value="">All Profit Centers</option>' +
+                profitCenters.map(value => '<option value="' + escInspection(value) + '">' +
+                    escInspection(value) + '</option>').join("");
+            pcControl.classList.remove("d-none");
+        } else if (pcControl) {
+            pcControl.classList.add("d-none");
         }
+        renderChiefBatchSectionOptions("");
+        const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
+        if (dateInput && !dateInput.value)
+            dateInput.value = formatInspectionDateDMY(localDateString(new Date()));
         const button = document.getElementById("btnOpenChiefBatchApproval");
         if (button) button.classList.toggle("d-none", rows.length === 0);
         return rows;
@@ -11617,12 +11637,51 @@ function showSpvApprovalPanel() {
     loadInspectionApprovalQueue();
 }
 
+function renderChiefBatchSectionOptions(preferredSection) {
+    const select = document.getElementById("selChiefBatchSection");
+    if (!select) return;
+    const pcSelect = document.getElementById("selChiefBatchProfitCenter");
+    const selectedPc = pcSelect && !pcSelect.closest(".d-none") ? String(pcSelect.value || "") : "";
+    const rows = chiefApprovalSections.filter(row =>
+        !selectedPc || String(row.ProfitCenterNo || "").trim().toUpperCase() === selectedPc.toUpperCase());
+    const previous = preferredSection !== undefined ? String(preferredSection || "") : String(select.value || "");
+    select.innerHTML = '<option value="">All authorized sections</option>' +
+        rows.map(row => '<option value="' + escInspection(row.SectionID) + '">' +
+            escInspection(row.SectionID + " (" + (row.ProfitCenterNo || "") + ")") + '</option>').join("");
+    if (rows.some(row => String(row.SectionID) === previous)) select.value = previous;
+}
+
+function refreshChiefBatchCurrentTab() {
+    if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
+    else loadChiefApprovalBatchQueue();
+}
+
 function setChiefBatchStatus(status) {
-    currentChiefBatchStatus = String(status || "").toUpperCase() === "APPROVED" ? "APPROVED" : "PENDING";
+    const requested = String(status || "").toUpperCase();
+    currentChiefBatchStatus = requested === "APPROVED" ? "APPROVED" :
+        (requested === "OUTSTANDING_INSPECTION" ? "OUTSTANDING_INSPECTION" : "PENDING");
     chiefBatchQueuePage = 1;
+    const isOutstanding = currentChiefBatchStatus === "OUTSTANDING_INSPECTION";
     const chiefApprovedDateFilters = document.getElementById("chiefBatchApprovedDateFilters");
+    const spvDateFilters = document.getElementById("chiefBatchSpvDateFilters");
+    const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
+    const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
+    const queueGrid = document.getElementById("chiefBatchQueueGrid");
+    const queueCards = document.getElementById("chiefBatchQueueCards");
+    const queuePager = document.getElementById("chiefBatchQueuePager");
     if (chiefApprovedDateFilters)
         chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED");
+    if (spvDateFilters) spvDateFilters.classList.toggle("d-none", isOutstanding);
+    if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
+    if (outstandingPanel) outstandingPanel.classList.toggle("d-none", !isOutstanding);
+    if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
+    if (queueCards) queueCards.classList.toggle("d-none", isOutstanding);
+    if (queuePager) queuePager.classList.toggle("d-none", isOutstanding);
+    if (isOutstanding) {
+        const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
+        if (dateInput && !dateInput.value)
+            dateInput.value = formatInspectionDateDMY(localDateString(new Date()));
+    }
     if (currentChiefBatchStatus === "APPROVED") {
         const today = formatInspectionDateDMY(localDateString(new Date()));
         ["txtChiefBatchApprovedDateFrom", "txtChiefBatchApprovedDateThru"].forEach(id => {
@@ -11630,14 +11689,60 @@ function setChiefBatchStatus(status) {
             if (input && !input.value) input.value = today;
         });
     }
-    [["btnChiefBatchPending", "PENDING"], ["btnChiefBatchApproved", "APPROVED"]].forEach(pair => {
+    [["btnChiefBatchPending", "PENDING"], ["btnChiefBatchApproved", "APPROVED"],
+     ["btnChiefOutstandingInspection", "OUTSTANDING_INSPECTION"]].forEach(pair => {
         const button = document.getElementById(pair[0]);
         if (!button) return;
         const active = currentChiefBatchStatus === pair[1];
         button.classList.toggle("active", active);
         button.setAttribute("aria-selected", active ? "true" : "false");
     });
-    loadChiefApprovalBatchQueue();
+    refreshChiefBatchCurrentTab();
+}
+
+async function loadChiefOutstandingInspections() {
+    const panel = document.getElementById("chiefOutstandingInspectionPanel");
+    const host = document.getElementById("chiefOutstandingInspectionRows");
+    if (!panel || !host) return;
+    const queueGrid = document.getElementById("chiefBatchQueueGrid");
+    const queueCards = document.getElementById("chiefBatchQueueCards");
+    const queuePager = document.getElementById("chiefBatchQueuePager");
+    if (queueGrid) queueGrid.classList.add("d-none");
+    if (queueCards) queueCards.classList.add("d-none");
+    if (queuePager) queuePager.classList.add("d-none");
+    panel.classList.remove("d-none");
+    const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
+    const inspectionDate = dateInput ? parseInspectionDateFilter(dateInput.value) : "";
+    if (!inspectionDate) {
+        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
+        return;
+    }
+    host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
+    try {
+        const pcSelect = document.getElementById("selChiefBatchProfitCenter");
+        const result = await inspectionApprovalPost("GetChiefOutstandingInspections", {
+            employeeId: inspectionLogin.employeeid,
+            companyId: inspectionCompanyID,
+            locationId: inspectionLocationID,
+            inspectionDate: inspectionDate,
+            profitCenterNo: pcSelect && !pcSelect.closest(".d-none") ? (pcSelect.value || "") : "",
+            sectionId: document.getElementById("selChiefBatchSection").value || ""
+        });
+        const rows = Array.isArray(result.data) ? result.data : [];
+        if (!rows.length) {
+            host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">Tidak ada jadwal inspeksi yang outstanding pada tanggal ini.</td></tr>';
+            return;
+        }
+        host.innerHTML = rows.map(row =>
+            '<tr><td class="text-center">' + escInspection(row.No) + '</td>' +
+            '<td>' + escInspection(row.Type || "") + '</td>' +
+            '<td>' + escInspection(row["Detail Name"] || "") + '</td>' +
+            '<td class="text-nowrap">' + escInspection(row.ScheduleTime || "") + '</td></tr>'
+        ).join("");
+    } catch (error) {
+        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
+            escInspection(error.message || "Gagal memuat Outstanding Inspection.") + '</td></tr>';
+    }
 }
 
 async function loadChiefApprovalBatchQueue() {
