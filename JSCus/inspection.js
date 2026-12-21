@@ -447,22 +447,9 @@ document.addEventListener("DOMContentLoaded", async function () {
         wireInspectionEvents();
         await loadInspectionCache();
 
-        // Populate the cross-device server slot cache as soon as the Inspection page opens.
-        // Offline users continue with the local cache; online users see slots used by other technicians.
-        if (navigator.onLine && typeof downloadTodayInspectionSlots === "function") {
-            try {
-                await downloadTodayInspectionSlots();
-            } catch (scheduleError) {
-                console.warn("Initial Inspection slot refresh failed:", scheduleError);
-            }
-        }
-
-        // Sync may add/remove server transactions; refresh the shared slot cache before repainting the list.
+        // Refresh the cross-technician server slot cache with the rest of the Inspection list.
         window.addEventListener("syncCompleted", async function () {
             try {
-                if (navigator.onLine && typeof downloadTodayInspectionSlots === "function") {
-                    await downloadTodayInspectionSlots();
-                }
                 await refreshSavedInspectionList();
             } catch (err) {
                 console.error("Unable to refresh inspections after sync:", err);
@@ -2113,14 +2100,8 @@ const scheduledTime = isLightning
     }
 
     const inspectionDate = parseInspectionDateFilter(document.getElementById("txtInspectionDate").value) || localDateString(new Date());
-    if (navigator.onLine && typeof downloadTodayInspectionSlots === "function") {
-        try {
-            await downloadTodayInspectionSlots();
-            await refreshSavedInspectionList();
-        } catch (scheduleError) {
-            console.warn("Today schedule refresh failed before Start Inspection:", scheduleError);
-            showToast("Jadwal server belum berhasil diperbarui. Pemeriksaan lokal tetap dilakukan; jika koneksi bermasalah, lanjutkan dengan hati-hati.", "warning");
-        }
+    if (navigator.onLine) {
+        await refreshSavedInspectionList();
     }
     const duplicate = inspectionRecords.find(record =>
         parseInspectionDate(record.InspectionDate) === inspectionDate &&
