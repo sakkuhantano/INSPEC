@@ -7,8 +7,8 @@
       - Database/spUTL_PIP_T_Inspection_Batch_Sync.sql
       - Database/LightningInspection_Sync_Procedure.sql
 
-    Existing inspections default to AVAILABLE. Exception metadata is stored
-    on the inspection header so it survives sync, SPV approval, and Void-to-Draft.
+    Existing inspections default to AVAILABLE. Exception availability and reason
+    are stored on the inspection header; the explanation is stored in Summary.
 */
 IF COL_LENGTH('dbo.PIP_T_Inspection','InspectionAvailability') IS NULL
 BEGIN
@@ -26,10 +26,27 @@ BEGIN
 END;
 GO
 
-IF COL_LENGTH('dbo.PIP_T_Inspection','InspectionExceptionRemark') IS NULL
+IF COL_LENGTH('dbo.PIP_T_Inspection','InspectionExceptionRemark') IS NOT NULL
 BEGIN
-    ALTER TABLE dbo.PIP_T_Inspection
-        ADD InspectionExceptionRemark VARCHAR(500) NOT NULL
-            CONSTRAINT DF_PIP_T_Inspection_InspectionExceptionRemark DEFAULT ('');
+    DECLARE @InspectionExceptionRemarkDefault sysname;
+    DECLARE @DropInspectionExceptionRemarkDefaultSql NVARCHAR(1000);
+
+    SELECT @InspectionExceptionRemarkDefault = DC.name
+    FROM sys.default_constraints DC
+    INNER JOIN sys.columns C
+        ON C.object_id = DC.parent_object_id
+       AND C.column_id = DC.parent_column_id
+    WHERE DC.parent_object_id = OBJECT_ID('dbo.PIP_T_Inspection')
+      AND C.name = 'InspectionExceptionRemark';
+
+    IF @InspectionExceptionRemarkDefault IS NOT NULL
+    BEGIN
+        SET @DropInspectionExceptionRemarkDefaultSql =
+            N'ALTER TABLE dbo.PIP_T_Inspection DROP CONSTRAINT '
+            + QUOTENAME(@InspectionExceptionRemarkDefault);
+        EXEC sp_executesql @DropInspectionExceptionRemarkDefaultSql;
+    END;
+
+    ALTER TABLE dbo.PIP_T_Inspection DROP COLUMN InspectionExceptionRemark;
 END;
 GO
