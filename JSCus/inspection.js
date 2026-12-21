@@ -5213,7 +5213,8 @@ async function saveBatchInspectionPoint(status, options) {
     const photos = await getCurrentInspectionPhotos();
     const masterPoint = (record.BatchMapSetup && record.BatchMapSetup.points || []).find(item =>
         Number(item.InspectionPointID) === Number(point.InspectionPointID));
-    const conditionRequired = isInspectionFlagEnabled(masterPoint && masterPoint.IsNormalAbnormalRequired, false);
+    const exceptionMode = isInspectionExceptionRecord(record);
+    const conditionRequired = !exceptionMode && isInspectionFlagEnabled(masterPoint && masterPoint.IsNormalAbnormalRequired, false);
     const errors = [];
     if (isDynamicInspectionType(record)) {
         const plateItem = items.find(item => String(item.Type || item.ItemType || "").toUpperCase() === "TEXT" &&
@@ -5240,9 +5241,9 @@ async function saveBatchInspectionPoint(status, options) {
         const requirement = getInspectionPhotoRequirement(record);
         const hasBefore = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
         const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
-        if ((requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
+        if (!exceptionMode && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
             errors.push({ message: "Foto BEFORE wajib diambil (minimal 1 foto)." });
-        if ((requirement === "AFTER" || requirement === "BOTH") && !hasAfter)
+        if (!exceptionMode && (requirement === "AFTER" || requirement === "BOTH") && !hasAfter)
             errors.push({ message: "Foto AFTER wajib diambil (minimal 1 foto)." });
         if (errors.length) {
             point.Status = "INCOMPLETE";
@@ -5585,6 +5586,7 @@ window.submitInspectionBatch = async function () {
     const validationTemplate = record.TemplateSnapshot || cachedValidationTemplate;
 
     const errors = [];
+    const exceptionMode = isInspectionExceptionRecord(record);
     const requirement = getInspectionPhotoRequirement(record);
     let completedPointCount = 0;
     for (const scheduleTime of schedules) {
@@ -5618,14 +5620,14 @@ window.submitInspectionBatch = async function () {
             })));
             const hasBefore = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
             const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
-            if ((requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
+            if (!exceptionMode && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
                 errors.push(Object.assign({}, errorBase, { message: "Foto BEFORE belum dilampirkan.", target: "photo-before" }));
             const afterRequired = isDynamicInspectionType(record)
                 ? isInspectionMotorAfterPhotoRequired(record, { Items: items })
                 : (requirement === "AFTER" || requirement === "BOTH");
-            if (afterRequired && !hasAfter)
+            if (!exceptionMode && afterRequired && !hasAfter)
                 errors.push(Object.assign({}, errorBase, { message: "Foto AFTER belum dilampirkan.", target: "photo-after" }));
-            if (isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
+            if (!exceptionMode && isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
                 const condition = String(point.PointCondition || "").toUpperCase();
                 if (condition !== "NORMAL" && condition !== "ABNORMAL")
                     errors.push(Object.assign({}, errorBase, { message: "Kondisi NORMAL/ABNORMAL belum dipilih.", target: "condition" }));
@@ -5659,6 +5661,13 @@ window.submitInspectionBatch = async function () {
     if (!completedPointCount)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Belum ada Inspection Point yang diselesaikan." });
 
+    if (exceptionMode && !String(record.InspectionExceptionReason || "")) {
+        errors.push({ pointCode: "Inspection Exception", message: "Exception Reason wajib dipilih pada PARAM." });
+    }
+    const exceptionPhotos = await getInspectionPhotos(record.LocalInspectionID);
+    if (exceptionMode && !String(record.InspectionExceptionRemark || "").trim() && exceptionPhotos.length === 0) {
+        errors.push({ pointCode: "Inspection Exception", message: "Exception wajib memiliki Remark atau minimal satu foto bukti." });
+    }
     const summary = getInspectionSummaryInputValue(record);
     if (inspectionTemplateRequiresSummary(record.TemplateSnapshot) && !summary)
         errors.push({ pointCode: "Kelengkapan Inspeksi", message: "Final Inspection Summary wajib diisi.", target: "summary" });
@@ -5775,6 +5784,7 @@ async function saveInspection(status) {
     const items = collectInspectionItems();
     const photos = await getCurrentInspectionPhotos();
     if (status === "DONE") {
+        const isException = isInspectionExceptionRecord(currentInspectionRecord);
         const error = validateInspectionItems(items);
         if (error) {
             showToast(error.message + ". Periksa kembali item yang ditandai merah.", "warning");
@@ -5798,8 +5808,19 @@ async function saveInspection(status) {
         const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
         const hasBefore = photos.some(p => String(p.Type || "").toUpperCase() === "BEFORE");
         const hasAfter = photos.some(p => String(p.Type || "").toUpperCase() === "AFTER");
-        const missingBefore = (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore;
-        const missingAfter = (requirement === "AFTER" || requirement === "BOTH") && !hasAfter;
+        if (isException && !currentInspectionRecord.InspectionExceptionReason) {
+            showToast("Exception Reason wajib dipilih pada PARAM.", "warning");
+            showInspectionEditorTab("param");
+            return;
+        }
+        if (isException && !String(currentInspectionRecord.InspectionExceptionRemark || "").trim() && photos.length === 0) {
+            showToast("Exception wajib memiliki Remark atau minimal satu foto bukti.", "warning");
+            showInspectionEditorTab("checklist");
+            document.getElementById("txtInspectionExceptionRemark")?.focus();
+            return;
+        }
+        const missingBefore = !isException && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore;
+        const missingAfter = !isException && (requirement === "AFTER" || requirement === "BOTH") && !hasAfter;
         if (missingBefore || missingAfter) {
             showToast(missingBefore && missingAfter
                 ? "Foto BEFORE dan AFTER wajib diisi (minimal 1 foto untuk masing-masing)."
@@ -5811,7 +5832,8 @@ async function saveInspection(status) {
         }
     } else {
         const draftRequirement = getInspectionPhotoRequirement(currentInspectionRecord);
-        if ((draftRequirement === "BEFORE" || draftRequirement === "BOTH") &&
+        if (!isInspectionExceptionRecord(currentInspectionRecord) &&
+            (draftRequirement === "BEFORE" || draftRequirement === "BOTH") &&
             !photos.some(p => String(p.Type || "").toUpperCase() === "BEFORE")) {
             showToast("Foto BEFORE wajib diambil sebelum checklist dapat disimpan.", "warning");
             showInspectionEditorTab("checklist");
