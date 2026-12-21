@@ -9613,28 +9613,6 @@ async function loadInspectionApprovalQueue() {
             updateInspectionApprovalCounts(freshCounts);
         }
 
-        countTabs.forEach(function (tab) {
-            inspectionApprovalPost("GetInspectionApprovalTabCount", Object.assign({}, countParameters, {
-                approvalTab: tab
-            }))
-                .then(function (result) {
-                    if (requestSequence !== inspectionApprovalLoadSequence) return;
-                    const count = Number(result && result.count);
-                    if (!Number.isFinite(count)) throw new Error("Invalid count response for " + tab);
-                    const key = getInspectionApprovalCountKey(tab);
-                    if (key) freshCounts[key] = count;
-                    updateInspectionApprovalTabCount(tab, count);
-                })
-                .catch(function (countError) {
-                    allCountRequestsSucceeded = false;
-                    console.warn("Unable to refresh " + tab + " approval count:", countError);
-                })
-                .finally(function () {
-                    countRequestsRemaining--;
-                    saveFreshApprovalCountsWhenComplete();
-                });
-        });
-
         // Render the requested queue as soon as its own server request completes.
         // The badge request runs in parallel and does not block the grid.
         const queueResult = await inspectionApprovalPost("GetInspectionApprovalQueueUnified", queueParameters);
@@ -9654,6 +9632,34 @@ async function loadInspectionApprovalQueue() {
         if (activeCountKey) freshCounts[activeCountKey] = totalCount;
         queueResolved = true;
         saveFreshApprovalCountsWhenComplete();
+
+        // Each tab count reruns the full approval-queue SQL in count-only mode.
+        // Start them only after the active grid is visible, and serialize them
+        // to avoid four expensive queue queries competing for SQL Server at once.
+        (async function refreshOtherApprovalTabCountsSequentially() {
+            for (const tab of countTabs) {
+                if (requestSequence !== inspectionApprovalLoadSequence) return;
+                try {
+                    const result = await inspectionApprovalPost(
+                        "GetInspectionApprovalTabCount",
+                        Object.assign({}, countParameters, { approvalTab: tab })
+                    );
+                    if (requestSequence !== inspectionApprovalLoadSequence) return;
+                    const count = Number(result && result.count);
+                    if (!Number.isFinite(count))
+                        throw new Error("Invalid count response for " + tab);
+                    const key = getInspectionApprovalCountKey(tab);
+                    if (key) freshCounts[key] = count;
+                    updateInspectionApprovalTabCount(tab, count);
+                } catch (countError) {
+                    allCountRequestsSucceeded = false;
+                    console.warn("Unable to refresh " + tab + " approval count:", countError);
+                } finally {
+                    countRequestsRemaining--;
+                    saveFreshApprovalCountsWhenComplete();
+                }
+            }
+        })();
 
         if (!approvalInspectionDeepLinkHandled && window.location && window.location.search) {
             const query = new URLSearchParams(window.location.search);
