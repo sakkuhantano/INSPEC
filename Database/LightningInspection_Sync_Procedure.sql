@@ -22,13 +22,6 @@ IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Lightning_SubmitWorkflow','P') IS NULL
     RAISERROR('Run Database/LightningInspection_Approval_Workflow.sql first.',16,1);
 GO
 
-IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Lightning_Sync','P') IS NOT NULL
-    DROP PROCEDURE dbo.spUTL_PIP_T_Inspection_Lightning_Sync;
-GO
-IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Lightning_Sync','P') IS NULL
-    EXEC('CREATE PROCEDURE dbo.spUTL_PIP_T_Inspection_Lightning_Sync AS RETURN 0;');
-GO
-
 ALTER PROCEDURE dbo.spUTL_PIP_T_Inspection_Lightning_Sync
     @p_ClientInspectionID VARCHAR(36),
     @p_CompanyID VARCHAR(10),
