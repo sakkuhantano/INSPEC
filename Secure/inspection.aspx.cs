@@ -293,6 +293,8 @@ WHERE AppID='INSPEC'
                     if (isException && !new[] { "UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER" }
                         .Contains(inspectionExceptionReason, StringComparer.OrdinalIgnoreCase))
                         throw new Exception("Exception Reason wajib dipilih.");
+                    if (isException && String.IsNullOrWhiteSpace(inspectionExceptionRemark))
+                        throw new Exception("Exception Remark wajib diisi pada PARAM.");
                     if (!isException)
                     {
                         inspectionExceptionReason = "";
@@ -668,9 +670,8 @@ WHERE ClientInspectionID=@ClientInspectionID",
                         }
                     }
 
-                    if (isException && inspectionExceptionRemark.Length == 0 &&
-                        incomingPhotos.Count == 0 && incomingBatchPhotos.Count == 0)
-                        throw new Exception("Inspection Exception wajib memiliki Remark atau minimal satu foto bukti.");
+                    if (isException && inspectionExceptionRemark.Length == 0)
+                        throw new Exception("Exception Remark wajib diisi pada PARAM.");
 
                     string companyId = Limit(TokenString(record, "CompanyID"), 10);
                     string locationId = Limit(TokenString(record, "LocationID"), 3);
