@@ -3093,7 +3093,7 @@ function updateInspectionRemarkPanels(rootElement) {
                     : (container.dataset.remark1ItemText || "Remark")) +
                 (showRemark1 && (container.dataset.remark1Mandatory === "1" || optionRequires) ? " (wajib)" : "");
         }
-        if (input) input.required = showRemark1 && (container.dataset.remark1Mandatory === "1" || optionRequires);
+        if (input) input.required = !isInspectionExceptionRecord(currentInspectionRecord) && showRemark1 && (container.dataset.remark1Mandatory === "1" || optionRequires);
         if (wrap2) {
             wrap2.style.display = showRemark2 ? "" : "none";
             const label2 = wrap2.querySelector("label");
@@ -3103,7 +3103,7 @@ function updateInspectionRemarkPanels(rootElement) {
                     : (container.dataset.remark2ItemText || "Remark")) +
                 (showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires) ? " (wajib)" : "");
         }
-        if (input2) input2.required = showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires);
+        if (input2) input2.required = !isInspectionExceptionRecord(currentInspectionRecord) && showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires);
     });
 }
 window.updateInspectionRemarkPanels = updateInspectionRemarkPanels;
@@ -3528,8 +3528,9 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
     const id = Number(item.idItem);
     const controlPrefix = idPrefix || "inspection";
     const disabled = readOnly ? " disabled" : "";
-    const valueRequired = isInspectionFlagEnabled(item.isValueRequired, false) ||
-        isInspectionFlagEnabled(item.IsValueRequired, false);
+    const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
+    const valueRequired = !exceptionMode && (isInspectionFlagEnabled(item.isValueRequired, false) ||
+        isInspectionFlagEnabled(item.IsValueRequired, false));
     const required = valueRequired ? ' required aria-required="true"' : "";
     let control = "";
 
@@ -3561,7 +3562,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
                 const heading=group&&group!==lastGroup?'<div class="col-12 mt-2 small fw-bold text-secondary" style="flex:0 0 100%;width:100%;max-width:100%">'+escInspection(group)+'</div>':"";
                 lastGroup=group;
                 const fieldValue=objectValues[key]==null?"":objectValues[key];
-                const fieldRequired=' required aria-required="true"';
+                const fieldRequired=exceptionMode ? "" : ' required aria-required="true"';
                 let input="";
                 if(String(field.fieldType||field.FieldType||"").toUpperCase()==="OPTION"){
                     const rawOptions=field.optionList!=null?field.optionList:field.OptionList;
@@ -3660,8 +3661,8 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
     const versionRemark2Enabled = isInspectionVersionRemarkEnabled(item, 2);
     const itemRemark1Required = isInspectionFlagEnabled(item.isRemark1Required != null ? item.isRemark1Required : item.IsRemark1Required, false);
     const itemRemark2Required = isInspectionFlagEnabled(item.isRemark2Required != null ? item.isRemark2Required : item.IsRemark2Required, false);
-    const itemRemark1Mandatory = isInspectionFlagEnabled(item.isRemark1Mandatory != null ? item.isRemark1Mandatory : item.IsRemark1Mandatory, false);
-    const itemRemark2Mandatory = isInspectionFlagEnabled(item.isRemark2Mandatory != null ? item.isRemark2Mandatory : item.IsRemark2Mandatory, false);
+    const itemRemark1Mandatory = !exceptionMode && isInspectionFlagEnabled(item.isRemark1Mandatory != null ? item.isRemark1Mandatory : item.IsRemark1Mandatory, false);
+    const itemRemark2Mandatory = !exceptionMode && isInspectionFlagEnabled(item.isRemark2Mandatory != null ? item.isRemark2Mandatory : item.IsRemark2Mandatory, false);
     const itemRemark1Text = itemRemark1Required ? (item.remark1Text || item.Remark1Text || "Remark") : "";
     const itemRemark2Text = itemRemark2Required ? (item.remark2Text || item.Remark2Text || "Remark") : "";
     const versionRemark1Text = versionRemark1Enabled ? (item.versionRemark1Text || item.VersionRemark1Text || "Remark") : "";
@@ -3811,6 +3812,7 @@ function validateInspectionItemsAll(items, templateSnapshot) {
     // Do not depend solely on currentInspectionRecord: the active UI can be stale while
     // Submit is validating the persisted batch record.
     const template = templateSnapshot || (currentInspectionRecord && currentInspectionRecord.TemplateSnapshot);
+    const skipMandatory = isInspectionExceptionRecord(currentInspectionRecord);
     const templateItems = [];
     (template && Array.isArray(template.sections) ? template.sections : []).forEach(section =>
         (section.items || []).forEach(item => templateItems.push(item)));
@@ -3867,11 +3869,11 @@ function validateInspectionItemsAll(items, templateSnapshot) {
             const objects=Array.isArray(answer.RepeatValues)?answer.RepeatValues:[];
             const mode=String(cfg.repeatMode||"FIELDS").toUpperCase();
             if(!fields.length) invalid("REPEAT belum memiliki child field: "+label,"repeat-value");
-            if(mode==="FIELDS" && objects.length!==1) invalid("REPEAT FIELDS harus memiliki satu record: "+label,"repeat-value");
+            if(!skipMandatory && mode==="FIELDS" && objects.length!==1) invalid("REPEAT FIELDS harus memiliki satu record: "+label,"repeat-value");
             if(mode==="OBJECTS"){
-                if(String(cfg.countMode||"FLEX").toUpperCase()==="FIXED" && objects.length!==Number(cfg.fixedCount||0))
+                if(!skipMandatory && String(cfg.countMode||"FLEX").toUpperCase()==="FIXED" && objects.length!==Number(cfg.fixedCount||0))
                     invalid("Jumlah object "+label+" harus "+cfg.fixedCount,"repeat-value");
-                if(cfg.minCount!=null && objects.length<Number(cfg.minCount)) invalid("Jumlah object "+label+" kurang dari minimum","repeat-value");
+                if(!skipMandatory && cfg.minCount!=null && objects.length<Number(cfg.minCount)) invalid("Jumlah object "+label+" kurang dari minimum","repeat-value");
                 if(cfg.maxCount!=null && objects.length>Number(cfg.maxCount)) invalid("Jumlah object "+label+" melebihi maksimum","repeat-value");
             }
             objects.forEach((objectRow,index)=>{
@@ -3880,7 +3882,7 @@ function validateInspectionItemsAll(items, templateSnapshot) {
                     const key=String(field.idRepeat||field.IDRepeat||"");
                     const raw=values[key]==null?"":String(values[key]).trim();
                     const fieldType=String(field.fieldType||field.FieldType||"").toUpperCase();
-                    if(!raw) invalid((field.fieldLabel||field.FieldLabel||key)+" wajib diisi pada "+label+" (object "+(index+1)+")","repeat-value");
+                    if(!raw && !skipMandatory) invalid((field.fieldLabel||field.FieldLabel||key)+" wajib diisi pada "+label+" (object "+(index+1)+")","repeat-value");
                     if(raw && fieldType==="TIME" && !isValidInspectionTime(raw))
                         invalid((field.fieldLabel||field.FieldLabel||key)+" harus menggunakan format HH:mm","repeat-value");
                     if(raw && ["NUMBER","RANGE"].includes(fieldType)){
@@ -3909,7 +3911,7 @@ function validateInspectionItemsAll(items, templateSnapshot) {
             isInspectionFlagEnabled(templateItem.IsValueRequired, false) ||
             isInspectionFlagEnabled(answer.isValueRequired, false) ||
             isInspectionFlagEnabled(answer.IsValueRequired, false);
-        if (isInspectionFlagEnabled(valueRequired, false)) {
+        if (!skipMandatory && isInspectionFlagEnabled(valueRequired, false)) {
             if (itemType === "GROUP") {
                 const groups = templateItem.groups || [];
                 if (!groups.length) invalid("GROUP tidak memiliki kolom input: " + label, "group-value");
@@ -3971,9 +3973,9 @@ function validateInspectionItemsAll(items, templateSnapshot) {
         const remark2Title = selectedOptionRequiresRemark && !itemRemark2Enabled
             ? (templateItem.versionRemark2Text || templateItem.VersionRemark2Text || "Remark")
             : (templateItem.remark2Text || templateItem.Remark2Text || "Remark");
-        if (remark1Required && !String(answer.Remark1 || "").trim())
+        if (!skipMandatory && remark1Required && !String(answer.Remark1 || "").trim())
             invalid(remark1Title + " wajib diisi: " + label, "remark1");
-        if (remark2Required && !String(answer.Remark2 || "").trim())
+        if (!skipMandatory && remark2Required && !String(answer.Remark2 || "").trim())
             invalid(remark2Title + " wajib diisi: " + label, "remark2");
     });
     return errors;
