@@ -4047,10 +4047,15 @@
                 </div>
             </div>
             <div class="chief-batch-filters d-flex flex-wrap align-items-end gap-2 mb-2">
+                <div id="chiefBatchProfitCenterControl" class="inspection-filter-control d-none">
+                    <label for="selChiefBatchProfitCenter" class="form-label small mb-1">Profit Center</label>
+                    <select id="selChiefBatchProfitCenter" class="form-select form-select-sm"><option value="">All Profit Centers</option></select>
+                </div>
                 <div class="inspection-filter-control">
                     <label for="selChiefBatchSection" class="form-label small mb-1">Section</label>
                     <select id="selChiefBatchSection" class="form-select form-select-sm"><option value="">All authorized sections</option></select>
                 </div>
+                <div id="chiefBatchSpvDateFilters" class="d-flex flex-wrap align-items-end gap-2">
                 <div class="inspection-date-control">
                     <label for="txtChiefBatchDateFrom" class="form-label small mb-1">SPV Approved From</label>
                     <div class="input-group input-group-sm">
@@ -4063,6 +4068,14 @@
                     <div class="input-group input-group-sm">
                         <input type="text" id="txtChiefBatchDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="SPV approved date thru" title="Format: dd-MMM-yyyy" />
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchDateThru" class="inspection-native-date-overlay" aria-label="Open SPV approved date thru calendar" /></span>
+                    </div>
+                </div>
+                </div>
+                <div id="chiefBatchOutstandingDateFilter" class="inspection-date-control d-none">
+                    <label for="txtChiefOutstandingInspectionDate" class="form-label small mb-1">Inspection Date</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" id="txtChiefOutstandingInspectionDate" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Inspection Date" title="Format: dd-MMM-yyyy" />
+                        <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefOutstandingInspectionDate" class="inspection-native-date-overlay" aria-label="Open Inspection Date calendar" /></span>
                     </div>
                 </div>
                 <div id="chiefBatchApprovedDateFilters" class="d-flex flex-wrap align-items-end gap-2 d-none">
@@ -4086,7 +4099,14 @@
                 <ul class="nav nav-tabs mb-0" id="chiefBatchStatusTabs" role="tablist">
                     <li class="nav-item"><button type="button" class="nav-link active" id="btnChiefBatchPending" aria-selected="true">Outstanding Batch</button></li>
                     <li class="nav-item"><button type="button" class="nav-link" id="btnChiefBatchApproved" aria-selected="false">Batch Approved</button></li>
+                    <li class="nav-item"><button type="button" class="nav-link" id="btnChiefOutstandingInspection" aria-selected="false">Outstanding Inspection</button></li>
                 </ul>
+            </div>
+            <div id="chiefOutstandingInspectionPanel" class="table-responsive d-none">
+                <table class="table table-sm table-hover align-middle">
+                    <thead><tr><th class="text-center" style="width:56px">No.</th><th>Type</th><th>Detail Name</th><th>Schedule Time</th></tr></thead>
+                    <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="4" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
+                </table>
             </div>
             <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
