@@ -4309,7 +4309,11 @@
                     <label for="txtSubmittedThru" class="form-label small mb-1">Thru</label>
                     <div class="input-group input-group-sm"><input type="text" id="txtSubmittedThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Submitted date thru" /><span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerSubmittedThru" class="inspection-native-date-overlay" aria-label="Open submitted date thru calendar" /></span></div>
                 </div>
-                <div class="inspection-filter-control"><label for="selSubmittedType" class="form-label small mb-1">Inspection Type</label><select id="selSubmittedType" class="form-select form-select-sm"><option value="">All types</option></select></div>
+                <div id="submittedSaFilters" class="d-none d-flex flex-wrap align-items-end gap-2">
+                    <div class="inspection-filter-control"><label for="selSubmittedProfitCenter" class="form-label small mb-1">Profit Center</label><select id="selSubmittedProfitCenter" class="form-select form-select-sm"><option value="">All profit centers</option></select></div>
+                    <div class="inspection-filter-control"><label for="selSubmittedSection" class="form-label small mb-1">Section</label><select id="selSubmittedSection" class="form-select form-select-sm"><option value="">All sections</option></select></div>
+                </div>
+                                <div class="inspection-filter-control"><label for="selSubmittedType" class="form-label small mb-1">Inspection Type</label><select id="selSubmittedType" class="form-select form-select-sm"><option value="">All types</option></select></div>
                 <div class="inspection-filter-control"><label for="selSubmittedDetail" class="form-label small mb-1">Detail Code</label><select id="selSubmittedDetail" class="form-select form-select-sm"><option value="">All details</option></select></div>
                 <div class="inspection-filter-control"><label for="selSubmittedScheduleTime" class="form-label small mb-1">Schedule Time</label><select id="selSubmittedScheduleTime" class="form-select form-select-sm"><option value="">All schedules</option></select></div>
             </div>
