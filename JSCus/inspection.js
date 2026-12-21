@@ -598,13 +598,14 @@ function wireInspectionEvents() {
     ["selInspectionExceptionReason", "txtInspectionExceptionRemark"].forEach(id => {
         const input = document.getElementById(id);
         if (input) input.addEventListener("change", function () {
-            if (!currentInspectionRecord || currentInspectionReadOnly) return;
-            currentInspectionRecord.InspectionExceptionReason =
-                String((document.getElementById("selInspectionExceptionReason") || {}).value || "");
-            currentInspectionRecord.InspectionExceptionRemark =
-                String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
-            currentInspectionRecord.SyncStatus = "PENDING";
-            currentInspectionRecord.UpdatedAt = new Date().toISOString();
+            if (currentInspectionRecord && !currentInspectionReadOnly) {
+                currentInspectionRecord.InspectionExceptionReason =
+                    String((document.getElementById("selInspectionExceptionReason") || {}).value || "");
+                currentInspectionRecord.InspectionExceptionRemark =
+                    String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim();
+                currentInspectionRecord.SyncStatus = "PENDING";
+                currentInspectionRecord.UpdatedAt = new Date().toISOString();
+            }
             updateStartButton();
             updateInspectionChecklistGate();
             updateInspectionParameterTabGate();
