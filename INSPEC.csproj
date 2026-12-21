@@ -92,6 +92,7 @@
     <Content Include="Login.aspx" />
     <Content Include="MasterPages\Site1.Master" />
     <Content Include="UserControls\toast.ascx" />
+    <Content Include="Secure\Help.aspx" />
     <Content Include="Secure\dashboard.aspx" />
     <Content Include="Secure\meterreading.aspx" />
     <Content Include="Secure\workorder.aspx" />
@@ -103,6 +104,7 @@
     <Content Include="JSCus\GFC_FO.js" />
     <Content Include="JSCus\Login.js" />
     <Content Include="JSCus\dashboard.js" />
+    <Content Include="JSCus\help.js" />
     <Content Include="JSCus\Site1.Master.js" />
     <Content Include="JSCus\meterreading.js" />
     <Content Include="JSCus\workorder.js" />
@@ -114,6 +116,7 @@
     <Content Include="JSCus\inspectionGeofence.js" />
     <Content Include="JSCus\inspectionApprovalOffline.js" />
     <Content Include="JSCus\inspectionApprovalSync.js" />
+    <Content Include="CSSCus\help.css" />
     <Content Include="CSSCus\Site1.Master.css" />
     <Content Include="CSSCus\GFC.css" />
     <Content Include="CSSCus\dashboard.css" />
