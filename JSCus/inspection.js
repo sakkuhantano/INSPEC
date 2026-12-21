@@ -9121,6 +9121,10 @@ let chiefBatchQueueRows = [];
 let chiefBatchQueuePage = 1;
 let chiefBatchQueuePageSize = 20;
 let chiefBatchQueueSort = { key: "SPVApprovedDate", direction: "desc" };
+let chiefOutstandingInspectionRows = [];
+let chiefOutstandingInspectionPage = 1;
+let chiefOutstandingInspectionPageSize = 20;
+let chiefOutstandingInspectionSort = { direction: "asc" };
 let chiefBatchInspectionSort = { key: "InspectionNo", direction: "asc" };
 let spvApprovalSections = [];
 let chiefApprovalSections = [];
@@ -9230,6 +9234,40 @@ function wireInspectionApprovalEvents() {
     wireInspectionDatePicker("txtChiefOutstandingInspectionDate", "pickerChiefOutstandingInspectionDate");
     addInspectionApprovalListener("txtChiefOutstandingInspectionDate", "change", function () {
         if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
+    });
+    addInspectionApprovalListener("selChiefOutstandingInspectionPageSize", "change", function (event) {
+        chiefOutstandingInspectionPageSize = Math.max(1, Number(event.target.value) || 20);
+        chiefOutstandingInspectionPage = 1;
+        renderChiefOutstandingInspections();
+    });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionFirstPage", "click", function () { goToChiefOutstandingInspectionPage(1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionPrevPage", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage - 1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionNextPage", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage + 1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionLastPage", "click", function () {
+        goToChiefOutstandingInspectionPage(Math.ceil(chiefOutstandingInspectionRows.length / chiefOutstandingInspectionPageSize));
+    });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionGoPage", "click", function () {
+        const input = document.getElementById("txtChiefOutstandingInspectionGoPage");
+        goToChiefOutstandingInspectionPage(input ? input.value : 1);
+    });
+    addInspectionApprovalListener("txtChiefOutstandingInspectionGoPage", "keydown", function (event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            goToChiefOutstandingInspectionPage(event.target.value);
+        }
+    });
+    addInspectionApprovalListener("chiefOutstandingInspectionTable", "click", function (event) {
+        const header = event.target.closest("[data-chief-outstanding-sort]");
+        if (!header) return;
+        chiefOutstandingInspectionSort.direction = chiefOutstandingInspectionSort.direction === "asc" ? "desc" : "asc";
+        renderChiefOutstandingInspections();
+    });
+    addInspectionApprovalListener("chiefOutstandingInspectionTable", "keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        const header = event.target.closest("[data-chief-outstanding-sort]");
+        if (!header) return;
+        event.preventDefault();
+        header.click();
     });
     addInspectionApprovalListener("txtChiefBatchDateFrom", "change", loadChiefApprovalBatchQueue);
     addInspectionApprovalListener("txtChiefBatchDateThru", "change", loadChiefApprovalBatchQueue);
@@ -11713,6 +11751,7 @@ function setChiefBatchStatus(status) {
 async function loadChiefOutstandingInspections() {
     const panel = document.getElementById("chiefOutstandingInspectionPanel");
     const host = document.getElementById("chiefOutstandingInspectionRows");
+    const pager = document.getElementById("chiefOutstandingInspectionPager");
     if (!panel || !host) return;
     const queueGrid = document.getElementById("chiefBatchQueueGrid");
     const queueCards = document.getElementById("chiefBatchQueueCards");
@@ -11724,10 +11763,13 @@ async function loadChiefOutstandingInspections() {
     const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
     const inspectionDate = dateInput ? parseInspectionDateFilter(dateInput.value) : "";
     if (!inspectionDate) {
-        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
+        chiefOutstandingInspectionRows = [];
+        host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
+        if (pager) pager.classList.add("d-none");
         return;
     }
-    host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
+    host.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
+    if (pager) pager.classList.add("d-none");
     try {
         const pcSelect = document.getElementById("selChiefBatchProfitCenter");
         const result = await inspectionApprovalPost("GetChiefOutstandingInspections", {
@@ -11738,21 +11780,71 @@ async function loadChiefOutstandingInspections() {
             profitCenterNo: pcSelect && !pcSelect.closest(".d-none") ? (pcSelect.value || "") : "",
             sectionId: document.getElementById("selChiefBatchSection").value || ""
         });
-        const rows = Array.isArray(result.data) ? result.data : [];
-        if (!rows.length) {
-            host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">Tidak ada jadwal inspeksi yang outstanding pada tanggal ini.</td></tr>';
-            return;
-        }
-        host.innerHTML = rows.map(row =>
-            '<tr><td class="text-center">' + escInspection(row.No) + '</td>' +
-            '<td>' + escInspection(row.Type || "") + '</td>' +
-            '<td>' + escInspection(row["Detail Name"] || "") + '</td>' +
-            '<td class="chief-outstanding-schedule-time">' + escInspection(row.ScheduleTime || "") + '</td></tr>'
-        ).join("");
+        chiefOutstandingInspectionRows = Array.isArray(result.data) ? result.data : [];
+        chiefOutstandingInspectionPage = 1;
+        renderChiefOutstandingInspections();
     } catch (error) {
-        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
+        chiefOutstandingInspectionRows = [];
+        host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">' +
             escInspection(error.message || "Gagal memuat Outstanding Inspection.") + '</td></tr>';
+        if (pager) pager.classList.add("d-none");
     }
+}
+
+function renderChiefOutstandingInspections() {
+    const host = document.getElementById("chiefOutstandingInspectionRows");
+    const pager = document.getElementById("chiefOutstandingInspectionPager");
+    if (!host) return;
+    const rows = chiefOutstandingInspectionRows.slice().sort(function (a, b) {
+        const nameA = (String(a.Type || "") + " " + String(a["Detail Name"] || "")).trim();
+        const nameB = (String(b.Type || "") + " " + String(b["Detail Name"] || "")).trim();
+        const compare = nameA.localeCompare(nameB, undefined, { numeric: true, sensitivity: "base" });
+        return chiefOutstandingInspectionSort.direction === "asc" ? compare : -compare;
+    });
+    const total = rows.length;
+    const pageCount = Math.max(1, Math.ceil(total / chiefOutstandingInspectionPageSize));
+    chiefOutstandingInspectionPage = Math.min(Math.max(1, chiefOutstandingInspectionPage), pageCount);
+    const start = (chiefOutstandingInspectionPage - 1) * chiefOutstandingInspectionPageSize;
+    const pageRows = rows.slice(start, start + chiefOutstandingInspectionPageSize);
+    if (!total) {
+        host.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-3">Tidak ada jadwal inspeksi yang outstanding pada tanggal ini.</td></tr>';
+        if (pager) pager.classList.add("d-none");
+        return;
+    }
+    host.innerHTML = pageRows.map((row, index) => {
+        const inspectionType = [row.Type, row["Detail Name"]].map(value => String(value || "").trim()).filter(Boolean).join(" - ");
+        return '<tr><td class="text-center">' + (start + index + 1) + '</td>' +
+            '<td>' + escInspection(inspectionType) + '</td>' +
+            '<td class="chief-outstanding-schedule-time">' + escInspection(row.ScheduleTime || "") + '</td></tr>';
+    }).join("");
+    const from = start + 1;
+    const to = Math.min(start + pageRows.length, total);
+    const info = document.getElementById("chiefOutstandingInspectionPageInfo");
+    const goInput = document.getElementById("txtChiefOutstandingInspectionGoPage");
+    const pageCountLabel = document.getElementById("chiefOutstandingInspectionPageCountLabel");
+    if (info) info.textContent = from + "-" + to + " of " + total + " inspections • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
+    if (goInput) { goInput.value = chiefOutstandingInspectionPage; goInput.max = pageCount; }
+    if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
+    [["chiefOutstandingInspectionFirstPage", chiefOutstandingInspectionPage <= 1],
+     ["chiefOutstandingInspectionPrevPage", chiefOutstandingInspectionPage <= 1],
+     ["chiefOutstandingInspectionNextPage", chiefOutstandingInspectionPage >= pageCount],
+     ["chiefOutstandingInspectionLastPage", chiefOutstandingInspectionPage >= pageCount]].forEach(function (item) {
+        const button = document.getElementById("btn" + item[0]);
+        if (button) button.disabled = item[1];
+    });
+    const sortHeader = document.querySelector("#chiefOutstandingInspectionTable [data-chief-outstanding-sort]");
+    if (sortHeader) {
+        sortHeader.setAttribute("aria-sort", chiefOutstandingInspectionSort.direction === "asc" ? "ascending" : "descending");
+        const indicator = sortHeader.querySelector(".chief-batch-sort-indicator");
+        if (indicator) indicator.textContent = chiefOutstandingInspectionSort.direction === "asc" ? "↑" : "↓";
+    }
+    if (pager) pager.classList.remove("d-none");
+}
+
+function goToChiefOutstandingInspectionPage(page) {
+    const pageCount = Math.max(1, Math.ceil(chiefOutstandingInspectionRows.length / chiefOutstandingInspectionPageSize));
+    chiefOutstandingInspectionPage = Math.min(Math.max(1, Math.floor(Number(page) || 1), 1), pageCount);
+    renderChiefOutstandingInspections();
 }
 
 async function loadChiefApprovalBatchQueue() {
