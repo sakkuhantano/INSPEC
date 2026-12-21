@@ -2887,7 +2887,7 @@ window.mountInspectionBatchSummary = function (record) {
         host.classList.remove("d-none");
 
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
-        summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+        summary.classList.toggle("d-none", !(isInspectionExceptionRecord(record) || inspectionTemplateRequiresSummary(record.TemplateSnapshot)));
 
         const readOnly = currentInspectionReadOnly;
         document.querySelectorAll('input[name="inspectionFollowUp"]').forEach(el => { el.disabled = readOnly; });
@@ -2909,7 +2909,7 @@ window.mountInspectionBatchSummary = function (record) {
         }
         host.classList.add("d-none");
         followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
-        summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+        summary.classList.toggle("d-none", !(isInspectionExceptionRecord(record) || inspectionTemplateRequiresSummary(record.TemplateSnapshot)));
     }
 };
 
@@ -5386,7 +5386,7 @@ async function saveBatchInspectionPoint(status, options) {
     const followUp = document.getElementById("inspectionFollowUpPanel");
     const summary = document.getElementById("inspectionSummaryPanel");
     if (followUp) followUp.classList.toggle("d-none", !inspectionTemplateRequiresFollowUp(record.TemplateSnapshot));
-    if (summary) summary.classList.toggle("d-none", !inspectionTemplateRequiresSummary(record.TemplateSnapshot));
+    if (summary) summary.classList.toggle("d-none", !(isInspectionExceptionRecord(record) || inspectionTemplateRequiresSummary(record.TemplateSnapshot)));
     const saveButton = document.getElementById("btnSaveInspectionDraft");
     const completeButton = document.getElementById("btnCompleteInspection");
     if (saveButton) saveButton.innerHTML = '<i class="bi bi-save"></i> Save Draft';
