@@ -476,10 +476,6 @@ WHERE ClientInspectionID=@ClientInspectionID",
                         }
                     }
 
-                    if (isException && inspectionExceptionRemark.Length == 0 &&
-                        incomingPhotos.Count == 0 && incomingBatchPhotos.Count == 0)
-                        throw new Exception("Inspection Exception wajib memiliki Remark atau minimal satu foto bukti.");
-
                     if (isBatchInspection)
                     {
                         JArray pointArray = record["Points"] as JArray ?? new JArray();
@@ -671,6 +667,10 @@ WHERE ClientInspectionID=@ClientInspectionID",
                             }
                         }
                     }
+
+                    if (isException && inspectionExceptionRemark.Length == 0 &&
+                        incomingPhotos.Count == 0 && incomingBatchPhotos.Count == 0)
+                        throw new Exception("Inspection Exception wajib memiliki Remark atau minimal satu foto bukti.");
 
                     string companyId = Limit(TokenString(record, "CompanyID"), 10);
                     string locationId = Limit(TokenString(record, "LocationID"), 3);
