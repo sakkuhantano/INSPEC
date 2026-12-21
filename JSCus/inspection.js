@@ -1996,6 +1996,13 @@ const scheduledTime = isLightning
         showToast("Pilih Inspection Type, detail, tenant, Suite No, jam jadwal (jika tersedia), dan template yang valid.", "warning");
         return;
     }
+    if (getInspectionAvailabilityFromInputs() === "EXCEPTION" &&
+        !["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(
+            String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase())) {
+        showToast("Pilih Exception Reason sebelum memulai inspeksi.", "warning");
+        document.getElementById("selInspectionExceptionReason").focus();
+        return;
+    }
 
     // Online BATCH starts must use the exact authoritative template version from
     // the server, not a possibly stale IndexedDB snapshot. STANDARD keeps its
