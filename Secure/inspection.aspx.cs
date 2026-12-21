@@ -286,9 +286,6 @@ WHERE AppID='INSPEC'
                     string inspectionAvailability = String.IsNullOrWhiteSpace(TokenString(record, "InspectionAvailability"))
                         ? "AVAILABLE" : TokenString(record, "InspectionAvailability").Trim().ToUpperInvariant();
                     string inspectionExceptionReason = Limit(TokenString(record, "InspectionExceptionReason"), 30).Trim().ToUpperInvariant();
-                    // Exception explanation is stored in the existing inspection-wide Summary field.
-                    // Keep the legacy DB column blank; it is retained only for compatibility with old rows.
-                    string inspectionExceptionRemark = "";
                     bool isException = inspectionAvailability == "EXCEPTION";
                     if (inspectionAvailability != "AVAILABLE" && !isException)
                         throw new Exception("Inspection Availability tidak valid.");
@@ -300,7 +297,6 @@ WHERE AppID='INSPEC'
                     if (!isException)
                     {
                         inspectionExceptionReason = "";
-                        inspectionExceptionRemark = "";
                     }
                     string submittedMode = TokenString(record, "InspectionMode").Trim().ToUpperInvariant();
                     string inspectionMode = submittedMode;
@@ -1420,7 +1416,6 @@ WHERE InspectionID=@InspectionID",
                             new SqlParameter("@p_FollowUpRemark", Limit(TokenString(record, "FollowUpRemark"), 300)),
                             new SqlParameter("@p_InspectionAvailability", inspectionAvailability),
                             new SqlParameter("@p_InspectionExceptionReason", inspectionExceptionReason),
-                            new SqlParameter("@p_InspectionExceptionRemark", inspectionExceptionRemark),
                             new SqlParameter("@p_UpdateUser", Limit(userId, 50)),
                             CreateInspectionGpsDecimalParameter("@p_GPSLatitude", TokenString(record, "GPSLatitude"), 10, 7),
                             CreateInspectionGpsDecimalParameter("@p_GPSLongitude", TokenString(record, "GPSLongitude"), 10, 7),
@@ -2956,7 +2951,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo,
        I.TemplateVersion, I.InspectionDate, I.StartDateTime, I.EndDateTime,
        I.OwnerEmployeeID, ISNULL(E.Name, I.OwnerEmployeeID) TechnicianName,
        ISNULL(PS.ProfitCenterNo,'') ProfitCenterNo, I.Status,
-       I.InspectionAvailability, I.InspectionExceptionReason, I.InspectionExceptionRemark,
+       I.InspectionAvailability, I.InspectionExceptionReason,
        I.IsSubmitted, I.IsApproved, I.IsApproved1, I.IsApproved2,
        I.ApprovedDate, I.SyncDate, I.ReasonVoid, I.ReasonVoid1, I.ReasonVoid2,
        ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')) AS InspectionMode,
@@ -4892,7 +4887,7 @@ SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.SectionID,
        I.InspectionTypeCode, I.InspectionTypeDetailCode, I.ScheduledTime, I.IDTemplate, I.IDVersion, I.TemplateNo, I.TemplateVersion,
        I.InspectionDate, CONVERT(VARCHAR(23), I.StartDateTime, 126) AS StartDateTime, CONVERT(VARCHAR(23), I.EndDateTime, 126) AS EndDateTime, I.Summary, I.OwnerEmployeeID,
        ISNULL(ET.Name,I.OwnerEmployeeID) AS TechnicianName,
-       I.InspectionAvailability,I.InspectionExceptionReason,I.InspectionExceptionRemark,
+       I.InspectionAvailability,I.InspectionExceptionReason,
        I.IsSubmitted,I.SubmittedBy,ISNULL(ES.Name,I.SubmittedBy) AS SubmittedByName,I.SubmittedDate,
        I.IsApproved,I.ApprovedBy,ISNULL(EA.Name,I.ApprovedBy) AS ApprovedByName,I.ApprovedDate,
        I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,
@@ -5447,7 +5442,7 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        CONVERT(VARCHAR(10),I.InspectionDate,120) InspectionDate,
        CONVERT(VARCHAR(23),I.StartDateTime,126) StartDateTime,
        CONVERT(VARCHAR(23),I.EndDateTime,126) EndDateTime,
-       I.Status, I.Summary, I.InspectionAvailability, I.InspectionExceptionReason, I.InspectionExceptionRemark, I.OwnerEmployeeID,
+       I.Status, I.Summary, I.InspectionAvailability, I.InspectionExceptionReason, I.OwnerEmployeeID,
        I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
        ISNULL(NULLIF(I.ReasonVoid,''),ISNULL(NULLIF(I.ReasonVoid1,''),ISNULL(I.ReasonVoid2,''))) AS ReasonVoid,
        I.ReasonVoid1, I.ReasonVoid2, I.IsSubmitted, I.SubmittedBy, I.SubmittedDate,
