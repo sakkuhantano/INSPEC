@@ -7477,7 +7477,7 @@ ORDER BY S.SectionID",
             AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
             AND LTRIM(RTRIM(ISNULL(I.ScheduledTime,'')))=LTRIM(RTRIM(T.val))
             AND ISNULL(I.IsActive,1)=1
-            AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+            AND I.Status='DONE'
             AND ISNULL(I.ReasonVoid,'')='' AND ISNULL(I.ReasonVoid1,'')='' AND ISNULL(I.ReasonVoid2,'')=''
       )
 )
