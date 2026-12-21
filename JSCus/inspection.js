@@ -6552,7 +6552,7 @@ function renderInspectionRecordTable(records, host, submitted) {
             escInspection(emptyMessage) + '</div>';
     host.innerHTML =
         '<div class="table-responsive inspection-record-table-wrap inspection-record-desktop-grid">' +
-            '<table class="table table-sm table-hover align-middle mb-0 inspection-record-table">' +
+            '<table class="table table-sm table-hover align-middle mb-0 inspection-record-table inspection-approval-grid">' +
                 header + '<tbody>' + rows + '</tbody>' +
             '</table>' +
         '</div>' +
