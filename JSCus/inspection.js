@@ -1827,6 +1827,35 @@ function populateInspectionScheduleTimeOptions(detail) {
     }
 }
 
+async function downloadTodayInspectionSlots() {
+    if (!navigator.onLine || !inspectionLogin || !inspectionLogin.employeeid) return serverSlotRecords;
+    const response = await fetch("inspection.aspx/GetTodayInspectionSlots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json; charset=utf-8" },
+        body: JSON.stringify({
+            employeeId: inspectionLogin.employeeid,
+            companyId: inspectionCompanyID,
+            locationId: inspectionLocationID
+        })
+    });
+    const responseText = await response.text();
+    let payload = null;
+    try { payload = responseText ? JSON.parse(responseText) : null; } catch (_) { /* malformed server response */ }
+    if (!response.ok || !payload) {
+        const message = payload && (payload.Message || payload.ExceptionMessage);
+        const error = new Error(message || (!payload
+            ? "Server tidak mengembalikan JSON yang valid saat memuat jadwal."
+            : (response.statusText || "Gagal memuat jadwal server.")));
+        error.status = response.status;
+        throw error;
+    }
+    const result = Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+    if (!result || result.success === false)
+        throw new Error(result && result.message || "Server gagal mengembalikan daftar jadwal inspeksi.");
+    serverSlotRecords = Array.isArray(result.data) ? result.data : [];
+    return serverSlotRecords;
+}
+
 function refreshInspectionScheduleOptions() {
     const select = document.getElementById("selInspectionScheduleTime");
     const typeCode = document.getElementById("selInspectionType").value;
@@ -6033,6 +6062,16 @@ async function refreshSavedInspectionList() {
     const all = await readInspectionStore("inspection_records");
     serverSlotRecords = all.filter(record => record.ServerOnly && record.CompanyID === inspectionCompanyID &&
         record.LocationID === inspectionLocationID);
+    if (navigator.onLine) {
+        try {
+            await downloadTodayInspectionSlots();
+        } catch (slotError) {
+            console.warn("Unable to refresh cross-technician inspection slots:", {
+                status: slotError.status || null,
+                message: slotError.message || String(slotError)
+            });
+        }
+    }
     inspectionRecords = all.filter(record =>
         !record.ServerOnly &&
         record.OwnerEmployeeID === inspectionLogin.employeeid &&
