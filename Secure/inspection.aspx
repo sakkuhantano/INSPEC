@@ -4118,17 +4118,50 @@
                     <li class="nav-item"><button type="button" class="nav-link" id="btnChiefOutstandingInspection" aria-selected="false">Outstanding Inspection</button></li>
                 </ul>
             </div>
-            <div id="chiefOutstandingInspectionPanel" class="table-responsive d-none">
-                <table class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
-                    <colgroup>
-                        <col style="width:6%" />
-                        <col style="width:23%" />
-                        <col style="width:44%" />
-                        <col style="width:27%" />
-                    </colgroup>
-                    <thead><tr><th class="text-center">No.</th><th>Type</th><th>Detail Name</th><th>Schedule Time</th></tr></thead>
-                    <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="4" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
-                </table>
+            <div id="chiefOutstandingInspectionPanel" class="d-none">
+                <div class="table-responsive">
+                    <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
+                        <colgroup>
+                            <col style="width:6%" />
+                            <col style="width:67%" />
+                            <col style="width:27%" />
+                        </colgroup>
+                        <thead><tr>
+                            <th class="text-center">No.</th>
+                            <th role="button" tabindex="0" data-chief-outstanding-sort="InspectionType" aria-sort="ascending">Inspection Type <span class="chief-batch-sort-indicator">↑</span></th>
+                            <th>Schedule Time</th>
+                        </tr></thead>
+                        <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="3" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
+                    </table>
+                </div>
+                <div id="chiefOutstandingInspectionPager" class="chief-batch-pager mt-2 d-none">
+                    <small id="chiefOutstandingInspectionPageInfo" class="chief-batch-pager-info text-muted">0-0 of 0 inspections • Page 1 of 1</small>
+                    <div class="chief-batch-pager-controls">
+                        <div class="chief-batch-page-size">
+                            <label for="selChiefOutstandingInspectionPageSize">Rows per page</label>
+                            <select id="selChiefOutstandingInspectionPageSize" class="form-select form-select-sm" aria-label="Inspections per page">
+                                <option value="10">10</option>
+                                <option value="20" selected>20</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div class="chief-batch-page-jump">
+                            <label for="txtChiefOutstandingInspectionGoPage">Go to page</label>
+                            <div class="chief-batch-page-jump-input">
+                                <input type="number" id="txtChiefOutstandingInspectionGoPage" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" max="1">
+                                <span id="chiefOutstandingInspectionPageCountLabel">/ 1</span>
+                                <button type="button" id="btnChiefOutstandingInspectionGoPage" class="btn btn-sm btn-outline-primary">Go</button>
+                            </div>
+                        </div>
+                        <div class="chief-batch-page-navigation" role="group" aria-label="Outstanding inspection pages">
+                            <button type="button" id="btnChiefOutstandingInspectionFirstPage" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                            <button type="button" id="btnChiefOutstandingInspectionPrevPage" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                            <button type="button" id="btnChiefOutstandingInspectionNextPage" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                            <button type="button" id="btnChiefOutstandingInspectionLastPage" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
+                        </div>
+                    </div>
+                </div>
             </div>
             <div id="chiefBatchQueueGrid" class="table-responsive">
                 <table class="table table-sm table-hover align-middle">
