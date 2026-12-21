@@ -1,3 +1,6 @@
+IF OBJECT_ID('dbo.spUTL_PIP_T_Inspection_Batch_Sync','P') IS NOT NULL
+    DROP PROCEDURE dbo.spUTL_PIP_T_Inspection_Batch_Sync;
+GO
 CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
     @p_ClientInspectionID VARCHAR(36),
     @p_CompanyID VARCHAR(10),
@@ -30,7 +33,10 @@ CREATE PROCEDURE [dbo].[spUTL_PIP_T_Inspection_Batch_Sync]
     @p_Points dbo.Type_N_Tbl_C13 READONLY,
     @p_Photos dbo.Type_N_Tbl_C5 READONLY,
     @p_Items dbo.Type_N_Tbl_C13 READONLY,
-    @p_ItemValues dbo.Type_N_Tbl_C5 READONLY
+    @p_ItemValues dbo.Type_N_Tbl_C5 READONLY,
+    @p_InspectionAvailability VARCHAR(20) = 'AVAILABLE',
+    @p_InspectionExceptionReason VARCHAR(30) = '',
+    @p_InspectionExceptionRemark VARCHAR(500) = ''
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -301,7 +307,8 @@ BEGIN
         SELECT 1
         FROM @p_Items V
         JOIN dbo.PIP_M_CheckListWOPM_Item I ON I.IDItem=CAST(V.C2 AS INT) AND I.ItemType='OPTION'
-        WHERE ISNULL(I.IsValueRequired,0)=1 AND ISNULL(LTRIM(RTRIM(V.C5)),'')=''
+        WHERE @p_InspectionAvailability<>'EXCEPTION'
+          AND ISNULL(I.IsValueRequired,0)=1 AND ISNULL(LTRIM(RTRIM(V.C5)),'')=''
     )
     BEGIN RAISERROR('A required OPTION item must be selected in every BATCH Inspection Point.',16,1); RETURN; END;
 
@@ -368,12 +375,12 @@ BEGIN
         WHERE UPPER(ISNULL(I.C4,''))='REPEAT'
           AND
           (
-              (R.RepeatMode='FIELDS' AND
+              (@p_InspectionAvailability<>'EXCEPTION' AND R.RepeatMode='FIELDS' AND
                 ((SELECT COUNT(DISTINCT CAST(V.C5 AS INT)) FROM @p_ItemValues V WHERE V.C1=I.C1 AND V.C2=I.C2)<>1
                  OR EXISTS (SELECT 1 FROM @p_ItemValues V WHERE V.C1=I.C1 AND V.C2=I.C2 AND CAST(V.C5 AS INT)<>0)))
-              OR (R.RepeatMode='OBJECTS' AND R.CountMode='FIXED' AND
+              OR (@p_InspectionAvailability<>'EXCEPTION' AND R.RepeatMode='OBJECTS' AND R.CountMode='FIXED' AND
                 (SELECT COUNT(DISTINCT CAST(V.C5 AS INT)) FROM @p_ItemValues V WHERE V.C1=I.C1 AND V.C2=I.C2)<>R.FixedCount)
-              OR (R.RepeatMode='OBJECTS' AND R.CountMode='FLEX' AND R.MinCount IS NOT NULL AND
+              OR (@p_InspectionAvailability<>'EXCEPTION' AND R.RepeatMode='OBJECTS' AND R.CountMode='FLEX' AND R.MinCount IS NOT NULL AND
                 (SELECT COUNT(DISTINCT CAST(V.C5 AS INT)) FROM @p_ItemValues V WHERE V.C1=I.C1 AND V.C2=I.C2)<R.MinCount)
               OR (R.RepeatMode='OBJECTS' AND R.CountMode='FLEX' AND R.MaxCount IS NOT NULL AND
                 (SELECT COUNT(DISTINCT CAST(V.C5 AS INT)) FROM @p_ItemValues V WHERE V.C1=I.C1 AND V.C2=I.C2)>R.MaxCount)
@@ -409,7 +416,8 @@ BEGIN
         JOIN dbo.PIP_M_CheckListWOPM_ItemRepeatField F ON F.IDItem=CAST(I.C2 AS INT) AND F.IsRequired=1
         JOIN (SELECT DISTINCT C1,C2,C5 FROM @p_ItemValues) O ON O.C1=I.C1 AND O.C2=I.C2
         LEFT JOIN @p_ItemValues V ON V.C1=O.C1 AND V.C2=O.C2 AND V.C5=O.C5 AND V.C3=CONVERT(VARCHAR(11),F.IDRepeat)
-        WHERE UPPER(ISNULL(I.C4,''))='REPEAT' AND ISNULL(LTRIM(RTRIM(V.C4)),'')=''
+        WHERE @p_InspectionAvailability<>'EXCEPTION'
+          AND UPPER(ISNULL(I.C4,''))='REPEAT' AND ISNULL(LTRIM(RTRIM(V.C4)),'')=''
     )
     BEGIN RAISERROR('A required REPEAT child field is missing in BATCH inspection.',16,1); RETURN; END;
 
@@ -553,6 +561,9 @@ BEGIN
             @p_GPSCapturedAt=@p_GPSCapturedAt,
             @p_TenantID=@p_TenantID,
             @p_SuiteNo=@p_SuiteNo,
+            @p_InspectionAvailability=@p_InspectionAvailability,
+            @p_InspectionExceptionReason=@p_InspectionExceptionReason,
+            @p_InspectionExceptionRemark=@p_InspectionExceptionRemark,
             @p_InspectionMode='BATCH',
             @p_InspectionNo=@V_InspectionNo,
             @p_Photos=@V_EmptyPhotos,
