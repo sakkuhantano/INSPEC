@@ -283,6 +283,21 @@ WHERE AppID='INSPEC'
                         throw new Exception("ClientInspectionID is required.");
 
                     string status = TokenString(record, "Status").ToUpperInvariant();
+                    string inspectionAvailability = String.IsNullOrWhiteSpace(TokenString(record, "InspectionAvailability"))
+                        ? "AVAILABLE" : TokenString(record, "InspectionAvailability").Trim().ToUpperInvariant();
+                    string inspectionExceptionReason = Limit(TokenString(record, "InspectionExceptionReason"), 30).Trim().ToUpperInvariant();
+                    string inspectionExceptionRemark = Limit(TokenString(record, "InspectionExceptionRemark"), 500).Trim();
+                    bool isException = inspectionAvailability == "EXCEPTION";
+                    if (inspectionAvailability != "AVAILABLE" && !isException)
+                        throw new Exception("Inspection Availability tidak valid.");
+                    if (isException && !new[] { "UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER" }
+                        .Contains(inspectionExceptionReason, StringComparer.OrdinalIgnoreCase))
+                        throw new Exception("Exception Reason wajib dipilih.");
+                    if (!isException)
+                    {
+                        inspectionExceptionReason = "";
+                        inspectionExceptionRemark = "";
+                    }
                     string submittedMode = TokenString(record, "InspectionMode").Trim().ToUpperInvariant();
                     string inspectionMode = submittedMode;
                     if (inspectionMode == "") inspectionMode = "STANDARD";
@@ -460,6 +475,10 @@ WHERE ClientInspectionID=@ClientInspectionID",
                             }
                         }
                     }
+
+                    if (isException && inspectionExceptionRemark.Length == 0 &&
+                        incomingPhotos.Count == 0 && incomingBatchPhotos.Count == 0)
+                        throw new Exception("Inspection Exception wajib memiliki Remark atau minimal satu foto bukti.");
 
                     if (isBatchInspection)
                     {
@@ -997,7 +1016,7 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                         string repeatMode = Convert.ToString(repeatConfig["RepeatMode"]).ToUpperInvariant();
                                         JArray repeatObjects = answer == null ? null : answer["RepeatValues"] as JArray;
                                         if (repeatObjects == null) repeatObjects = new JArray();
-                                        if (repeatMode == "FIELDS" && repeatObjects.Count != 1)
+                                        if (!isException && repeatMode == "FIELDS" && repeatObjects.Count != 1)
                                             throw new Exception(pointPrefix + "REPEAT FIELDS " + itemLabel + " harus memiliki tepat satu record.");
                                         if (repeatMode == "OBJECTS")
                                         {
@@ -1005,9 +1024,9 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                             string countMode = Convert.ToString(repeatConfig["CountMode"]).ToUpperInvariant();
                                             int minCount = repeatConfig["MinCount"] == DBNull.Value ? 0 : Convert.ToInt32(repeatConfig["MinCount"]);
                                             int maxCount = repeatConfig["MaxCount"] == DBNull.Value ? Int32.MaxValue : Convert.ToInt32(repeatConfig["MaxCount"]);
-                                            if (countMode == "FIXED" && objectCount != Convert.ToInt32(repeatConfig["FixedCount"]))
+                                            if (!isException && countMode == "FIXED" && objectCount != Convert.ToInt32(repeatConfig["FixedCount"]))
                                                 throw new Exception(pointPrefix + "Jumlah " + itemLabel + " harus " + Convert.ToString(repeatConfig["FixedCount"]) + ".");
-                                            if (countMode == "FLEX" && (objectCount < minCount || objectCount > maxCount))
+                                            if (countMode == "FLEX" && ((!isException && objectCount < minCount) || objectCount > maxCount))
                                                 throw new Exception(pointPrefix + "Jumlah " + itemLabel + " di luar batas yang ditentukan.");
                                         }
                                         var objectIndexes = new HashSet<int>();
@@ -1026,7 +1045,7 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                                 string repeatFieldLabel = Convert.ToString(field["FieldLabel"]);
                                                 JToken childValue = childValues == null ? null : childValues[repeatId];
                                                 string childText = childValue == null || childValue.Type == JTokenType.Null ? "" : childValue.ToString().Trim();
-                                                if (childText.Length == 0)
+                                                if (childText.Length == 0 && !isException)
                                                     throw new Exception(pointPrefix + repeatFieldLabel + " pada " + itemLabel + " wajib diisi.");
                                                 if (childText.Length == 0) continue;
                                                 string fieldType = Convert.ToString(field["FieldType"]).ToUpperInvariant();
@@ -1057,7 +1076,7 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                             throw new Exception(pointPrefix + "ObjectIndex REPEAT " + itemLabel + " harus berurutan mulai dari 0.");
                                     }
 
-                                    if (Convert.ToBoolean(templateItem["IsValueRequired"]))
+                                    if (!isException && Convert.ToBoolean(templateItem["IsValueRequired"]))
                                     {
                                         if (itemType == "GROUP")
                                         {
@@ -1178,9 +1197,9 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                         ((Convert.ToBoolean(templateItem["IsRemark2Mandatory"]) &&
                                           (Convert.ToBoolean(templateItem["IsUseDefaultRemark2"]) || Convert.ToBoolean(templateItem["IsRemark2Required"]))) ||
                                          selectedOptionRequiresRemark);
-                                    if (remark1Required && String.IsNullOrWhiteSpace(remark1))
+                                    if (!isException && remark1Required && String.IsNullOrWhiteSpace(remark1))
                                         throw new Exception(pointPrefix + "Remark 1 wajib diisi pada " + itemLabel + ".");
-                                    if (remark2Required && String.IsNullOrWhiteSpace(remark2))
+                                    if (!isException && remark2Required && String.IsNullOrWhiteSpace(remark2))
                                         throw new Exception(pointPrefix + "Remark 2 wajib diisi pada " + itemLabel + ".");
                                 }
 
@@ -1193,14 +1212,14 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                     String.Equals(TokenString(photo, "Type"), "BEFORE", StringComparison.OrdinalIgnoreCase));
                                 bool hasAfter = submittedPhotos.OfType<JObject>().Any(photo =>
                                     String.Equals(TokenString(photo, "Type"), "AFTER", StringComparison.OrdinalIgnoreCase));
-                                if ((photoRequirement == "BEFORE" || photoRequirement == "BOTH") && !hasBefore)
+                                if (!isException && (photoRequirement == "BEFORE" || photoRequirement == "BOTH") && !hasBefore)
                                     throw new Exception(pointPrefix + "Foto BEFORE wajib dilampirkan sesuai Master Checklist Version.");
                                 if (isDynamicPoints)
                                 {
-                                    if (requiresAfterPhoto && !hasAfter)
+                                    if (!isException && requiresAfterPhoto && !hasAfter)
                                         throw new Exception(pointPrefix + "Foto AFTER wajib dilampirkan karena terdapat pilihan OPTION yang mewajibkan remark.");
                                 }
-                                else if ((photoRequirement == "AFTER" || photoRequirement == "BOTH") && !hasAfter)
+                                else if (!isException && (photoRequirement == "AFTER" || photoRequirement == "BOTH") && !hasAfter)
                                     throw new Exception(pointPrefix + "Foto AFTER wajib dilampirkan sesuai Master Checklist Version.");
                             }
                         }
@@ -1256,7 +1275,7 @@ WHERE M.CompanyID=@CompanyID AND M.LocationID=@LocationID
 
                                     JObject submittedPoint = (submittedPointArray.OfType<JObject>()).FirstOrDefault(point =>
                                         TokenLong(point, "InspectionPointID") == masterPointID);
-                                    if (submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
+                                    if (!isException && submittedPoint != null && Convert.ToBoolean(masterPoint["IsNormalAbnormalRequired"]))
                                     {
                                         string condition = TokenString(submittedPoint, "PointCondition").ToUpperInvariant();
                                         string abnormalRemark = TokenString(submittedPoint, "AbnormalRemark").Trim();
@@ -1312,7 +1331,7 @@ ORDER BY S.DisplayOrder,I.DisplayOrder",
                                 string selectedValue = standardItemsById.TryGetValue(itemId, out submittedAnswer)
                                     ? TokenString(submittedAnswer, "Value").Trim() : "";
 
-                                if (Convert.ToBoolean(versionItem["IsValueRequired"]) && selectedValue.Length == 0)
+                                if (!isException && Convert.ToBoolean(versionItem["IsValueRequired"]) && selectedValue.Length == 0)
                                     throw new Exception("Checklist " + itemLabel +
                                         " (IDItem " + itemId.ToString(CultureInfo.InvariantCulture) +
                                         ") wajib dipilih sebelum Inspection sync.");
@@ -1399,6 +1418,9 @@ WHERE InspectionID=@InspectionID",
                             new SqlParameter("@p_FollowUp", Limit(String.IsNullOrWhiteSpace(TokenString(record, "FollowUp")) ? "No Follow Up" : TokenString(record, "FollowUp"), 30)),
                             new SqlParameter("@p_FollowUpSection", Limit(TokenString(record, "FollowUpSection"), 10)),
                             new SqlParameter("@p_FollowUpRemark", Limit(TokenString(record, "FollowUpRemark"), 300)),
+                            new SqlParameter("@p_InspectionAvailability", inspectionAvailability),
+                            new SqlParameter("@p_InspectionExceptionReason", inspectionExceptionReason),
+                            new SqlParameter("@p_InspectionExceptionRemark", inspectionExceptionRemark),
                             new SqlParameter("@p_UpdateUser", Limit(userId, 50)),
                             CreateInspectionGpsDecimalParameter("@p_GPSLatitude", TokenString(record, "GPSLatitude"), 10, 7),
                             CreateInspectionGpsDecimalParameter("@p_GPSLongitude", TokenString(record, "GPSLongitude"), 10, 7),
