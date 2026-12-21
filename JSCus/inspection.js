@@ -2615,6 +2615,17 @@ function isInspectionExceptionRecord(record) {
     return String(record && record.InspectionAvailability || "AVAILABLE").trim().toUpperCase() === "EXCEPTION";
 }
 
+function getInspectionExceptionReasonLabel(reason) {
+    const labels = {
+        UNDER_REPAIR: "Under Repair / Dalam Perbaikan",
+        OUT_OF_SERVICE: "Out of Service / Breakdown",
+        ACCESS_RESTRICTED: "Access Restricted",
+        OTHER: "Other"
+    };
+    const key = String(reason || "").trim().toUpperCase();
+    return labels[key] || key || "-";
+}
+
 function getInspectionAvailabilityFromInputs() {
     return String((document.getElementById("selInspectionAvailability") || {}).value || "AVAILABLE").toUpperCase();
 }
@@ -3022,7 +3033,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
         banner.id = "inspectionExceptionBanner";
         banner.className = "alert alert-warning small mb-3";
         banner.innerHTML = '<div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
-            '<div>Reason: ' + escInspection(record.InspectionExceptionReason || "-") + '</div>' +
+            '<div>Reason: ' + escInspection(getInspectionExceptionReasonLabel(record.InspectionExceptionReason)) + '</div>' +
             (record.InspectionExceptionRemark ? '<div class="mt-1">' + escInspection(record.InspectionExceptionRemark) + '</div>' : '') +
             '<div class="mt-1">Checklist mandatory tidak diwajibkan untuk transaksi ini. Bukti exception dilampirkan melalui foto atau remark.</div>';
         host.insertBefore(banner, host.firstChild);
@@ -12506,7 +12517,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
         const exceptionInfoHtml = isInspectionExceptionRecord(h)
             ? '<div class="alert alert-warning mt-3 mb-0"><div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
                 '<div><strong>Availability:</strong> Tidak dapat dilakukan inspeksi</div>' +
-                '<div><strong>Reason:</strong> ' + escInspection(h.InspectionExceptionReason || "-") + '</div>' +
+                '<div><strong>Reason:</strong> ' + escInspection(getInspectionExceptionReasonLabel(h.InspectionExceptionReason)) + '</div>' +
                 (String(h.InspectionExceptionRemark || "").trim()
                     ? '<div class="mt-1"><strong>Remark:</strong> ' + escInspection(h.InspectionExceptionRemark) + '</div>' : '') +
                 '<div class="small mt-1">Checklist mandatory tidak diwajibkan pada transaksi ini. Periksa bukti exception sebelum approval.</div></div>'
