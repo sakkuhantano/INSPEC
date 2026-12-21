@@ -2992,11 +2992,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     const summaryInput = document.getElementById("txtInspectionSummary");
     if (summaryInput) {
         // Older Exception drafts stored their explanation in the legacy PARAM remark field.
-        // Reuse that text as the existing Final Inspection Summary; do not show a second field.
-        const savedSummary = record.Summary ||
-            (isInspectionExceptionRecord(record) ? record.InspectionExceptionRemark : "") || "";
-        if (!String(record.Summary || "").trim() && String(savedSummary).trim())
-            record.Summary = savedSummary;
+        // Exception explanation is stored only in the existing Final Inspection Summary.
         // This shared field may still carry readOnly=true from the server-submitted detail view.
         // Reset it for the technician form; currentInspectionReadOnly controls actual access.
         summaryInput.readOnly = false;
@@ -6130,7 +6126,6 @@ async function refreshSavedInspectionList() {
             local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
             local.InspectionAvailability = serverRecord.InspectionAvailability || local.InspectionAvailability || "AVAILABLE";
             local.InspectionExceptionReason = serverRecord.InspectionExceptionReason || "";
-            local.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark || "";
             local.VoidedServerInspection = true;
             local.UpdatedAt = serverRecord.UpdateDate || local.UpdatedAt || new Date().toISOString();
             await persistInspectionRecord(local);
@@ -6157,7 +6152,6 @@ async function refreshSavedInspectionList() {
         local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
         local.InspectionAvailability = serverRecord.InspectionAvailability || local.InspectionAvailability || "AVAILABLE";
         local.InspectionExceptionReason = serverRecord.InspectionExceptionReason || "";
-        local.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark || "";
         local.ApprovalBatchID = null;
         local.VoidedServerInspection = true;
         local.UpdatedAt = serverRecord.UpdateDate || new Date().toISOString();
@@ -7214,7 +7208,6 @@ async function openSavedInspection(localId) {
             if (serverRecord.ReasonVoid) record.ReasonVoid = serverRecord.ReasonVoid;
             if (serverRecord.InspectionAvailability != null) record.InspectionAvailability = serverRecord.InspectionAvailability;
             if (serverRecord.InspectionExceptionReason != null) record.InspectionExceptionReason = serverRecord.InspectionExceptionReason;
-            if (serverRecord.InspectionExceptionRemark != null) record.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark;
             if (serverRecord.IsSubmitted != null) record.IsSubmitted = serverRecord.IsSubmitted;
             if (serverRecord.SubmittedBy != null) record.SubmittedBy = serverRecord.SubmittedBy;
             if (serverRecord.SubmittedByName != null) record.SubmittedByName = serverRecord.SubmittedByName;
@@ -12635,7 +12628,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
             '</div></div></div>') : "";
         const templateSummaryText = template && (template.SummarySampleText || template.summarySampleText || (template.VersionInfo && template.VersionInfo.SummarySampleText)) || "";
         const summaryRequired = isInspectionExceptionRecord(h) || !templateAvailable || inspectionTemplateRequiresSummary(template);
-        const displayedSummary = h.Summary || (isInspectionExceptionRecord(h) ? h.InspectionExceptionRemark : "") || "";
+        const displayedSummary = h.Summary || "";
         const summaryHtml = summaryRequired ? '<div class="accordion-item border-info shadow-sm mt-3" id="inspectionApprovalSummaryPanel"><div class="accordion-header"><div class="accordion-button bg-info-subtle text-dark fw-bold"><i class="bi bi-clipboard2-check-fill fs-5 me-2 text-info"></i><div class="d-flex flex-column"><span>FINAL INSPECTION SUMMARY</span><small class="text-muted fw-normal">Ringkasan hasil inspeksi dan pekerjaan yang telah dilakukan.</small></div></div></div><div class="accordion-body p-3"><div class="alert alert-info py-2 px-3 mb-3 small"><i class="bi bi-info-circle-fill me-1"></i>Jelaskan secara singkat hasil pemeriksaan, tindakan yang dilakukan, serta kondisi akhir unit setelah pekerjaan selesai.</div><textarea class="form-control" rows="5" maxlength="500" disabled placeholder="' + escInspection(templateSummaryText) + '">' + escInspection(displayedSummary) + '</textarea><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted">Maksimum 500 karakter.</small><small class="text-muted">' + String(displayedSummary.length) + ' / 500</small></div></div></div>' : "";
         const reasonVoidHtml = String(h.ReasonVoid || "").trim()
             ? '<div class="accordion-item border-danger shadow-sm mt-3" id="inspectionApprovalReasonVoidPanel">' +
