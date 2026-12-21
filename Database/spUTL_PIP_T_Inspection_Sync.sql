@@ -50,13 +50,11 @@ BEGIN
     SET @p_InspectionMode=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionMode,''),'STANDARD'))));
     SET @p_InspectionAvailability=UPPER(LTRIM(RTRIM(ISNULL(NULLIF(@p_InspectionAvailability,''),'AVAILABLE'))));
     SET @p_InspectionExceptionReason=UPPER(LTRIM(RTRIM(ISNULL(@p_InspectionExceptionReason,''))));
-    SET @p_InspectionExceptionRemark=ISNULL(@p_InspectionExceptionRemark,'');
+    SET @p_InspectionExceptionRemark=''; -- Legacy column is no longer used; exception explanation is stored in Summary.
     IF @p_InspectionAvailability NOT IN ('AVAILABLE','EXCEPTION')
     BEGIN RAISERROR('Invalid InspectionAvailability.',16,1); RETURN; END;
     IF @p_InspectionAvailability='EXCEPTION' AND @p_InspectionExceptionReason NOT IN ('UNDER_REPAIR','OUT_OF_SERVICE','ACCESS_RESTRICTED','OTHER')
     BEGIN RAISERROR('A valid InspectionExceptionReason is required.',16,1); RETURN; END;
-    IF @p_InspectionAvailability='EXCEPTION' AND ISNULL(LTRIM(RTRIM(@p_InspectionExceptionRemark)),'')=''
-    BEGIN RAISERROR('Exception Remark is required.',16,1); RETURN; END;
     IF @p_InspectionAvailability<>'EXCEPTION'
     BEGIN
         SET @p_InspectionExceptionReason='';
@@ -99,6 +97,10 @@ BEGIN
     SET @p_StartDateTime = ISNULL(@p_StartDateTime, CONVERT(DATETIME,'19000101',112));
     SET @p_EndDateTime = ISNULL(@p_EndDateTime, CONVERT(DATETIME,'19000101',112));
     SET @p_Summary = ISNULL(@p_Summary, '');
+    IF @p_InspectionAvailability='EXCEPTION'
+       AND UPPER(LTRIM(RTRIM(ISNULL(@p_Status,''))))='DONE'
+       AND LTRIM(RTRIM(@p_Summary))=''
+    BEGIN RAISERROR('Final Inspection Summary is required for Exception inspections.',16,1); RETURN; END;
     SET @p_FollowUp = ISNULL(NULLIF(LTRIM(RTRIM(@p_FollowUp)), ''), 'No Follow Up');
     SET @p_FollowUpSection = ISNULL(@p_FollowUpSection, '');
     SET @p_FollowUpRemark = ISNULL(@p_FollowUpRemark, '');
