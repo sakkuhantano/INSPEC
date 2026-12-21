@@ -6063,6 +6063,9 @@ async function refreshSavedInspectionList() {
             local.ReasonVoid = serverRecord.ReasonVoid || serverRecord.ReasonVoid1 || serverRecord.ReasonVoid2 || "";
             local.ReasonVoid1 = serverRecord.ReasonVoid1 || "";
             local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
+            local.InspectionAvailability = serverRecord.InspectionAvailability || local.InspectionAvailability || "AVAILABLE";
+            local.InspectionExceptionReason = serverRecord.InspectionExceptionReason || "";
+            local.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark || "";
             local.VoidedServerInspection = true;
             local.UpdatedAt = serverRecord.UpdateDate || local.UpdatedAt || new Date().toISOString();
             await persistInspectionRecord(local);
@@ -6087,6 +6090,9 @@ async function refreshSavedInspectionList() {
         local.ReasonVoid = serverRecord.ReasonVoid || serverRecord.ReasonVoid1 || serverRecord.ReasonVoid2 || "";
         local.ReasonVoid1 = serverRecord.ReasonVoid1 || "";
         local.ReasonVoid2 = serverRecord.ReasonVoid2 || "";
+        local.InspectionAvailability = serverRecord.InspectionAvailability || local.InspectionAvailability || "AVAILABLE";
+        local.InspectionExceptionReason = serverRecord.InspectionExceptionReason || "";
+        local.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark || "";
         local.ApprovalBatchID = null;
         local.VoidedServerInspection = true;
         local.UpdatedAt = serverRecord.UpdateDate || new Date().toISOString();
@@ -7141,6 +7147,9 @@ async function openSavedInspection(localId) {
             if (serverRecord.EndDateTime) record.EndDateTime = serverRecord.EndDateTime;
             if (serverRecord.InspectionID != null) record.ServerInspectionID = Number(serverRecord.InspectionID);
             if (serverRecord.ReasonVoid) record.ReasonVoid = serverRecord.ReasonVoid;
+            if (serverRecord.InspectionAvailability != null) record.InspectionAvailability = serverRecord.InspectionAvailability;
+            if (serverRecord.InspectionExceptionReason != null) record.InspectionExceptionReason = serverRecord.InspectionExceptionReason;
+            if (serverRecord.InspectionExceptionRemark != null) record.InspectionExceptionRemark = serverRecord.InspectionExceptionRemark;
             if (serverRecord.IsSubmitted != null) record.IsSubmitted = serverRecord.IsSubmitted;
             if (serverRecord.SubmittedBy != null) record.SubmittedBy = serverRecord.SubmittedBy;
             if (serverRecord.SubmittedByName != null) record.SubmittedByName = serverRecord.SubmittedByName;
