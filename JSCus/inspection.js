@@ -5803,6 +5803,7 @@ window.submitInspectionBatch = async function () {
     Object.assign(record, followUp);
     record.ActiveInspectionPointID = 0;
     record.Status = "DONE";
+    record.IsSubmitted = true;
     record.EndDateTime = localDateTimeString(new Date());
     record.SyncStatus = "PENDING";
     record.UpdatedAt = new Date().toISOString();
@@ -5924,6 +5925,7 @@ async function saveInspection(status) {
     currentInspectionRecord.Summary = document.getElementById("txtInspectionSummary").value.trim();
     Object.assign(currentInspectionRecord, collectInspectionFollowUp());
     currentInspectionRecord.Status = status;
+    currentInspectionRecord.IsSubmitted = status === "DONE";
     currentInspectionRecord.SyncStatus = "PENDING";
     currentInspectionRecord.UpdatedAt = new Date().toISOString();
     // A voided inspection is being corrected, not restarted; preserve its original timestamps.
@@ -6015,6 +6017,20 @@ async function refreshSavedInspectionList() {
     const fromDate = parsedFromDate || today;
     const thruDate = parsedThruDate || today;
     const all = await readInspectionStore("inspection_records");
+
+    // Older local submissions may have Status=DONE but no IsSubmitted flag.
+    // The Submitted list requires IsSubmitted=true, while Draft requires Status=DRAFT;
+    // without this normalization such records disappear from both tabs after reload.
+    for (const record of all) {
+        if (!record.ServerOnly &&
+            String(record.Status || "").toUpperCase() === "DONE" &&
+            String(record.SyncStatus || "").toUpperCase() === "PENDING" &&
+            record.IsSubmitted !== true && Number(record.IsSubmitted) !== 1) {
+            record.IsSubmitted = true;
+            await persistInspectionRecord(record);
+        }
+    }
+
     serverSlotRecords = all.filter(record => record.ServerOnly && record.CompanyID === inspectionCompanyID &&
         record.LocationID === inspectionLocationID);
     if (navigator.onLine) {
