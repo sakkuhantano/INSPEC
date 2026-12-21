@@ -12487,6 +12487,14 @@ async function loadInspectionApprovalDetail(inspectionId) {
             '<div><strong>Captured:</strong> ' + (h.GPSCapturedAt ? escInspection(formatInspectionDateDMY(h.GPSCapturedAt) + " " + formatInspectionClock(h.GPSCapturedAt)) : "-") + '</div>' +
             (!isDynamicMotorApproval && hasGps && navigator.onLine ? '<a class="btn btn-sm btn-outline-primary mt-2" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(gpsQuery) + '" target="_blank" rel="noopener">Buka di Google Maps</a>' : '') +
             gpsMapHtml + '</div>';
+        const exceptionInfoHtml = isInspectionExceptionRecord(h)
+            ? '<div class="alert alert-warning mt-3 mb-0"><div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
+                '<div><strong>Availability:</strong> Tidak dapat dilakukan inspeksi</div>' +
+                '<div><strong>Reason:</strong> ' + escInspection(h.InspectionExceptionReason || "-") + '</div>' +
+                (String(h.InspectionExceptionRemark || "").trim()
+                    ? '<div class="mt-1"><strong>Remark:</strong> ' + escInspection(h.InspectionExceptionRemark) + '</div>' : '') +
+                '<div class="small mt-1">Checklist mandatory tidak diwajibkan pada transaksi ini. Periksa bukti exception sebelum approval.</div></div>'
+            : "";
         document.getElementById("inspectionApprovalParameters").innerHTML =
             '<div class="row g-3">' +
             '<div class="col-12 col-md-6"><div class="border rounded p-3 h-100"><div class="fw-semibold mb-2">Inspection Parameters</div>' +
@@ -12501,7 +12509,7 @@ async function loadInspectionApprovalDetail(inspectionId) {
             '<div><strong>Section:</strong> ' + escInspection(h.SectionID || "-") + '</div></div></div>' +
             '<div class="col-12 col-md-6"><div class="border rounded p-3 h-100"><div class="fw-semibold mb-2">Inspection Template</div>' +
             '<div><strong>Template:</strong> ' + escInspection(h.TemplateNo || "-") + ' / v' + escInspection(h.TemplateVersion || "-") + '</div>' +
-            '</div></div></div>' + gpsCardHtml;
+            '</div></div></div>' + gpsCardHtml + exceptionInfoHtml;
         const renderApprovalPhotoStage = (type, pointId) => {
             const stagePhotos = photos.filter(photo =>
                 String(photo.Type || "").toUpperCase() === type &&
