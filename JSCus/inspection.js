@@ -11902,11 +11902,13 @@ function renderChiefOutstandingInspections() {
     if (info) info.textContent = from + "-" + to + " of " + total + " inspections • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
     if (goInput) { goInput.value = chiefOutstandingInspectionPage; goInput.max = pageCount; }
     if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
-    [["chiefOutstandingInspectionFirstPage", chiefOutstandingInspectionPage <= 1],
-     ["chiefOutstandingInspectionPrevPage", chiefOutstandingInspectionPage <= 1],
-     ["chiefOutstandingInspectionNextPage", chiefOutstandingInspectionPage >= pageCount],
-     ["chiefOutstandingInspectionLastPage", chiefOutstandingInspectionPage >= pageCount]].forEach(function (item) {
-        const button = document.getElementById("btn" + item[0]);
+    [
+        ["btnChiefOutstandingInspectionFirstPage", chiefOutstandingInspectionPage <= 1],
+        ["btnChiefOutstandingInspectionPrevPage", chiefOutstandingInspectionPage <= 1],
+        ["btnChiefOutstandingInspectionNextPage", chiefOutstandingInspectionPage >= pageCount],
+        ["btnChiefOutstandingInspectionLastPage", chiefOutstandingInspectionPage >= pageCount]
+    ].forEach(function (item) {
+        const button = document.getElementById(item[0]);
         if (button) button.disabled = item[1];
     });
     const sortHeader = document.querySelector("#chiefOutstandingInspectionTable [data-chief-outstanding-sort]");
