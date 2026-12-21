@@ -10034,8 +10034,11 @@ function renderInspectionApprovalQueue(serverTotalCount) {
         const actionDateLabel = currentInspectionApprovalTab === "VOID" ? "Void Date" :
             (currentInspectionApprovalTab === "APPROVED" ? "Approved" :
                 (currentInspectionApprovalTab === "BATCH_SUBMITTED" ? "Sent to Chief" : "Approved / Sent"));
-        const isChief2Approved = isInspectionFlagEnabled(row.IsApproved2, false);
-        const isChief1Approved = isInspectionFlagEnabled(row.IsApproved1, false);
+        const isChief2Approved = isInspectionFlagEnabled(row.IsApproved2, false) ||
+            String(rawStatusLabel).toUpperCase() === "ACKNOWLEDGE 2" || !!String(row.Approved2By || "").trim();
+        const isChief1Approved = isInspectionFlagEnabled(row.IsApproved1, false) ||
+            String(rawStatusLabel).toUpperCase() === "ACKNOWLEDGED" ||
+            String(rawStatusLabel).toUpperCase() === "ACKNOWLEDGE 1" || !!String(row.Approved1By || "").trim();
         const actionDate = currentInspectionApprovalTab === "VOID"
             ? row.VoidDate
             : (currentInspectionApprovalTab === "APPROVED"
