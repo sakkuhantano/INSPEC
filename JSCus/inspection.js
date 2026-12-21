@@ -2168,10 +2168,26 @@ const scheduledTime = isLightning
                     suiteNo: suiteNo
                 })
             });
-            const payload = await response.json();
-            if (!response.ok) {
-                const requestError = new Error((payload && payload.Message) || "Gagal memvalidasi jadwal inspeksi.");
+            const responseText = await response.text();
+            let payload = null;
+            let responseIsJson = false;
+            try {
+                payload = responseText ? JSON.parse(responseText) : null;
+                responseIsJson = !!payload;
+            } catch (_) {
+                // ASP.NET may return an HTML error page for an unhandled HTTP 500.
+            }
+            if (!response.ok || !responseIsJson) {
+                const serverMessage = payload && (
+                    payload.Message || payload.ExceptionMessage ||
+                    (payload.d && (payload.d.message || payload.d.Message))
+                );
+                const requestError = new Error(serverMessage ||
+                    (!responseIsJson
+                        ? "Server tidak mengembalikan JSON yang valid."
+                        : (response.statusText || "Gagal memvalidasi jadwal inspeksi.")));
                 requestError.status = response.status;
+                requestError.responseText = responseIsJson ? "" : responseText.substring(0, 1000);
                 throw requestError;
             }
             const check = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
@@ -2190,9 +2206,20 @@ const scheduledTime = isLightning
                 showToast("Validasi server menolak akses inspeksi: " + (err.message || err), "danger");
                 return;
             }
-            // If the server is unreachable, offline entry remains possible; upload performs final validation.
-            console.warn("Unable to pre-check duplicate inspection:", err);
-            showToast("Pemeriksaan jadwal server gagal. Jika koneksi bermasalah, inspeksi tetap bisa dibuat offline dan akan divalidasi lagi saat upload.", "warning");
+            // Keep the actual HTTP/network cause visible; do not label every server-side
+            // exception as a connection problem. Upload still performs final validation.
+            console.warn("Unable to pre-check duplicate inspection:", {
+                status: err.status || null,
+                message: err.message || String(err),
+                responseText: err.responseText || ""
+            });
+            const failureType = err.status
+                ? "HTTP " + err.status
+                : (/failed to fetch|networkerror|load failed/i.test(String(err.message || err))
+                    ? "gangguan jaringan" : "response error");
+            showToast("Pengecekan jadwal server gagal (" + failureType + "): " +
+                (err.message || String(err)) +
+                ". Inspeksi belum dipastikan bebas duplikat; Sync tetap akan memvalidasi ulang.", "warning");
         }
     }
 
