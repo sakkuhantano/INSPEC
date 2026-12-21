@@ -4269,7 +4269,8 @@ SELECT I.InspectionID, I.ClientInspectionID, I.InspectionNo, I.CompanyID, I.Loca
        CAST(NULL AS NVARCHAR(255)) AS TechnicianName, I.Status,
        I.IsSubmitted,I.SubmittedBy,CAST(NULL AS NVARCHAR(255)) AS SubmittedByName,I.SubmittedDate,
        I.IsApproved,I.ApprovedBy,CAST(NULL AS NVARCHAR(255)) AS ApprovedByName,I.ApprovedDate,I.ApprovalBatchID,
-       I.IsApproved1,I.Approved1By,I.Approved1Date,
+       I.IsApproved1,I.Approved1By,CAST(NULL AS NVARCHAR(255)) AS Approved1ByName,I.Approved1Date,
+       I.IsApproved2,I.Approved2By,CAST(NULL AS NVARCHAR(255)) AS Approved2ByName,I.Approved2Date,
        I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,
        I.FollowUp, I.FollowUpSection, I.FollowUpRemark, I.FollowUpWONo,
        ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD') AS InspectionMode,
@@ -4296,7 +4297,12 @@ INTO #InspectionApprovalQueue
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
 UPDATE Q SET Q.TechnicianName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
-UPDATE Q SET Q.ApprovedByName=E.Name FROM #InspectionApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+UPDATE Q SET Q.ApprovedByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.ApprovedBy)
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+UPDATE Q SET Q.Approved1ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved1By)
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved1By;
+UPDATE Q SET Q.Approved2ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved2By)
+FROM #InspectionApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved2By;
 SELECT * FROM #InspectionApprovalQueue ORDER BY InspectionDate DESC, InspectionID DESC;
 DROP TABLE #InspectionApprovalQueue",
                     new SqlParameter[] {
@@ -4567,7 +4573,8 @@ SELECT I.InspectionID,I.ClientInspectionID,I.InspectionNo,I.CompanyID,I.Location
        CAST(NULL AS NVARCHAR(255)) TechnicianName,I.Status,
        I.IsSubmitted,I.SubmittedBy,CAST(NULL AS NVARCHAR(255)) SubmittedByName,I.SubmittedDate,
        I.IsApproved,I.ApprovedBy,CAST(NULL AS NVARCHAR(255)) ApprovedByName,I.ApprovedDate,
-       I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,
+       I.IsApproved1,I.Approved1By,CAST(NULL AS NVARCHAR(255)) Approved1ByName,I.Approved1Date,
+       I.IsApproved2,I.Approved2By,CAST(NULL AS NVARCHAR(255)) Approved2ByName,I.Approved2Date,I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,
        I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
        'BATCH' InspectionMode,ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM') ScheduleSelectionMode,
        CASE WHEN I.Status='DRAFT' AND (ISNULL(I.ReasonVoid,'')<>'' OR ISNULL(I.ReasonVoid1,'')<>'' OR ISNULL(I.ReasonVoid2,'')<>'') THEN 'VOID'
@@ -4578,7 +4585,12 @@ INTO #LightningApprovalQueue
 " + scope + @"
 UPDATE Q SET Q.TechnicianName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.OwnerEmployeeID;
 UPDATE Q SET Q.SubmittedByName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.SubmittedBy;
-UPDATE Q SET Q.ApprovedByName=E.Name FROM #LightningApprovalQueue Q INNER JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+UPDATE Q SET Q.ApprovedByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.ApprovedBy)
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.ApprovedBy;
+UPDATE Q SET Q.Approved1ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved1By)
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved1By;
+UPDATE Q SET Q.Approved2ByName=ISNULL(NULLIF(LTRIM(RTRIM(E.Name)),''),Q.Approved2By)
+FROM #LightningApprovalQueue Q LEFT JOIN dbo.M_HRD_Employee E ON E.EmployeeID=Q.Approved2By;
 SELECT * FROM #LightningApprovalQueue ORDER BY InspectionDate DESC, InspectionID DESC;
 DROP TABLE #LightningApprovalQueue", createParameters(true));
                 var data = new List<Dictionary<string, object>>();
