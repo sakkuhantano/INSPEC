@@ -2248,6 +2248,11 @@ const scheduledTime = isLightning
         TemplateSnapshot: JSON.parse(JSON.stringify(template)),
         PhotoRequirement: getInspectionPhotoRequirement(template),
         InspectionDate: inspectionDate,
+        InspectionAvailability: getInspectionAvailabilityFromInputs() === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE",
+        InspectionExceptionReason: getInspectionAvailabilityFromInputs() === "EXCEPTION"
+            ? String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase() : "",
+        InspectionExceptionRemark: getInspectionAvailabilityFromInputs() === "EXCEPTION"
+            ? String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim() : "",
         StartDateTime: localDateTimeString(new Date()),
         EndDateTime: "",
         Status: "DRAFT",
@@ -2979,6 +2984,7 @@ async function renderInspectionForm(record, readOnly, initialTab) {
     updateInspectionFollowUpPanel();
 
     const template = record.TemplateSnapshot || {};
+    updateInspectionAvailabilityControls(record);
     const summaryTemplate = inspectionTemplates.find(x =>
         Number(x.IDTemplate) === Number(record.IDTemplate) &&
         Number(x.IDVersion) === Number(record.IDVersion)
@@ -7732,6 +7738,21 @@ async function applyInspectionParameters() {
     }
 
     const record = currentInspectionRecord;
+    const selectedAvailability = getInspectionAvailabilityFromInputs() === "EXCEPTION" ? "EXCEPTION" : "AVAILABLE";
+    const selectedExceptionReason = selectedAvailability === "EXCEPTION"
+        ? String((document.getElementById("selInspectionExceptionReason") || {}).value || "").trim().toUpperCase() : "";
+    const selectedExceptionRemark = selectedAvailability === "EXCEPTION"
+        ? String((document.getElementById("txtInspectionExceptionRemark") || {}).value || "").trim() : "";
+    if (selectedAvailability === "EXCEPTION" &&
+        !["UNDER_REPAIR", "OUT_OF_SERVICE", "ACCESS_RESTRICTED", "OTHER"].includes(selectedExceptionReason)) {
+        showToast("Pilih Exception Reason terlebih dahulu.", "warning");
+        document.getElementById("selInspectionExceptionReason").focus();
+        return false;
+    }
+    const availabilityChanged =
+        String(record.InspectionAvailability || "AVAILABLE").toUpperCase() !== selectedAvailability ||
+        String(record.InspectionExceptionReason || "") !== selectedExceptionReason ||
+        String(record.InspectionExceptionRemark || "") !== selectedExceptionRemark;
     const requestedMode = String(type.InspectionMode || "STANDARD").trim().toUpperCase();
     const scheduleSelectionMode = String(type.ScheduleSelectionMode || "PARAM").trim().toUpperCase();
     const isLightning = requestedMode === "BATCH" && scheduleSelectionMode === "INSPECT";
@@ -7757,7 +7778,20 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         Number(record.IDTemplate) !== Number(template.IDTemplate) ||
         Number(record.IDVersion) !== Number(template.IDVersion) ||
         getInspectionPhotoRequirement(record) !== getInspectionPhotoRequirement(template);
-    if (!changed) return true;
+    if (!changed) {
+        if (availabilityChanged) {
+            record.InspectionAvailability = selectedAvailability;
+            record.InspectionExceptionReason = selectedExceptionReason;
+            record.InspectionExceptionRemark = selectedExceptionRemark;
+            record.SyncStatus = "PENDING";
+            record.UpdatedAt = new Date().toISOString();
+            if (await isInspectionRecordPersisted(record.LocalInspectionID))
+                await persistInspectionRecord(record);
+            applyInspectionPhotoRequirement(record);
+            await renderInspectionPhotos();
+        }
+        return true;
+    }
 
     const photos = await getInspectionPhotos(record.LocalInspectionID);
     // Include unsaved form values as well as the last persisted checklist snapshot.
@@ -7801,6 +7835,9 @@ const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantI
         TemplateVersion: String(template.Version || ""),
         TemplateSnapshot: JSON.parse(JSON.stringify(template)),
         PhotoRequirement: getInspectionPhotoRequirement(template),
+        InspectionAvailability: selectedAvailability,
+        InspectionExceptionReason: selectedExceptionReason,
+        InspectionExceptionRemark: selectedExceptionRemark,
         SyncStatus: "PENDING",
         UpdatedAt: new Date().toISOString()
     });
