@@ -742,6 +742,11 @@ function wireInspectionEvents() {
         if (dateInput) dateInput.addEventListener("change", () =>
             refreshSavedInspectionList().catch(err => showToast(err.message || "Gagal memfilter tanggal submitted.", "warning")));
     });
+    ["selSubmittedProfitCenter", "selSubmittedSection"].forEach(id => {
+        const filter = document.getElementById(id);
+        if (filter) filter.addEventListener("change", () =>
+            refreshSavedInspectionList().catch(err => showToast(err.message || "Gagal memfilter submitted.", "warning")));
+    });
     const submittedFilters = document.getElementById("inspectionSubmittedFilters");
     const updateSubmittedFiltersVisibility = () => {
         const submittedActive = document.getElementById("inspectionSubmittedTab").classList.contains("active");
@@ -5863,7 +5868,9 @@ async function refreshSavedInspectionList() {
                     companyId: inspectionCompanyID,
                     locationId: inspectionLocationID,
                     fromDate: fromDate,
-                    thruDate: thruDate
+                    thruDate: thruDate,
+                    sectionId: String((document.getElementById("selSubmittedSection") || {}).value || ""),
+                    profitCenterNo: String((document.getElementById("selSubmittedProfitCenter") || {}).value || "")
                 })
             });
             const payload = await response.json();
@@ -5874,6 +5881,25 @@ async function refreshSavedInspectionList() {
                 inspectionRecords.forEach(record => {
                     if (!record.TechnicianName || record.TechnicianName === record.OwnerEmployeeID) record.TechnicianName = inspectionTechnicianName;
                 });
+            }
+            const saFilters = document.getElementById("submittedSaFilters");
+            const isSaLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+            if (saFilters) saFilters.classList.toggle("d-none", !(isSaLogin && result.isSa === true));
+            if (isSaLogin && result.isSa === true) {
+                const populateSaSelect = (id, placeholder, values, valueOf, labelOf) => {
+                    const select = document.getElementById(id);
+                    if (!select) return;
+                    const previous = select.value;
+                    const options = ['<option value="">'+placeholder+'</option>'].concat((values || []).map(item =>
+                        '<option value="' + escInspection(valueOf(item)) + '">' + escInspection(labelOf(item)) + '</option>'));
+                    select.innerHTML = options.join("");
+                    if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+                };
+                populateSaSelect("selSubmittedProfitCenter", "All profit centers",
+                    result.profitCenters || [], value => value, value => value);
+                populateSaSelect("selSubmittedSection", "All sections",
+                    result.sections || [], item => item.SectionID,
+                    item => item.SectionID + (item.ProfitCenterNo ? " · " + item.ProfitCenterNo : ""));
             }
             serverSubmittedInspectionRecords = result.data || [];
         } catch (err) {
@@ -5981,12 +6007,29 @@ async function refreshSavedInspectionList() {
             .map(section => section.trim().toUpperCase())
             .filter(Boolean)
     );
+    const isSaLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+    const selectedSubmittedSection = String((document.getElementById("selSubmittedSection") || {}).value || "").trim().toUpperCase();
+    const selectedSubmittedProfitCenter = String((document.getElementById("selSubmittedProfitCenter") || {}).value || "").trim().toUpperCase();
+    const submittedSectionProfitCenters = new Map();
+    Array.from((document.getElementById("selSubmittedSection") || {}).options || []).forEach(option => {
+        const parts = String(option.textContent || "").split(" · ");
+        if (option.value) submittedSectionProfitCenters.set(option.value.toUpperCase(), String(parts[1] || "").trim().toUpperCase());
+    });
+    const matchesSaSubmittedFilters = record => {
+        if (!isSaLogin) return true;
+        const section = String(record.SectionID || "").trim().toUpperCase();
+        if (selectedSubmittedSection && section !== selectedSubmittedSection) return false;
+        const profitCenter = String(record.ProfitCenterNo || submittedSectionProfitCenters.get(section) || "").trim().toUpperCase();
+        if (selectedSubmittedProfitCenter && profitCenter !== selectedSubmittedProfitCenter) return false;
+        return true;
+    };
 
     // Submitted contains every submitted transaction in the selected InspectionDate
     // range, including pending-sync and already-synced local records. Draft and
     // unresolved conflict/delete queues remain in the Draft workflow.
     const submittedCandidates = inspectionRecords.filter(record =>
-        allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase()) &&
+        (isSaLogin || allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) &&
+        matchesSaSubmittedFilters(record) &&
         String(record.Status || "").toUpperCase() !== "DRAFT" &&
         (record.IsSubmitted === true || Number(record.IsSubmitted) === 1) &&
         record.SyncStatus !== "CONFLICT" &&
@@ -5994,7 +6037,8 @@ async function refreshSavedInspectionList() {
         isInspectionWithinSubmittedRange(record, fromDate, thruDate));
 
     serverSubmittedInspectionRecords.forEach(record => {
-        if (!allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) return;
+        if (!isSaLogin && !allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) return;
+        if (!matchesSaSubmittedFilters(record)) return;
 
         // Server and local rows use the same InspectionDate filter.
         const inspectionDate = parseInspectionDate(record && record.InspectionDate);
