@@ -9871,8 +9871,9 @@ ORDER BY LTRIM(RTRIM(S.ProfitCenterNo))",
                     generatedCounts.Add(typeGroup.Count());
                 }
 
-                // Manual SPV/Admin Preview intentionally contains only R_Report inspection workbooks.
-                // Daily Log sheets are generated only by the scheduled 06:00 Chief batch process.
+                // SPV Approve > Preview is inspection-report-only. Do not call
+                // AddScheduledDailyLogSnapshot here: it invokes R_Report.GenerateDailyLogXlsx.
+                // Daily Log generation remains in the batch send/scheduler/recovery flows.
                 const int dailyLogCount = 0;
 
                 // Package generated inspection workbooks together when required.
