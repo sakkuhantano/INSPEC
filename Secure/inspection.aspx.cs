@@ -3470,10 +3470,13 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 THEN ISNULL(A2E.Name,I.Approved2By)
-         WHEN ISNULL(I.IsApproved1,0)=1 THEN ISNULL(A1E.Name,I.Approved1By)
-         WHEN ISNULL(I.IsApproved,0)=1 THEN ISNULL(AE.Name,I.ApprovedBy)
-         ELSE ISNULL(AE.Name,I.ApprovedBy) END,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 OR NULLIF(LTRIM(RTRIM(I.Approved2By)),'') IS NOT NULL
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(A2E.Name)),''),I.Approved2By)
+         WHEN ISNULL(I.IsApproved1,0)=1 OR NULLIF(LTRIM(RTRIM(I.Approved1By)),'') IS NOT NULL
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By)
+         WHEN ISNULL(I.IsApproved,0)=1
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy)
+         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,I.ApprovedDate,B.SentDate,ISNULL(B.ApprovalBatchID,I.ApprovalBatchID),
     I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'),
@@ -3518,9 +3521,9 @@ SELECT
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
-LEFT JOIN dbo.M_HRD_Employee AE ON AE.EmployeeID=I.ApprovedBy
-LEFT JOIN dbo.M_HRD_Employee A1E ON A1E.EmployeeID=I.Approved1By
-LEFT JOIN dbo.M_HRD_Employee A2E ON A2E.EmployeeID=I.Approved2By
+LEFT JOIN dbo.M_HRD_Employee AE ON LTRIM(RTRIM(AE.EmployeeID))=LTRIM(RTRIM(I.ApprovedBy))
+LEFT JOIN dbo.M_HRD_Employee A1E ON LTRIM(RTRIM(A1E.EmployeeID))=LTRIM(RTRIM(I.Approved1By))
+LEFT JOIN dbo.M_HRD_Employee A2E ON LTRIM(RTRIM(A2E.EmployeeID))=LTRIM(RTRIM(I.Approved2By))
 LEFT JOIN dbo.PIP_T_Inspection_ApprovalBatch B
     ON B.BatchNo=I.BatchNo AND B.CompanyID=I.CompanyID AND B.LocationID=I.LocationID
 CROSS APPLY
@@ -3685,10 +3688,13 @@ SELECT
     I.InspectionTypeCode,I.InspectionTypeName,I.InspectionTypeDetailCode,I.InspectionTypeDetailName,
     I.TenantID,I.SuiteNo,I.IDTemplate,I.IDVersion,I.ScheduledTime,I.TemplateNo,I.TemplateName,I.TemplateVersion,
     I.InspectionDate,I.StartDateTime,I.EndDateTime,I.Summary,I.OwnerEmployeeID,ISNULL(TE.Name,I.OwnerEmployeeID),I.Status,
-    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 THEN ISNULL(A2E.Name,I.Approved2By)
-         WHEN ISNULL(I.IsApproved1,0)=1 THEN ISNULL(A1E.Name,I.Approved1By)
-         WHEN ISNULL(I.IsApproved,0)=1 THEN ISNULL(AE.Name,I.ApprovedBy)
-         ELSE ISNULL(AE.Name,I.ApprovedBy) END,I.ApprovedDate,
+    I.IsSubmitted,I.SubmittedBy,I.SubmittedDate,I.IsApproved,I.ApprovedBy,CASE WHEN ISNULL(I.IsApproved2,0)=1 OR NULLIF(LTRIM(RTRIM(I.Approved2By)),'') IS NOT NULL
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(A2E.Name)),''),I.Approved2By)
+         WHEN ISNULL(I.IsApproved1,0)=1 OR NULLIF(LTRIM(RTRIM(I.Approved1By)),'') IS NOT NULL
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(A1E.Name)),''),I.Approved1By)
+         WHEN ISNULL(I.IsApproved,0)=1
+           THEN ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy)
+         ELSE ISNULL(NULLIF(LTRIM(RTRIM(AE.Name)),''),I.ApprovedBy) END,I.ApprovedDate,
     CAST(NULL AS DATETIME),CAST(NULL AS BIGINT),I.IsApproved1,I.Approved1By,I.Approved1Date,I.IsApproved2,I.Approved2By,I.Approved2Date,
     I.ApprovalRemark,I.ReasonVoid,I.ReasonVoid1,I.ReasonVoid2,I.FollowUp,I.FollowUpSection,I.FollowUpRemark,I.FollowUpWONo,
     'BATCH',ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM'),
@@ -3717,9 +3723,9 @@ SELECT
 FROM dbo.PIP_T_Inspection I
 LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.M_HRD_Employee TE ON TE.EmployeeID=I.OwnerEmployeeID
-LEFT JOIN dbo.M_HRD_Employee AE ON AE.EmployeeID=I.ApprovedBy
-LEFT JOIN dbo.M_HRD_Employee A1E ON A1E.EmployeeID=I.Approved1By
-LEFT JOIN dbo.M_HRD_Employee A2E ON A2E.EmployeeID=I.Approved2By
+LEFT JOIN dbo.M_HRD_Employee AE ON LTRIM(RTRIM(AE.EmployeeID))=LTRIM(RTRIM(I.ApprovedBy))
+LEFT JOIN dbo.M_HRD_Employee A1E ON LTRIM(RTRIM(A1E.EmployeeID))=LTRIM(RTRIM(I.Approved1By))
+LEFT JOIN dbo.M_HRD_Employee A2E ON LTRIM(RTRIM(A2E.EmployeeID))=LTRIM(RTRIM(I.Approved2By))
 CROSS APPLY
 (
     SELECT
