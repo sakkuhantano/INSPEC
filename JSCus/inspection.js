@@ -3010,6 +3010,16 @@ async function renderInspectionForm(record, readOnly, initialTab) {
           '</div>'
         : "";
     host.innerHTML = renderInspectionSections(template, savedItems, currentInspectionReadOnly, "inspectionSection");
+    if (isInspectionExceptionRecord(record)) {
+        const banner = document.createElement("div");
+        banner.id = "inspectionExceptionBanner";
+        banner.className = "alert alert-warning small mb-3";
+        banner.innerHTML = '<div class="fw-bold"><i class="bi bi-exclamation-triangle-fill me-1"></i>INSPECTION EXCEPTION</div>' +
+            '<div>Reason: ' + escInspection(record.InspectionExceptionReason || "-") + '</div>' +
+            (record.InspectionExceptionRemark ? '<div class="mt-1">' + escInspection(record.InspectionExceptionRemark) + '</div>' : '') +
+            '<div class="mt-1">Checklist mandatory tidak diwajibkan untuk transaksi ini. Bukti exception dilampirkan melalui foto atau remark.</div>';
+        host.insertBefore(banner, host.firstChild);
+    }
     await initializeInspectionRepeatCalculations(host);
 
 
@@ -3072,6 +3082,7 @@ function updateInspectionRemarkPanels(rootElement) {
         const versionRemark1Enabled = container.dataset.remark1VersionEnabled === "1";
         const versionRemark2Enabled = container.dataset.remark2VersionEnabled === "1";
         const isBatchRemarkMode = isInspectionMapMode(currentInspectionRecord && currentInspectionRecord.InspectionMode);
+        const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
         const baseRemark1Required = container.dataset.remark1BaseRequired === "1";
         const baseRemark2Required = container.dataset.remark2BaseRequired === "1";
         // Batch snapshot item flags are already ANDed with the template-version flag by the server.
@@ -3091,7 +3102,7 @@ function updateInspectionRemarkPanels(rootElement) {
                 (optionRequires && container.dataset.remark1BaseRequired !== "1"
                     ? (container.dataset.remark1VersionText || "Remark")
                     : (container.dataset.remark1ItemText || "Remark")) +
-                (showRemark1 && (container.dataset.remark1Mandatory === "1" || optionRequires) ? " (wajib)" : "");
+                (showRemark1 && !exceptionMode && (container.dataset.remark1Mandatory === "1" || optionRequires) ? " (wajib)" : "");
         }
         if (input) input.required = !isInspectionExceptionRecord(currentInspectionRecord) && showRemark1 && (container.dataset.remark1Mandatory === "1" || optionRequires);
         if (wrap2) {
@@ -3101,7 +3112,7 @@ function updateInspectionRemarkPanels(rootElement) {
                 (optionRequires && container.dataset.remark2BaseRequired !== "1"
                     ? (container.dataset.remark2VersionText || "Remark")
                     : (container.dataset.remark2ItemText || "Remark")) +
-                (showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires) ? " (wajib)" : "");
+                (showRemark2 && !exceptionMode && (container.dataset.remark2Mandatory === "1" || optionRequires) ? " (wajib)" : "");
         }
         if (input2) input2.required = !isInspectionExceptionRecord(currentInspectionRecord) && showRemark2 && (container.dataset.remark2Mandatory === "1" || optionRequires);
     });
@@ -3656,7 +3667,7 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
         ? versionRemarkRequiredOptions : [];
     const remarkOptions = itemRemarkOptions.concat(inheritedRemarkOptions)
         .map(x => String(x).trim()).filter((x, index, all) => x && all.indexOf(x) === index);
-    const selectedOptionRequiresRemark = type === "OPTION" && remarkOptions.includes(String(saved.Value || "").trim());
+    const selectedOptionRequiresRemark = !exceptionMode && type === "OPTION" && remarkOptions.includes(String(saved.Value || "").trim());
     const versionRemark1Enabled = isInspectionVersionRemarkEnabled(item, 1);
     const versionRemark2Enabled = isInspectionVersionRemarkEnabled(item, 2);
     const itemRemark1Required = isInspectionFlagEnabled(item.isRemark1Required != null ? item.isRemark1Required : item.IsRemark1Required, false);
@@ -3682,13 +3693,13 @@ function renderInspectionItem(item, savedItems, readOnly, idPrefix, versionRemar
         (versionRemark2Enabled && (itemRemark2Required || (type === "OPTION" && remarkOptions.length > 0)));
     const remark1 = renderRemark1
         ? '<div class="mt-2" data-role="remark1-wrap" style="' + (showRemark1 ? "" : "display:none;") + '"><label class="inspection-muted">' + escInspection(remark1Text) +
-          (showRemark1 && (itemRemark1Mandatory || selectedOptionRequiresRemark) ? ' (wajib)' : '') + '</label><input type="text" maxlength="500" data-role="remark1" class="form-control form-control-sm" value="' +
-          escInspection(saved.Remark1 || saved.Remark || "") + '"' + disabled + (showRemark1 && (itemRemark1Mandatory || selectedOptionRequiresRemark) ? ' required' : '') + '></div>'
+          (showRemark1 && !exceptionMode && (itemRemark1Mandatory || selectedOptionRequiresRemark) ? ' (wajib)' : '') + '</label><input type="text" maxlength="500" data-role="remark1" class="form-control form-control-sm" value="' +
+          escInspection(saved.Remark1 || saved.Remark || "") + '"' + disabled + (showRemark1 && !exceptionMode && (itemRemark1Mandatory || selectedOptionRequiresRemark) ? ' required' : '') + '></div>'
         : "";
     const remark2 = renderRemark2
         ? '<div class="mt-2" data-role="remark2-wrap" style="' + (showRemark2 ? "" : "display:none;") + '"><label class="inspection-muted">' + escInspection(remark2Text) +
-          (showRemark2 && (itemRemark2Mandatory || selectedOptionRequiresRemark) ? ' (wajib)' : '') + '</label><input type="text" maxlength="500" data-role="remark2" class="form-control form-control-sm" value="' +
-          escInspection(saved.Remark2 || "") + '"' + disabled + (showRemark2 && (itemRemark2Mandatory || selectedOptionRequiresRemark) ? ' required' : '') + '></div>'
+          (showRemark2 && !exceptionMode && (itemRemark2Mandatory || selectedOptionRequiresRemark) ? ' (wajib)' : '') + '</label><input type="text" maxlength="500" data-role="remark2" class="form-control form-control-sm" value="' +
+          escInspection(saved.Remark2 || "") + '"' + disabled + (showRemark2 && !exceptionMode && (itemRemark2Mandatory || selectedOptionRequiresRemark) ? ' required' : '') + '></div>'
         : "";
 
     return '<div class="inspection-item' + (saved.IsAnomali ? ' anomaly' : '') + '" data-item-id="' + id + '" data-item-type="' + escInspection(type) +
@@ -8128,7 +8139,8 @@ async function renderInspectionPhotos() {
     if (!currentInspectionRecord) return;
     const photos = await getCurrentInspectionPhotos();
     const requirement = getInspectionPhotoRequirement(currentInspectionRecord);
-    const beforeRequired = requirement === "BEFORE" || requirement === "BOTH";
+    const exceptionMode = isInspectionExceptionRecord(currentInspectionRecord);
+    const beforeRequired = exceptionMode || requirement === "BEFORE" || requirement === "BOTH";
     const afterRequired = requirement === "AFTER" || requirement === "BOTH";
     const hasBeforePhoto = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
     for (const type of ["BEFORE", "AFTER"]) {
