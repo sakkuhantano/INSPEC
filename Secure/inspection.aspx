@@ -4135,8 +4135,8 @@
                     <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
                         <colgroup>
                             <col style="width:6%" />
-                            <col style="width:67%" />
-                            <col style="width:27%" />
+                            <col style="width:45%" />
+                            <col style="width:48%" />
                         </colgroup>
                         <thead><tr>
                             <th class="text-center">No.</th>
