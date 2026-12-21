@@ -437,8 +437,8 @@ document.addEventListener("DOMContentLoaded", async function () {
         }
 
         const inspectionToday = localDateString(new Date());
-        document.getElementById("txtSubmittedFrom").value = "";
-        document.getElementById("txtSubmittedThru").value = "";
+        document.getElementById("txtSubmittedFrom").value = formatInspectionDateDMY(inspectionToday);
+        document.getElementById("txtSubmittedThru").value = formatInspectionDateDMY(inspectionToday);
         wireInspectionDatePicker("txtSubmittedFrom", "pickerSubmittedFrom");
         wireInspectionDatePicker("txtSubmittedThru", "pickerSubmittedThru");
         document.getElementById("txtInspectionDate").value = formatInspectionDateDMY(inspectionToday);
@@ -5835,10 +5835,10 @@ async function refreshSavedInspectionList() {
         showToast("Tanggal From/Thru tidak valid. Pastikan From tidak melewati Thru.", "warning");
         return;
     }
-    // Submitted defaults to the full available history. Users can narrow it
-    // with either or both date controls; Draft remains a date-independent queue.
+    // Submitted defaults to today; the same InspectionDate range applies to
+    // local pending-sync rows and server-synced rows. Draft remains separate.
     const today = localDateString(new Date());
-    const fromDate = parsedFromDate || "1753-01-01";
+    const fromDate = parsedFromDate || today;
     const thruDate = parsedThruDate || today;
     const all = await readInspectionStore("inspection_records");
     serverSlotRecords = all.filter(record => record.ServerOnly && record.CompanyID === inspectionCompanyID &&
@@ -5982,23 +5982,23 @@ async function refreshSavedInspectionList() {
             .filter(Boolean)
     );
 
-    // Keep completed local transactions visible until sync succeeds, regardless of InspectionDate.
-    // Synced local copies follow the selected date range; the server remains the source for synced rows.
-    // Apply the current employee section authorization before adding either local or server rows.
+    // Submitted contains every submitted transaction in the selected InspectionDate
+    // range, including pending-sync and already-synced local records. Draft and
+    // unresolved conflict/delete queues remain in the Draft workflow.
     const submittedCandidates = inspectionRecords.filter(record =>
         allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase()) &&
-        record.Status === "DONE" &&
+        String(record.Status || "").toUpperCase() !== "DRAFT" &&
+        (record.IsSubmitted === true || Number(record.IsSubmitted) === 1) &&
         record.SyncStatus !== "CONFLICT" &&
         record.SyncStatus !== "DELETE_PENDING" &&
-        (record.SyncStatus !== "SYNCED" ||
-            isInspectionWithinSubmittedRange(record, fromDate, thruDate)));
+        isInspectionWithinSubmittedRange(record, fromDate, thruDate));
 
     serverSubmittedInspectionRecords.forEach(record => {
         if (!allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) return;
 
-        // Server rows appear in Submitted by the server-side approval/void date range.
-        const syncDate = parseInspectionDate(record && record.SyncDate);
-        if (!syncDate || syncDate < fromDate || syncDate > thruDate) return;
+        // Server and local rows use the same InspectionDate filter.
+        const inspectionDate = parseInspectionDate(record && record.InspectionDate);
+        if (!inspectionDate || inspectionDate < fromDate || inspectionDate > thruDate) return;
 
         // Match server rows to local counterparts using stable IDs first, then transaction number.
         const local = inspectionRecords.find(item =>
@@ -6580,13 +6580,10 @@ function renderInspectionRecordTable(records, host, submitted) {
 }
 
 function isInspectionWithinSubmittedRange(record, fromDate, thruDate) {
-    // LastSyncAt is stored as an ISO UTC timestamp; compare its local calendar date.
-    const syncValue = record && (record.LastSyncAt || record.SyncDate);
-    if (!syncValue) return false;
-    const parsed = new Date(syncValue);
-    if (Number.isNaN(parsed.getTime())) return false;
-    const syncDate = localDateString(parsed);
-    return syncDate >= fromDate && syncDate <= thruDate;
+    // Use the inspection's business date for both pending-sync and synced rows.
+    // A pending-sync transaction has no server SyncDate yet.
+    const inspectionDate = parseInspectionDate(record && record.InspectionDate);
+    return !!inspectionDate && inspectionDate >= fromDate && inspectionDate <= thruDate;
 }
 
 function parseInspectionDate(value) {
