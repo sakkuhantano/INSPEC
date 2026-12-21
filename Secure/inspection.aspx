@@ -1196,10 +1196,6 @@
             width: 100%;
             min-width: 0;
         }
-        #btnFilterSubmitted {
-            grid-column: 1 / -1;
-            width: 100%;
-        }
     }
 
     /* Draft and Submitted lists: turn the seven-column grid into readable cards on phones. */
@@ -4315,9 +4311,6 @@
                 <div class="inspection-filter-control"><label for="selSubmittedType" class="form-label small mb-1">Inspection Type</label><select id="selSubmittedType" class="form-select form-select-sm"><option value="">All types</option></select></div>
                 <div class="inspection-filter-control"><label for="selSubmittedDetail" class="form-label small mb-1">Detail Code</label><select id="selSubmittedDetail" class="form-select form-select-sm"><option value="">All details</option></select></div>
                 <div class="inspection-filter-control"><label for="selSubmittedScheduleTime" class="form-label small mb-1">Schedule Time</label><select id="selSubmittedScheduleTime" class="form-select form-select-sm"><option value="">All schedules</option></select></div>
-                <button type="button" id="btnFilterSubmitted" class="btn btn-sm btn-primary">
-                    <i class="bi bi-search"></i> Filter
-                </button>
             </div>
         <div class="tab-content">
             <div class="tab-pane fade show active" id="inspectionDraftPane" role="tabpanel">
