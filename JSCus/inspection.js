@@ -7338,6 +7338,15 @@ async function resetInspectionSelection() {
     inspectionLatestGps = null;
     currentInspectionRecord = null;
     currentInspectionReadOnly = false;
+
+    // Every New Inspection starts with the normal availability selection.
+    // Do not carry the previous transaction's Exception choice/reason forward.
+    const availabilitySelect = document.getElementById("selInspectionAvailability");
+    if (availabilitySelect) availabilitySelect.value = "AVAILABLE";
+    const exceptionReasonSelect = document.getElementById("selInspectionExceptionReason");
+    if (exceptionReasonSelect) exceptionReasonSelect.value = "";
+    updateInspectionAvailabilityControls({ InspectionAvailability: "AVAILABLE" });
+
     renderInspectionApprovalWorkflowCards(null);
     document.getElementById("inspectionEditorTabs").classList.add("d-none");
     document.getElementById("inspectionFormPanel").classList.add("d-none");
