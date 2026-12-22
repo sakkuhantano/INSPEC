@@ -304,7 +304,9 @@ FROM PIP_M_CheckListWOPM_Version a WHERE a.IDTemplate=@IDTemplate", "@IDTemplate
                     IDVersion = Convert.ToInt32(row["IDVersion"]),
                     Version = row.Field<string>("Version"),
                     Status = row.Field<string>("Status"),
-                    StatusOption = row.Field<string>("StatusOption"),
+                    StatusOption = String.IsNullOrWhiteSpace(GF.GetString(row["StatusOption"]))
+                        ? new string[0]
+                        : GF.GetString(row["StatusOption"]).Split(';'),
                     // Handle nilai NULL untuk tanggal agar menghasilkan null di JSON
                     EffectiveDate = row["EffectiveDate"] == DBNull.Value ? null : Convert.ToDateTime(row["EffectiveDate"]).ToString("yyyy-MM-dd"),
 
