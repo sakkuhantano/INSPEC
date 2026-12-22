@@ -4094,14 +4094,6 @@
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefOutstandingInspectionDate" class="inspection-native-date-overlay" aria-label="Open Inspection Date calendar" /></span>
                     </div>
                 </div>
-                <div id="chiefBatchOutstandingStatusFilter" class="inspection-filter-control d-none">
-                    <label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>
-                    <select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">
-                        <option value="ALL">All</option>
-                        <option value="MISSING">Belum Ada Inspeksi</option>
-                        <option value="PENDING_SPV">Pending SPV</option>
-                    </select>
-                </div>
                 <div id="chiefBatchOutstandingTypeFilter" class="inspection-filter-control d-none">
                     <label for="selChiefOutstandingInspectionType" class="form-label small mb-1">Inspection Type</label>
                     <select id="selChiefOutstandingInspectionType" class="form-select form-select-sm">
@@ -4139,6 +4131,14 @@
                 </ul>
             </div>
             <div id="chiefOutstandingInspectionPanel" class="d-none">
+                <div id="chiefBatchOutstandingStatusFilter" class="inspection-filter-control mb-2" style="max-width:260px;">
+                    <label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>
+                    <select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">
+                        <option value="ALL">All</option>
+                        <option value="MISSING">Belum Ada Inspeksi</option>
+                        <option value="PENDING_SPV">Pending SPV</option>
+                    </select>
+                </div>
                 <div class="table-responsive">
                     <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
                         <colgroup>
