@@ -345,6 +345,26 @@ VALUES
             if (!Int32.TryParse(ddlTemplate.SelectedValue, out templateId) ||
                 !Int32.TryParse(ddlVersion.SelectedValue, out versionId)) return false;
             using (var br = new WAL.BR.CF())
+            {
+                DataTable access = br.EQueryP(@"
+SELECT TOP 1 T.IDTemplate
+FROM dbo.PIP_M_CheckListWOPM T
+JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate AND V.IDVersion=@IDVersion
+WHERE T.IDTemplate=@IDTemplate AND T.CompanyID=@CompanyID
+  AND (ISNULL(T.CompanyScope,'S')='A'
+       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@IDVersion", versionId),
+                        new SqlParameter("@CompanyID", Master.Mn_CompanyID),
+                        new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo)
+                    });
+                if (access.Rows.Count == 0)
+                    throw new HttpException(403, "Template is outside the current user's Company / Profit Center access.");
+
                 br.EQueryP(@"
 UPDATE dbo.PIP_M_InspectionSectionSchedule
 SET EffectiveTo=CASE WHEN EffectiveFrom<CONVERT(DATETIME,CONVERT(VARCHAR(10),GETDATE(),120),120)
@@ -360,6 +380,7 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID
                         new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@IDVersion", versionId)
                     });
+            }
             bindSections();
             Master.TB_VisibleButton(ToolbarItem_2.Delete, false);
             return true;
