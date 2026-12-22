@@ -11893,10 +11893,10 @@ function setChiefBatchStatus(status) {
 
 function ensureChiefOutstandingGridStructure() {
     const panel = document.getElementById("chiefOutstandingInspectionPanel");
-    const filterHost = document.getElementById("chiefBatchApprovedDateFilters");
+    const filterHost = document.querySelector("#chiefBatchPanel .chief-batch-filters");
     if (!panel) return;
 
-    // Keep the Status filter in the shared filter row, alongside the approved-date controls.
+    // Keep Status beside the other Outstanding Inspection filters in the main filter row.
     let filter = document.getElementById("chiefBatchOutstandingStatusFilter");
     if (!filter && filterHost) {
         filter = document.createElement("div");
@@ -11920,7 +11920,7 @@ function ensureChiefOutstandingGridStructure() {
             });
         }
     } else if (filter && filterHost && filter.parentNode !== filterHost) {
-        // Move an older deployed filter out of the table panel into the shared filter row.
+        // Reposition older markup into the main Chief filter row.
         filterHost.appendChild(filter);
     }
     if (filter)
