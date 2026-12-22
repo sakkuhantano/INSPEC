@@ -495,28 +495,6 @@ ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     "@LocationID=" + locationId + GF.Str2 +
                     "@EmployeeID=" + employeeId);
 
-                DataTable sectionSchedules = br.EQueryP(@"
-SELECT S.CompanyID,S.LocationID,S.IDTemplate,S.IDVersion,S.TemplateVersion,
-       S.IDSection,S.ScheduleTimes,S.EffectiveFrom,S.EffectiveTo
-FROM dbo.PIP_M_InspectionSectionSchedule S
-JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=S.IDTemplate
-JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDVersion=S.IDVersion AND V.IDTemplate=T.IDTemplate
-WHERE S.CompanyID=@CompanyID AND S.LocationID=@LocationID
-  AND T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
-  AND V.Status IN ('Active','Archieved')
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') A WHERE A.val=T.SectionID)
-  AND (ISNULL(T.CompanyScope,'S')='A'
-       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (ISNULL(T.EmployeeList,'')=''
-       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
-ORDER BY S.IDTemplate,S.IDVersion,S.IDSection,S.EffectiveFrom",
-                    new SqlParameter[] {
-                        new SqlParameter("@CompanyID", companyId),
-                        new SqlParameter("@LocationID", locationId),
-                        new SqlParameter("@SectionList", section),
-                        new SqlParameter("@EmployeeID", employeeId)
-                    });
-
                 var typeRows = types.AsEnumerable().Select(row => new
                 {
                     InspectionTypeCode = GF.GetString(row["InspectionTypeCode"]),
@@ -539,20 +517,7 @@ ORDER BY S.IDTemplate,S.IDVersion,S.IDSection,S.EffectiveFrom",
                     ScheduleTime = GF.GetString(row["ScheduleTime"]),
                     IsTenantInspection = Convert.ToBoolean(row["IsTenantInspection"])
                 }).ToList();
-                var sectionScheduleRows = sectionSchedules.AsEnumerable().Select(row => new
-                {
-                    CompanyID = GF.GetString(row["CompanyID"]),
-                    LocationID = GF.GetString(row["LocationID"]),
-                    IDTemplate = Convert.ToInt32(row["IDTemplate"]),
-                    IDVersion = Convert.ToInt32(row["IDVersion"]),
-                    TemplateVersion = GF.GetString(row["TemplateVersion"]),
-                    IDSection = Convert.ToInt32(row["IDSection"]),
-                    ScheduleTimes = GF.GetString(row["ScheduleTimes"]),
-                    EffectiveFrom = Convert.ToDateTime(row["EffectiveFrom"]).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    EffectiveTo = row["EffectiveTo"] == DBNull.Value ? "" :
-                        Convert.ToDateTime(row["EffectiveTo"]).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                }).ToList();
-                return new { types = typeRows, details = detailRows, sectionSchedules = sectionScheduleRows };
+                return new { types = typeRows, details = detailRows };
             }
         }
 
