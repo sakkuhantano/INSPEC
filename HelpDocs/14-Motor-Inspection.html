@@ -15,9 +15,11 @@
       <li>Masuk ke aplikasi dan buka menu <strong>Inspection</strong>.</li>
       <li>Pada halaman daftar inspeksi, tekan <strong>New</strong> untuk membuat pemeriksaan baru. Bila sebelumnya sudah menyimpan pekerjaan sebagai Draft, buka Draft tersebut untuk melanjutkan pekerjaan yang sama.</li>
       <li>Pada pilihan jenis pemeriksaan, pilih <strong>Motor</strong>.</li>
-      <li>Pilih area parkir sesuai penugasan. Area yang dapat ditampilkan antara lain <strong>Area Tenant</strong>, <strong>Area Exxon</strong>, <strong>Area Tamu</strong>, atau <strong>Area Parkir Karyawan</strong>. Pilihan yang muncul bergantung pada lokasi dan penugasan petugas.</li>
+      <li>Pilih template pemeriksaan yang sesuai dengan penugasan. Susunan pertanyaan dan kebutuhan foto mengikuti template yang dipilih.</li>
+      <li>Pada pilihan lokasi pemeriksaan, pilih area parkir sesuai penugasan. Area yang dapat ditampilkan antara lain <strong>Area Tenant</strong>, <strong>Area Exxon</strong>, <strong>Area Tamu</strong>, atau <strong>Area Parkir Karyawan</strong>. Pilihan yang muncul bergantung pada lokasi dan penugasan petugas.</li>
+      <li>Pilih <strong>Available</strong> bila kendaraan dapat diperiksa. Pilih <strong>Exception</strong> hanya bila pemeriksaan memang tidak dapat dilakukan, lalu pilih alasan yang sesuai.</li>
       <li>Pilih jadwal yang sesuai dengan waktu pemeriksaan. Contoh jadwal yang dapat tersedia adalah <strong>06:00</strong>, <strong>14:00</strong>, dan <strong>22:00</strong>. Ikuti jadwal pada penugasan, bukan sekadar memilih jam yang paling dekat.</li>
-      <li>Periksa kembali pilihan area dan jadwal, lalu tekan <strong>Start Checklist</strong>.</li>
+      <li>Periksa kembali jenis pemeriksaan, template, area, ketersediaan, dan jadwal. Setelah benar, tekan <strong>Start Checklist</strong>.</li>
     </ol>
     <div class="help-callout help-callout-warning">
       <i class="bi bi-exclamation-triangle-fill"></i>
@@ -77,7 +79,7 @@
         </tr>
       </tbody>
     </table>
-    <p>Contoh di atas hanya untuk latihan. Jangan menyalin nilai contoh bila kondisi kendaraan yang sebenarnya berbeda. Nomor Polisi wajib tersedia untuk menyelesaikan pemeriksaan motor dan tidak boleh sama dengan Nomor Polisi motor lain pada daftar inspeksi yang sama.</p>
+    <p>Contoh di atas hanya untuk latihan. Jangan menyalin nilai contoh bila kondisi kendaraan yang sebenarnya berbeda. Nomor Polisi wajib tersedia untuk menyelesaikan pemeriksaan motor. Pastikan juga tidak ada dua kendaraan dalam daftar yang menggunakan Nomor Polisi yang sama. Jika nomor yang sama terdeteksi saat menyimpan motor, aplikasi akan meminta petugas memperbaiki Nomor Polisi tersebut.</p>
 
     <div class="help-callout help-callout-info">
       <i class="bi bi-clipboard-check-fill"></i>
@@ -110,7 +112,7 @@
     <div class="help-callout help-callout-warning">
       <i class="bi bi-exclamation-circle-fill"></i>
       <div><strong>Jangan sampai data tertukar.</strong><br>
-        Sebelum menekan Add Motor atau berpindah ke baris lain, pastikan perubahan pada kendaraan sebelumnya sudah tersimpan. Jika masih ada isian yang kurang, kendaraan tersebut tetap perlu dilengkapi dan belum dianggap selesai.
+        Saat menekan Add Motor, isian yang sudah dimasukkan pada kendaraan sebelumnya dapat tersimpan sebagai pekerjaan yang belum lengkap. Hal ini tidak berarti pemeriksaan kendaraan tersebut sudah selesai. Kembali ke baris kendaraan itu, lengkapi data yang masih kurang, lalu simpan sebelum mengirim seluruh hasil inspeksi.
       </div>
     </div>
     <p>Jika ada baris kendaraan yang tidak sengaja ditambahkan saat pekerjaan masih berupa Draft, gunakan tombol <strong>Delete Motor</strong> pada baris yang benar-benar ingin dihapus. Penghapusan juga menghapus checklist dan foto milik baris kendaraan tersebut. Periksa nomor polisi sebelum menghapus agar tidak salah memilih.</p>
