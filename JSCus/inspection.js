@@ -11838,7 +11838,6 @@ function setChiefBatchStatus(status) {
     const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
     const outstandingTypeFilter = document.getElementById("chiefBatchOutstandingTypeFilter");
     const outstandingDetailFilter = document.getElementById("chiefBatchOutstandingDetailFilter");
-    const outstandingStatusFilter = document.getElementById("chiefBatchOutstandingStatusFilter");
     const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
     const pcControl = document.getElementById("chiefBatchProfitCenterControl");
     const pcSelect = document.getElementById("selChiefBatchProfitCenter");
@@ -11858,8 +11857,8 @@ function setChiefBatchStatus(status) {
     if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingTypeFilter) outstandingTypeFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingDetailFilter) outstandingDetailFilter.classList.toggle("d-none", !isOutstanding);
-    if (outstandingStatusFilter) outstandingStatusFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingPanel) outstandingPanel.classList.toggle("d-none", !isOutstanding);
+    if (isOutstanding) ensureChiefOutstandingGridStructure();
     if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
     if (queueCards) queueCards.classList.toggle("d-none", isOutstanding);
     if (queuePager) queuePager.classList.toggle("d-none", isOutstanding);
@@ -11886,11 +11885,64 @@ function setChiefBatchStatus(status) {
     refreshChiefBatchCurrentTab();
 }
 
+function ensureChiefOutstandingGridStructure() {
+    const panel = document.getElementById("chiefOutstandingInspectionPanel");
+    if (!panel) return;
+
+    // Keep the status filter inside the visible Outstanding Inspection panel.
+    let filter = document.getElementById("chiefBatchOutstandingStatusFilter");
+    if (!filter) {
+        filter = document.createElement("div");
+        filter.id = "chiefBatchOutstandingStatusFilter";
+        filter.className = "inspection-filter-control mb-2";
+        filter.style.maxWidth = "260px";
+        filter.innerHTML =
+            '<label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>' +
+            '<select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">' +
+            '<option value="ALL">All</option>' +
+            '<option value="MISSING">Belum Ada Inspeksi</option>' +
+            '<option value="PENDING_SPV">Pending SPV</option>' +
+            '</select>';
+        const tableWrap = panel.querySelector(".table-responsive");
+        panel.insertBefore(filter, tableWrap || panel.firstChild);
+        const statusSelect = filter.querySelector("select");
+        if (statusSelect) {
+            statusSelect.addEventListener("change", function () {
+                chiefOutstandingInspectionPage = 1;
+                if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION")
+                    loadChiefOutstandingInspections();
+            });
+        }
+    }
+    filter.classList.remove("d-none");
+
+    // Some deployed pages may still contain the previous three-column table.
+    // Add the Status heading at runtime as a compatibility safeguard.
+    const table = document.getElementById("chiefOutstandingInspectionTable");
+    const headerRow = table && table.querySelector("thead tr");
+    if (headerRow && !Array.prototype.some.call(headerRow.cells, function (cell) {
+        return String(cell.textContent || "").trim().toUpperCase() === "STATUS";
+    })) {
+        const statusHeader = document.createElement("th");
+        statusHeader.textContent = "Status";
+        statusHeader.setAttribute("data-chief-outstanding-status-heading", "1");
+        headerRow.appendChild(statusHeader);
+    }
+
+    const colgroup = table && table.querySelector("colgroup");
+    if (colgroup && colgroup.children.length < 4) {
+        const statusColumn = document.createElement("col");
+        statusColumn.style.width = "18%";
+        colgroup.appendChild(statusColumn);
+    }
+}
+
 async function loadChiefOutstandingInspections() {
     const panel = document.getElementById("chiefOutstandingInspectionPanel");
     const host = document.getElementById("chiefOutstandingInspectionRows");
     const pager = document.getElementById("chiefOutstandingInspectionPager");
     if (!panel || !host) return;
+    ensureChiefOutstandingGridStructure();
     const queueGrid = document.getElementById("chiefBatchQueueGrid");
     const queueCards = document.getElementById("chiefBatchQueueCards");
     const queuePager = document.getElementById("chiefBatchQueuePager");
@@ -11937,6 +11989,7 @@ function renderChiefOutstandingInspections() {
     const host = document.getElementById("chiefOutstandingInspectionRows");
     const pager = document.getElementById("chiefOutstandingInspectionPager");
     if (!host) return;
+    ensureChiefOutstandingGridStructure();
     const rows = chiefOutstandingInspectionRows.slice().sort(function (a, b) {
         const nameA = (String(a.Type || "") + " " + String(a["Detail Name"] || "")).trim();
         const nameB = (String(b.Type || "") + " " + String(b["Detail Name"] || "")).trim();
