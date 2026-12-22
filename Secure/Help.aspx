@@ -63,5 +63,13 @@
         </div>
     </div>
 </main>
+<div id="helpScrollTools" aria-label="Kontrol gulir panduan">
+    <button type="button" id="helpScrollUp" class="btn" title="Ke bagian atas" aria-label="Ke bagian atas" aria-disabled="true">
+        <i class="bi bi-chevron-up" aria-hidden="true"></i>
+    </button>
+    <button type="button" id="helpScrollDown" class="btn" title="Ke bagian bawah" aria-label="Ke bagian bawah" aria-disabled="true">
+        <i class="bi bi-chevron-down" aria-hidden="true"></i>
+    </button>
+</div>
 <script type="text/javascript" src="../JSCus/help.js"></script>
 </asp:Content>
