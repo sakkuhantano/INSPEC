@@ -15,165 +15,172 @@
         var printButton = document.getElementById("btnHelpPrint");
         var summary = document.getElementById("helpSearchSummary");
         var empty = document.getElementById("helpNoResults");
-        var articles = Array.prototype.slice.call(document.querySelectorAll(".help-article"));
-        var categoryButtons = Array.prototype.slice.call(document.querySelectorAll("[data-help-category]"));
+        var contentHost = document.getElementById("helpArticleContent");
+        var toc = document.querySelector(".help-toc");
+        var links = toc ? Array.prototype.slice.call(toc.querySelectorAll("a[data-help-file]")) : [];
+        var categoryButtons = Array.prototype.slice.call(document.querySelectorAll("#helpCategoryFilters [data-help-category]"));
         var activeCategory = "all";
-        var scrollRequestId = 0;
+        var activeLink = null;
+        var requestNumber = 0;
 
-        function applyFilters() {
-            var query = String(search && search.value || "").trim().toLowerCase();
+        function setActiveLink(link) {
+            activeLink = link;
+            links.forEach(function (item) {
+                var isActive = item === link;
+                item.classList.toggle("active", isActive);
+                if (isActive) item.setAttribute("aria-current", "page");
+                else item.removeAttribute("aria-current");
+            });
+        }
+
+        function applyCategoryFilter() {
             var visible = 0;
-
-            articles.forEach(function (article) {
-                var category = String(article.getAttribute("data-help-category") || "");
-                var text = String(article.textContent || "").toLowerCase();
-                var categoryMatch = activeCategory === "all" || category === activeCategory;
-                var searchMatch = !query || text.indexOf(query) >= 0;
-                var show = categoryMatch && searchMatch;
-                article.hidden = !show;
+            links.forEach(function (link) {
+                var category = String(link.getAttribute("data-help-category") || "");
+                var show = activeCategory === "all" || category === activeCategory;
+                link.hidden = !show;
                 if (show) visible++;
             });
 
-            if (empty) empty.classList.toggle("d-none", visible > 0);
-            if (summary) {
-                if (query) summary.textContent = visible + " artikel cocok dengan pencarian \"" + String(search.value).trim() + "\".";
-                else summary.textContent = visible + " artikel ditampilkan.";
-            }
             categoryButtons.forEach(function (button) {
-                if (button.tagName.toLowerCase() !== "button") return;
                 button.classList.toggle("active", String(button.getAttribute("data-help-category")) === activeCategory);
             });
+
+            return visible;
+        }
+
+        function applySearch() {
+            var article = contentHost ? contentHost.querySelector(".help-article") : null;
+            var query = String(search && search.value || "").trim().toLowerCase();
+            var matches = !query || (article && String(article.textContent || "").toLowerCase().indexOf(query) >= 0);
+
+            if (article) article.hidden = !matches;
+            if (empty) empty.classList.toggle("d-none", !query || matches);
+
+            if (summary) {
+                if (!article) summary.textContent = "Memuat panduan...";
+                else if (!query) summary.textContent = "Sedang membaca: " + (activeLink ? activeLink.textContent.trim() : "panduan");
+                else summary.textContent = matches ? "Kata kunci ditemukan dalam panduan ini." : "Kata kunci tidak ditemukan dalam panduan yang sedang dibuka.";
+            }
         }
 
         function getHeaderOffset() {
             var header = document.getElementById("masterHeader");
-            var height = header ? header.getBoundingClientRect().height : 0;
-            return Math.ceil(height) + 12;
+            return Math.ceil(header ? header.getBoundingClientRect().height : 0) + 12;
         }
 
-        function alignArticle(target, behavior) {
-            if (!target) return;
-            var targetTop = window.pageYOffset + target.getBoundingClientRect().top;
-            window.scrollTo({
-                top: Math.max(0, targetTop - getHeaderOffset()),
-                behavior: behavior || "auto"
+        function scrollToArticle() {
+            var article = contentHost ? contentHost.querySelector(".help-article") : null;
+            if (!article) return;
+            var top = window.pageYOffset + article.getBoundingClientRect().top - getHeaderOffset();
+            window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+        }
+
+        function loadArticle(link, updateHistory) {
+            if (!link || !contentHost) return;
+
+            var fileName = String(link.getAttribute("data-help-file") || "").trim();
+            if (!fileName) return;
+
+            var thisRequest = ++requestNumber;
+            setActiveLink(link);
+            if (search) search.value = "";
+            if (empty) empty.classList.add("d-none");
+            if (summary) summary.textContent = "Memuat " + link.textContent.trim() + "...";
+            contentHost.innerHTML = '<div class="help-loading"><span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memuat panduan...</div>';
+
+            if (updateHistory) {
+                var hash = link.getAttribute("href");
+                if (hash && window.location.hash !== hash) window.history.pushState({ helpArticle: fileName }, "", hash);
+            }
+
+            var endpoint = window.location.pathname + "?article=" + encodeURIComponent(fileName);
+            fetch(endpoint, {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            }).then(function (response) {
+                if (!response.ok) throw new Error("HTTP " + response.status);
+                return response.text();
+            }).then(function (html) {
+                if (thisRequest !== requestNumber) return;
+                contentHost.innerHTML = html;
+                var article = contentHost.querySelector(".help-article");
+                if (!article) throw new Error("Konten artikel tidak valid.");
+                applySearch();
+                window.requestAnimationFrame(scrollToArticle);
+            }).catch(function (error) {
+                if (thisRequest !== requestNumber) return;
+                contentHost.innerHTML = '<div class="help-load-error"><i class="bi bi-exclamation-triangle me-2"></i>Gagal memuat panduan. Periksa koneksi lalu pilih kembali artikel ini.</div>';
+                if (summary) summary.textContent = "Panduan gagal dimuat.";
+                console.error("INSPEC Help article load failed:", error);
             });
         }
 
-        function navigateToArticle(target, updateAddress) {
-            if (!target) return;
-
-            // A TOC destination must remain reachable even when a search/category
-            // filter previously hid its article.
-            if (target.hidden) {
-                if (search) search.value = "";
-                activeCategory = "all";
-                applyFilters();
-            }
-
-            if (updateAddress && target.id) {
-                var hash = "#" + target.id;
-                if (window.location.hash !== hash) {
-                    window.history.pushState(null, "", hash);
-                }
-            }
-
-            var requestId = ++scrollRequestId;
-            var targetIndex = articles.indexOf(target);
-            var pendingImages = [];
-
-            // Images above the destination are lazy-loaded. Their late loading can
-            // change the destination's vertical position after the first jump.
-            // Start those requests now and realign automatically once they settle.
-            if (targetIndex > 0) {
-                articles.slice(0, targetIndex).forEach(function (article) {
-                    if (article.hidden) return;
-                    Array.prototype.forEach.call(article.querySelectorAll("img"), function (img) {
-                        if (img.complete) return;
-                        pendingImages.push(new Promise(function (resolve) {
-                            var settled = false;
-                            function finish() {
-                                if (settled) return;
-                                settled = true;
-                                resolve();
-                            }
-                            img.addEventListener("load", finish, { once: true });
-                            img.addEventListener("error", finish, { once: true });
-                            img.setAttribute("loading", "eager");
-                            if (img.complete) finish();
-                        }));
-                    });
-                });
-            }
-
-            window.requestAnimationFrame(function () {
-                if (requestId !== scrollRequestId) return;
-                alignArticle(target, "smooth");
-
-                if (pendingImages.length) {
-                    Promise.all(pendingImages).then(function () {
-                        window.requestAnimationFrame(function () {
-                            if (requestId === scrollRequestId) alignArticle(target, "auto");
-                        });
-                    });
-                }
-            });
+        function linkForHash(hash) {
+            if (!hash) return null;
+            return links.find(function (link) { return link.getAttribute("href") === hash; }) || null;
         }
 
-        if (search) search.addEventListener("input", applyFilters);
+        function loadDefaultArticle() {
+            var initial = linkForHash(window.location.hash);
+            if (!initial || initial.hidden) initial = links[0] || null;
+            if (initial) loadArticle(initial, false);
+        }
+
+        if (search) search.addEventListener("input", applySearch);
         if (clearButton) {
             clearButton.addEventListener("click", function () {
                 if (search) search.value = "";
-                activeCategory = "all";
-                applyFilters();
+                applySearch();
                 if (search) search.focus();
             });
         }
         if (printButton) printButton.addEventListener("click", function () { window.print(); });
 
         categoryButtons.forEach(function (button) {
-            if (button.tagName.toLowerCase() !== "button") return;
             button.addEventListener("click", function () {
                 activeCategory = String(button.getAttribute("data-help-category") || "all");
-                applyFilters();
+                var visible = applyCategoryFilter();
+                if (!activeLink || activeLink.hidden) {
+                    var firstVisible = links.find(function (link) { return !link.hidden; });
+                    if (firstVisible) loadArticle(firstVisible, true);
+                }
+                if (summary && visible === 0) summary.textContent = "Tidak ada panduan pada kategori ini.";
             });
         });
 
-        // Handle the TOC and in-article links to another Help article consistently.
-        var helpPage = document.querySelector(".help-page");
-        if (helpPage) {
-            helpPage.addEventListener("click", function (event) {
-                var link = event.target.closest ? event.target.closest("a[href^='#']") : null;
+        if (toc) {
+            toc.addEventListener("click", function (event) {
+                var link = event.target.closest ? event.target.closest("a[data-help-file]") : null;
                 if (!link) return;
-
-                var hash = link.getAttribute("href") || "";
-                if (hash.length < 2) return;
-
-                var target = document.getElementById(hash.substring(1));
-                if (!target || !target.classList.contains("help-article")) return;
-
                 event.preventDefault();
-                navigateToArticle(target, true);
+                loadArticle(link, true);
             });
         }
 
-        // Correct the initial position too when Help.aspx is opened with a hash.
-        window.addEventListener("load", function () {
-            var initialId = window.location.hash ? window.location.hash.substring(1) : "";
-            var initialTarget = initialId ? document.getElementById(initialId) : null;
-            if (initialTarget && initialTarget.classList.contains("help-article")) {
-                navigateToArticle(initialTarget, false);
-            }
-        });
+        // Links inside an article may point to another Help article.
+        if (contentHost) {
+            contentHost.addEventListener("click", function (event) {
+                var link = event.target.closest ? event.target.closest("a[href^='#']") : null;
+                if (!link) return;
+                var targetLink = linkForHash(link.getAttribute("href"));
+                if (!targetLink) return;
+                event.preventDefault();
+                if (targetLink.hidden) {
+                    activeCategory = "all";
+                    applyCategoryFilter();
+                }
+                loadArticle(targetLink, true);
+            });
+        }
 
         window.addEventListener("popstate", function () {
-            var id = window.location.hash ? window.location.hash.substring(1) : "";
-            var target = id ? document.getElementById(id) : null;
-            if (target && target.classList.contains("help-article")) {
-                navigateToArticle(target, false);
-            }
+            var target = linkForHash(window.location.hash) || links[0];
+            if (target) loadArticle(target, false);
         });
 
-        applyFilters();
+        applyCategoryFilter();
+        loadDefaultArticle();
     });
 }());
