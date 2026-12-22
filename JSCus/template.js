@@ -4849,6 +4849,19 @@ function renderTemplateVersions(data,container)
         });
     });
 }
+function normalizeTagList(value)
+{
+    if (Array.isArray(value))
+        return value.map(function(item) { return String(item == null ? "" : item).trim(); })
+            .filter(function(item) { return item.length > 0; });
+
+    if (typeof value === "string")
+        return value.split(";").map(function(item) { return item.trim(); })
+            .filter(function(item) { return item.length > 0; });
+
+    return [];
+}
+
 function normalizeVersionStructure(data)
 {
     if(!data)
@@ -4875,7 +4888,7 @@ function normalizeVersionStructure(data)
     data.VersionInfo.Remark2Text = data.VersionInfo.IsRemark2Required ? (data.VersionInfo.Remark2Text || "Remark") : "";
 
     data.VersionInfo.StatusOption =
-        data.VersionInfo.StatusOption || [];
+        normalizeTagList(data.VersionInfo.StatusOption);
     data.VersionInfo.RemarkRequiredOptions = Array.isArray(data.VersionInfo.RemarkRequiredOptions)
         ? data.VersionInfo.RemarkRequiredOptions
         : [];
@@ -4919,7 +4932,7 @@ function normalizeVersionStructure(data)
             //---------------------------------
 
             item.OptionList =
-                item.OptionList || [];
+                normalizeTagList(item.OptionList);
             item.RemarkRequiredOptions = Array.isArray(item.RemarkRequiredOptions)
                 ? item.RemarkRequiredOptions
                 : [];
@@ -9678,7 +9691,7 @@ function updateItemCounts() {
 class TagManager {
     constructor(containerId, initialTags = [], options = {}) {
         this.container = document.getElementById(containerId);
-        this.tags = initialTags || [];
+        this.tags = normalizeTagList(initialTags);
         this.maxTags = options.maxTags || 5;
         this.readonly = options.readonly || false;
         this.draggedIndex = null;
@@ -9686,7 +9699,7 @@ class TagManager {
         this.render();
     }
     setTags(tags) {
-        this.tags = tags || [];
+        this.tags = normalizeTagList(tags);
         this.render();
     }
     getValue() {
@@ -9943,6 +9956,8 @@ function refreshUseVersionDefaultOptionVisibility(version) {
 }
 
 function initVersionTagManager(optionList, version) {
+    optionList = normalizeTagList(optionList);
+    if (version) version.StatusOption = optionList.slice();
     versionTagManager = new TagManager(
         'versionOptionTags',
         optionList,
@@ -9965,9 +9980,10 @@ function initVersionTagManager(optionList, version) {
 // ITEM OPTION TAG MANAGER
 // ======================================================
 function initItemOptionTagManager(optionList, itemData) {
+    optionList = normalizeTagList(optionList);
+    if (itemData) itemData.OptionList = optionList.slice();
     itemOptionTagManager = new TagManager(
         'propTagsContainer',
-        //parseOptionList(optionList),
         optionList,
         {
             maxTags: 5,
