@@ -255,7 +255,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
 
                                 string itemType = item["ItemType"].ToString();
 
-                                // OPTION LOGIC 🔥
+                                // OPTION LOGIC ??
                                 string optionList = null;
                                 if (itemType == "OPTION")
                                 {
@@ -264,7 +264,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                                         : item["OptionList"].ToString();
                                 }
 
-                                // GROUP LOGIC 🔥
+                                // GROUP LOGIC ??
                                 var groups = dt2.AsEnumerable()
                                     .Where(g => g["IDItem"].ToString() == item["IDItem"].ToString())
                                     .OrderBy(g => g["DisplayOrder"])
@@ -548,9 +548,9 @@ ORDER BY S.IDTemplate,S.IDVersion,S.IDSection,S.EffectiveFrom",
                     TemplateVersion = GF.GetString(row["TemplateVersion"]),
                     IDSection = Convert.ToInt32(row["IDSection"]),
                     ScheduleTimes = GF.GetString(row["ScheduleTimes"]),
-                    EffectiveFrom = Convert.ToDateTime(row["EffectiveFrom"]).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    EffectiveFrom = Convert.ToDateTime(row["EffectiveFrom"]).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
                     EffectiveTo = row["EffectiveTo"] == DBNull.Value ? "" :
-                        Convert.ToDateTime(row["EffectiveTo"]).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        Convert.ToDateTime(row["EffectiveTo"]).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                 }).ToList();
                 return new { types = typeRows, details = detailRows, sectionSchedules = sectionScheduleRows };
             }

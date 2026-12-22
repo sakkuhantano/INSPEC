@@ -12,7 +12,7 @@ namespace INSPEC.Secure
 {
     public partial class M_InspectionSectionSchedule : WAL.PB, WAL.I_ToolBar_2
     {
-        private const string _MenuID = "20023";
+        private const string _MenuID = "10018";
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -20,8 +20,8 @@ namespace INSPEC.Secure
             {
                 if (base.AllowRead(_MenuID) == 2) throw new Exception(WAL.GF.MSG_ACCESS_DENIED);
                 DataTable menus = ((DataSet)Session[GF.Key_CacheLoggedOnUser]).Tables["UserGroupMenu"];
-                string caption = menus.AsEnumerable().Where(a => a["MenuID"].ToString() == _MenuID)
-                    .Select(a => a["Description"]).FirstOrDefault();
+                string caption = menus.AsEnumerable().Where(a => a["MenuID"].Equals(_MenuID))
+                    .Select(a => a["Description"]).FirstOrDefault().ToString();
                 Master.Mn_lit_Title = WAL.PB.AppID + " -> " + (caption ?? "Inspection Section Schedule");
                 InitToolbar();
                 prepareScreen();
@@ -76,12 +76,11 @@ namespace INSPEC.Secure
                 bool isSA = String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase);
                 DataTable dt = br.EQueryP(@"
 SELECT T.IDTemplate,T.TemplateNo,T.TemplateName
-FROM dbo.PIP_M_CheckListWOPM T
+FROM dbo.PIP_M_CheckListWOPM T JOIN PIP_M_Section sec ON sec.SectionID=T.SectionID
 WHERE T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
-  AND T.CompanyID=@CompanyID
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
               WHERE V.IDTemplate=T.IDTemplate AND V.Status='Active')
 ORDER BY T.TemplateNo,T.TemplateName",
@@ -120,12 +119,11 @@ ORDER BY T.TemplateNo,T.TemplateName",
                 DataTable dt = br.EQueryP(@"
 SELECT V.IDVersion,V.Version,V.Status
 FROM dbo.PIP_M_CheckListWOPM_Version V
-JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate
+JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate JOIN PIP_M_Section sec on sec.sectionid=t.sectionid
 WHERE V.IDTemplate=@IDTemplate AND V.Status IN ('Active','Archieved')
-  AND T.CompanyID=@CompanyID
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)
 ORDER BY CASE WHEN V.Status='Active' THEN 0 ELSE 1 END, V.Version DESC",
                     new SqlParameter[] {
                         new SqlParameter("@IDTemplate", templateId),
@@ -155,13 +153,12 @@ ORDER BY CASE WHEN V.Status='Active' THEN 0 ELSE 1 END, V.Version DESC",
                 bool isSA = String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase);
                 DataTable dt = br.EQueryP(@"
 SELECT TOP 50 T.IDTemplate,T.TemplateNo,T.TemplateName
-FROM dbo.PIP_M_CheckListWOPM T
+FROM dbo.PIP_M_CheckListWOPM T join pip_m_section sec on sec.sectionid=t.sectionid
 WHERE T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
-  AND T.CompanyID=@CompanyID
   AND (T.TemplateNo LIKE '%' + @Keyword + '%' OR T.TemplateName LIKE '%' + @Keyword + '%')
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)
 ORDER BY T.TemplateNo",
                     new SqlParameter[] {
                         new SqlParameter("@Keyword", (keyword ?? "").Trim()),
@@ -205,12 +202,11 @@ SELECT S.IDSection,S.SectionName,
                ORDER BY X.EffectiveFrom DESC,X.InspectionSectionScheduleID DESC),'') AS ScheduleTimes
 FROM dbo.PIP_M_CheckListWOPM_Section S
 JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDVersion=S.IDVersion
-JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate
+JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate join pip_m_section sec on sec.sectionid=t.sectionid
 WHERE V.IDTemplate=@IDTemplate AND V.IDVersion=@IDVersion
-  AND T.CompanyID=@CompanyID
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Item I WHERE I.IDSection=S.IDSection)
 ORDER BY S.DisplayOrder,S.IDSection",
                     new SqlParameter[] {
@@ -276,14 +272,14 @@ ORDER BY S.DisplayOrder,S.IDSection",
             {
                 DataTable access = br.EQueryP(@"
 SELECT TOP 1 T.IDTemplate
-FROM dbo.PIP_M_CheckListWOPM T
+FROM dbo.PIP_M_CheckListWOPM T join pip_m_section sec on sec.sectionid=t.sectionid
 JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate AND V.IDVersion=@IDVersion
-WHERE T.IDTemplate=@IDTemplate AND T.CompanyID=@CompanyID
+WHERE T.IDTemplate=@IDTemplate 
   AND T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
   AND V.Status IN ('Active','Archieved')
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)",
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)",
                     new SqlParameter[] {
                         new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@IDVersion", versionId),
@@ -362,12 +358,12 @@ VALUES
             {
                 DataTable access = br.EQueryP(@"
 SELECT TOP 1 T.IDTemplate
-FROM dbo.PIP_M_CheckListWOPM T
+FROM dbo.PIP_M_CheckListWOPM T join pip_m_section sec on sec.sectionid=t.sectionid
 JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate AND V.IDVersion=@IDVersion
-WHERE T.IDTemplate=@IDTemplate AND T.CompanyID=@CompanyID
+WHERE T.IDTemplate=@IDTemplate 
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)",
+  AND (@IsSA=1 OR ISNULL(sec.ProfitCenterNo,'')=@ProfitCenterNo)",
                     new SqlParameter[] {
                         new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@IDVersion", versionId),
