@@ -46,10 +46,9 @@
             <a href="#help-workorder"><span>08</span> Work Orders</a>
             <a href="#help-dailylog"><span>09</span> Daily Log</a>
             <a href="#help-meter"><span>10</span> Meter Reading</a>
-            <a href="#help-special"><span>11</span> Lighting & Parking</a>
+            <a href="#help-motor"><span>11</span> Staff – Inspection Motor</a>
             <a href="#help-profile"><span>12</span> Profile & Settings</a>
             <a href="#help-faq"><span>13</span> FAQ & Troubleshooting</a>
-            <a href="#help-motor"><span>14</span> Staff – Inspection Motor</a>
             <div class="help-toc-note"><i class="bi bi-info-circle me-1"></i>Menu yang terlihat bergantung pada hak akses akun, Section, dan modul yang diaktifkan.</div>
         </aside>
 
