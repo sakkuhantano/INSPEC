@@ -3,7 +3,7 @@ INSPEC HELP CENTER - IMAGE DEPLOYMENT
 The HelpDocs articles reference image URLs under:
 /ToolsLib/INSPEC/Help/Images/
 
-Copy the four JPEG illustration files and all twenty-six SVG screen illustrations from the repository into this physical IIS folder:
+Copy the four JPEG illustration files and all twenty-eight SVG screen illustrations from the repository into this physical IIS folder:
 D:\WEB\ToolsLib\INSPEC\Help\Images\
 
 Create the Images folder if it does not exist. The JPEG files are:
@@ -39,6 +39,8 @@ The twenty-six SVG files in HelpDocs/Images/ are:
 - ui-inspection-summary-hksa.svg
 - ui-spv-approval-sample.svg
 - ui-chief-batch-sample.svg
+- ui-inspection-motor-desktop.svg
+- ui-inspection-motor-mobile.svg
 
 IMPORTANT - FOLLOW UP SCREEN ILLUSTRATION
 The file ui-inspection-followup-hksa.svg must be copied to:
@@ -59,4 +61,6 @@ The four JPEG illustrations are photorealistic generated scenes, not actual phot
 IMPORTANT - DEPLOY UPDATED GUIDE CONTENT
 The Help page reads the shared folder first:
 D:\WEB\ToolsLib\INSPEC\Help\
-It only copies a HelpDocs HTML file from the application folder when the external file does not exist. It does NOT overwrite an existing external HTML file. Therefore, to publish the latest guide content, copy/replace the updated 01-*.html through 13-*.html files from the repository HelpDocs folder into D:\WEB\ToolsLib\INSPEC\Help\ as well as copying Images\ there. Keep a backup of the current external HTML files before replacing them.
+It only copies a HelpDocs HTML file from the application folder when the external file does not exist. It does NOT overwrite an existing external HTML file. Therefore, to publish the latest guide content, copy/replace the updated 01-*.html through 14-*.html files from the repository HelpDocs folder into D:\WEB\ToolsLib\INSPEC\Help\ as well as copying Images\ there. Keep a backup of the current external HTML files before replacing them.
+
+The two Motor screen illustrations show the desktop compact vehicle list and the mobile Point Navigator. Example vehicle names and values are training data. The Motor checklist labels and controls are based on the configured items: Nomor Polisi (TEXT), Jenis (TEXT), Jumlah Helm (numeric INPUT with pcs unit), Jaket (OPTION: Ada / Tidak Ada), and Remark (TEXT).
