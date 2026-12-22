@@ -1,88 +1,41 @@
-
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1050" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1210" role="img" aria-label="Housekeeping checklist showing Clean and Less Clean options and required remark for the Less Clean answer">
 <defs>
  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f7f7"/><stop offset="1" stop-color="#eef3f6"/></linearGradient>
- <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a6d6e"/><stop offset="1" stop-color="#11a49a"/></linearGradient>
 </defs>
-<rect width="1440" height="1050" fill="url(#bg)"/>
+<rect width="1440" height="1210" fill="url(#bg)"/>
 <rect x="0" y="0" width="1440" height="64" rx="0" fill="#ffffff" stroke="#e0e7ea" stroke-width="1"/>
 <circle cx="31" cy="31" r="17" fill="#e9f4f3"/><path d="M23 31h16M31 23v16" stroke="#087c78" stroke-width="2.2" stroke-linecap="round"/>
-<text x="60" y="28" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" font-weight="800" fill="#183c42" text-anchor="start">MOBILE INSPECTION</text>
-<text x="60" y="45" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="700" fill="#839397" text-anchor="start">GLOBAL UTILITY SERVICES</text>
-<text x="1020" y="27" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#52676c" text-anchor="start">MULIA GROUP  /  JAKARTA</text>
-<rect x="1172" y="18" width="72" height="26" rx="13" fill="#e5f6ef" stroke="#e5f6ef" stroke-width="1"/><text x="1208" y="35" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="750" fill="#178052" text-anchor="middle">ONLINE</text>
-<circle cx="1280" cy="31" r="15" fill="#eaf3f3"/><path d="M1272 31a8 8 0 1 1 3 6M1272 31v-6m0 6h6" fill="none" stroke="#087c78" stroke-width="1.7" stroke-linecap="round"/>
-<circle cx="1330" cy="31" r="15" fill="#dcece9"/><text x="1330" y="35" font-family="Arial" font-size="11" text-anchor="middle" fill="#087c78" font-weight="700">SA</text>
-<rect x="0" y="64" width="70" height="986" rx="0" fill="#ffffff" stroke="#e2e9ec" stroke-width="1"/>
-<circle cx="35" cy="112" r="19" fill="#f5f8f9"/><text x="35" y="118" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#8b9ba1" text-anchor="middle">⌂</text><circle cx="35" cy="174" r="19" fill="#f5f8f9"/><text x="35" y="180" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#8b9ba1" text-anchor="middle">▤</text><circle cx="35" cy="236" r="19" fill="#e4f3f0"/><text x="35" y="242" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#087d75" text-anchor="middle">✓</text><circle cx="35" cy="298" r="19" fill="#f5f8f9"/><text x="35" y="304" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#8b9ba1" text-anchor="middle">▣</text><circle cx="35" cy="360" r="19" fill="#f5f8f9"/><text x="35" y="366" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="700" fill="#8b9ba1" text-anchor="middle">⚙</text>
-<text x="96" y="104" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="800" fill="#819296" text-anchor="start">WORKSPACE  /  INSPECTION</text>
-<text x="96" y="136" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="25" font-weight="800" fill="#203b45" text-anchor="start">Inspection Entry — Checklist</text>
-<text x="96" y="158" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="450" fill="#73858d" text-anchor="start">Contoh checklist sederhana dengan pilihan jawaban yang ditampilkan sebagai tombol.</text>
-<rect x="96" y="180" width="1250" height="820" rx="13" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/>
-<text x="124" y="215" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="750" fill="#29434b" text-anchor="start">HK-SA-LT01 — Service Area Lantai 1</text>
-<text x="124" y="237" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="500" fill="#7b8b91" text-anchor="start">HK-SA  •  HK-SA-T01 / v1.0  •  Jadwal 06:00  •  22-Dec-2026</text>
-<rect x="124" y="258" width="110" height="32" rx="7" fill="#f5f7f8" stroke="#e2e8eb" stroke-width="1"/><text x="179" y="280" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="700" fill="#91a0a5" text-anchor="middle">PARAM</text>
-<rect x="243" y="258" width="140" height="32" rx="7" fill="#e8f5f2" stroke="#c6e4de" stroke-width="1"/><text x="313" y="280" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="800" fill="#087a72" text-anchor="middle">CHECKLIST</text>
-<rect x="1163" y="260" width="125" height="26" rx="13" fill="#e8f5f0" stroke="#e8f5f0" stroke-width="1"/><text x="1225.5" y="277" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="750" fill="#178052" text-anchor="middle">BEFORE: 1 FOTO</text>
-<text x="124" y="326" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="500" fill="#71838a" text-anchor="start">Pilih satu jawaban untuk setiap item. Pilihan yang disediakan mengikuti template inspeksi.</text>
-<rect x="124" y="346" width="1192" height="40" rx="7" fill="#eef4f6" stroke="#dce5e8" stroke-width="1"/>
-<text x="144" y="372" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#2d4c54" text-anchor="start">1.  Service Area</text><text x="1290" y="372" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#75888e" text-anchor="middle">⌄</text>
-
-<rect x="130" y="396" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="423" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Ceiling / Langit-langit</text>
-<text x="150" y="442" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="409" width="180" height="39" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/>
-<text x="895" y="434" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#087c70" text-anchor="middle">BERSIH</text>
-<rect x="996" y="409" width="270" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="1131" y="434" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
-
-
-<rect x="130" y="468" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="495" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Walls / Dinding</text>
-<text x="150" y="514" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="481" width="180" height="39" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/>
-<text x="895" y="506" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#087c70" text-anchor="middle">BERSIH</text>
-<rect x="996" y="481" width="270" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="1131" y="506" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
-
-
-<rect x="130" y="540" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="567" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Floor / Lantai</text>
-<text x="150" y="586" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="553" width="180" height="39" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/>
-<text x="895" y="578" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#087c70" text-anchor="middle">BERSIH</text>
-<rect x="996" y="553" width="270" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="1131" y="578" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
-
-
-<rect x="130" y="612" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="639" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Wall Skirting / List Dinding</text>
-<text x="150" y="658" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="625" width="180" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="895" y="650" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">BERSIH</text>
-<rect x="996" y="625" width="270" height="39" rx="8" fill="#fff2dc" stroke="#d69a35" stroke-width="2"/>
-<text x="1131" y="650" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#8b5d0b" text-anchor="middle">KURANG BERSIH</text>
-
-<rect x="124" y="696" width="1192" height="40" rx="7" fill="#eef4f6" stroke="#dce5e8" stroke-width="1"/>
-<text x="144" y="722" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#2d4c54" text-anchor="start">2.  Pantry Area</text><text x="1290" y="722" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#75888e" text-anchor="middle">⌄</text>
-
-<rect x="130" y="746" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="773" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Ceiling / Langit-langit</text>
-<text x="150" y="792" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="759" width="180" height="39" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/>
-<text x="895" y="784" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#087c70" text-anchor="middle">BERSIH</text>
-<rect x="996" y="759" width="270" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="1131" y="784" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
-
-
-<rect x="130" y="818" width="1180" height="66" rx="8" fill="#ffffff" stroke="#e3e9ec" stroke-width="1"/>
-<text x="150" y="845" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="650" fill="#2c414a" text-anchor="start">Walls / Dinding</text>
-<text x="150" y="864" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="9" font-weight="450" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text>
-<rect x="805" y="831" width="180" height="39" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/>
-<text x="895" y="856" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#087c70" text-anchor="middle">BERSIH</text>
-<rect x="996" y="831" width="270" height="39" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/>
-<text x="1131" y="856" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
-
-<text x="124" y="914" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="500" fill="#89979c" text-anchor="start">Contoh jawaban: satu item dipilih KURANG BERSIH. Catat temuan pada remark bila diminta oleh template.</text>
-<rect x="1080" y="934" width="210" height="42" rx="8" fill="#087f78" stroke="#087f78" stroke-width="1"/><text x="1185" y="961" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#ffffff" text-anchor="middle">Lanjutkan Pemeriksaan</text>
+<text x="60" y="28" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#183c42" text-anchor="start">MOBILE INSPECTION</text>
+<text x="60" y="47" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="10" font-weight="700" fill="#839397" text-anchor="start">GLOBAL UTILITY SERVICES</text>
+<text x="1020" y="28" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="700" fill="#52676c" text-anchor="start">MULIA GROUP  /  JAKARTA</text>
+<rect x="1172" y="18" width="82" height="29" rx="15" fill="#e5f6ef" stroke="#e5f6ef" stroke-width="1"/><text x="1213" y="37" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#178052" text-anchor="middle">ONLINE</text>
+<circle cx="1290" cy="32" r="16" fill="#eaf3f3"/><path d="M1282 32a8 8 0 1 1 3 6M1282 32v-6m0 6h6" fill="none" stroke="#087c78" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="1345" cy="32" r="16" fill="#dcece9"/><text x="1345" y="36" font-family="Arial" font-size="12" text-anchor="middle" fill="#087c78" font-weight="700">SA</text>
+<rect x="0" y="64" width="70" height="1146" rx="0" fill="#ffffff" stroke="#e2e9ec" stroke-width="1"/>
+<circle cx="35" cy="112" r="20" fill="#f5f8f9"/><text x="35" y="119" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#8b9ba1" text-anchor="middle">⌂</text><circle cx="35" cy="177" r="20" fill="#f5f8f9"/><text x="35" y="184" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#8b9ba1" text-anchor="middle">▤</text><circle cx="35" cy="242" r="20" fill="#e4f3f0"/><text x="35" y="249" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#087d75" text-anchor="middle">✓</text><circle cx="35" cy="307" r="20" fill="#f5f8f9"/><text x="35" y="314" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#8b9ba1" text-anchor="middle">▣</text><circle cx="35" cy="372" r="20" fill="#f5f8f9"/><text x="35" y="379" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="20" font-weight="700" fill="#8b9ba1" text-anchor="middle">⚙</text>
+<text x="100" y="106" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="800" fill="#819296" text-anchor="start">WORKSPACE  /  INSPECTION</text>
+<text x="100" y="140" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="28" font-weight="800" fill="#203b45" text-anchor="start">Inspection Entry — Checklist</text>
+<text x="100" y="166" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="500" fill="#73858d" text-anchor="start">Contoh checklist dengan pilihan jawaban dan kolom keterangan wajib.</text>
+<rect x="96" y="190" width="1250" height="975" rx="14" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/>
+<text x="128" y="232" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="19" font-weight="800" fill="#29434b" text-anchor="start">HK-SA-LT01 — Service Area Lantai 1</text>
+<text x="128" y="260" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="550" fill="#71838a" text-anchor="start">HK-SA  •  HK-SA-T01 / v1.0  •  Jadwal 06:00  •  22-Dec-2026</text>
+<rect x="128" y="282" width="120" height="40" rx="8" fill="#f5f7f8" stroke="#e2e8eb" stroke-width="1"/><text x="188" y="308" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="700" fill="#829197" text-anchor="middle">PARAM</text>
+<rect x="258" y="282" width="155" height="40" rx="8" fill="#e8f5f2" stroke="#c6e4de" stroke-width="1"/><text x="335" y="308" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087a72" text-anchor="middle">CHECKLIST</text>
+<rect x="1153" y="287" width="150" height="30" rx="15" fill="#e8f5f0" stroke="#e8f5f0" stroke-width="1"/><text x="1228" y="307" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="750" fill="#178052" text-anchor="middle">BEFORE: 1 FOTO</text>
+<text x="128" y="353" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="550" fill="#61777e" text-anchor="start">Pilih satu jawaban pada setiap item sesuai kondisi yang benar-benar ditemukan.</text>
+<rect x="128" y="375" width="1180" height="48" rx="8" fill="#eef4f6" stroke="#dce5e8" stroke-width="1"/>
+<text x="151" y="406" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#2d4c54" text-anchor="start">1.  Service Area</text>
+<text x="1285" y="406" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#75888e" text-anchor="middle">⌄</text>
+<rect x="136" y="438" width="1164" height="68" rx="9" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/><text x="160" y="468" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Ceiling / Langit-langit</text><text x="160" y="489" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text><rect x="835" y="452" width="175" height="42" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/><text x="922" y="479" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087c70" text-anchor="middle">BERSIH</text><rect x="1022" y="452" width="252" height="42" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/><text x="1148" y="479" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">KURANG BERSIH</text><rect x="136" y="514" width="1164" height="68" rx="9" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/><text x="160" y="544" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Walls / Dinding</text><text x="160" y="565" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text><rect x="835" y="528" width="175" height="42" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/><text x="922" y="555" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087c70" text-anchor="middle">BERSIH</text><rect x="1022" y="528" width="252" height="42" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/><text x="1148" y="555" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">KURANG BERSIH</text><rect x="136" y="590" width="1164" height="68" rx="9" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/><text x="160" y="620" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Floor / Lantai</text><text x="160" y="641" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text><rect x="835" y="604" width="175" height="42" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/><text x="922" y="631" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087c70" text-anchor="middle">BERSIH</text><rect x="1022" y="604" width="252" height="42" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/><text x="1148" y="631" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">KURANG BERSIH</text><rect x="136" y="666" width="1164" height="68" rx="9" fill="#ffffff" stroke="#e0c58e" stroke-width="1.5"/><text x="160" y="696" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Wall Skirting / List Dinding</text><text x="160" y="717" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Jawaban menunjukkan temuan yang perlu dijelaskan</text><rect x="835" y="680" width="175" height="42" rx="8" fill="#ffffff" stroke="#d7e0e4" stroke-width="1"/><text x="922" y="707" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">BERSIH</text><rect x="1022" y="680" width="252" height="42" rx="8" fill="#fff2dc" stroke="#d69a35" stroke-width="2"/><text x="1148" y="707" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#8b5d0b" text-anchor="middle">KURANG BERSIH</text>
+<rect x="136" y="744" width="1164" height="123" rx="9" fill="#fffaf0" stroke="#e4bc6c" stroke-width="1.5"/>
+<text x="160" y="774" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="800" fill="#835d1d" text-anchor="start">Remark / Keterangan Temuan  •  WAJIB</text>
+<rect x="160" y="789" width="1116" height="55" rx="7" fill="#ffffff" stroke="#d5b16c" stroke-width="1.5"/>
+<text x="177" y="823" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="600" fill="#2f4148" text-anchor="start">List dinding masih berdebu dan terdapat noda di beberapa bagian.</text>
+<text x="160" y="858" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11" font-weight="650" fill="#936b28" text-anchor="start">Wajib diisi karena jawaban KURANG BERSIH dipilih.</text>
+<rect x="128" y="889" width="1180" height="48" rx="8" fill="#eef4f6" stroke="#dce5e8" stroke-width="1"/>
+<text x="151" y="920" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="800" fill="#2d4c54" text-anchor="start">2.  Pantry Area</text>
+<text x="1285" y="920" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" font-weight="700" fill="#75888e" text-anchor="middle">⌄</text>
+<rect x="136" y="950" width="1164" height="68" rx="9" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/><text x="160" y="980" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Ceiling / Langit-langit</text><text x="160" y="1001" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text><rect x="835" y="964" width="175" height="42" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/><text x="922" y="991" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087c70" text-anchor="middle">BERSIH</text><rect x="1022" y="964" width="252" height="42" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/><text x="1148" y="991" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">KURANG BERSIH</text><rect x="136" y="1026" width="1164" height="68" rx="9" fill="#ffffff" stroke="#dfe7ea" stroke-width="1"/><text x="160" y="1056" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="17" font-weight="700" fill="#2c414a" text-anchor="start">Walls / Dinding</text><text x="160" y="1077" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="500" fill="#89989d" text-anchor="start">Pilih kondisi sesuai hasil pemeriksaan</text><rect x="835" y="1040" width="175" height="42" rx="8" fill="#e3f4ef" stroke="#15917f" stroke-width="2"/><text x="922" y="1067" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#087c70" text-anchor="middle">BERSIH</text><rect x="1022" y="1040" width="252" height="42" rx="8" fill="#ffffff" stroke="#d8e1e5" stroke-width="1"/><text x="1148" y="1067" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="800" fill="#51656b" text-anchor="middle">KURANG BERSIH</text>
+<text x="128" y="1128" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="12" font-weight="550" fill="#7b8e94" text-anchor="start">Contoh ini mengasumsikan template mewajibkan Remark ketika pilihan KURANG BERSIH dipilih.</text>
+<rect x="1090" y="1140" width="210" height="44" rx="8" fill="#087f78" stroke="#087f78" stroke-width="1"/><text x="1195" y="1168" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="14" font-weight="750" fill="#ffffff" text-anchor="middle">Lanjutkan Pemeriksaan</text>
 </svg>
