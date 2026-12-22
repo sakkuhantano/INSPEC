@@ -118,11 +118,22 @@ ORDER BY T.TemplateNo,T.TemplateName",
             using (var br = new WAL.BR.CF())
             {
                 DataTable dt = br.EQueryP(@"
-SELECT IDVersion,Version,Status
-FROM dbo.PIP_M_CheckListWOPM_Version
-WHERE IDTemplate=@IDTemplate AND Status IN ('Active','Archieved')
-ORDER BY CASE WHEN Status='Active' THEN 0 ELSE 1 END, Version DESC",
-                    new SqlParameter[] { new SqlParameter("@IDTemplate", templateId) });
+SELECT V.IDVersion,V.Version,V.Status
+FROM dbo.PIP_M_CheckListWOPM_Version V
+JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate
+WHERE V.IDTemplate=@IDTemplate AND V.Status IN ('Active','Archieved')
+  AND T.CompanyID=@CompanyID
+  AND (ISNULL(T.CompanyScope,'S')='A'
+       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
+ORDER BY CASE WHEN V.Status='Active' THEN 0 ELSE 1 END, V.Version DESC",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@CompanyID", Master.Mn_CompanyID),
+                        new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo)
+                    });
                 foreach (DataRow row in dt.Rows)
                     ddlVersion.Items.Add(new ListItem(
                         "v" + Convert.ToString(row["Version"]) + " (" + Convert.ToString(row["Status"]) + ")",
