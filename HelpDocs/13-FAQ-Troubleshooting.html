@@ -1,76 +1,86 @@
 <article class="help-article" id="help-faq" data-help-category="basics">
-<div class="help-article-kicker">13 · FAQ & TROUBLESHOOTING</div>
-<h2>Pertanyaan umum dan panduan menangani pesan aplikasi</h2>
+    <div class="help-article-kicker">13 · PANDUAN UMUM</div>
+    <h2>Pertanyaan umum dan cara mengatasi kendala</h2>
+    <p class="help-lead">Bagian ini membantu pengguna memahami pesan yang muncul dan langkah sederhana yang dapat dilakukan ketika mengalami kendala saat menggunakan INSPEC.</p>
 
-<h3>Memahami toast INSPEC</h3>
-<ul>
-<li><strong>Success</strong> — ikon centang dengan garis teal. Secara umum menunjukkan tindakan selesai. Tetap cek status record / daftar.</li>
-<li><strong>Info</strong> — ikon informasi teal. Pesan pemberitahuan atau proses; baca instruksi sebelum lanjut.</li>
-<li><strong>Warning</strong> — ikon peringatan kuning. Ada kondisi yang perlu diperiksa; sebagian pesan menyatakan data tetap disimpan secara lokal dan belum dikirim.</li>
-<li><strong>Error</strong> — ikon segitiga merah. Tindakan gagal atau tidak dapat dilanjutkan. <code>danger</code> dari pemanggil otomatis diubah menjadi <code>error</code>.</li>
-</ul>
-<div class="help-callout help-callout-info"><i class="bi bi-info-circle-fill"></i><div><strong>Perilaku toast:</strong> toast global muncul di tengah atas layar, lebarnya maksimum sekitar 560 px. Toast tidak hilang otomatis walaupun pemanggil mengirim parameter duration. Toast terbaru menggantikan toast sebelumnya. Tutup dengan tombol <strong>×</strong> atau tekan <strong>Esc</strong> pada desktop. Toast progress Sync berbeda: muncul di kanan atas dengan progress bar.</div></div>
-<figure class="help-ui-figure"><div class="help-ui-title">Contoh warning toast pada halaman Inspection</div><img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg" alt="Layout Inspection dengan contoh warning toast" loading="lazy"/><figcaption class="help-ui-caption">Contoh pesan warning yang muncul pada posisi toast global. Pesan sebenarnya berubah sesuai validasi atau response server.</figcaption></figure>
-<h3>FAQ singkat</h3>
-<details class="help-faq" open><summary>Inspection Type atau Detail tidak muncul?</summary><p>Pastikan Company / Location aktif benar, Section akun sesuai, serta master Type dan Detail aktif. Jalankan Sync Master saat online. Bila kombinasi tetap tidak muncul, minta admin memeriksa konfigurasi Type, Detail, Section, dan Template.</p></details>
-<details class="help-faq"><summary>Tombol Start Checklist belum aktif?</summary></details>
-<details class="help-faq"><summary>Checklist tidak bisa disimpan atau Submit ditolak?</summary></details>
-<details class="help-faq"><summary>Kenapa transaksi masih Pending Sync setelah Submit?</summary></details>
-<details class="help-faq"><summary>Kenapa badge tanda seru muncul di tombol Sync?</summary><p>Tanda seru menandakan inspection conflict. Buka daftar Inspection, baca alasan conflict, dan jangan membuat transaksi duplikat. Data lokal dipertahankan sebagai DRAFT untuk ditinjau.</p></details>
-<details class="help-faq"><summary>Kenapa approval SPV tidak bisa dilakukan offline?</summary><p>Approval supervisor memerlukan koneksi ke server. Hubungkan internet, refresh antrean, pastikan filter dan Section benar, lalu coba kembali.</p></details>
-<details class="help-faq"><summary>Kenapa Chief tidak melihat batch?</summary><p>Periksa Company / Location, Profit Center (bila tersedia), Section, dan rentang tanggal SPV Approved. Pastikan SPV sudah mengirim batch yang benar dan refresh antrean.</p></details>
-<details class="help-faq"><summary>Kenapa angka jumlah tab tidak sama dengan jumlah baris?</summary><p>Periksa filter yang sedang aktif, tab yang dipilih, dan pagination. Jumlah di badge dapat mewakili semua record yang memenuhi filter, sedangkan tabel hanya menampilkan halaman saat ini.</p></details>
-<details class="help-faq"><summary>Kenapa Preview Report / email gagal?</summary></details>
-<details class="help-faq"><summary>Bagaimana menyimpan panduan ini menjadi PDF?</summary><p>Tekan Print / Save PDF di bagian atas Help, lalu pilih Save as PDF pada dialog print browser.</p></details>
-<h3>Langkah aman sebelum meminta bantuan</h3>
-<ol class="help-steps"><li>Jangan menekan Submit, Approve, Void, Save, atau Sync berulang kali bila aplikasi belum memberi respons.</li><li>Catat pesan lengkap, nomor transaksi / batch / WO / meter, tanggal dan jam, akun, Company / Location, serta langkah terakhir.</li><li>Ambil screenshot dengan bagian top bar dan halaman terkait terlihat. Jangan menyertakan password atau data pribadi yang tidak diperlukan.</li><li>Hubungi administrator dengan informasi tersebut. Sebutkan apakah kendala terjadi pada satu record atau seluruh pengguna.</li></ol>
-<h3>Daftar pesan yang mungkin muncul di aplikasi</h3>
-<p>Setiap pesan yang dipanggil melalui <code>showToast()</code> dari file yang didaftarkan di bawah dicantumkan menurut modul. Pesan bertanda <em>default</em> dipanggil tanpa argumen jenis, sehingga fungsi toast memakai jenis success secara default walaupun kata-katanya mungkin menyebut “gagal”; baca isi pesan dan status transaksi, bukan warna saja. Pesan dinamis ditampilkan sebagai pola karena nomor, nama, atau teks server diisi ketika aplikasi berjalan.</p>
-<section class="help-toast-group"><h4>Global Inspection Sync <span class="text-muted">(12 pola pesan)</span></h4><p>Menangani pengiriman inspeksi, pembaruan master, foto wajib, konflik, dan kegagalan upload. Bila pesan menyebut data tetap tersimpan sebagai DRAFT / pending, jangan hapus data lokal.</p><div class="table-responsive"><table class="table table-sm table-bordered align-middle help-toast-table"><thead><tr><th>Jenis</th><th>Pesan yang tampil / pola pesan</th><th>Tindakan awal</th></tr></thead><tbody><tr><td><span class="badge text-bg-success">SUCCESS</span></td><td><code class="help-toast-message">{data/nomor/error}  draft lokal berhasil disesuaikan ke DetailCode master terbaru berdasarkan DetailName yang sama. Data checklist dan foto tetap dipertahankan.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">Master Inspection berhasil diperbarui. Download transaksi dan slot inspeksi sementara ditunda.  {nilai dinamis}</code></td><td>Periksa tanggal From / Thru (From tidak boleh melewati Thru) dan pilih Schedule Time yang benar dari master. Jangan membuat transaksi baru untuk slot yang sudah terisi.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">{data/nomor/error}  inspeksi DONE ditahan karena konfigurasi record tidak cocok dengan master terbaru.  … . Data checklist dan foto tetap tersimpan di perangkat; record yang tidak kompatibel tidak dikirim.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">[Pesan aktual dari server/browser, atau fallback] Status maintenance server tidak dapat diverifikasi. Pending sync tidak dijalankan.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">Status maintenance server tidak dapat diverifikasi. Pending sync tidak dijalankan.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">{data/nomor/error}  Inspection belum sync karena foto yang diwajibkan oleh Template Version belum lengkap.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">Ada inspeksi offline dari section lain di perangkat ini. Data tersebut tetap disimpan dan tidak dikirim oleh login ini.</code></td><td>Pastikan akun yang login, Company / Location, Section, dan hak akses memang sesuai pekerjaan. Jangan memakai akun rekan; minta administrator memperbaiki mapping / authorization bila salah.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">Ada inspeksi offline milik teknisi lain. Data tersebut tidak dikirim oleh login ini.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">SYNC GAGAL karena Master Template di server telah berubah atau tidak lagi sesuai dengan data inspeksi di perangkat. </code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">{data/nomor/error}  inspeksi mengalami konflik. Data tetap tersimpan sebagai DRAFT dan detail konflik dapat dilihat pada daftar Draft.</code></td><td>Jangan buat atau kirim duplikat. Buka record yang sudah ada, baca detail conflict, pertahankan DRAFT lokal, lalu ikuti pilihan penyelesaian. Minta admin memeriksa bila record server dan lokal tidak cocok.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">{data/nomor/error}  inspeksi belum berhasil dikirim. Data tetap tersimpan sebagai DRAFT. Detail masalah ditampilkan pada hasil Sync dan daftar Draft.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-warning">WARNING</span></td><td><code class="help-toast-message">Photo is too large.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr></tbody></table></div></section>
-<section class="help-toast-group"><h4>Global Sync · Work Order · Meter <span class="text-muted">(13 pola pesan)</span></h4><p>Menangani sync global serta antrian WO dan Meter. Pastikan login pemilik transaksi dan Company / Location yang benar; badge Pending Sync tidak berarti semua record gagal.</p></section>
-<section class="help-toast-group"><h4>Inspection Entry · Checklist · SPV · Chief <span class="text-muted">(135 pola pesan)</span></h4><p>Pesan berasal dari lima area: hak akses, pemilihan parameter/slot, kelengkapan checklist/foto, penyimpanan offline, serta approval dan batch. Ikuti field / transaksi yang disebut, jangan membuat duplikat.</p></section>
-<section class="help-toast-group"><h4>Inspection Approval Cache / Offline <span class="text-muted">(3 pola pesan)</span></h4><p>Approval memerlukan koneksi online. Cache yang gagal disimpan tidak sama dengan approval berhasil; hubungkan internet dan jalankan Sync global.</p></section>
-<section class="help-toast-group"><h4>Work Order <span class="text-muted">(33 pola pesan)</span></h4><p>Periksa owner, Company / Location / Section, template snapshot, checklist, remark, dan persyaratan foto. Data offline milik teknisi lain tidak boleh diubah atau di-sync memakai akun berbeda.</p></section>
-<section class="help-toast-group"><h4>Meter Reading <span class="text-muted">(27 pola pesan)</span></h4><p>Periksa meter, periode, angka LWBP/WBP, rollover, remark, dan foto. Untuk kamera/barcode, gunakan HTTPS dan izin kamera. Jangan hapus draft meter sebelum status Sync jelas.</p></section>
-<section class="help-toast-group"><h4>Employee Assignment <span class="text-muted">(7 pola pesan)</span></h4><p>Pastikan employee dan Work Order dipilih, dan WO belum selesai / tidak terkunci. Bila server mengembalikan pesan dinamis, catat pesan itu dan ID WO.</p><div class="table-responsive"><table class="table table-sm table-bordered align-middle help-toast-table"><thead><tr><th>Jenis</th><th>Pesan yang tampil / pola pesan</th><th>Tindakan awal</th></tr></thead><tbody><tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Please select at least one employee.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Please select employee(s) to add.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Please select employee(s) to remove.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Completed Work Order cannot be assigned.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">[Teks dari response/error aplikasi; isi aktual bergantung server atau browser]</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Untuk Global Search silahkan isi Keyword terlebih dahulu.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">{data/nomor/error}  Work Order assigned to employee selected.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr></tbody></table></div></section>
-<section class="help-toast-group"><h4>Template / Master Configuration <span class="text-muted">(68 pola pesan)</span></h4><p>Pesan ini terutama untuk administrator/editor Template. Periksa draft version, section, struktur item, konflik perubahan oleh user lain, dan status Active/Draft. Muat ulang versi terbaru sebelum menyimpan.</p></section>
-<section class="help-toast-group"><h4>Login &amp; Session <span class="text-muted">(11 pola pesan)</span></h4><p>Periksa User ID/password dan cookie sesi browser. Refresh atau login ulang bila sesi kedaluwarsa; hubungi admin bila cookie tetap tidak diterima.</p></section>
-<section class="help-toast-group"><h4>Profile Settings <span class="text-muted">(10 pola pesan)</span></h4><p>Foto profil menerima JPG/PNG/BMP dengan batas 3 MB dan dimensi yang valid. Untuk password, masukkan password lama dan pastikan New Password serta Verify sama.</p><div class="table-responsive"><table class="table table-sm table-bordered align-middle help-toast-table"><thead><tr><th>Jenis</th><th>Pesan yang tampil / pola pesan</th><th>Tindakan awal</th></tr></thead><tbody><tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">Format foto harus JPG, PNG, atau BMP.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">Ukuran foto maksimal 3 MB.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">[Pesan aktual dari server/browser, atau fallback] Upload foto gagal.</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">Foto profil berhasil diperbarui.</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">Upload foto profil gagal.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">File foto tidak dapat dibaca.</code></td><td>Periksa format dan ukuran file, izin kamera, serta kebutuhan BEFORE / AFTER pada Template. Ambil ulang foto yang relevan; jangan Submit bila foto wajib belum lengkap.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">Login employee ID could not be resolved.</code></td><td>Coba refresh atau login kembali. Pastikan browser mengizinkan cookie sesi. Jangan mengulang login berkali-kali bila sesi masih ditolak; hubungi admin bila berlanjut.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">Retype new password is different...</code></td><td>Coba refresh atau login kembali. Pastikan browser mengizinkan cookie sesi. Jangan mengulang login berkali-kali bila sesi masih ditolak; hubungi admin bila berlanjut.</td></tr>
-<tr><td><span class="badge text-bg-danger">ERROR</span></td><td><code class="help-toast-message">[Teks dari response/error aplikasi; isi aktual bergantung server atau browser]</code></td><td>Periksa koneksi dan status server. Data lokal yang masih pending harus dipertahankan; login dengan akun pemilik lalu jalankan Sync saat online. Jangan clear browser data.</td></tr>
-<tr><td><span class="badge text-bg-success">SUCCESS · default</span></td><td><code class="help-toast-message">[Teks dari response/error aplikasi; isi aktual bergantung server atau browser]</code></td><td>Notifikasi berhasil / informasi. Tetap cek status record atau daftar sebelum meninggalkan halaman.</td></tr></tbody></table></div></section>
-<section class="help-toast-group">
-<h4>Inspection Map Workspace & Dynamic Motor <span class="text-muted">(19 pola pesan)</span></h4>
+    <h3>Memahami Notification Message</h3>
+    <p><strong>Notification message</strong> adalah pesan pemberitahuan yang membantu pengguna memahami hasil tindakan atau hal yang perlu diperhatikan.</p>
+    <ul>
+        <li><strong>Berhasil</strong> — tindakan sudah selesai. Periksa kembali hasilnya pada daftar atau bagian terkait.</li>
+        <li><strong>Informasi</strong> — pesan yang menjelaskan keadaan atau langkah berikutnya. Baca sebelum melanjutkan.</li>
+        <li><strong>Perhatian</strong> — ada hal yang perlu diperiksa. Ikuti petunjuk pada pesan dan pastikan hasil pekerjaan tetap tersimpan.</li>
+        <li><strong>Gagal</strong> — tindakan belum berhasil. Periksa keterangan yang diberikan sebelum mencoba kembali.</li>
+    </ul>
+    <div class="help-callout help-callout-info">
+        <i class="bi bi-info-circle-fill"></i>
+        <div><strong>Perhatikan setiap pesan.</strong><br>
+            Notification message tetap tampil sampai ditutup melalui tombol <strong>×</strong>. Saat menggunakan komputer, pesan juga dapat ditutup dengan tombol <strong>Esc</strong>. Kemajuan pengiriman hasil melalui Sync ditampilkan secara terpisah.
+        </div>
+    </div>
+    <figure class="help-ui-figure">
+        <div class="help-ui-title">Contoh pemberitahuan saat melakukan pemeriksaan</div>
+        <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg" alt="Contoh layar pemeriksaan dengan pemberitahuan yang perlu diperhatikan" loading="lazy"/>
+        <figcaption class="help-ui-caption">Isi pesan dapat berbeda sesuai pekerjaan dan hasil pemeriksaan. Baca pesannya, kemudian ikuti tindakan yang disarankan.</figcaption>
+    </figure>
 
+    <h3>Pertanyaan yang sering muncul</h3>
+    <details class="help-faq" open>
+        <summary>Inspection Type atau Detail tidak muncul?</summary>
+        <p>Pastikan Company / Location yang dipilih sudah benar dan pekerjaan tersebut memang termasuk tanggung jawab akun Anda. Bila pilihan tetap tidak tersedia, minta administrator memeriksa daftar jenis pemeriksaan dan lokasi yang ditugaskan.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Tombol Start Checklist belum aktif?</summary>
+        <p>Periksa kembali semua pilihan wajib, seperti jenis pemeriksaan, template, lokasi, jadwal, dan alasan Exception bila pemeriksaan tidak dapat dilakukan. Lengkapi pilihan yang masih kosong sebelum menekan Start Checklist.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Checklist tidak bisa disimpan atau Submit ditolak?</summary>
+        <p>Baca pesan yang muncul dan periksa item yang belum dijawab, keterangan yang wajib diisi, serta foto yang diminta. Lengkapi bagian tersebut, kemudian simpan atau Submit kembali.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa hasil masih berstatus Pending Sync setelah Submit?</summary>
+        <p>Submit menandai pemeriksaan selesai pada perangkat. Hasilnya masih perlu dikirim melalui Sync. Pastikan koneksi internet tersedia, gunakan akun petugas yang membuat pemeriksaan, lalu tekan Sync dan periksa kembali statusnya.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa ada tanda seru merah pada tombol Sync?</summary>
+        <p>Tanda tersebut menunjukkan ada hasil pemeriksaan yang perlu ditinjau sebelum dikirim. Buka daftar Inspection, pilih Draft yang ditandai, baca keterangan masalah, dan ikuti petunjuk penyelesaiannya. Jangan membuat pemeriksaan baru untuk menggantikan hasil yang masih perlu diperiksa.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa SPV tidak dapat melakukan approval saat Offline?</summary>
+        <p>Persetujuan SPV memerlukan koneksi internet. Sambungkan perangkat ke internet, buka kembali daftar persetujuan, lalu lanjutkan pemeriksaan.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa Chief belum melihat batch dari SPV?</summary>
+        <p>Pastikan Company / Location, Section, dan tanggal yang dipilih sudah benar. Pastikan SPV telah mengirim kumpulan inspeksi tersebut untuk ditinjau Chief, lalu buka kembali daftar batch.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa angka pada tab berbeda dengan jumlah baris yang terlihat?</summary>
+        <p>Angka pada tab dapat menunjukkan jumlah seluruh hasil yang sesuai dengan pilihan penyaringan, sedangkan layar hanya menampilkan sebagian baris dalam satu halaman. Periksa pilihan penyaringan dan gunakan tombol halaman untuk melihat seluruh daftar.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Mengapa laporan tidak dapat dibuka atau email belum diterima?</summary>
+        <p>Pastikan koneksi internet tersedia dan laporan yang dipilih sudah benar. Coba buka kembali laporan tersebut. Jika kendala berlanjut, catat nomor batch atau pekerjaan dan minta administrator memeriksanya.</p>
+    </details>
+    <details class="help-faq">
+        <summary>Bagaimana menyimpan panduan ini menjadi PDF?</summary>
+        <p>Tekan <strong>Print / Save PDF</strong> di bagian atas Help, lalu pilih <strong>Save as PDF</strong> pada pilihan cetak.</p>
+    </details>
 
-</section>
-<h3>Dialog browser selain toast</h3>
-<p>Beberapa halaman memakai <code>alert()</code> browser, bukan notifikasi toast. Dialog ini harus ditutup dengan tombol OK pada browser.</p>
+    <h3>Langkah aman sebelum meminta bantuan</h3>
+    <ol class="help-steps">
+        <li>Jangan menekan Submit, Approve, Void, Save, atau Sync berulang kali bila belum ada tanggapan.</li>
+        <li>Catat pesan yang muncul, nomor inspeksi / batch / Work Order / meter, tanggal dan jam, Company / Location, serta langkah terakhir yang dilakukan.</li>
+        <li>Ambil gambar layar yang menunjukkan pesan dan bagian pekerjaan terkait. Jangan sertakan password atau informasi pribadi yang tidak diperlukan.</li>
+        <li>Sampaikan informasi tersebut kepada administrator. Jelaskan apakah kendala terjadi pada satu pekerjaan atau pada beberapa pengguna.</li>
+    </ol>
 
-
-<h3>Istilah penting</h3><ul><li><strong>Draft:</strong> pekerjaan belum selesai dan masih bisa dilanjutkan.</li><li><strong>Submitted / DONE lokal:</strong> pekerjaan selesai pada perangkat, belum tentu sudah terkirim ke server.</li><li><strong>Pending Sync:</strong> data lokal belum berhasil dikirim.</li><li><strong>Synced:</strong> server sudah menerima transaksi.</li><li><strong>Conflict:</strong> data lokal berbenturan dengan record atau aturan server dan perlu ditinjau.</li><li><strong>Void:</strong> transaksi dibatalkan / dikembalikan melalui alur resmi dengan alasan.</li><li><strong>Batch:</strong> kumpulan inspeksi yang dikirim SPV untuk ditinjau Chief.</li></ul>
-
+    <h3>Istilah yang sering digunakan</h3>
+    <ul>
+        <li><strong>Draft:</strong> pemeriksaan yang belum selesai dan masih dapat dilanjutkan.</li>
+        <li><strong>Submitted:</strong> pemeriksaan sudah diselesaikan pada perangkat. Pastikan Sync juga berhasil agar hasilnya terkirim.</li>
+        <li><strong>Pending Sync:</strong> hasil pemeriksaan masih menunggu untuk dikirim.</li>
+        <li><strong>Synced:</strong> hasil pemeriksaan sudah berhasil dikirim dan diterima.</li>
+        <li><strong>Conflict:</strong> ada ketidaksesuaian yang perlu diperiksa sebelum hasil dapat dikirim.</li>
+        <li><strong>Void:</strong> pemeriksaan dibatalkan melalui tindakan yang tersedia dan disertai alasan.</li>
+        <li><strong>Batch:</strong> kumpulan hasil pemeriksaan yang dikirim SPV untuk ditinjau Chief.</li>
+    </ul>
 </article>
