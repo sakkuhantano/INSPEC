@@ -103,10 +103,9 @@
     <Content Include="HelpDocs\08-Work-Orders.html" />
     <Content Include="HelpDocs\09-Daily-Log.html" />
     <Content Include="HelpDocs\10-Meter-Reading.html" />
-    <Content Include="HelpDocs\11-Lighting-and-Parking-Inspection.html" />
+    <Content Include="HelpDocs\11-Motor-Inspection.html" />
     <Content Include="HelpDocs\12-Profile-and-Settings.html" />
     <Content Include="HelpDocs\13-FAQ-Troubleshooting.html" />
-    <Content Include="HelpDocs\14-Motor-Inspection.html" />
     <Content Include="Secure\dashboard.aspx" />
     <Content Include="Secure\meterreading.aspx" />
     <Content Include="Secure\workorder.aspx" />
