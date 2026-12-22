@@ -62,3 +62,6 @@ D:\WEB\ToolsLib\INSPEC\Help\
 It only copies a HelpDocs HTML file from the application folder when the external file does not exist. It does NOT overwrite an existing external HTML file. Therefore, to publish the latest guide content, copy/replace the updated 01-*.html through 13-*.html files from the repository HelpDocs folder into D:\WEB\ToolsLib\INSPEC\Help\ as well as copying Images\ there. Keep a backup of the current external HTML files before replacing them.
 
 The two Motor screen illustrations show the desktop compact vehicle list and the mobile Point Navigator. Example vehicle names and values are training data. The Motor checklist labels and controls are based on the configured items: Nomor Polisi (TEXT), Jenis (TEXT), Jumlah Helm (numeric INPUT with pcs unit), Jaket (OPTION: Ada / Tidak Ada), and Remark (TEXT).
+
+IMPORTANT - ARTICLE LOADING
+The Help Center loads the page shell first and requests only the selected HTML article when the user opens it. The previous article is replaced instead of keeping all articles in the browser. When adding or renumbering articles, keep the table of contents in Secure/Help.aspx, the filename allowlist in Secure/Help.aspx.cs, and the HelpDocs entries in INSPEC.csproj in sync.
