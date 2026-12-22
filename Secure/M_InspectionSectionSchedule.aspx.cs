@@ -251,7 +251,7 @@ ORDER BY S.DisplayOrder,S.IDSection",
                     .Select(x => x.Trim()).Distinct().OrderBy(x => x).ToArray();
                 if (check.Checked)
                 {
-                    if (times.Length == 0 || times.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x, @"^([01]\\d|2[0-3]):[0-5]\\d$")))
+                    if (times.Length == 0 || times.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x, @"^([01]\d|2[0-3]):[0-5]\d$")))
                     {
                         GF.MsgBox(this, "Setiap section yang dicentang harus memiliki minimal satu Schedule Time dengan format HH:mm.", "BS-5.3.0");
                         return false;
