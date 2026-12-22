@@ -255,7 +255,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
 
                                 string itemType = item["ItemType"].ToString();
 
-                                // OPTION LOGIC ??
+                                // OPTION LOGIC 🔥
                                 string optionList = null;
                                 if (itemType == "OPTION")
                                 {
@@ -264,7 +264,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                                         : item["OptionList"].ToString();
                                 }
 
-                                // GROUP LOGIC ??
+                                // GROUP LOGIC 🔥
                                 var groups = dt2.AsEnumerable()
                                     .Where(g => g["IDItem"].ToString() == item["IDItem"].ToString())
                                     .OrderBy(g => g["DisplayOrder"])
@@ -517,24 +517,7 @@ ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     ScheduleTime = GF.GetString(row["ScheduleTime"]),
                     IsTenantInspection = Convert.ToBoolean(row["IsTenantInspection"])
                 }).ToList();
-<<<<<<< HEAD
-                var sectionScheduleRows = sectionSchedules.AsEnumerable().Select(row => new
-                {
-                    CompanyID = GF.GetString(row["CompanyID"]),
-                    LocationID = GF.GetString(row["LocationID"]),
-                    IDTemplate = Convert.ToInt32(row["IDTemplate"]),
-                    IDVersion = Convert.ToInt32(row["IDVersion"]),
-                    TemplateVersion = GF.GetString(row["TemplateVersion"]),
-                    IDSection = Convert.ToInt32(row["IDSection"]),
-                    ScheduleTimes = GF.GetString(row["ScheduleTimes"]),
-                    EffectiveFrom = Convert.ToDateTime(row["EffectiveFrom"]).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-                    EffectiveTo = row["EffectiveTo"] == DBNull.Value ? "" :
-                        Convert.ToDateTime(row["EffectiveTo"]).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
-                }).ToList();
-                return new { types = typeRows, details = detailRows, sectionSchedules = sectionScheduleRows };
-=======
                 return new { types = typeRows, details = detailRows };
->>>>>>> 5d279d73bf895f66bac8f2702bf3dd100bd13e8c
             }
         }
 
