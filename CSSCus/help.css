@@ -156,3 +156,20 @@
     .help-ui-figure img{max-height:360px;object-fit:contain}
     .help-toast-group{break-inside:avoid;box-shadow:none}
 }
+
+
+/* Keep portrait/mobile screen illustrations compact inside the article column. */
+.help-ui-figure img.help-ui-mobile,
+.help-ui-figure img[src*="ui-login-mobile"]{
+    display:block;
+    width:min(100%, 340px);
+    max-width:340px;
+    max-height:680px;
+    height:auto;
+    margin:0 auto;
+    object-fit:contain;
+}
+.help-ui-figure,
+.help-article,
+.help-articles{min-width:0;max-width:100%}
+.help-ui-figure img{max-width:100%;height:auto}
