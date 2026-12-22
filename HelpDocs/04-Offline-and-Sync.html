@@ -1,35 +1,35 @@
 <article class="help-article" id="help-offline" data-help-category="offline">
                 <div class="help-article-kicker">04 · OFFLINE & SYNC</div>
                 <h2>Draft, koneksi dan sinkronisasi</h2>
-                <p>Halaman Inspection dirancang agar transaksi tertentu dapat dikerjakan saat koneksi tidak tersedia. Data yang belum dikirim disimpan pada penyimpanan lokal browser/perangkat.</p>
-                <figure class="help-ui-figure"><div class="help-ui-title">Top bar INSPEC saat proses Sync berjalan</div><img src="/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg" alt="Top bar INSPEC saat proses Sync berjalan" loading="lazy" /><figcaption class="help-ui-caption">Progress Sync ditampilkan pada toast Bootstrap di kanan atas dengan judul Synchronizing, keterangan tahap, persentase, dan progress bar. Tombol Sync dan badge Pending Sync tetap berada di top bar.</figcaption></figure>
+                <p>Beberapa pemeriksaan tetap dapat dikerjakan saat koneksi internet tidak tersedia. Hasil dan foto akan tetap tersimpan di perangkat sampai koneksi tersedia dan hasilnya dikirim melalui Sync.</p>
+                <figure class="help-ui-figure"><div class="help-ui-title">Proses pengiriman hasil pemeriksaan</div><img src="/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg" alt="Proses pengiriman hasil pemeriksaan" loading="lazy" /><figcaption class="help-ui-caption">Saat Sync berjalan, INSPEC menampilkan pemberitahuan kemajuan pengiriman. Ikuti sampai proses selesai sebelum meninggalkan halaman.</figcaption></figure>
                 <h3>Perbedaan Save Draft dan Submit</h3>
                 <ul>
                     <li><strong>Save Draft:</strong> menyimpan pekerjaan yang belum selesai pada perangkat. Draft dapat dilanjutkan kembali oleh akun pemiliknya.</li>
-                    <li><strong>Submit / Complete:</strong> menandai inspeksi selesai dan menyiapkan transaksi untuk dikirim ke server. Jika perangkat offline, transaksi tetap menunggu Sync.</li>
-                    <li><strong>Synced:</strong> transaksi telah berhasil disinkronkan dan tersimpan di server.</li>
+                    <li><strong>Submit / Complete:</strong> menandai inspeksi selesai dan menyiapkan hasil pemeriksaan untuk dikirim. Jika perangkat offline, transaksi tetap menunggu Sync.</li>
+                    <li><strong>Synced:</strong> transaksi telah berhasil disinkronkan dan sudah diterima oleh sistem.</li>
                 </ul>
                 <h3>Memahami indikator Sync</h3>
-                <ul><li>Badge merah di ikon Sync menunjukkan jumlah data lokal yang masih menunggu dikirim. Badge disembunyikan jika jumlahnya nol.</li><li>Tanda seru merah pada tombol Sync menandakan ada inspection conflict yang perlu diperiksa; jangan menganggapnya sebagai jumlah pending biasa.</li><li>Toast progress di kanan atas menunjukkan proses pengiriman. Toast notifikasi global muncul terpisah di area tengah atas.</li><li>Status Online hanya menandakan perangkat terhubung; itu belum membuktikan setiap transaksi sudah Synced. Periksa hasil Sync dan status record.</li></ul>
+                <ul><li>Angka merah pada tombol Sync menunjukkan jumlah hasil pemeriksaan yang masih menunggu dikirim. Angka tidak muncul bila tidak ada hasil yang tertunda.</li><li>Tanda seru merah pada tombol Sync menandakan ada hasil pemeriksaan yang perlu ditinjau. Tanda ini bukan jumlah hasil yang menunggu dikirim.</li><li>Pemberitahuan kemajuan menunjukkan proses pengiriman sedang berjalan. Notification message (pesan pemberitahuan) digunakan untuk menyampaikan informasi atau hal yang perlu diperhatikan.</li><li>Status Online hanya menunjukkan perangkat terhubung ke internet. Untuk memastikan hasil pemeriksaan sudah terkirim, periksa status Sync dan daftar pemeriksaan.</li></ul>
                 <h3>Menjalankan Sync</h3>
                 <ol class="help-steps">
                     <li>Pastikan perangkat mempunyai koneksi internet yang stabil.</li>
                     <li>Login menggunakan akun pemilik transaksi.</li>
-                    <li>Tekan tombol <strong>Sync</strong> pada top bar.</li>
-                    <li>Tunggu proses selesai dan periksa badge Pending Sync serta daftar transaksi.</li>
+                    <li>Tekan tombol <strong>Sync</strong> di bagian atas layar.</li>
+                    <li>Tunggu proses selesai dan periksa angka Pending Sync serta daftar pemeriksaan.</li>
                     <li>Jika ada pesan gagal, baca pesan tersebut dan ikuti tindakan yang disarankan. Perbaiki koneksi atau data yang diminta, lalu ulangi Sync.</li>
                 </ol>
-                <div class="help-callout help-callout-danger"><i class="bi bi-shield-exclamation"></i><div><strong>Jangan hapus data browser / site data sebelum semua transaksi Pending Sync berhasil terkirim.</strong><br />Draft lokal dan foto yang belum tersinkron dapat hilang bila penyimpanan browser dibersihkan atau perangkat diganti.</div></div>
+                <div class="help-callout help-callout-danger"><i class="bi bi-shield-exclamation"></i><div><strong>Jangan gunakan pilihan Hapus Data atau Hapus Riwayat pada perangkat sebelum semua hasil Pending Sync berhasil dikirim.</strong><br />Draft dan foto yang belum terkirim dapat hilang bila data INSPEC pada perangkat dihapus atau perangkat diganti.</div></div>
                 <h3>Data milik akun</h3>
-                <p>Transaksi lokal diikat ke akun pemiliknya. Jangan berpindah akun untuk mengirim transaksi milik teknisi lain. Bila ada konflik sinkronisasi, periksa informasi konflik dan ikuti pilihan penyelesaian yang ditampilkan aplikasi.</p>
+                <p>Hasil pemeriksaan hanya dapat dikirim menggunakan akun petugas yang membuatnya. Jangan berpindah akun untuk mengirim transaksi milik teknisi lain. Bila ada konflik sinkronisasi, periksa informasi konflik dan ikuti pilihan penyelesaian yang ditampilkan aplikasi.</p>
             
 <section class="help-procedure">
 <h3>Alur aman saat bekerja offline</h3>
 <ol class="help-steps">
-<li>Sebelum menuju area tanpa sinyal, buka INSPEC saat masih terhubung ke internet.</li>
-<li>Pastikan master data / daftar pekerjaan yang diperlukan sudah termuat dan akun yang benar sedang aktif.</li>
-<li>Kerjakan inspeksi dan gunakan Save Draft bila belum selesai. Tunggu pesan bahwa penyimpanan selesai sebelum menutup tab atau browser.</li>
-<li>Jika inspeksi sudah lengkap, tekan Submit sesuai alur aplikasi. Submit tidak otomatis berarti data sudah sampai ke server.</li>
+<li>Sebelum menuju area tanpa sinyal, buka INSPEC saat perangkat masih terhubung ke internet.</li>
+<li>Pastikan daftar pekerjaan yang diperlukan sudah tersedia dan akun petugas yang benar sedang digunakan.</li>
+<li>Kerjakan inspeksi dan gunakan Save Draft bila belum selesai. Tunggu pemberitahuan bahwa penyimpanan selesai sebelum menutup halaman INSPEC.</li>
+<li>Jika inspeksi sudah lengkap, tekan Submit sesuai alur aplikasi. Submit tidak otomatis berarti hasil pemeriksaan sudah terkirim.</li>
 <li>Setelah kembali mendapat koneksi, login dengan akun pemilik transaksi lalu tekan Sync.</li>
 <li>Tunggu hingga proses selesai. Periksa antrean Pending Sync dan status transaksi. Ulangi Sync bila masih ada transaksi yang tertahan.</li>
 
@@ -39,9 +39,9 @@
 <li><strong>Draft:</strong> pekerjaan belum selesai dan masih bisa dilanjutkan.</li>
 
 <li><strong>Pending Sync:</strong> data belum berhasil dikirim ke server.</li>
-<li><strong>Synced:</strong> server sudah menerima transaksi. Baru setelah itu data dapat diproses di antrean review server.</li>
+<li><strong>Synced:</strong> sistem sudah menerima hasil pemeriksaan. Baru setelah itu data dapat diproses di antrean pemeriksaan untuk ditinjau.</li>
 </ul>
-<div class="help-callout help-callout-danger"><i class="bi bi-exclamation-octagon"></i><div><strong>Jangan lakukan clear browsing data saat masih ada Draft atau Pending Sync.</strong><br>Membersihkan penyimpanan browser dapat menghapus data lokal dan foto yang belum terkirim. Hubungi administrator sebelum melakukan reset browser atau mengganti perangkat.</div></div>
+<div class="help-callout help-callout-danger"><i class="bi bi-exclamation-octagon"></i><div><strong>Jangan hapus data INSPEC dari perangkat saat masih ada Draft atau Pending Sync.</strong><br>Menghapus data aplikasi dapat menghilangkan hasil pemeriksaan dan foto yang belum terkirim. Hubungi administrator sebelum menghapus data INSPEC atau mengganti perangkat.</div></div>
 </section>
 
 </article>
