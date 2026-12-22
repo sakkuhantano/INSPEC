@@ -10,41 +10,99 @@
 .section-schedule-chip button{border:0;background:transparent;color:inherit;padding:0;line-height:1;cursor:pointer}
 .section-schedule-empty{font-size:.8rem;color:var(--bs-secondary-color)}
 </style>
-<script>
-(function(){
-    function times(row){
-        var field=row.querySelector('[id$="hidScheduleTimes"]');
-        return (field&&field.value?field.value.split(';'):[])
-            .map(function(x){return x.trim();})
-            .filter(function(x){return /^([01]\d|2[0-3]):[0-5]\d$/.test(x);})
-            .filter(function(x,i,a){return a.indexOf(x)===i;}).sort();
+<script type="text/javascript">
+(function () {
+    function getRow(button) {
+        var row = button;
+        while (row && !(row.classList && row.classList.contains("section-schedule-card"))) row = row.parentNode;
+        return row;
     }
-    function render(row){
-        var field=row.querySelector('[id$="hidScheduleTimes"]'),host=row.querySelector('.section-schedule-chips');
-        if(!field||!host)return;
-        var list=times(row);field.value=list.join(';');host.innerHTML='';
-        if(!list.length){var empty=document.createElement('span');empty.className='section-schedule-empty';empty.textContent='Belum ada jadwal khusus. Section mengikuti jadwal Inspection Detail.';host.appendChild(empty);return;}
-        list.forEach(function(time){
-            var chip=document.createElement('span');chip.className='section-schedule-chip';
-            var label=document.createElement('span');label.textContent=time;
-            var remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Hapus '+time;
-            remove.addEventListener('click',function(){field.value=times(row).filter(function(x){return x!==time;}).join(';');render(row);});
-            chip.appendChild(label);chip.appendChild(remove);host.appendChild(chip);
+    function getTimes(row) {
+        var field = row.querySelector('[id$="hidScheduleTimes"]');
+        return (field && field.value ? field.value.split(";") : [])
+            .map(function (x) { return x.trim(); })
+            .filter(function (x) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(x); })
+            .filter(function (x, i, all) { return all.indexOf(x) === i; })
+            .sort();
+    }
+    function render(row) {
+        var field = row.querySelector('[id$="hidScheduleTimes"]');
+        var host = row.querySelector(".section-schedule-chips");
+        var check = row.querySelector('input[type="checkbox"]');
+        var input = row.querySelector("[data-section-time-input]");
+        var add = row.querySelector("[data-add-section-time]");
+        var enabled = !!(check && check.checked);
+        if (input) input.disabled = !enabled;
+        if (add) add.disabled = !enabled;
+        if (!field || !host) return;
+        var list = getTimes(row);
+        field.value = list.join(";");
+        host.innerHTML = "";
+        if (!list.length) {
+            var empty = document.createElement("span");
+            empty.className = "section-schedule-empty";
+            empty.textContent = enabled ? "Belum ada jadwal khusus. Tambahkan jam di atas." : "Aktifkan checkbox untuk mengatur jadwal khusus.";
+            host.appendChild(empty);
+            return;
+        }
+        list.forEach(function (time) {
+            var chip = document.createElement("span");
+            chip.className = "section-schedule-chip";
+            var label = document.createElement("span");
+            label.textContent = time;
+            chip.appendChild(label);
+            if (enabled) {
+                var remove = document.createElement("button");
+                remove.type = "button";
+                remove.textContent = "×";
+                remove.title = "Hapus " + time;
+                remove.addEventListener("click", function () {
+                    field.value = getTimes(row).filter(function (x) { return x !== time; }).join(";");
+                    render(row);
+                });
+                chip.appendChild(remove);
+            }
+            host.appendChild(chip);
         });
     }
-    document.addEventListener('DOMContentLoaded',function(){
-        document.querySelectorAll('.section-schedule-card').forEach(render);
-        document.addEventListener('click',function(e){
-            var add=e.target.closest('[data-add-section-time]');if(!add)return;
-            var row=add.closest('.section-schedule-card'),input=row&&row.querySelector('[data-section-time-input]'),field=row&&row.querySelector('[id$="hidScheduleTimes"]');
-            if(!row||!input||!field||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.value||'')){if(input)input.focus();return;}
-            var list=times(row);if(list.indexOf(input.value)<0)list.push(input.value);
-            field.value=list.sort().join(';');input.value='';render(row);input.focus();
+    window.addSectionScheduleTime = function (button) {
+        var row = getRow(button);
+        if (!row) return false;
+        var check = row.querySelector('input[type="checkbox"]');
+        var input = row.querySelector("[data-section-time-input]");
+        var field = row.querySelector('[id$="hidScheduleTimes"]');
+        if (!check || !check.checked || !input || !field) return false;
+        var time = input.value || "";
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+            input.focus();
+            return false;
+        }
+        var list = getTimes(row);
+        if (list.indexOf(time) < 0) list.push(time);
+        field.value = list.sort().join(";");
+        input.value = "";
+        render(row);
+        input.focus();
+        return false;
+    };
+    function initialize() {
+        var cards = document.querySelectorAll(".section-schedule-card");
+        Array.prototype.forEach.call(cards, function (row) {
+            render(row);
+            var check = row.querySelector('input[type="checkbox"]');
+            var input = row.querySelector("[data-section-time-input]");
+            if (check) check.addEventListener("change", function () { render(row); });
+            if (input) input.addEventListener("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    var add = row.querySelector("[data-add-section-time]");
+                    if (add) window.addSectionScheduleTime(add);
+                }
+            });
         });
-        document.addEventListener('keydown',function(e){
-            if(e.target.matches('[data-section-time-input]')&&e.key==='Enter'){e.preventDefault();var row=e.target.closest('.section-schedule-card');var add=row&&row.querySelector('[data-add-section-time]');if(add)add.click();}
-        });
-    });
+    }
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize);
+    else initialize();
 })();
 </script>
 </asp:Content>
@@ -91,7 +149,7 @@
                                 </div>
                                 <div class="section-schedule-editor">
                                     <input type="time" class="form-control form-control-sm" style="width:125px" data-section-time-input aria-label="Tambah waktu jadwal section" />
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-section-time title="Tambah waktu"><i class="fas fa-plus"></i> Tambah</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-section-time onclick="return addSectionScheduleTime(this);" title="Tambah waktu"><i class="fas fa-plus"></i> Tambah</button>
                                 </div>
                             </div>
                             <asp:HiddenField ID="hidScheduleTimes" runat="server" Value='<%# Eval("ScheduleTimes") %>' />
