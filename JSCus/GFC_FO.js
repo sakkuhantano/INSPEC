@@ -159,7 +159,7 @@ function getLoginData() {
 }
 function initIndexedDB() {
     return new Promise((resolve, reject) => {
-    const request = indexedDB.open("OfflineAppDB", 8);
+    const request = indexedDB.open("OfflineAppDB", 9);
 
     // JALAN jika DB belum ada / version naik
     request.onupgradeneeded = function (event) {
@@ -235,6 +235,12 @@ function initIndexedDB() {
         }
         if (!db.objectStoreNames.contains("inspection_templates")) {
             db.createObjectStore("inspection_templates", { keyPath: "IDTemplate" });
+        }
+        // Section schedule snapshots are scoped by property, template version and section.
+        if (!db.objectStoreNames.contains("inspection_section_schedules")) {
+            db.createObjectStore("inspection_section_schedules", {
+                keyPath: ["CompanyID", "LocationID", "IDTemplate", "IDVersion", "IDSection", "EffectiveFrom"]
+            });
         }
         // Tenant and suite masters are cached for tenant-based inspections while offline.
         if (!db.objectStoreNames.contains("inspection_tenants")) {
@@ -857,6 +863,23 @@ async function getInspectionData() {
             return Object.assign({}, detail, { ScheduleTime: times.join(";") });
         });
 
+        const sectionSchedules = (masters.sectionSchedules || []).map(function (row) {
+            return Object.assign({}, row, {
+                CompanyID: String(row.CompanyID || companyLocation[0] || ""),
+                LocationID: String(row.LocationID || companyLocation[1] || ""),
+                IDTemplate: Number(row.IDTemplate || 0),
+                IDVersion: Number(row.IDVersion || 0),
+                IDSection: Number(row.IDSection || 0),
+                EffectiveFrom: String(row.EffectiveFrom || "").substring(0, 10),
+                EffectiveTo: String(row.EffectiveTo || "").substring(0, 10),
+                ScheduleTimes: String(row.ScheduleTimes || "").split(";")
+                    .map(function (time) { return time.trim(); })
+                    .filter(function (time) { return /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(time); })
+                    .filter(function (time, index, all) { return all.indexOf(time) === index; })
+                    .sort().join(";")
+            });
+        });
+
         // Template detail restrictions are references to the active detail master.
         // Remove obsolete codes from the cached template snapshot during Sync All.
         // If every pinned code is obsolete, do not cache that template: an empty
@@ -1029,6 +1052,34 @@ async function getInspectionData() {
                 return;
             }
 
+            if (name === "inspection_section_schedules") {
+                const companyId = companyLocation[0] || "";
+                const locationId = companyLocation[1] || "";
+                const incoming = rows || [];
+                const incomingKeys = new Set(incoming.map(row =>
+                    [row.CompanyID,row.LocationID,row.IDTemplate,row.IDVersion,row.IDSection,row.EffectiveFrom].join("|")
+                ));
+                const tx = db.transaction(name, "readwrite");
+                const store = tx.objectStore(name);
+                const readReq = store.getAll();
+                readReq.onsuccess = () => {
+                    (readReq.result || []).forEach(row => {
+                        const inCurrentScope = String(row.CompanyID || "") === companyId &&
+                            String(row.LocationID || "") === locationId;
+                        const key = [row.CompanyID,row.LocationID,row.IDTemplate,row.IDVersion,row.IDSection,row.EffectiveFrom].join("|");
+                        if (inCurrentScope && !incomingKeys.has(key)) {
+                            store.delete([row.CompanyID,row.LocationID,row.IDTemplate,row.IDVersion,row.IDSection,row.EffectiveFrom]);
+                        }
+                    });
+                    incoming.forEach(row => store.put(row));
+                };
+                readReq.onerror = () => { try { tx.abort(); } catch (_) {} reject(readReq.error); };
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => reject(tx.error || new Error("Inspection section schedule reconciliation failed"));
+                tx.onabort = () => reject(tx.error || new Error("Inspection section schedule reconciliation aborted"));
+                return;
+            }
+
             // A template row is a complete server snapshot, not a patch.
             // Use one read/write transaction: remove templates no longer returned
             // for this login scope, then put each incoming object in full. IDB put()
@@ -1096,6 +1147,7 @@ async function getInspectionData() {
             });
         }
         await replaceStore("inspection_type_details", details);
+        await replaceStore("inspection_section_schedules", sectionSchedules);
         await replaceStore("inspection_templates", templatesToCache);
 
         // Reconcile only records whose old STANDARD/DYNAMIC metadata can be proven
