@@ -3,7 +3,7 @@ INSPEC HELP CENTER - IMAGE DEPLOYMENT
 The HelpDocs articles reference image URLs under:
 /ToolsLib/INSPEC/Help/Images/
 
-Copy the four JPEG files from the supplied INSPEC-Help-Images.zip into this physical IIS folder:
+Copy the four JPEG files from the supplied INSPEC-Help-Images.zip and the six SVG files listed below from the repository into this physical IIS folder:
 D:\WEB\ToolsLib\INSPEC\Help\Images\
 
 Create the Images folder if it does not exist. The expected files are:
@@ -11,6 +11,16 @@ Create the Images folder if it does not exist. The expected files are:
 - electrical-inspection.jpg
 - pump-inspection.jpg
 - spv-field-review.jpg
+
+Source-derived INSPEC full-screen UI references (SVG) are stored in the repository under HelpDocs/Images/:
+- ui-dashboard.svg
+- ui-inspection-entry.svg
+- ui-inspection-checklist.svg
+- ui-spv-approval.svg
+- ui-chief-batch.svg
+- ui-sync-progress.svg
+
+Copy these six SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/.
 
 IIS must expose D:\WEB\ToolsLib as the /ToolsLib virtual path (or equivalent static-content mapping), and the application-pool identity must have Read permission on the Images folder. Verify each image URL in a browser. If the site's virtual path differs, update the /ToolsLib/INSPEC/Help/Images/ prefix in the HelpDocs HTML files.
 
