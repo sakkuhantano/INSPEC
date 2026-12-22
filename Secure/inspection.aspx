@@ -4106,6 +4106,14 @@
                         <option value="">All Detail Types</option>
                     </select>
                 </div>
+                <div id="chiefBatchOutstandingStatusFilter" class="inspection-filter-control d-none" style="max-width:260px;">
+                    <label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>
+                    <select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">
+                        <option value="ALL">All</option>
+                        <option value="MISSING">Belum Ada Inspeksi</option>
+                        <option value="PENDING_SPV">Pending SPV</option>
+                    </select>
+                </div>
                 <div id="chiefBatchApprovedDateFilters" class="d-flex flex-wrap align-items-end gap-2 d-none">
                     <div id="chiefBatchApprovedDateFromFilter" class="inspection-date-control">
                         <label for="txtChiefBatchApprovedDateFrom" class="form-label small mb-1">Chief Approved From</label>
@@ -4120,14 +4128,6 @@
                             <input type="text" id="txtChiefBatchApprovedDateThru" inputmode="text" placeholder="dd-MMM-yyyy" autocomplete="off" class="form-control" aria-label="Chief approved date thru" title="Format: dd-MMM-yyyy" />
                             <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefBatchApprovedDateThru" class="inspection-native-date-overlay" aria-label="Open Chief approved date thru calendar" /></span>
                         </div>
-                    </div>
-                    <div id="chiefBatchOutstandingStatusFilter" class="inspection-filter-control d-none" style="max-width:260px;">
-                        <label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>
-                        <select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">
-                            <option value="ALL">All</option>
-                            <option value="MISSING">Belum Ada Inspeksi</option>
-                            <option value="PENDING_SPV">Pending SPV</option>
-                        </select>
                     </div>
                 </div>
             </div>
