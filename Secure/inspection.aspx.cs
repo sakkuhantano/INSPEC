@@ -7494,7 +7494,8 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
 
         [WebMethod]
         public static object GetChiefOutstandingInspections(string employeeId, string companyId, string locationId,
-            string inspectionDate, string profitCenterNo, string sectionId, string inspectionTypeCode, string inspectionTypeDetailCode)
+            string inspectionDate, string profitCenterNo, string sectionId, string inspectionTypeCode,
+            string inspectionTypeDetailCode, string status = "ALL")
         {
             employeeId = GFC.CurrentEmployeeID();
             bool isSaLogin = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
@@ -7511,11 +7512,14 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
             sectionId = Limit(sectionId, 10).Trim().ToUpperInvariant();
             inspectionTypeCode = Limit(inspectionTypeCode, 10).Trim().ToUpperInvariant();
             inspectionTypeDetailCode = Limit(inspectionTypeDetailCode, 20).Trim().ToUpperInvariant();
+            status = Limit(status, 20).Trim().ToUpperInvariant();
+            if (status != "ALL" && status != "MISSING" && status != "PENDING_SPV")
+                throw new HttpException(400, "Status Outstanding Inspection tidak valid.");
 
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
-;WITH MissingSchedule AS
+;WITH Eligible AS
 (
     SELECT DISTINCT
            IT.SectionID,
@@ -7523,16 +7527,15 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
            IT.InspectionTypeName,
            D.InspectionTypeDetailCode,
            D.InspectionTypeDetailName,
-           LTRIM(RTRIM(T.val)) ScheduleTime
+           ISNULL(D.ScheduleTime,'') AS ScheduleTimes
     FROM dbo.PIP_M_InspectionType IT
     INNER JOIN dbo.PIP_M_InspectionTypeDetail D
         ON D.InspectionTypeCode=IT.InspectionTypeCode
     INNER JOIN dbo.PIP_M_Section S
         ON S.SectionID=IT.SectionID
-    CROSS APPLY dbo.SplitStringConvertToTable(ISNULL(D.ScheduleTime,''),';') T
     WHERE IT.IsActive=1
       AND D.CompanyID=@CompanyID AND D.LocationID=@LocationID AND D.IsActive=1
-      AND ISNULL(LTRIM(RTRIM(T.val)),'')<>''
+      AND ISNULL(LTRIM(RTRIM(D.ScheduleTime)),'')<>''
       AND (@ProfitCenterNo='' OR UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))))=@ProfitCenterNo)
       AND (@SectionID='' OR IT.SectionID=@SectionID)
       AND (@InspectionTypeCode='' OR IT.InspectionTypeCode=@InspectionTypeCode)
@@ -7556,14 +7559,27 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
                 AND LTRIM(RTRIM(X.val))=@EmployeeID
           )
       )
+),
+MissingSchedule AS
+(
+    SELECT DISTINCT
+           E.SectionID,
+           E.InspectionTypeCode,
+           E.InspectionTypeName,
+           E.InspectionTypeDetailCode,
+           E.InspectionTypeDetailName,
+           LTRIM(RTRIM(T.val)) AS ScheduleTime
+    FROM Eligible E
+    CROSS APPLY dbo.SplitStringConvertToTable(E.ScheduleTimes,';') T
+    WHERE ISNULL(LTRIM(RTRIM(T.val)),'')<>''
       AND NOT EXISTS
       (
           SELECT 1
           FROM dbo.PIP_T_Inspection I
           WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
-            AND I.SectionID=IT.SectionID
-            AND I.InspectionTypeCode=IT.InspectionTypeCode
-            AND I.InspectionTypeDetailCode=D.InspectionTypeDetailCode
+            AND I.SectionID=E.SectionID
+            AND I.InspectionTypeCode=E.InspectionTypeCode
+            AND I.InspectionTypeDetailCode=E.InspectionTypeDetailCode
             AND I.InspectionDate>=@InspectionDate
             AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
             AND LTRIM(RTRIM(ISNULL(I.ScheduledTime,'')))=LTRIM(RTRIM(T.val))
@@ -7571,29 +7587,107 @@ ORDER BY IT.InspectionTypeName,D.InspectionTypeDetailName",
             AND I.Status='DONE'
             AND ISNULL(I.ReasonVoid,'')='' AND ISNULL(I.ReasonVoid1,'')='' AND ISNULL(I.ReasonVoid2,'')=''
       )
+),
+PendingSPV AS
+(
+    SELECT DISTINCT
+           E.SectionID,
+           E.InspectionTypeCode,
+           E.InspectionTypeName,
+           E.InspectionTypeDetailCode,
+           E.InspectionTypeDetailName,
+           LTRIM(RTRIM(ISNULL(I.ScheduledTime,''))) AS ScheduleTime
+    FROM Eligible E
+    INNER JOIN dbo.PIP_T_Inspection I
+        ON I.CompanyID=@CompanyID
+       AND I.LocationID=@LocationID
+       AND I.SectionID=E.SectionID
+       AND I.InspectionTypeCode=E.InspectionTypeCode
+       AND I.InspectionTypeDetailCode=E.InspectionTypeDetailCode
+    WHERE I.InspectionDate>=@InspectionDate
+      AND I.InspectionDate<DATEADD(DAY,1,@InspectionDate)
+      AND ISNULL(I.IsActive,1)=1
+      AND I.Status='DONE'
+      AND ISNULL(I.IsSubmitted,0)=1
+      AND ISNULL(I.IsApproved,0)=0
+      AND ISNULL(I.ReasonVoid,'')='' AND ISNULL(I.ReasonVoid1,'')='' AND ISNULL(I.ReasonVoid2,'')=''
+),
+Combined AS
+(
+    SELECT
+        M.InspectionTypeCode,
+        M.InspectionTypeName,
+        M.InspectionTypeDetailCode,
+        M.InspectionTypeDetailName,
+        STUFF
+        (
+            (
+                SELECT '; ' + X.ScheduleTime
+                FROM
+                (
+                    SELECT DISTINCT M2.ScheduleTime
+                    FROM MissingSchedule M2
+                    WHERE M2.InspectionTypeCode=M.InspectionTypeCode
+                      AND M2.InspectionTypeDetailCode=M.InspectionTypeDetailCode
+                      AND ISNULL(M2.ScheduleTime,'')<>''
+                ) X
+                ORDER BY X.ScheduleTime
+                FOR XML PATH(''),TYPE
+            ).value('.','VARCHAR(2000)'),1,2,''
+        ) AS ScheduleTime,
+        'MISSING' AS Status
+    FROM MissingSchedule M
+    GROUP BY M.InspectionTypeCode,M.InspectionTypeName,
+             M.InspectionTypeDetailCode,M.InspectionTypeDetailName
+
+    UNION ALL
+
+    SELECT
+        P.InspectionTypeCode,
+        P.InspectionTypeName,
+        P.InspectionTypeDetailCode,
+        P.InspectionTypeDetailName,
+        STUFF
+        (
+            (
+                SELECT '; ' + X.ScheduleTime
+                FROM
+                (
+                    SELECT DISTINCT P2.ScheduleTime
+                    FROM PendingSPV P2
+                    WHERE P2.InspectionTypeCode=P.InspectionTypeCode
+                      AND P2.InspectionTypeDetailCode=P.InspectionTypeDetailCode
+                      AND ISNULL(P2.ScheduleTime,'')<>''
+                ) X
+                ORDER BY X.ScheduleTime
+                FOR XML PATH(''),TYPE
+            ).value('.','VARCHAR(2000)'),1,2,''
+        ) AS ScheduleTime,
+        'PENDING_SPV' AS Status
+    FROM PendingSPV P
+    GROUP BY P.InspectionTypeCode,P.InspectionTypeName,
+             P.InspectionTypeDetailCode,P.InspectionTypeDetailName
 )
-SELECT ROW_NUMBER() OVER (ORDER BY M.InspectionTypeName,M.InspectionTypeDetailName) AS [No],
-       M.InspectionTypeName AS [Type],
-       M.InspectionTypeDetailName AS [Detail Name],
-       STUFF
-       (
-           (
-               SELECT '; ' + X.ScheduleTime
-               FROM
-               (
-                   SELECT DISTINCT M2.ScheduleTime
-                   FROM MissingSchedule M2
-                   WHERE M2.InspectionTypeCode=M.InspectionTypeCode
-                     AND M2.InspectionTypeDetailCode=M.InspectionTypeDetailCode
-               ) X
-               ORDER BY X.ScheduleTime
-               FOR XML PATH(''),TYPE
-           ).value('.','VARCHAR(2000)'),1,2,''
-       ) AS ScheduleTime
-FROM MissingSchedule M
-GROUP BY M.InspectionTypeCode,M.InspectionTypeName,
-         M.InspectionTypeDetailCode,M.InspectionTypeDetailName
-ORDER BY M.InspectionTypeName,M.InspectionTypeDetailName",
+SELECT ROW_NUMBER() OVER (ORDER BY C.InspectionTypeName,C.InspectionTypeDetailName,C.Status) AS [No],
+       C.InspectionTypeName AS [Type],
+       C.InspectionTypeDetailName AS [Detail Name],
+       C.ScheduleTime,
+       C.Status
+FROM Combined C
+WHERE @Status='ALL' OR C.Status=@Status
+ORDER BY C.InspectionTypeName,C.InspectionTypeDetailName,C.Status",
+                    new SqlParameter[] {
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId),
+                        new SqlParameter("@InspectionDate", targetDate.Date),
+                        new SqlParameter("@ProfitCenterNo", profitCenterNo),
+                        new SqlParameter("@SectionID", sectionId),
+                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                        new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
+                        new SqlParameter("@Status", status),
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
+                    });
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
