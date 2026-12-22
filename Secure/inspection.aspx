@@ -4142,9 +4142,9 @@
                 <div class="table-responsive">
                     <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
                         <colgroup>
-                            <col style="width:5%" />
+                            <col style="width:6%" />
                             <col style="width:37%" />
-                            <col style="width:40%" />
+                            <col style="width:39%" />
                             <col style="width:18%" />
                         </colgroup>
                         <thead><tr>
