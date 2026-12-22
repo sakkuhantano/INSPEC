@@ -24,7 +24,7 @@ namespace INSPEC.Secure
             "11-Motor-Inspection.html",
             "12-Profile-and-Settings.html",
             "13-FAQ-Troubleshooting.html",
-            "14-Lighting-and-Parking-Inspection.html"
+            "13-Lighting-and-Parking-Inspection.html"
         };
 
         private bool isArticleRequest;
