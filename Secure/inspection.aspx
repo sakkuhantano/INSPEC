@@ -4151,7 +4151,7 @@
                             <th class="text-center">No.</th>
                             <th role="button" tabindex="0" data-chief-outstanding-sort="InspectionType" aria-sort="ascending">Inspection Type / Detail <span class="chief-batch-sort-indicator">↑</span></th>
                             <th>Schedule Time</th>
-                            <th>Status</th>
+                            <th class="text-center">Status</th>
                         </tr></thead>
                         <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="4" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
                     </table>
