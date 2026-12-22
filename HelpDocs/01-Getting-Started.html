@@ -29,10 +29,10 @@
                     <li><strong>Sync:</strong> tombol ikon panah melingkar di kanan top bar. Badge merah menunjukkan jumlah data yang menunggu Sync; tanda seru merah tambahan muncul bila terdapat inspection conflict.</li>
                     <li><strong>Profile:</strong> ikon pengguna di kanan top bar membuka dropdown nama, NIK, Company aktif, dan tautan Profile Settings.</li>
                 </ul>
-                <figure class="help-ui-figure"><div class="help-ui-title">Dashboard dengan top bar dan sidebar INSPEC</div><img src="/ToolsLib/INSPEC/Help/Images/ui-dashboard.svg" alt="Dashboard dengan top bar dan sidebar INSPEC" loading="lazy" /><figcaption class="help-ui-caption">Tampilan layar penuh dibangun dari struktur aktual MasterPages/Site1.Master, CSSCus/Site1.Master.css, dan Secure/dashboard.aspx. Sidebar ditampilkan dalam keadaan terbuka agar menu terlihat; menu sebenarnya tetap mengikuti authorization. Angka dan identitas pada layar merupakan data contoh.</figcaption></figure>
+                
                 <p class="help-callout help-callout-info"><strong>Catatan tampilan:</strong> screenshot panduan memakai kerangka global yang sama dengan halaman INSPEC. Untuk melihat menu sidebar di desktop, klik tombol hamburger di kiri top bar. Top bar tetap menampilkan status koneksi, Sync, dan Profile.</p>
                 <h3>Dashboard</h3>
-                <p>Dashboard menampilkan ringkasan dan shortcut modul yang tersedia, termasuk Inspections, Work Orders, serta Meter Readings untuk jenis layanan yang aktif. Angka ringkasan membantu melihat pekerjaan yang menunggu input atau sinkronisasi; buka modul terkait untuk melihat daftar dan detailnya.</p>
+                <p>Dashboard dibangun dari hak akses: kartu Inspection Entry / Pending Sync memerlukan MenuID 20021; ringkasan Approval dapat tampil untuk MenuID 20022 atau flag administrator; kartu Work Order mengikuti MenuID 20011 / 20012; Meter Reading hanya menampilkan layanan yang diizinkan. Angka awal dapat tampil sebagai tanda pemuatan sebelum counter selesai dihitung.</p>
                 <h3>Peran yang umum digunakan</h3>
                 <div class="help-role-grid">
                     <div><span class="help-role-label">STAFF / TECHNICIAN</span><p>Membuat inspeksi, mengisi checklist dan bukti, menyimpan draft, lalu mengirim data melalui Sync.</p></div>
@@ -41,19 +41,58 @@
                     <div><span class="help-role-label">ADMINISTRATOR</span><p>Mengelola master, template, peta titik inspeksi, serta konfigurasi email sesuai hak akses.</p></div>
                 </div>
             
-<section class="help-procedure">
-<h3>Belajar INSPEC dari nol</h3>
+
+<section class="help-procedure" id="how-to-start-mobile-inspection">
+<h3>How to Start Mobile Inspection — dari halaman Login</h3>
+<p>Bagian ini menjelaskan urutan pertama kali membuka INSPEC melalui browser HP maupun komputer. Tampilan Login pada HP dan desktop berbeda karena halaman memang memakai layout responsif.</p>
+<figure class="help-ui-figure"><div class="help-ui-title">Login INSPEC — tampilan desktop</div><img src="/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg" alt="INSPEC Login desktop: Mobile Inspection, Username, Password, dan Sign In" loading="lazy"/><figcaption class="help-ui-caption">Direkonstruksi langsung dari elemen Login.aspx dan CSS login yang aktif: panel Mobile Inspection di kiri, form Welcome back di kanan, field Username dan Password, tombol tampilkan password, Sign In, session security note, serta footer. Ini bukan capture dari akun live dan tidak menampilkan kredensial.</figcaption></figure>
+<figure class="help-ui-figure"><div class="help-ui-title">Login INSPEC — tampilan mobile / HP</div><img src="/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg" alt="INSPEC Login mobile dengan logo, Username, Password, dan tombol Sign In" loading="lazy"/><figcaption class="help-ui-caption">Pada lebar layar HP, panel promosi kiri disembunyikan; logo Global Utility Services dan Mobile Inspection tampil di atas form. Kontrol login tetap sama dengan desktop.</figcaption></figure>
 <ol class="help-steps">
-<li><strong>Buka alamat aplikasi.</strong> Gunakan browser yang ditentukan perusahaan. Simpan alamat INSPEC sebagai bookmark agar tidak salah membuka aplikasi lain.</li>
-<li><strong>Login.</strong> Masukkan User ID dan password yang diberikan administrator. Jangan membagikan password atau menggunakan akun rekan kerja.</li>
-<li><strong>Kenali halaman utama.</strong> Menu di sisi halaman / navigation bar membuka modul. Dashboard berisi ringkasan dan shortcut; angka ringkasan bukan pengganti pemeriksaan daftar detail.</li>
-<li><strong>Pastikan identitas kerja.</strong> Periksa nama akun, Company, Location, dan Section aktif. Bila salah, jangan lanjut membuat transaksi; minta administrator memperbaiki penempatan akun.</li>
-<li><strong>Kenali tombol Sync.</strong> Sync mengirim data lokal ke server. Draft dan transaksi yang belum Sync tetap tersimpan pada browser/perangkat dan perlu dijaga.</li>
-<li><strong>Buka Help kapan saja.</strong> Gunakan pencarian di bagian atas, pilih kategori Staff / SPV / Chief, atau gunakan daftar panduan di sisi halaman.</li>
-<li><strong>Belajar dengan urutan.</strong> Staff mulai dari panduan 02, 03, dan 04. SPV baca 05 dan 07. Chief baca 06 dan 07. Modul lain dijelaskan di artikel 08–12.</li>
+<li><strong>Buka alamat INSPEC.</strong> Gunakan URL aplikasi yang diberikan perusahaan dan buka melalui browser pada HP atau komputer. Pastikan alamat / domain benar dan koneksi internet tersedia saat login pertama.</li>
+<li><strong>Isi Username.</strong> Masukkan ID login yang diberikan administrator. Pada backend, nilai ini divalidasi terhadap EmployeeID akun aktif di SysWebUser; ikuti ID yang memang dipakai untuk login INSPEC di perusahaan.</li>
+<li><strong>Isi Password.</strong> Masukkan password akun. Ikon mata di sisi kanan field Password dapat dipakai untuk melihat atau menyembunyikan karakter password sebelum menekan Sign In.</li>
+<li><strong>Tekan Sign In.</strong> Tunggu tombol selesai loading. Jangan menekan berkali-kali. Bila muncul pesan wrong password / user not found / not authorized, periksa ID login atau hubungi administrator. Halaman Login tidak menyediakan tautan Forgot Password.</li>
+<li><strong>Tunggu inisialisasi selesai.</strong> Setelah autentikasi berhasil, INSPEC menyiapkan data sesi, IndexedDB lokal, daftar Company / Location yang diizinkan, dan cookie sesi. Jika browser menolak cookie sesi, aplikasi menampilkan warning dan meminta login / refresh kembali.</li>
+<li><strong>Masuk ke Dashboard.</strong> Bila login tidak berasal dari tautan halaman tertentu, tujuan default setelah login adalah <code>Secure/dashboard.aspx</code>. Jika user sebelumnya membuka halaman yang memerlukan login, aplikasi dapat mengembalikan user ke halaman yang diminta setelah sesi valid.</li>
 </ol>
+<div class="help-callout help-callout-warning"><i class="bi bi-shield-exclamation"></i><div><strong>Jangan menggunakan akun orang lain.</strong> Menu, Company / Location, Section, dan tindakan yang tersedia bergantung pada hak akses akun yang login. Jangan membagikan password atau menyimpan password di perangkat bersama.</div></div>
+<h3>Contoh setelah login sebagai <code>sa</code></h3>
+<figure class="help-ui-figure"><div class="help-ui-title">Contoh Dashboard untuk akun administrator dengan izin modul yang luas</div><img src="/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg" alt="Contoh dashboard Mobile Inspection setelah login sebagai sa dengan hak akses modul luas" loading="lazy"/><figcaption class="help-ui-caption">Skenario visual berdasarkan Secure/dashboard.aspx, JSCus/dashboard.js, Site1.Master, dan feature mapping JSCus/Site1.Master.js. Diasumsikan employee ID <code>sa</code> memiliki menu Work Order, Inspection Entry, Inspection Approval, Daily Log, serta layanan Meter yang relevan. Angka memakai placeholder; ini bukan hasil login atau data produksi.</figcaption></figure>
+<ul>
+<li><strong>Dashboard</strong> selalu ditambahkan ke sidebar. Menu lainnya dibentuk dari hasil <code>F_SelectALLMenuAuthorization</code> untuk AppID <code>inspecfo</code>, lalu dirender menurut ParentMenuID dan authorization akun. Nama dan jumlah menu nyata bisa berbeda.</li>
+<li>Menu/fitur yang dikenali frontend antara lain My Work Order (MenuID <code>20011</code>), Work Order Approval (<code>20012</code>), Inspection Entry (<code>20021</code>), Inspection Approval (<code>20022</code>), Daily Log Employee (<code>20031</code>), dan Meter ELC/WTR/GAS (<code>20041</code>/<code>20042</code>/<code>20043</code>).</li>
+<li>Flag administrator dari UserGroupID <code>administrator</code> membuat ringkasan approval Inspection dapat ditampilkan di Dashboard. Namun flag ini tidak otomatis memberi semua menu. Halaman Inspection Entry tetap memeriksa MenuID <code>20021</code>, dan workspace Inspection Approval memeriksa MenuID <code>20022</code>.</li>
+<li>Apabila employee ID memang <code>sa</code>, beberapa filter Profit Center tambahan dapat ditampilkan pada monitor Chief / daftar Submitted apabila backend mengonfirmasi status administrator. Filter tersebut bukan bukti bahwa semua modul otomatis diberikan.</li>
+</ul>
+<h3>Pastikan Company dan Location aktif</h3>
+<ol class="help-steps">
+<li>Di HP, tekan tombol hamburger pada top bar untuk membuka sidebar. Di desktop, sidebar mulai dalam keadaan collapsed; tekan hamburger yang sama untuk membukanya.</li>
+<li>Ketuk / klik kartu logo dan nama Company di bagian atas sidebar. Dropdown <strong>Select Company</strong> menampilkan workspace Company / Location yang boleh digunakan akun.</li>
+<li>Pilih Company / Location yang sesuai dengan area pekerjaan. Yang aktif ditandai sebagai <strong>ACTIVE</strong>; setelah dipilih aplikasi kembali ke Dashboard dengan workspace tersebut.</li>
+<li>Jika pilihan Company lain tampak disabled, periksa apakah browser sedang Offline atau masih ada data Pending Sync. Aplikasi memang menonaktifkan perpindahan workspace saat Offline atau masih ada pending data. Jalankan Sync lebih dahulu sebelum berpindah Company / Location.</li>
+</ol>
+<h3>Mulai membuat Inspection Entry</h3>
+<figure class="help-ui-figure"><div class="help-ui-title">Inspection Records — tombol New untuk memulai</div><img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg" alt="Halaman Inspection Records dengan tab Draft, Submitted, dan tombol New" loading="lazy"/><figcaption class="help-ui-caption">Mengacu pada markup <code>inspectionRecordsPanel</code> di Secure/inspection.aspx: daftar DRAFT dan SUBMITTED serta tombol New. Klik New untuk membuka panel pilihan parameter inspeksi.</figcaption></figure>
+<figure class="help-ui-figure"><div class="help-ui-title">Inspection Entry — parameter sebelum Start Checklist</div><img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg" alt="Parameter Inspection Entry untuk memilih Type, Template, Detail, Tenant, Suite, dan Schedule Time" loading="lazy"/><figcaption class="help-ui-caption">Mengacu pada <code>inspectionStartPanel</code> di Secure/inspection.aspx. Field dan urutan kontrol berasal dari markup; data contoh tidak berasal dari database live.</figcaption></figure>
+<ol class="help-steps">
+<li><strong>Buka menu Inspection Entry.</strong> Pilih menu Inspection / Inspection Entry yang tersedia pada sidebar. Jika akun memiliki MenuID <code>20021</code>, kartu Pending Sync pada bagian Inspections di Dashboard juga dapat menjadi shortcut ke workspace Entry. Label menu aktual mengikuti konfigurasi SysWeb2.</li>
+<li><strong>Buka daftar Inspection Records.</strong> Workspace Staff menampilkan tab DRAFT dan SUBMITTED. Draft adalah pekerjaan yang masih dapat dilanjutkan; Submitted berisi transaksi yang sudah diselesaikan pada perangkat / dikirim mengikuti status Sync.</li>
+<li><strong>Tekan New.</strong> Tombol New di kanan atas daftar membuka panel parameter untuk transaksi baru. Jika ingin melanjutkan pekerjaan yang sudah dibuat, pilih record pada tab DRAFT, bukan membuat transaksi baru.</li>
+<li><strong>Pilih Inspection Type.</strong> Pilihan dibatasi oleh Section dan akses akun yang aktif.</li>
+<li><strong>Pilih Inspection Template.</strong> Daftar template mengikuti Type dan Section. Template menentukan checklist, jenis jawaban, kebutuhan foto, remark, summary, dan Follow Up.</li>
+<li><strong>Pilih Inspection Detail.</strong> Cari Detail Code atau nama lokasi / objek yang tepat. Pilihan Detail mengikuti Inspection Type.</li>
+<li><strong>Periksa Inspection Availability.</strong> Pilih Available bila inspeksi dapat dikerjakan. Jika memang tidak dapat dilakukan, pilih Exception dan wajib tentukan Exception Reason yang sesuai; jangan gunakan Exception hanya untuk melewati checklist.</li>
+<li><strong>Lengkapi Tenant dan Suite No bila muncul.</strong> Untuk Detail per Tenant, keduanya wajib dipilih. Field ini tidak selalu muncul untuk semua jenis inspeksi.</li>
+<li><strong>Pilih Schedule Time bila detail memiliki jadwal.</strong> Pilih slot yang sesuai dengan jadwal kerja dan pastikan tanggal inspeksi yang tampil benar. Jika Detail memang tidak memiliki Schedule Time, aplikasi mencatatnya sebagai Tanpa Jadwal.</li>
+<li><strong>Tekan Start Checklist.</strong> Tombol baru aktif jika Type, Template, Detail, kewajiban Tenant/Suite, Schedule Time (bila diwajibkan), serta Exception Reason (bila Exception dipilih) valid.</li>
+</ol>
+<p>Setelah checklist terbuka, lanjutkan ke panduan <strong>02 — Inspection Entry</strong>, <strong>03 — Checklist, Photos & Summary</strong>, dan <strong>04 — Offline & Sync</strong> untuk mengisi pekerjaan, menyimpan draft, Submit, lalu memastikan data berhasil tersinkron.</p>
+</section>
+
+<section class="help-procedure">
 <h3>Siapa melakukan apa?</h3>
 <p>Staff membuat bukti pemeriksaan. SPV memeriksa mutu hasil inspeksi dan memutuskan approve atau void. Chief memeriksa batch yang dikirim SPV dan memberikan keputusan akhir pada batch. Satu tahap tidak menggantikan tahap lainnya.</p>
 </section>
+
 
 </article>
