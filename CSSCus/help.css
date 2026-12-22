@@ -156,3 +156,33 @@
     .help-ui-figure img{max-height:360px;object-fit:contain}
     .help-toast-group{break-inside:avoid;box-shadow:none}
 }
+
+
+/* Help Center: single-article navigation */
+.help-toc a.active {
+    background: var(--bs-primary-bg-subtle);
+    color: var(--bs-primary);
+    font-weight: 800;
+}
+.help-toc a[hidden] {
+    display: none !important;
+}
+.help-loading,
+.help-load-error {
+    display: flex;
+    align-items: center;
+    min-height: 160px;
+    justify-content: center;
+    padding: 1.5rem;
+    color: var(--bs-secondary-color);
+    border: 1px dashed var(--bs-border-color);
+    border-radius: .85rem;
+    background: var(--bs-body-bg);
+    font-size: .85rem;
+}
+.help-load-error {
+    color: var(--bs-danger);
+}
+@media print {
+    .help-articles { display: block; }
+}
