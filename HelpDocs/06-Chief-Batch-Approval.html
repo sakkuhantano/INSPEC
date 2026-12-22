@@ -1,43 +1,71 @@
 <article class="help-article" id="help-chief" data-help-category="chief">
-                <div class="help-article-kicker">06 · CHIEF</div>
-                <h2>Chief – Batch Approval</h2>
-                <p>Workspace Chief digunakan untuk memeriksa batch dari SPV, melihat batch yang sudah disetujui, dan memantau inspeksi terjadwal yang belum selesai.</p>
-                
-                <h3>Outstanding Batch</h3>
-                <ul>
-                    <li>Menampilkan batch yang menunggu keputusan Chief.</li>
-                    <li>Filter utama meliputi Section serta rentang SPV Approved From / Thru. Akun administrator tertentu dapat memilih Profit Center.</li>
-                    <li>Buka batch untuk memeriksa daftar inspeksi dan ringkasan laporan.</li>
-                    <li>Gunakan <strong>Preview Reports</strong> untuk meninjau laporan. Bila file laporan perlu dipulihkan, gunakan tindakan <strong>Repair Reports</strong> yang tersedia.</li>
-                    <li>Gunakan <strong>Approve Batch</strong> untuk menyetujui batch setelah pemeriksaan selesai.</li>
-                    <li>Tindakan Void dapat digunakan untuk transaksi yang memang harus dibatalkan; periksa pilihan dan konfirmasi sebelum menjalankannya.</li>
-                </ul>
-                <h3>Batch Approved</h3>
-                <p>Menampilkan batch yang sudah disetujui Chief. Gunakan filter tanggal Chief Approved untuk menemukan batch berdasarkan tanggal persetujuan.</p>
-                <h3>Pagination dan filter</h3>
-                <p>Gunakan pilihan Rows per page untuk menentukan jumlah baris, tombol First / Previous / Next / Last untuk berpindah halaman, atau Go to page untuk menuju halaman tertentu. Filter yang diubah akan memengaruhi daftar yang ditampilkan.</p>
-            
-                <section class="help-procedure">
-                    <h3>Prosedur Chief – review batch sampai persetujuan akhir</h3>
-                    <ol class="help-steps">
-                        <li><strong>Buka workspace Chief.</strong> Dari workspace SPV gunakan tombol Chief bila akun memiliki hak akses ganda. Jika tidak tersedia, hubungi administrator untuk pemeriksaan authorization.</li>
-                        <li><strong>Refresh daftar batch.</strong> Pastikan Company / Location benar dan data antrean terbaru sudah dimuat.</li>
-                        <li><strong>Atur filter antrean.</strong> Pilih Section dan rentang SPV Approved From / Thru. Profit Center hanya tersedia untuk akun yang berhak.</li>
-                        <li><strong>Buka tab Outstanding Batch.</strong> Pilih batch yang menunggu keputusan Chief. Periksa nomor batch, Section, tanggal SPV Approved, jumlah Inspection, Total Records, tanggal Sent, dan status.</li>
-                        <li><strong>Buka detail batch.</strong> Klik nomor/nama batch. Periksa seluruh inspeksi dalam batch, bukan hanya beberapa baris pertama.</li>
-                        <li><strong>Gunakan filter detail.</strong> Pilih Inspection Type dan Inspection Detail untuk mengelompokkan atau mencari bagian tertentu. Kembalikan filter ke semua data untuk pemeriksaan akhir menyeluruh.</li>
-                        <li><strong>Preview Reports.</strong> Buka laporan batch dan periksa apakah report tersedia, terbaca, serta sesuai dengan isi transaksi. Gunakan Repair Reports hanya bila tindakan tersebut tersedia dan memang diperlukan.</li>
-                        <li><strong>Periksa inspeksi satu per satu.</strong> Tinjau template, technician, SPV Approved, checklist, remark, foto, Summary, dan tindak lanjut. Gunakan pagination untuk memastikan seluruh record telah diperiksa.</li>
-                        <li><strong>Void Selected bila perlu.</strong> Centang hanya inspeksi yang perlu dikembalikan, tekan Void Selected, masukkan alasan, lalu konfirmasi. Pastikan pilihan checkbox sesuai nomor inspeksi.</li>
-                        <li><strong>Void All dengan sangat hati-hati.</strong> Tindakan ini berdampak pada seluruh inspeksi yang memenuhi cakupan batch. Periksa filter, jumlah record, alasan, dan dialog konfirmasi sebelum melanjutkan.</li>
-                        <li><strong>Approve Batch.</strong> Jika seluruh isi batch layak, tekan Approve Batch dan konfirmasi. Persetujuan Chief adalah keputusan akhir pada alur batch.</li>
-                        <li><strong>Verifikasi hasil.</strong> Kembali ke daftar dan pastikan batch berpindah ke Batch Approved. Refresh bila status belum diperbarui.</li>
-                    </ol>
-                    <h3>Outstanding Inspection bukan Outstanding Batch</h3>
-                    <p>Outstanding Inspection adalah monitor jadwal yang belum memiliki transaksi DONE yang cocok dengan parameter jadwal. Outstanding Batch adalah antrean keputusan Chief atas batch yang dikirim SPV. Keduanya memiliki tujuan dan filter yang berbeda.</p>
-                    <div class="help-callout help-callout-warning"><i class="bi bi-shield-exclamation"></i><div><strong>Persetujuan batch bersifat menyeluruh.</strong><br />Jangan menekan Approve Batch hanya karena laporan dapat dibuka. Pastikan semua inspeksi dalam batch sudah ditinjau, dan tangani transaksi yang perlu dikembalikan sebelum menyetujui batch.</div></div>
-                </section>
+    <div class="help-article-kicker">06 · CHIEF</div>
+    <h2>Chief – Batch Approval</h2>
+    <p class="help-lead">Halaman Chief Batch Approval digunakan untuk meninjau kumpulan inspeksi yang telah diperiksa dan dikirim oleh SPV. Chief memeriksa daftar batch, membuka seluruh transaksi di dalamnya, meninjau laporan, lalu memberikan persetujuan akhir.</p>
 
-            <figure class="help-photo"><img src="/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg" alt="Tim operasional meninjau bukti inspeksi" loading="lazy" /><figcaption>Ilustrasi koordinasi tim; persetujuan Chief dilakukan melalui workspace approval. <span>Ilustrasi fotorealistis hasil generasi AI, bukan foto dokumentasi inspeksi aktual.</span></figcaption></figure>
-<figure class="help-ui-figure"><div class="help-ui-title">Chief Batch Approval — full application layout</div><img src="/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg" alt="Chief Batch Approval — full application layout" loading="lazy" /></figure>
-</article>
+    <h3>1. Memahami daftar Outstanding Batch</h3>
+    <p>Tab Outstanding Batch berisi kumpulan inspeksi yang masih menunggu keputusan Chief. Satu batch dapat berisi inspeksi dari beberapa Section sesuai pengelompokan yang digunakan pada proses pengiriman.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh Chief Batch Approval — Outstanding Batch</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg" alt="Daftar dua batch yang menunggu persetujuan Chief" loading="lazy">
+      <figcaption class="help-ui-caption">Nomor batch, Section, nama SPV, tanggal, jumlah inspeksi, dan status pada gambar merupakan contoh latihan.</figcaption>
+    </figure>
+
+    <h3>2. Arti kolom pada daftar batch</h3>
+    <ul>
+      <li><strong>No.</strong> — nomor urut batch pada daftar.</li>
+      <li><strong>Batch</strong> — nomor kelompok inspeksi. Klik nomor ini untuk membuka isi batch.</li>
+      <li><strong>Section</strong> — kelompok bagian yang tercakup dalam batch, misalnya ELEC; EPGD; MECH.</li>
+      <li><strong>SPV Approved</strong> — nama supervisor yang menyetujui serta tanggal persetujuannya.</li>
+      <li><strong>Chief Approved</strong> — tanggal persetujuan Chief. Tanda “-” pada contoh berarti batch belum memperoleh persetujuan Chief.</li>
+      <li><strong>Inspection</strong> — jumlah transaksi inspeksi di dalam batch.</li>
+      <li><strong>Sent</strong> — waktu batch dikirim untuk ditinjau.</li>
+      <li><strong>Status</strong> — <strong>PENDING</strong> berarti batch masih menunggu keputusan Chief.</li>
+    </ul>
+
+    <h3>3. Contoh membaca isi dua batch</h3>
+    <div class="help-role-grid">
+      <div><span class="help-role-label">BATCH 2026120027</span><p>Mencakup ELEC, EPGD, dan MECH. Persetujuan SPV tercatat atas nama Kuat Suko Pamuji, Nursidik, dan Taufik Rohman pada 12-Dec-2026 08:12. Ada 6 inspeksi dan batch dikirim 13-Dec-2026 06:00. Status masih PENDING.</p></div>
+      <div><span class="help-role-label">BATCH 2026120024</span><p>Mencakup ELEC, EPGD, dan MECH. Nama SPV yang tercatat sama dengan contoh batch pertama, dengan tanggal 11-Dec-2026 04:49. Ada 5 inspeksi dan batch dikirim 12-Dec-2026 06:00. Status masih PENDING.</p></div>
+    </div>
+
+    <h3>4. Buka dan periksa seluruh isi batch</h3>
+    <ol class="help-steps">
+      <li>Pastikan Company / Location dan filter tanggal persetujuan SPV sesuai dengan batch yang ingin diperiksa.</li>
+      <li>Klik nomor batch, misalnya <strong>2026120027</strong>.</li>
+      <li>Periksa jumlah inspeksi di dalam batch. Pada contoh pertama, pastikan seluruh 6 transaksi ditinjau, bukan hanya baris yang pertama terlihat.</li>
+      <li>Gunakan filter Section, jenis pemeriksaan, atau detail lokasi untuk menemukan transaksi tertentu. Kembalikan filter ke seluruh data ketika melakukan pemeriksaan akhir.</li>
+      <li>Buka setiap nomor inspeksi dan periksa informasi pekerjaan, jawaban checklist, remark, foto, Final Inspection Summary, serta Follow Up bila ada.</li>
+      <li>Gunakan pagination untuk membuka halaman berikutnya apabila seluruh transaksi tidak tampil dalam satu halaman.</li>
+      <li>Pilih <strong>Preview Reports</strong> untuk melihat laporan yang tersedia. Pastikan file dapat dibuka dan isinya sesuai dengan transaksi pada batch.</li>
+    </ol>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Detail batch dan pemeriksaan laporan</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg" alt="Tampilan detail Chief Batch Approval" loading="lazy">
+      <figcaption class="help-ui-caption">Gunakan daftar detail dan laporan untuk memastikan semua transaksi di dalam batch telah diperiksa.</figcaption>
+    </figure>
+
+    <h3>5. Mengembalikan atau membatalkan inspeksi yang bermasalah</h3>
+    <p>Bila ditemukan transaksi yang tidak layak disetujui, gunakan pilihan Void yang tersedia untuk transaksi tersebut dan isi alasan yang dapat dipahami. Periksa nomor transaksi yang dicentang sebelum menjalankan tindakan.</p>
+    <p>Tindakan <strong>Void All</strong> memiliki dampak pada seluruh transaksi dalam cakupan batch. Gunakan hanya setelah memastikan seluruh daftar, jumlah transaksi, dan alasan pembatalannya benar.</p>
+
+    <h3>6. Approve Batch</h3>
+    <p>Tekan <strong>Approve Batch</strong> hanya setelah seluruh inspeksi dan laporan selesai diperiksa. Baca dialog konfirmasi dan pastikan batch yang dipilih benar. Persetujuan Chief merupakan tahap akhir pada alur persetujuan batch.</p>
+    <ol class="help-steps">
+      <li>Pastikan tidak ada inspeksi yang belum ditinjau.</li>
+      <li>Pastikan laporan dapat dibuka dan sesuai dengan isi batch.</li>
+      <li>Tangani transaksi yang perlu dibatalkan atau dikembalikan sebelum persetujuan.</li>
+      <li>Tekan Approve Batch dan konfirmasi tindakan.</li>
+      <li>Kembali ke daftar batch dan periksa bahwa statusnya sudah berubah sesuai hasil persetujuan.</li>
+    </ol>
+
+    <h3>7. Perbedaan Outstanding Batch dan Outstanding Inspection</h3>
+    <p><strong>Outstanding Batch</strong> adalah daftar kumpulan inspeksi yang menunggu keputusan Chief. <strong>Outstanding Inspection</strong> adalah pemantauan jadwal pekerjaan yang belum memiliki transaksi inspeksi selesai dan cocok dengan jadwal tersebut. Keduanya memiliki tujuan yang berbeda.</p>
+
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-shield-exclamation"></i>
+      <div><strong>Persetujuan batch harus dilakukan dengan teliti.</strong><br>
+        Jangan menyetujui batch hanya karena jumlah inspeksi terlihat sesuai atau laporan berhasil dibuka. Pastikan seluruh transaksi, foto, temuan, dan tindak lanjut di dalamnya sudah ditinjau.
+      </div>
+    </div>
+  </article>
