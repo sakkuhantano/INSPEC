@@ -9473,6 +9473,11 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
                 .Where(code => code.Length > 0)
                 .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            int pendingSpvTemplateCount = templateRows.AsEnumerable()
+                .Count(row => Convert.ToInt32(row["PendingSPVInspectionCount"]) > 0);
+            int noInspectionTemplateCount = Math.Max(0, templateRows.Rows.Count - pendingSpvTemplateCount);
+            int pendingSpvInspectionCount = templateRows.AsEnumerable()
+                .Sum(row => Convert.ToInt32(row["PendingSPVInspectionCount"]));
             string dateText = approvedDate.ToString("dd-MMM-yyyy", CultureInfo.InvariantCulture);
 
             foreach (DataRow recipient in recipientRows.Rows)
@@ -9489,27 +9494,37 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     .Append(" menunjukkan tidak ada inspeksi yang di-approve SPV pada tanggal ")
                     .Append(HttpUtility.HtmlEncode(dateText)).Append(".</p>")
                     .Append("<p><b>Profit Center:</b> ").Append(HttpUtility.HtmlEncode(profitCenterNo))
-                    .Append("<br/><b>Tanggal Approved SPV:</b> ").Append(HttpUtility.HtmlEncode(dateText))
-                    .Append("<br/><b>Total inspections:</b> 0")
+                    .Append("<br/><b>Tanggal monitoring:</b> ").Append(HttpUtility.HtmlEncode(dateText))
+                    .Append("<br/><b>SPV-approved inspections:</b> 0")
+                    .Append("<br/><b>Inspeksi menunggu approval SPV:</b> ")
+                    .Append(pendingSpvInspectionCount.ToString(CultureInfo.InvariantCulture))
                     .Append("<br/><b>XLSX report files:</b> 0</p>")
                     .Append("<h3>Monitoring Template Inspeksi</h3>")
-                    .Append("<p><b>Template tanpa inspeksi/approved SPV:</b> ")
-                    .Append(inspectionTypeCount.ToString(CultureInfo.InvariantCulture))
+                    .Append("<p><b>Total template perlu tindak lanjut:</b> ")
+                    .Append(templateRows.Rows.Count.ToString(CultureInfo.InvariantCulture))
+                    .Append("<br/><b>Belum ada inspeksi:</b> ")
+                    .Append(noInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
+                    .Append("<br/><b>Ada inspeksi, menunggu approval SPV:</b> ")
+                    .Append(pendingSpvTemplateCount.ToString(CultureInfo.InvariantCulture))
                     .Append("</p>")
                     .Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                    .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th></tr>");
+                    .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Template No</th><th>Template Name</th><th>Status</th><th>Pending SPV</th></tr>");
 
                 int rowNo = 0;
                 foreach (DataRow templateRow in templateRows.Rows)
                 {
                     rowNo++;
+                    int pendingCount = Convert.ToInt32(templateRow["PendingSPVInspectionCount"]);
+                    string statusText = String.Equals(Convert.ToString(templateRow["MonitoringStatus"]), "PENDING_SPV", StringComparison.OrdinalIgnoreCase)
+                        ? "PENDING SPV" : "BELUM ADA INSPEKSI";
                     body.Append("<tr><td>").Append(rowNo.ToString(CultureInfo.InvariantCulture))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["SectionID"])))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeCode"])))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["InspectionTypeName"])))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateNo"])))
                         .Append("</td><td>").Append(HttpUtility.HtmlEncode(Convert.ToString(templateRow["TemplateName"])))
-                        .Append("</td></tr>");
+                        .Append("</td><td><b>").Append(HttpUtility.HtmlEncode(statusText)).Append("</b></td>")
+                        .Append("<td>").Append(pendingCount.ToString(CultureInfo.InvariantCulture)).Append("</td></tr>");
                 }
                 body.Append("</table>")
                     .Append("<p>Best Regards,<br/>IT Software</p>");
@@ -9855,7 +9870,10 @@ SELECT DISTINCT
        T.TemplateNo,
        T.TemplateName,
        T.InspectionTypeCode,
-       ISNULL(IT.InspectionTypeName,'') InspectionTypeName
+       ISNULL(IT.InspectionTypeName,'') InspectionTypeName,
+       ISNULL(PendingSPV.PendingSPVInspectionCount,0) PendingSPVInspectionCount,
+       CASE WHEN ISNULL(PendingSPV.PendingSPVInspectionCount,0)>0
+            THEN 'PENDING_SPV' ELSE 'MISSING' END MonitoringStatus
 FROM dbo.SysWebCompany C
 JOIN dbo.SysWebLocation L ON L.CompanyID=C.CompanyID
 JOIN dbo.PIP_M_CheckListWOPM T ON T.TemplateType='I' AND T.IsActive=1
@@ -9863,6 +9881,26 @@ JOIN dbo.PIP_M_CheckListWOPM_Version V
   ON V.IDTemplate=T.IDTemplate AND V.[Status]='Active'
 JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=T.InspectionTypeCode
 JOIN dbo.PIP_M_Section S ON S.SectionID=T.SectionID
+OUTER APPLY
+(
+    SELECT COUNT(1) PendingSPVInspectionCount
+    FROM dbo.PIP_T_Inspection PI
+    WHERE PI.IDTemplate=T.IDTemplate
+      AND PI.IDVersion=V.IDVersion
+      AND PI.InspectionTypeCode=T.InspectionTypeCode
+      AND PI.CompanyID=C.CompanyID
+      AND PI.LocationID=L.LocationID
+      AND PI.SectionID=T.SectionID
+      AND PI.InspectionDate>=@TargetApprovedDate
+      AND PI.InspectionDate<DATEADD(DAY,1,@TargetApprovedDate)
+      AND ISNULL(PI.IsActive,1)=1
+      AND PI.Status='DONE'
+      AND ISNULL(PI.IsSubmitted,0)=1
+      AND ISNULL(PI.IsApproved,0)=0
+      AND ISNULL(PI.ReasonVoid,'')=''
+      AND ISNULL(PI.ReasonVoid1,'')=''
+      AND ISNULL(PI.ReasonVoid2,'')=''
+) PendingSPV
 WHERE UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))) IN ('PENG','PSEC','PHKP')
   AND
   (
