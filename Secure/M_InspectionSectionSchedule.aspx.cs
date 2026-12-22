@@ -312,6 +312,7 @@ WHERE T.IDTemplate=@IDTemplate AND T.CompanyID=@CompanyID
             string sql = @"
 SET XACT_ABORT ON;
 BEGIN TRANSACTION;
+DECLARE @InspectionSectionScheduleID BIGINT;
 IF EXISTS
 (
     SELECT 1 FROM dbo.PIP_M_InspectionSectionSchedule WITH (UPDLOCK,HOLDLOCK)
@@ -334,11 +335,13 @@ WHERE CompanyID=@CompanyID AND LocationID=@LocationID
             for (int i = 0; i < selected.Count; i++)
             {
                 sql += @"
+SELECT @InspectionSectionScheduleID=ISNULL(MAX(InspectionSectionScheduleID),0)+1
+FROM dbo.PIP_M_InspectionSectionSchedule WITH (UPDLOCK,HOLDLOCK);
 INSERT dbo.PIP_M_InspectionSectionSchedule
-(CompanyID,LocationID,IDTemplate,IDVersion,TemplateVersion,IDSection,ScheduleTimes,
+(InspectionSectionScheduleID,CompanyID,LocationID,IDTemplate,IDVersion,TemplateVersion,IDSection,ScheduleTimes,
  EffectiveFrom,EffectiveTo,IsActive,EntryUser,EntryDate)
 VALUES
-(@CompanyID,@LocationID,@IDTemplate,@IDVersion,@TemplateVersion,@Section" + i + @",@Times" + i + @",
+(@InspectionSectionScheduleID,@CompanyID,@LocationID,@IDTemplate,@IDVersion,@TemplateVersion,@Section" + i + @",@Times" + i + @",
  @EffectiveFrom,NULL,1,@UpdateUser,GETDATE());";
                 parameters.Add(new SqlParameter("@Section" + i, selected[i].Item1));
                 parameters.Add(new SqlParameter("@Times" + i, selected[i].Item2));
