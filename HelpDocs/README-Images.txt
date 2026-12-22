@@ -19,8 +19,15 @@ Source-derived INSPEC full-screen UI references (SVG) are stored in the reposito
 - ui-spv-approval.svg
 - ui-chief-batch.svg
 - ui-sync-progress.svg
+- ui-chief-outstanding.svg
+- ui-workorder.svg
+- ui-daily-log.svg
+- ui-meter-reading.svg
+- ui-lighting-inspection.svg
+- ui-parking-inspection.svg
+- ui-profile-settings.svg
 
-Copy these six SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/.
+Copy these thirteen SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/. The SVGs reconstruct the shared MasterPage shell and page controls from Site1.Master, CSS, ASPX, and JavaScript; dynamic values, menu visibility, and row data are representative examples, not live user data or pixel captures from an authenticated IIS session.
 
 IIS must expose D:\WEB\ToolsLib as the /ToolsLib virtual path (or equivalent static-content mapping), and the application-pool identity must have Read permission on the Images folder. Verify each image URL in a browser. If the site's virtual path differs, update the /ToolsLib/INSPEC/Help/Images/ prefix in the HelpDocs HTML files.
 
