@@ -73,18 +73,23 @@ namespace INSPEC.Secure
         {
             using (var br = new WAL.BR.CF())
             {
+                bool isSA = String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase);
                 DataTable dt = br.EQueryP(@"
 SELECT T.IDTemplate,T.TemplateNo,T.TemplateName
 FROM dbo.PIP_M_CheckListWOPM T
 WHERE T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
+  AND T.CompanyID=@CompanyID
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
               WHERE V.IDTemplate=T.IDTemplate AND V.Status='Active')
 ORDER BY T.TemplateNo,T.TemplateName",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", Master.Mn_CompanyID),
-                        new SqlParameter("@LocationID", Master.Mn_LocationID)
+                        new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", isSA ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo)
                     });
                 ddlTemplate.Items.Clear();
                 ddlTemplate.Items.Add(new ListItem("-- Select Inspection Template --", ""));
