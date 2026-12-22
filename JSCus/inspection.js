@@ -9295,6 +9295,10 @@ function wireInspectionApprovalEvents() {
         chiefOutstandingInspectionPage = 1;
         if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
     });
+    addInspectionApprovalListener("selChiefOutstandingInspectionStatus", "change", function () {
+        chiefOutstandingInspectionPage = 1;
+        if (currentChiefBatchStatus === "OUTSTANDING_INSPECTION") loadChiefOutstandingInspections();
+    });
     wireInspectionDatePicker("txtChiefBatchDateFrom", "pickerChiefBatchDateFrom");
     wireInspectionDatePicker("txtChiefBatchDateThru", "pickerChiefBatchDateThru");
     wireInspectionDatePicker("txtChiefBatchApprovedDateFrom", "pickerChiefBatchApprovedDateFrom");
@@ -11834,6 +11838,7 @@ function setChiefBatchStatus(status) {
     const outstandingDateFilter = document.getElementById("chiefBatchOutstandingDateFilter");
     const outstandingTypeFilter = document.getElementById("chiefBatchOutstandingTypeFilter");
     const outstandingDetailFilter = document.getElementById("chiefBatchOutstandingDetailFilter");
+    const outstandingStatusFilter = document.getElementById("chiefBatchOutstandingStatusFilter");
     const outstandingPanel = document.getElementById("chiefOutstandingInspectionPanel");
     const pcControl = document.getElementById("chiefBatchProfitCenterControl");
     const pcSelect = document.getElementById("selChiefBatchProfitCenter");
@@ -11853,6 +11858,7 @@ function setChiefBatchStatus(status) {
     if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingTypeFilter) outstandingTypeFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingDetailFilter) outstandingDetailFilter.classList.toggle("d-none", !isOutstanding);
+    if (outstandingStatusFilter) outstandingStatusFilter.classList.toggle("d-none", !isOutstanding);
     if (outstandingPanel) outstandingPanel.classList.toggle("d-none", !isOutstanding);
     if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
     if (queueCards) queueCards.classList.toggle("d-none", isOutstanding);
@@ -11896,11 +11902,11 @@ async function loadChiefOutstandingInspections() {
     const inspectionDate = dateInput ? parseInspectionDateFilter(dateInput.value) : "";
     if (!inspectionDate) {
         chiefOutstandingInspectionRows = [];
-        host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
+        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
         if (pager) pager.classList.add("d-none");
         return;
     }
-    host.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
+    host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
     if (pager) pager.classList.add("d-none");
     try {
         const pcSelect = document.getElementById("selChiefBatchProfitCenter");
@@ -11912,14 +11918,16 @@ async function loadChiefOutstandingInspections() {
             profitCenterNo: pcSelect && !pcSelect.closest(".d-none") ? (pcSelect.value || "") : "",
             sectionId: document.getElementById("selChiefBatchSection").value || "",
             inspectionTypeCode: document.getElementById("selChiefOutstandingInspectionType").value || "",
-            inspectionTypeDetailCode: document.getElementById("selChiefOutstandingInspectionDetail").value || ""
+            inspectionTypeDetailCode: document.getElementById("selChiefOutstandingInspectionDetail").value || "",
+            status: document.getElementById("selChiefOutstandingInspectionStatus")
+                ? (document.getElementById("selChiefOutstandingInspectionStatus").value || "ALL") : "ALL"
         });
         chiefOutstandingInspectionRows = Array.isArray(result.data) ? result.data : [];
         chiefOutstandingInspectionPage = 1;
         renderChiefOutstandingInspections();
     } catch (error) {
         chiefOutstandingInspectionRows = [];
-        host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">' +
+        host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
             escInspection(error.message || "Gagal memuat Outstanding Inspection.") + '</td></tr>';
         if (pager) pager.classList.add("d-none");
     }
@@ -11941,22 +11949,27 @@ function renderChiefOutstandingInspections() {
     const start = (chiefOutstandingInspectionPage - 1) * chiefOutstandingInspectionPageSize;
     const pageRows = rows.slice(start, start + chiefOutstandingInspectionPageSize);
     if (!total) {
-        host.innerHTML = '<tr><td colspan="3" class="text-muted text-center py-3">Tidak ada jadwal inspeksi yang outstanding pada tanggal ini.</td></tr>';
+        host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">Tidak ada data Outstanding Inspection untuk filter yang dipilih pada tanggal ini.</td></tr>';
         if (pager) pager.classList.add("d-none");
         return;
     }
     host.innerHTML = pageRows.map((row, index) => {
         const inspectionType = [row.Type, row["Detail Name"]].map(value => String(value || "").trim()).filter(Boolean).join(" - ");
+        const statusCode = String(row.Status || "MISSING").trim().toUpperCase();
+        const statusBadge = statusCode === "PENDING_SPV"
+            ? '<span class="badge text-bg-warning">PENDING SPV</span>'
+            : '<span class="badge text-bg-secondary">BELUM ADA INSPEKSI</span>';
         return '<tr><td class="text-center">' + (start + index + 1) + '</td>' +
             '<td>' + escInspection(inspectionType) + '</td>' +
-            '<td class="chief-outstanding-schedule-time">' + escInspection(row.ScheduleTime || "") + '</td></tr>';
+            '<td class="chief-outstanding-schedule-time">' + escInspection(row.ScheduleTime || "") + '</td>' +
+            '<td class="text-center">' + statusBadge + '</td></tr>';
     }).join("");
     const from = start + 1;
     const to = Math.min(start + pageRows.length, total);
     const info = document.getElementById("chiefOutstandingInspectionPageInfo");
     const goInput = document.getElementById("txtChiefOutstandingInspectionGoPage");
     const pageCountLabel = document.getElementById("chiefOutstandingInspectionPageCountLabel");
-    if (info) info.textContent = from + "-" + to + " of " + total + " inspections • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
+    if (info) info.textContent = from + "-" + to + " of " + total + " items • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
     if (goInput) { goInput.value = chiefOutstandingInspectionPage; goInput.max = pageCount; }
     if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
     [
