@@ -12,22 +12,53 @@
 </style>
 <script type="text/javascript">
 (function () {
+    function findRow(element) {
+        while (element && element !== document) {
+            if ((" " + (element.className || "") + " ").indexOf(" section-schedule-card ") >= 0) return element;
+            element = element.parentNode;
+        }
+        return null;
+    }
+
+    function findHiddenField(row) {
+        var inputs = row.getElementsByTagName("input");
+        for (var i = 0; i < inputs.length; i++) {
+            var id = inputs[i].id || "";
+            if (inputs[i].type === "hidden" && id.indexOf("hidScheduleTimes") === id.length - "hidScheduleTimes".length) {
+                return inputs[i];
+            }
+        }
+        return null;
+    }
+
     function getTimes(row) {
-        var field = row.querySelector('[id$="hidScheduleTimes"]');
-        return (field && field.value ? field.value.split(";") : [])
-            .map(function (x) { return x.trim(); })
-            .filter(function (x) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(x); })
-            .filter(function (x, i, all) { return all.indexOf(x) === i; })
-            .sort();
+        var field = findHiddenField(row);
+        var raw = field && field.value ? field.value.split(";") : [];
+        var result = [];
+        for (var i = 0; i < raw.length; i++) {
+            var time = raw[i].replace(/^\s+|\s+$/g, "");
+            if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time) && result.indexOf(time) < 0) result.push(time);
+        }
+        return result.sort();
+    }
+
+    function setMessage(row, message, isError) {
+        var feedback = row.querySelector(".section-schedule-feedback");
+        if (!feedback) return;
+        feedback.textContent = message;
+        feedback.className = "section-schedule-feedback small " + (isError ? "text-danger" : "text-success");
     }
 
     function renderTimes(row) {
-        var field = row.querySelector('[id$="hidScheduleTimes"]');
+        var field = findHiddenField(row);
         var host = row.querySelector(".section-schedule-chips");
-        var check = row.querySelector('[id$="chkEnabled"]');
+        var check = row.querySelector('input[type="checkbox"]');
         var input = row.querySelector("[data-section-time-input]");
         var add = row.querySelector("[data-add-section-time]");
-        if (!field || !host) return;
+        if (!field || !host) {
+            setMessage(row, "Komponen jadwal section tidak ditemukan.", true);
+            return;
+        }
 
         var enabled = !!(check && check.checked);
         if (input) input.disabled = !enabled;
@@ -40,49 +71,69 @@
         if (!times.length) {
             var empty = document.createElement("span");
             empty.className = "section-schedule-empty";
-            empty.textContent = enabled
-                ? "Belum ada jadwal khusus. Pilih jam lalu tekan Tambah."
-                : "Centang section untuk mengatur schedule time.";
+            empty.textContent = enabled ? "Belum ada jadwal khusus. Pilih jam lalu tekan Tambah." : "Centang section untuk mengatur schedule time.";
             host.appendChild(empty);
             return;
         }
 
-        times.forEach(function (time) {
-            var chip = document.createElement("span");
-            chip.className = "section-schedule-chip";
+        for (var i = 0; i < times.length; i++) {
+            (function (time) {
+                var chip = document.createElement("span");
+                chip.className = "section-schedule-chip";
+                var label = document.createElement("span");
+                label.textContent = time;
+                chip.appendChild(label);
 
-            var label = document.createElement("span");
-            label.textContent = time;
-            chip.appendChild(label);
-
-            if (enabled) {
-                var remove = document.createElement("button");
-                remove.type = "button";
-                remove.className = "section-schedule-chip-remove";
-                remove.textContent = "×";
-                remove.title = "Hapus " + time;
-                remove.addEventListener("click", function () {
-                    field.value = getTimes(row).filter(function (x) { return x !== time; }).join(";");
-                    renderTimes(row);
-                });
-                chip.appendChild(remove);
-            }
-            host.appendChild(chip);
-        });
+                if (enabled) {
+                    var remove = document.createElement("button");
+                    remove.type = "button";
+                    remove.className = "section-schedule-chip-remove";
+                    remove.textContent = "×";
+                    remove.title = "Hapus " + time;
+                    remove.addEventListener("click", function (event) {
+                        event.preventDefault();
+                        field.value = getTimes(row).filter(function (x) { return x !== time; }).join(";");
+                        renderTimes(row);
+                        setMessage(row, "Jadwal " + time + " dihapus.", false);
+                    });
+                    chip.appendChild(remove);
+                }
+                host.appendChild(chip);
+            })(times[i]);
+        }
     }
 
-    window.addSectionScheduleTime = function (row) {
-        if (!row || !row.classList || !row.classList.contains("section-schedule-card")) return;
+    window.addSectionScheduleTime = function (button) {
+        var row = findRow(button);
+        if (!row) return false;
 
-        var check = row.querySelector('[id$="chkEnabled"]');
+        var check = row.querySelector('input[type="checkbox"]');
         var input = row.querySelector("[data-section-time-input]");
-        var field = row.querySelector('[id$="hidScheduleTimes"]');
-        if (!check || !check.checked || !input || !field) return;
+        var field = findHiddenField(row);
+        var host = row.querySelector(".section-schedule-chips");
 
-        var time = (input.value || "").trim();
+        if (!check) {
+            setMessage(row, "Checkbox section tidak ditemukan.", true);
+            return false;
+        }
+        if (!check.checked) {
+            setMessage(row, "Centang section terlebih dahulu.", true);
+            return false;
+        }
+        if (!input) {
+            setMessage(row, "Input jam tidak ditemukan.", true);
+            return false;
+        }
+        if (!field || !host) {
+            setMessage(row, "Field jadwal section tidak ditemukan.", true);
+            return false;
+        }
+
+        var time = input.value || "";
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+            setMessage(row, "Pilih jam yang valid terlebih dahulu.", true);
             input.focus();
-            return;
+            return false;
         }
 
         var times = getTimes(row);
@@ -90,46 +141,37 @@
         field.value = times.sort().join(";");
         input.value = "";
         renderTimes(row);
+        setMessage(row, "Jadwal " + time + " berhasil ditambahkan.", false);
         input.focus();
+        return false;
     };
 
     function initializeSectionSchedules() {
         var rows = document.querySelectorAll(".section-schedule-card");
-        Array.prototype.forEach.call(rows, function (row) {
-            var check = row.querySelector('[id$="chkEnabled"]');
-            var input = row.querySelector("[data-section-time-input]");
-            var add = row.querySelector("[data-add-section-time]");
+        for (var i = 0; i < rows.length; i++) {
+            (function (row) {
+                var check = row.querySelector('input[type="checkbox"]');
+                var input = row.querySelector("[data-section-time-input]");
+                renderTimes(row);
 
-            renderTimes(row);
-
-            if (check) {
-                check.addEventListener("change", function () {
+                if (check) check.addEventListener("change", function () {
                     renderTimes(row);
+                    setMessage(row, "", false);
                 });
-            }
 
-            if (add) {
-                add.addEventListener("click", function (event) {
-                    event.preventDefault();
-                    window.addSectionScheduleTime(row);
-                });
-            }
-
-            if (input) {
-                input.addEventListener("keydown", function (event) {
+                if (input) input.addEventListener("keydown", function (event) {
                     if (event.key === "Enter") {
                         event.preventDefault();
-                        if (add && !add.disabled) window.addSectionScheduleTime(row);
+                        var add = row.querySelector("[data-add-section-time]");
+                        if (add && !add.disabled) window.addSectionScheduleTime(add);
                     }
                 });
-            }
-        });
+            })(rows[i]);
+        }
     }
 
-    if (document.readyState === "loading")
-        document.addEventListener("DOMContentLoaded", initializeSectionSchedules);
-    else
-        initializeSectionSchedules();
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializeSectionSchedules);
+    else initializeSectionSchedules();
 })();
 </script>
 </asp:Content>
@@ -176,11 +218,12 @@
                                 </div>
                                 <div class="section-schedule-editor">
                                     <input type="time" class="form-control form-control-sm" style="width:125px" data-section-time-input aria-label="Tambah waktu jadwal section" />
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-section-time title="Tambah waktu"><i class="fas fa-plus"></i> Tambah</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-add-section-time onclick="return window.addSectionScheduleTime(this);" title="Tambah waktu"><i class="fas fa-plus"></i> Tambah</button>
                                 </div>
                             </div>
                             <asp:HiddenField ID="hidScheduleTimes" runat="server" Value='<%# Eval("ScheduleTimes") %>' />
                             <div class="section-schedule-chips mt-2" aria-live="polite"></div>
+                            <div class="section-schedule-feedback small" aria-live="polite"></div>
                             <div class="section-schedule-items"><%# Eval("ItemSummary") %></div>
                         </div>
                     </ItemTemplate>
