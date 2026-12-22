@@ -23,7 +23,7 @@ namespace INSPEC.Secure
             "10-Meter-Reading.html",
             "11-Motor-Inspection.html",
             "12-Profile-and-Settings.html",
-            "13-FAQ-Troubleshooting.html",
+            "14-FAQ-Troubleshooting.html",
             "13-Lighting-and-Parking-Inspection.html"
         };
 
