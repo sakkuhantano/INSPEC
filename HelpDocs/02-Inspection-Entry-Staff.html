@@ -1,70 +1,175 @@
 <article class="help-article" id="help-staff" data-help-category="staff">
-                <div class="help-article-kicker">02 · STAFF / TECHNICIAN</div>
-                <h2>Melakukan Inspection Entry</h2>
-                <p class="help-lead">Gunakan menu <strong>Inspection</strong> untuk membuat transaksi baru sesuai Section dan jenis inspeksi yang menjadi tanggung jawab akun.</p>
-                <ol class="help-steps">
-                    <li><strong>Buka Inspection.</strong> Pada layar daftar inspeksi, pilih tindakan untuk membuat inspeksi baru.</li>
-                    <li><strong>Pilih Inspection Type.</strong> Daftar jenis inspeksi mengikuti Section / akses akun.</li>
-                    <li><strong>Pilih Inspection Template.</strong> Template harus sesuai dengan Type dan Detail yang dipilih. Template menentukan pertanyaan, jenis jawaban, dan persyaratan inspeksi.</li>
-                    <li><strong>Pilih Inspection Detail.</strong> Pilih lokasi atau objek yang akan diperiksa. Untuk detail Tenant, pilih Tenant dan Suite No. jika field tersebut tersedia.</li>
-                    <li><strong>Pilih Schedule Time.</strong> Pilih jam yang sesuai apabila detail memiliki jadwal. Untuk detail tanpa jadwal, pilihan waktu tidak diperlukan.</li>
-                    <li><strong>Periksa parameter awal.</strong> Bila transaksi memakai mode Exception, pilih alasan Exception yang sesuai sebelum memulai.</li>
-                    <li><strong>Mulai inspeksi.</strong> Tombol Start akan aktif setelah pilihan wajib dan kombinasi Type, Template, Detail, serta jadwal valid.</li>
-                </ol>
-                <div class="help-callout help-callout-warning"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>Jangan memilih jadwal secara sembarang.</strong><br />Schedule Time harus sesuai slot pekerjaan yang benar. Slot yang salah dapat membuat pemantauan Outstanding Inspection tetap menunjukkan jadwal yang belum selesai.</div></div>
-                <figure class="help-ui-figure"><div class="help-ui-title">Inspection Entry — full application layout</div><img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg" alt="Inspection Entry with INSPEC top bar and left sidebar" loading="lazy" /></figure>
-                
-                <h3>Mode inspeksi</h3>
-                <ul>
-                    <li><strong>STANDARD:</strong> inspeksi dikerjakan sebagai satu transaksi checklist.</li>
-                    <li><strong>BATCH / point-based:</strong> inspeksi dapat memiliki banyak point. Selesaikan point yang relevan dan periksa daftar point agar tidak ada yang terlewat.</li>
-                    <li><strong>MAP / DYNAMIC:</strong> bila tersedia, gunakan tab MAP atau Point Navigator untuk menemukan dan membuka titik inspeksi. Daftar point dapat dicari dan difilter berdasarkan status.</li>
-                </ul>
-                <h3>Memeriksa dan melanjutkan transaksi</h3>
-                <p>Gunakan tombol <strong>Back to List</strong> untuk kembali ke daftar. Draft dapat dibuka kembali oleh pemiliknya pada perangkat yang menyimpannya. Transaksi yang sudah Complete dan tersinkron ke server umumnya bersifat read-only untuk input Staff.</p>
-            
-                <section class="help-procedure">
-                    <h3>Prosedur lapangan – dari persiapan sampai Submit</h3>
-                    <ol class="help-steps">
-                        <li><strong>Terima penugasan.</strong> Pastikan objek, lokasi, Section, jenis inspeksi, dan rentang waktu pekerjaan sesuai instruksi atasan atau jadwal kerja.</li>
-                        <li><strong>Siapkan perangkat.</strong> Pastikan baterai cukup, kamera dapat digunakan, browser sudah login, dan koneksi tersedia untuk mengambil master data. Bila area memiliki koneksi tidak stabil, buka aplikasi dan siapkan data sebelum masuk area tersebut.</li>
-                        <li><strong>Periksa Company / Location.</strong> Cocokkan workspace aktif dengan lokasi pekerjaan. Jangan membuat transaksi di Company atau Location yang salah.</li>
-                        <li><strong>Jalankan Sync lebih dahulu.</strong> Kirim transaksi lokal yang masih menunggu. Jika ada error, catat pesannya dan jangan menghapus data browser.</li>
-                        <li><strong>Buka menu Inspection.</strong> Masuk ke daftar Inspection, lalu pilih New untuk membuat transaksi baru.</li>
-                        <li><strong>Pilih Inspection Type.</strong> Pilih kategori pekerjaan yang benar. Pilihan yang tersedia dibatasi oleh Section dan hak akses akun.</li>
-                        <li><strong>Pilih Inspection Template.</strong> Baca nama template dan pastikan template tersebut sesuai dengan peralatan / pekerjaan. Template menentukan section checklist, jenis jawaban, kewajiban remark, foto, summary, dan Follow Up.</li>
-                        <li><strong>Pilih Inspection Detail.</strong> Cari dengan Detail Code atau nama lokasi. Pastikan objek yang dipilih benar, bukan hanya nama yang mirip.</li>
-                        <li><strong>Isi Tenant dan Suite bila diminta.</strong> Untuk detail tenant, cari Tenant ID/nama tenant, lalu pilih Suite No. yang benar. Jangan memilih suite yang sudah tidak tersedia atau sedang digunakan transaksi lain.</li>
-                        <li><strong>Pilih Schedule Time bila tersedia.</strong> Pilih slot yang benar-benar sesuai dengan waktu inspeksi. Periksa tanggal inspeksi yang ditampilkan.</li>
-                        <li><strong>Periksa Availability / Exception.</strong> Bila kontrol ini tampil, pilih kondisi sesuai keadaan lapangan. Jika memilih EXCEPTION, pilih Exception Reason yang sesuai; jangan menggunakan Exception hanya untuk melewati jadwal atau checklist.</li>
-                        <li><strong>Tekan Start Checklist.</strong> Tunggu sampai checklist terbentuk. Bila gagal, baca pesan validasi dan perbaiki parameter yang disebutkan.</li>
-                        <li><strong>Lakukan pemeriksaan fisik.</strong> Ikuti urutan section dan item. Jangan menebak nilai atau memilih NORMAL tanpa memeriksa objek. Catat angka, satuan, kondisi, dan remark sesuai fakta lapangan.</li>
-                        <li><strong>Dokumentasikan kondisi.</strong> Ambil foto BEFORE / AFTER sesuai requirement template. Pastikan foto menunjukkan objek yang benar, cukup jelas, dan tidak tertukar dengan equipment lain.</li>
-                        <li><strong>Isi Final Inspection Summary dan Follow Up.</strong> Summary mengikuti konfigurasi template. Bila merekomendasikan Follow Up, aktifkan pilihan tersebut, pilih Responsible Section, lalu isi uraian tindakan lanjutan secara spesifik.</li>
-                        <li><strong>Periksa ulang sebelum Submit.</strong> Telusuri kembali semua section, jawaban wajib, remark, foto, summary, dan Follow Up. Gunakan Save Draft bila pekerjaan belum selesai atau perlu dilanjutkan nanti.</li>
-                        <li><strong>Tekan Submit.</strong> Konfirmasi tindakan. Bila validasi menunjukkan item yang belum lengkap, buka bagian yang ditunjuk, perbaiki, lalu Submit kembali.</li>
-                        <li><strong>Jalankan Sync dan verifikasi.</strong> Submit menyelesaikan transaksi pada perangkat; Sync mengirimkannya ke server. Pastikan transaksi tidak lagi tertahan di antrean Pending Sync.</li>
-                    </ol>
-                    <h3>Contoh penerapan di lapangan</h3>
-                    <div class="help-role-grid">
-                        <div><span class="help-role-label">AHU / HVAC</span><p>Catat kondisi unit, suara/getaran, indikator, temperatur atau parameter yang diminta. Foto nameplate dan kondisi unit bila relevan.</p></div>
-                        <div><span class="help-role-label">ELECTRICAL PANEL</span><p>Periksa indikator dan kondisi visual dari posisi aman. Catat parameter yang memang diizinkan untuk diukur. Foto label panel dan temuan tanpa membuka bagian berbahaya.</p></div>
-                        <div><span class="help-role-label">PUMP ROOM</span><p>Periksa kebocoran, suara, getaran, pressure gauge, dan kondisi sekitar sesuai checklist. Catat angka gauge beserta satuannya.</p></div>
-                        <div><span class="help-role-label">WATER / ENERGY METER</span><p>Pastikan nomor meter cocok dengan objek, baca digit dengan teliti, foto tampilan meter, dan perhatikan satuan serta kemungkinan rollover.</p></div>
-                    </div>
-                    <h3>Dynamic Motor Inspection</h3>
-                    <ol class="help-steps">
-                        <li>Pilih Inspection Type dan Detail Motor yang benar. Untuk detail Motor, aplikasi membuka workspace daftar kendaraan (bukan peta titik).</li>
-                        <li>Aplikasi otomatis menyiapkan satu record motor pertama. Buka record tersebut dan isi item checklist Nopol dengan nomor polisi kendaraan yang benar.</li>
-                        <li>Selesaikan item checklist dan lampirkan foto yang diwajibkan template untuk kendaraan tersebut. Pastikan jawaban, remark, dan bukti benar-benar milik kendaraan yang sedang dibuka.</li>
-                        <li>Setelah Nopol pertama tersimpan, entry <strong>Tambah Motor</strong> akan ditampilkan. Gunakan entry itu untuk menambahkan kendaraan berikutnya; isi Nopol dan checklist kendaraan tersebut.</li>
-                        <li>Gunakan pencarian Nopol untuk menemukan kendaraan tertentu. Jika daftar panjang, gunakan pencarian dan navigasi halaman agar tidak melewatkan kendaraan.</li>
-                        <li>Ulangi sampai seluruh kendaraan yang ditugaskan tercatat. Periksa Nopol satu per satu untuk menghindari duplikasi atau salah kendaraan.</li>
-                        <li>Tekan <strong>Submit Semua Motor</strong> setelah seluruh kendaraan siap. Aplikasi memvalidasi Nopol, checklist, dan foto seluruh kendaraan sebelum konfirmasi.</li>
-                        <li>Jika validasi gagal, ikuti pesan yang menunjukkan kendaraan / item yang belum lengkap, perbaiki, lalu Submit Semua Motor kembali. Tidak perlu mencari tombol Save Motor terpisah untuk setiap kendaraan.</li>
-                    </ol>
-                </section>
+    <div class="help-article-kicker">02 · STAFF / TECHNICIAN</div>
+    <h2>Melakukan Inspection Entry</h2>
+    <p class="help-lead">Ikuti contoh ini dari memilih lokasi, mengisi checklist, mengambil foto, membuat rekomendasi perbaikan, sampai mengirim hasil inspeksi. Nama lokasi, nomor template, tanggal, dan jawaban di bawah merupakan <strong>contoh latihan</strong> agar langkah-langkahnya mudah dipahami.</p>
 
-            <figure class="help-photo"><img src="/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg" alt="Teknisi melakukan pemeriksaan unit HVAC sambil menggunakan tablet" loading="lazy" /><figcaption>Contoh teknisi memeriksa unit HVAC dan mencatat hasil pemeriksaan. <span>Ilustrasi fotorealistis hasil generasi AI, bukan foto dokumentasi inspeksi aktual.</span></figcaption></figure>
+    <div class="help-callout help-callout-info">
+      <i class="bi bi-lightbulb-fill"></i>
+      <div><strong>Contoh yang akan kita kerjakan</strong><br>
+        Pemeriksaan kebersihan <strong>Housekeeping Service Area</strong> di <strong>Lantai 1</strong>. Saat pemeriksaan, ditemukan satu bagian list dinding yang kurang bersih dan sebuah lampu yang berkedip. Pemeriksaan kebersihan tetap dicatat, sedangkan perbaikan lampu direkomendasikan kepada tim Electrical.
+      </div>
+    </div>
 
-</article>
+    <h3>1. Buka daftar Inspection dan tekan New</h3>
+    <p>Pada halaman Inspection Records, terdapat dua daftar utama:</p>
+    <ul>
+      <li><strong>DRAFT</strong> berisi pekerjaan yang sudah mulai dibuat tetapi belum diselesaikan. Pilih kembali draft yang ingin dilanjutkan.</li>
+      <li><strong>SUBMITTED</strong> berisi inspeksi yang sudah diselesaikan pada perangkat. Pastikan proses Sync juga dilakukan agar hasilnya terkirim ke server.</li>
+    </ul>
+    <p>Untuk membuat pemeriksaan baru, tekan tombol <strong>New</strong>. Halaman akan menampilkan tab <strong>PARAM</strong> untuk mengisi informasi awal inspeksi.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Inspection Records — mulai pemeriksaan baru</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg" alt="Daftar Inspection Records dengan tab Draft dan Submitted serta tombol New" loading="lazy">
+      <figcaption class="help-ui-caption">Pilih New untuk membuat transaksi baru. Bila pekerjaan sudah pernah disimpan sebagai Draft, buka draft tersebut agar tidak membuat transaksi ganda.</figcaption>
+    </figure>
+
+    <h3>2. Isi tab PARAM</h3>
+    <p>Tab PARAM meminta jenis pekerjaan, template, lokasi, ketersediaan area, dan jam inspeksi. Untuk contoh latihan ini, isi pilihan seperti berikut.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh pengisian PARAM — Housekeeping Service Area</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg" alt="Contoh tab PARAM dengan HK-SA, HK-SA-T01 versi 1.0, HK-SA-LT01, Availability Available, dan jadwal 06:00" loading="lazy">
+      <figcaption class="help-ui-caption">Tampilan dibuat mengikuti susunan pilihan pada aplikasi. Data HK-SA di gambar merupakan contoh latihan, bukan jaminan bahwa pilihan tersebut sudah tersedia pada setiap lokasi.</figcaption>
+    </figure>
+
+    <div class="help-role-grid">
+      <div><span class="help-role-label">INSPECTION TYPE</span><p><strong>HK-SA — Housekeeping Service Area.</strong> Pilih jenis pemeriksaan yang sesuai dengan pekerjaan yang ditugaskan. Daftar pilihan dapat berbeda sesuai tanggung jawab pengguna.</p></div>
+      <div><span class="help-role-label">INSPECTION TEMPLATE</span><p><strong>HK-SA-T01 — versi 1.0.</strong> Template berisi susunan bagian, item pemeriksaan, pilihan jawaban, dan kebutuhan foto yang akan digunakan.</p></div>
+      <div><span class="help-role-label">INSPECTION DETAIL</span><p><strong>HK-SA-LT01 — Service Area Lantai 1.</strong> Pilih lokasi atau objek yang benar. Jangan hanya mengandalkan nama yang mirip.</p></div>
+      <div><span class="help-role-label">SCHEDULE TIME</span><p><strong>06:00.</strong> Pilih slot waktu yang sesuai dengan jadwal pekerjaan. Bila lokasi memang tidak memiliki jadwal, aplikasi dapat menampilkan pilihan Tanpa Jadwal.</p></div>
+    </div>
+
+    <h3>3. Pilih Inspection Availability</h3>
+    <p>Pilihan ini menjelaskan apakah pemeriksaan benar-benar dapat dilakukan pada saat petugas datang.</p>
+    <ul>
+      <li><strong>Dapat dilakukan inspeksi (Available)</strong> — pilih ketika area atau equipment dapat diperiksa. Ini pilihan normal untuk contoh Housekeeping Service Area.</li>
+      <li><strong>Tidak dapat dilakukan inspeksi (Exception)</strong> — pilih hanya bila pemeriksaan tidak dapat dilakukan karena kondisi nyata di lapangan. Setelah memilihnya, alasan Exception wajib dipilih.</li>
+    </ul>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Pilihan Exception Reason</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg" alt="Contoh pilihan Inspection Availability Exception dan alasan Under Repair, Out of Service, Access Restricted, Other" loading="lazy">
+      <figcaption class="help-ui-caption">Alasan yang tersedia adalah Under Repair, Out of Service, Access Restricted, dan Other. Pilih alasan yang benar-benar menggambarkan situasi di lapangan.</figcaption>
+    </figure>
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      <div><strong>Jangan gunakan Exception untuk melewati pemeriksaan.</strong><br>
+        Contoh: bila area sedang ditutup untuk perbaikan dan petugas tidak diizinkan masuk, pilih Exception lalu alasan yang sesuai. Bila area dapat dimasuki dan diperiksa, gunakan Available dan kerjakan checklist seperti biasa.
+      </div>
+    </div>
+
+    <h3>4. Periksa jadwal dan tanggal inspeksi</h3>
+    <p>Pilih <strong>06:00</strong> pada Schedule Time untuk contoh ini. Pastikan jam tersebut sesuai penugasan, karena jam yang salah dapat membuat hasil pemantauan jadwal tidak cocok dengan pekerjaan yang dilakukan. Tanggal inspeksi ditampilkan otomatis dan hanya untuk dibaca.</p>
+    <p>Tombol <strong>Start Checklist</strong> akan aktif setelah pilihan wajib sudah lengkap dan saling sesuai. Jika tombol belum aktif, periksa kembali Inspection Type, Template, Detail, jadwal, serta Exception Reason apabila memilih Exception.</p>
+
+    <h3>5. Tekan Start Checklist dan ambil foto BEFORE</h3>
+    <p>Setelah Start Checklist ditekan, aplikasi membuka tab <strong>CHECKLIST</strong>. Pada contoh latihan ini, Template HK-SA-T01 versi 1.0 diasumsikan meminta foto <strong>BEFORE dan AFTER</strong>. Karena itu, ambil minimal satu foto BEFORE terlebih dahulu untuk mendokumentasikan kondisi area sebelum pemeriksaan.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">FIELD DOCUMENTATION BEFORE</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg" alt="Layar pengambilan foto sebelum inspeksi pada tab Checklist" loading="lazy">
+      <figcaption class="help-ui-caption">Foto BEFORE harus menunjukkan lokasi dan kondisi awal yang benar. Gunakan kamera perangkat, periksa hasilnya, lalu pastikan foto tersimpan sebelum mulai mengisi checklist.</figcaption>
+    </figure>
+    <p>Tanggal dan jam pengambilan foto ditempelkan secara otomatis. Ambil gambar yang cukup jelas agar area dapat dikenali. Untuk area luas, ambil satu foto yang menunjukkan keseluruhan area dan foto tambahan bila ada temuan khusus.</p>
+
+    <h3>6. Isi checklist sesuai kondisi sebenarnya</h3>
+    <p>Checklist dibagi menjadi beberapa bagian. Pada contoh ini ada dua bagian, yaitu <strong>Service Area</strong> dan <strong>Pantry Area</strong>. Setiap item memiliki dua pilihan jawaban berbentuk tombol:</p>
+    <ul>
+      <li><strong>BERSIH</strong> — pilih bila bagian tersebut sudah bersih sesuai standar pemeriksaan.</li>
+      <li><strong>KURANG BERSIH</strong> — pilih bila masih ada debu, noda, kotoran, atau kondisi lain yang belum memenuhi standar. Berikan keterangan tambahan bila diminta atau bila temuan perlu dijelaskan.</li>
+    </ul>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh checklist HK-SA — Service Area dan Pantry Area</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg" alt="Checklist Housekeeping dengan enam item dan pilihan tombol Bersih atau Kurang Bersih" loading="lazy">
+      <figcaption class="help-ui-caption">Contoh jawaban: Ceiling, Walls, Floor, Pantry Ceiling, dan Pantry Walls dipilih BERSIH. Wall Skirting dipilih KURANG BERSIH sebagai contoh temuan.</figcaption>
+    </figure>
+
+    <div class="help-toast-group">
+      <h4>Contoh susunan item pemeriksaan</h4>
+      <ul>
+        <li><strong>Service Area</strong>
+          <ul>
+            <li>Ceiling / Langit-langit — BERSIH atau KURANG BERSIH</li>
+            <li>Walls / Dinding — BERSIH atau KURANG BERSIH</li>
+            <li>Floor / Lantai — BERSIH atau KURANG BERSIH</li>
+            <li>Wall Skirting / List Dinding — BERSIH atau KURANG BERSIH</li>
+          </ul>
+        </li>
+        <li><strong>Pantry Area</strong>
+          <ul>
+            <li>Ceiling / Langit-langit — BERSIH atau KURANG BERSIH</li>
+            <li>Walls / Dinding — BERSIH atau KURANG BERSIH</li>
+          </ul>
+        </li>
+      </ul>
+      <p>Nama bagian dan item pada pekerjaan sebenarnya mengikuti template yang diberikan untuk lokasi tersebut. Susunan di atas adalah contoh sederhana untuk membantu memahami cara memilih jawaban.</p>
+    </div>
+
+    <h3>7. Ambil foto AFTER</h3>
+    <p>Setelah pemeriksaan dan tindakan kebersihan yang menjadi tanggung jawab petugas selesai, ambil foto <strong>AFTER</strong>. Foto ini memperlihatkan kondisi akhir area. Usahakan sudut pengambilan gambar serupa dengan foto BEFORE supaya perbandingan kondisi lebih mudah dilakukan.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">FIELD DOCUMENTATION AFTER</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg" alt="Layar pengambilan foto setelah inspeksi selesai" loading="lazy">
+      <figcaption class="help-ui-caption">Foto AFTER harus menggambarkan area yang sama dengan foto BEFORE. Jangan menggunakan foto lama atau foto area lain sebagai bukti.</figcaption>
+    </figure>
+    <p><strong>Catatan:</strong> kebutuhan foto mengikuti template. Template dapat meminta NONE, BEFORE, AFTER, atau BOTH. Untuk contoh HK-SA ini kita menggunakan BOTH agar kedua tahap terlihat dalam panduan.</p>
+
+    <h3>8. Gunakan Follow Up Work Order Recommendation bila ada perbaikan</h3>
+    <p>Bagian Follow Up digunakan ketika petugas inspeksi menemukan kerusakan atau pekerjaan lain yang harus ditangani oleh tim berbeda. Rekomendasi ini membantu meneruskan temuan ke bagian yang tepat, tanpa membuat petugas inspeksi harus meninggalkan tugas pemeriksaannya.</p>
+    <p>Contoh pada inspeksi ini: saat memeriksa Service Area Lantai 1, petugas melihat sebuah lampu berkedip. Pemeriksaan kebersihan tetap diselesaikan, tetapi perbaikan lampu merupakan pekerjaan tim Electrical.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh Follow Up — lampu berkedip diteruskan ke ELEC</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg" alt="Follow Up Work Order dengan Recommend Follow Up, Responsible Section ELEC Electrical, dan uraian perbaikan lampu berkedip" loading="lazy">
+      <figcaption class="help-ui-caption">Pilih Recommend Follow Up, lalu pilih ELEC — Electrical sebagai tim yang akan menangani perbaikan.</figcaption>
+    </figure>
+    <ol class="help-steps">
+      <li>Pilih <strong>Recommend Follow Up</strong>, bukan No Follow Up.</li>
+      <li>Pada Responsible Section, pilih <strong>ELEC — Electrical</strong>.</li>
+      <li>Isi Follow Up Work Order Description dengan uraian yang jelas. Contoh: <strong>“Tolong cek &amp; perbaiki lampu berkedip di Service Area Lantai 1”</strong>.</li>
+      <li>Periksa kembali lokasi dan jenis kerusakan. Uraian harus cukup jelas agar tim penerima mengetahui apa yang perlu diperiksa dan di mana lokasinya.</li>
+    </ol>
+    <div class="help-callout help-callout-info">
+      <i class="bi bi-info-circle-fill"></i>
+      <div><strong>Apakah Work Order langsung dibuat saat Staff menekan Submit?</strong><br>
+        Tidak. Pada tahap inspeksi, Staff menyimpan rekomendasi, bagian penanggung jawab, dan uraian pekerjaannya. Work Order tindak lanjut dibuat dan dihubungkan dengan inspeksi setelah inspeksi melewati tahap persetujuan yang berlaku. Karena itu, pastikan keterangan dan bagian tujuan sudah benar sebelum Submit.
+      </div>
+    </div>
+
+    <h3>9. Isi Final Inspection Summary</h3>
+    <p>Final Inspection Summary adalah ringkasan hasil seluruh pemeriksaan. Tuliskan kondisi utama, bagian yang perlu perhatian, dan tindak lanjut yang direkomendasikan. Hindari hanya menulis “selesai” tanpa menjelaskan hasil pemeriksaan.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh Final Inspection Summary</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg" alt="Final Inspection Summary berisi rangkuman hasil Housekeeping Service Area Lantai 1" loading="lazy">
+      <figcaption class="help-ui-caption">Ringkasan contoh menyebut bagian yang bersih, Wall Skirting yang kurang bersih, dan lampu berkedip yang direkomendasikan untuk diperbaiki oleh tim ELEC.</figcaption>
+    </figure>
+    <p>Untuk contoh ini, ringkasan yang dapat digunakan adalah:</p>
+    <div class="help-callout help-callout-info">
+      <i class="bi bi-clipboard-check-fill"></i>
+      <div>“Pemeriksaan Housekeeping Service Area Lantai 1 telah selesai. Ceiling, dinding, dan lantai dalam kondisi bersih. Wall skirting ditemukan kurang bersih dan telah dicatat untuk tindak lanjut. Ditemukan lampu berkedip; permintaan perbaikan diteruskan kepada tim ELEC melalui Follow Up Work Order.”</div>
+    </div>
+
+    <h3>10. Periksa ulang, lalu Submit</h3>
+    <ol class="help-steps">
+      <li>Pastikan semua item checklist yang diwajibkan sudah dijawab.</li>
+      <li>Periksa foto BEFORE dan AFTER sesuai kebutuhan template.</li>
+      <li>Pastikan Follow Up sudah menunjuk section yang tepat dan uraian kerjanya jelas apabila rekomendasi dibuat.</li>
+      <li>Baca kembali Final Inspection Summary.</li>
+      <li>Tekan <strong>Save Draft</strong> bila pekerjaan belum siap diselesaikan. Pilih kembali Draft tersebut ketika akan melanjutkan.</li>
+      <li>Tekan <strong>Submit</strong> bila pemeriksaan sudah lengkap. Ikuti pesan validasi yang muncul apabila masih ada data yang harus dilengkapi.</li>
+      <li>Setelah Submit, lakukan <strong>Sync</strong> dan pastikan transaksi berhasil dikirim. Submit menyelesaikan pekerjaan pada perangkat, sedangkan Sync mengirimkan hasilnya ke server.</li>
+    </ol>
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-shield-exclamation"></i>
+      <div><strong>Jangan menekan Submit sebelum bukti diperiksa.</strong><br>
+        Pastikan jawaban, foto, Follow Up, dan Summary berasal dari inspeksi yang sama. Periksa kembali nomor lokasi agar bukti tidak tertukar dengan area lain.
+      </div>
+    </div>
+
+    <h3>Contoh penerapan pada equipment dan fasilitas lain</h3>
+    <div class="help-role-grid">
+      <div><span class="help-role-label">LIFT</span><p>Ikuti checklist yang berlaku untuk kondisi kabin, pintu, indikator, kebersihan, dan temuan yang terlihat. Jangan membuka ruang mesin atau panel kontrol tanpa kewenangan.</p></div>
+      <div><span class="help-role-label">TOILET</span><p>Periksa kebersihan lantai, dinding, wastafel, kloset, cermin, tempat sampah, bau, dan kelengkapan fasilitas sesuai checklist lokasi.</p></div>
+      <div><span class="help-role-label">HVAC / AHU</span><p>Periksa kondisi fisik, indikator, suara atau getaran yang tidak normal, kebocoran, dan parameter yang memang diminta pada checklist.</p></div>
+      <div><span class="help-role-label">POMPA</span><p>Periksa kebocoran, suara, getaran, pressure gauge, label unit, dan kondisi sekitar. Catat angka beserta satuannya bila diminta.</p></div>
+    </div>
+
+    <h3>Melanjutkan inspeksi Motor</h3>
+    <p>Untuk pekerjaan Motor, aplikasi dapat menampilkan daftar kendaraan. Buka kendaraan satu per satu, periksa nomor polisi, lengkapi checklist dan foto yang diperlukan, lalu gunakan tombol <strong>Submit Semua Motor</strong> setelah seluruh kendaraan yang ditugaskan selesai diperiksa. Jangan menukar checklist atau foto antar kendaraan.</p>
+  </article>
