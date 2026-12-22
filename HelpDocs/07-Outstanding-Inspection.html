@@ -2,11 +2,11 @@
                 <div class="help-article-kicker">07 · MONITORING JADWAL</div>
                 <h2>Outstanding Inspection</h2>
                 <p>Tab <strong>Outstanding Inspection</strong> pada workspace Chief adalah monitor jadwal. Tab ini berbeda dari Outstanding Batch: fungsinya menunjukkan jadwal inspeksi yang belum memiliki transaksi Complete pada tanggal yang dipilih.</p>
-                <figure class="help-ui-figure"><div class="help-ui-title">Chief — Outstanding Inspection monitor</div><img src="/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg" alt="Chief — Outstanding Inspection monitor" loading="lazy" /><figcaption class="help-ui-caption">Filter Inspection Date, Profit Center bila diizinkan, Section, Inspection Type, Detail Type, dan Status. Kolom tabel mengikuti markup chiefOutstandingInspectionTable pada Secure/inspection.aspx. Nilai contoh hanya ilustrasi.</figcaption></figure>
+                <figure class="help-ui-figure"><div class="help-ui-title">Chief — Outstanding Inspection monitor</div><img src="/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg" alt="Chief — Outstanding Inspection monitor" loading="lazy" /></figure>
                 <h3>Filter yang tersedia</h3>
                 <ul>
                     <li><strong>Inspection Date:</strong> tanggal yang akan diperiksa. Default-nya tanggal hari ini.</li>
-                    <li><strong>Profit Center:</strong> tersedia untuk login administrator <strong>sa</strong>.</li>
+                    <li><strong>Profit Center:</strong> tersedia untuk login administrator <strong>administrator</strong>.</li>
                     <li><strong>Section:</strong> membatasi jadwal berdasarkan Section yang dapat diakses.</li>
                     <li><strong>Inspection Type:</strong> memilih jenis inspeksi.</li>
                     <li><strong>Detail Type:</strong> memilih detail di bawah Inspection Type yang dipilih.</li>
@@ -26,16 +26,16 @@
 <ol class="help-steps">
 <li>Buka menu Outstanding Inspection pada workspace yang menyediakan monitor jadwal.</li>
 <li>Atur Inspection Date sesuai tanggal yang ingin diawasi. Default tanggal mengikuti hari ini; ubah bila sedang melakukan audit tanggal sebelumnya.</li>
-<li>Untuk akun sa, pilih Profit Center bila kontrol tersebut tersedia. Akun lain hanya melihat cakupan yang diizinkan.</li>
+<li>Untuk akun administrator, pilih Profit Center bila kontrol tersebut tersedia. Akun lain hanya melihat cakupan yang diizinkan.</li>
 <li>Pilih Section, Inspection Type, lalu Detail Type. Pilihan detail mengikuti Inspection Type yang dipilih.</li>
 <li>Periksa kolom Inspection Type dan Schedule Time. Slot yang muncul adalah jadwal yang belum ditemukan sebagai transaksi DONE yang cocok.</li>
-<li>Jika teknisi menyatakan inspeksi sudah selesai tetapi slot masih muncul, periksa status Sync, tanggal inspeksi, Section, Type, Detail, dan Schedule Time pada transaksi.</li>
+
 <li>Gunakan pagination dan Rows per page untuk memeriksa seluruh daftar. Jangan mengambil kesimpulan hanya dari halaman pertama.</li>
 </ol>
 <h3>Contoh membaca kondisi</h3>
 <ul>
 <li>Slot masih muncul dan teknisi belum membuat inspeksi: jadwal belum dikerjakan.</li>
-<li>Teknisi sudah Submit tetapi slot masih muncul: kemungkinan transaksi belum Sync atau salah satu parameter tidak cocok.</li>
+
 <li>Slot hilang setelah Sync: server sudah menemukan transaksi DONE yang cocok; ini bukan berarti SPV / Chief sudah approve.</li>
 </ul>
 </section>
