@@ -7002,6 +7002,8 @@ WHERE I.ApprovalBatchID=@BatchID
             // Use the batch date (not server today) so test-date override is respected.
             DataTable scheduledTemplateMonitoring = null;
             int missingApprovedInspectionTypeCount = 0;
+            int pendingSpvTemplateCount = 0;
+            int noInspectionTemplateCount = 0;
             if (isScheduled)
             {
                 DateTime monitoringApprovedDate = minApprovedDate;
@@ -7014,7 +7016,10 @@ SELECT
        T.TemplateName,
        T.InspectionTypeCode,
        ISNULL(IT.InspectionTypeName, '') AS InspectionTypeName,
-       T.SectionID
+       T.SectionID,
+       ISNULL(PendingSPV.PendingSPVInspectionCount, 0) AS PendingSPVInspectionCount,
+       CASE WHEN ISNULL(PendingSPV.PendingSPVInspectionCount, 0) > 0
+            THEN 'PENDING_SPV' ELSE 'MISSING' END AS MonitoringStatus
 FROM dbo.PIP_M_CheckListWOPM T
 INNER JOIN dbo.PIP_M_CheckListWOPM_Version V
     ON V.IDTemplate = T.IDTemplate
@@ -7023,6 +7028,26 @@ INNER JOIN dbo.PIP_M_InspectionType IT
     ON IT.InspectionTypeCode = T.InspectionTypeCode
 INNER JOIN dbo.PIP_M_Section S
     ON S.SectionID = T.SectionID
+OUTER APPLY
+(
+    SELECT COUNT(1) AS PendingSPVInspectionCount
+    FROM dbo.PIP_T_Inspection PI
+    WHERE PI.IDTemplate = T.IDTemplate
+      AND PI.IDVersion = V.IDVersion
+      AND PI.InspectionTypeCode = T.InspectionTypeCode
+      AND PI.CompanyID = @CompanyID
+      AND PI.LocationID = @LocationID
+      AND PI.SectionID = T.SectionID
+      AND PI.InspectionDate >= @ApprovedDate
+      AND PI.InspectionDate < DATEADD(DAY, 1, @ApprovedDate)
+      AND ISNULL(PI.IsActive, 1) = 1
+      AND PI.Status = 'DONE'
+      AND ISNULL(PI.IsSubmitted, 0) = 1
+      AND ISNULL(PI.IsApproved, 0) = 0
+      AND ISNULL(PI.ReasonVoid, '') = ''
+      AND ISNULL(PI.ReasonVoid1, '') = ''
+      AND ISNULL(PI.ReasonVoid2, '') = ''
+) PendingSPV
 WHERE T.TemplateType = 'I'
   AND T.IsActive = 1
   AND UPPER(LTRIM(RTRIM(ISNULL(S.ProfitCenterNo, ''))))
@@ -7036,25 +7061,29 @@ WHERE T.TemplateType = 'I'
           LIKE '%;' + @CompanyID + @LocationID + ';%'
       )
   )
-  AND NOT EXISTS
+  AND
   (
-      SELECT 1
-      FROM dbo.PIP_T_Inspection I
-      WHERE I.IDTemplate = T.IDTemplate
-        AND I.IDVersion = V.IDVersion
-        AND I.InspectionTypeCode = T.InspectionTypeCode
-        AND I.CompanyID = @CompanyID
-        AND I.LocationID = @LocationID
-        AND I.SectionID = T.SectionID
-        AND ISNULL(I.IsActive, 1) = 1
-        AND I.Status = 'DONE'
-        AND ISNULL(I.IsSubmitted, 0) = 1
-        AND ISNULL(I.IsApproved, 0) = 1
-        AND I.ApprovedDate >= @ApprovedDate
-        AND I.ApprovedDate < DATEADD(DAY, 1, @ApprovedDate)
-        AND ISNULL(I.ReasonVoid, '') = ''
-        AND ISNULL(I.ReasonVoid1, '') = ''
-        AND ISNULL(I.ReasonVoid2, '') = ''
+      ISNULL(PendingSPV.PendingSPVInspectionCount, 0) > 0
+      OR NOT EXISTS
+      (
+          SELECT 1
+          FROM dbo.PIP_T_Inspection I
+          WHERE I.IDTemplate = T.IDTemplate
+            AND I.IDVersion = V.IDVersion
+            AND I.InspectionTypeCode = T.InspectionTypeCode
+            AND I.CompanyID = @CompanyID
+            AND I.LocationID = @LocationID
+            AND I.SectionID = T.SectionID
+            AND ISNULL(I.IsActive, 1) = 1
+            AND I.Status = 'DONE'
+            AND ISNULL(I.IsSubmitted, 0) = 1
+            AND ISNULL(I.IsApproved, 0) = 1
+            AND I.ApprovedDate >= @ApprovedDate
+            AND I.ApprovedDate < DATEADD(DAY, 1, @ApprovedDate)
+            AND ISNULL(I.ReasonVoid, '') = ''
+            AND ISNULL(I.ReasonVoid1, '') = ''
+            AND ISNULL(I.ReasonVoid2, '') = ''
+      )
   )
 ORDER BY
     T.TemplateNo,
@@ -7072,12 +7101,11 @@ ORDER BY
 
                 if (scheduledTemplateMonitoring != null)
                 {
-                    missingApprovedInspectionTypeCount = scheduledTemplateMonitoring.AsEnumerable()
-                        .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
-                        .Where(code => !String.IsNullOrWhiteSpace(code))
-                        .Distinct(StringComparer.OrdinalIgnoreCase)
-                        .Count();
-
+                    missingApprovedInspectionTypeCount = scheduledTemplateMonitoring.Rows.Count;
+                    pendingSpvTemplateCount = scheduledTemplateMonitoring.AsEnumerable()
+                        .Count(row => Convert.ToInt32(row["PendingSPVInspectionCount"]) > 0);
+                    noInspectionTemplateCount = Math.Max(0,
+                        missingApprovedInspectionTypeCount - pendingSpvTemplateCount);
                 }
             }
 
@@ -7207,22 +7235,30 @@ WHERE I.ApprovalBatchID=@BatchID
                 if (isScheduled)
                 {
                     body.Append("<h3>Monitoring Template Inspeksi</h3>")
-                        .Append("<p><b>Tanggal Approved SPV:</b> ")
+                        .Append("<p><b>Tanggal monitoring:</b> ")
                         .Append(HttpUtility.HtmlEncode(dateText))
-                        .Append("<br/><b>Template tanpa inspeksi/approved SPV:</b> ")
+                        .Append("<br/><b>Total template perlu tindak lanjut:</b> ")
                         .Append(missingApprovedInspectionTypeCount.ToString(CultureInfo.InvariantCulture))
+                        .Append("<br/><b>Belum ada inspeksi:</b> ")
+                        .Append(noInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
+                        .Append("<br/><b>Ada inspeksi, menunggu approval SPV:</b> ")
+                        .Append(pendingSpvTemplateCount.ToString(CultureInfo.InvariantCulture))
                         .Append("</p>");
 
                     if (missingApprovedInspectionTypeCount > 0)
                     {
                         var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
-                            .GroupBy(row => Convert.ToString(row["InspectionTypeCode"]).Trim(),
-                                StringComparer.OrdinalIgnoreCase)
-                            .Where(group => !String.IsNullOrWhiteSpace(group.Key))
-                            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
+                            .GroupBy(row => new
+                            {
+                                Code = Convert.ToString(row["InspectionTypeCode"]).Trim(),
+                                Status = Convert.ToString(row["MonitoringStatus"]).Trim()
+                            })
+                            .Where(group => !String.IsNullOrWhiteSpace(group.Key.Code))
+                            .OrderBy(group => group.Key.Code, StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(group => group.Key.Status, StringComparer.OrdinalIgnoreCase);
 
                         body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                            .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th></tr>");
+                            .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Status</th></tr>");
 
                         int inspectionTypeRowNo = 0;
                         foreach (var typeGroup in missingInspectionTypeGroups)
@@ -7237,20 +7273,26 @@ WHERE I.ApprovalBatchID=@BatchID
                             string typeName = typeGroup
                                 .Select(row => Convert.ToString(row["InspectionTypeName"]).Trim())
                                 .FirstOrDefault(value => !String.IsNullOrWhiteSpace(value)) ?? "";
+                            string statusText = typeGroup.Key.Status == "PENDING_SPV"
+                                ? "PENDING SPV" : "BELUM ADA INSPEKSI";
 
                             body.Append("<tr><td>")
                                 .Append(inspectionTypeRowNo.ToString(CultureInfo.InvariantCulture))
                                 .Append("</td><td>").Append(HttpUtility.HtmlEncode(sections))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key.Code))
                                 .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeName))
-                                .Append("</td></tr>");
+                                .Append("</td><td><b>").Append(HttpUtility.HtmlEncode(statusText))
+                                .Append("</b></td></tr>");
 
-                            body.Append("<tr><td colspan=\"4\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
+                            body.Append("<tr><td colspan=\"5\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
                             foreach (DataRow templateRow in typeGroup)
                             {
                                 string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
                                 string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
                                 string templateLabel = (templateNo + " " + templateName).Trim();
+                                int pendingCount = Convert.ToInt32(templateRow["PendingSPVInspectionCount"]);
+                                if (pendingCount > 0)
+                                    templateLabel += " — PENDING SPV: " + pendingCount.ToString(CultureInfo.InvariantCulture);
                                 body.Append("<li>").Append(HttpUtility.HtmlEncode(templateLabel)).Append("</li>");
                             }
                             body.Append("</ul></td></tr>");
@@ -7260,7 +7302,7 @@ WHERE I.ApprovalBatchID=@BatchID
                     }
                     else
                     {
-                        body.Append("<p>Tidak ditemukan template aktif tanpa inspeksi approved SPV pada tanggal tersebut.</p>");
+                        body.Append("<p>Tidak ditemukan template aktif yang memerlukan tindak lanjut pada tanggal tersebut.</p>");
                     }
 
                     if (!String.IsNullOrWhiteSpace(downloadUrl))
