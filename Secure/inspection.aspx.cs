@@ -7752,18 +7752,6 @@ ORDER BY C.InspectionTypeName,C.InspectionTypeDetailName,C.Status",
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
                     });
-                    new SqlParameter[] {
-                        new SqlParameter("@CompanyID", companyId),
-                        new SqlParameter("@LocationID", locationId),
-                        new SqlParameter("@InspectionDate", targetDate.Date),
-                        new SqlParameter("@ProfitCenterNo", profitCenterNo),
-                        new SqlParameter("@SectionID", sectionId),
-                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
-                        new SqlParameter("@InspectionTypeDetailCode", inspectionTypeDetailCode),
-                        new SqlParameter("@Status", status),
-                        new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0)
-                    });
 
                 var data = new List<Dictionary<string, object>>();
                 foreach (DataRow row in rows.Rows)
