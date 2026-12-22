@@ -11851,7 +11851,13 @@ function setChiefBatchStatus(status) {
     const queueCards = document.getElementById("chiefBatchQueueCards");
     const queuePager = document.getElementById("chiefBatchQueuePager");
     if (chiefApprovedDateFilters)
-        chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED");
+        chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED" && !isOutstanding);
+    const chiefApprovedDateFromFilter = document.getElementById("chiefBatchApprovedDateFromFilter");
+    const chiefApprovedDateThruFilter = document.getElementById("chiefBatchApprovedDateThruFilter");
+    const outstandingStatusFilter = document.getElementById("chiefBatchOutstandingStatusFilter");
+    if (chiefApprovedDateFromFilter) chiefApprovedDateFromFilter.classList.toggle("d-none", isOutstanding);
+    if (chiefApprovedDateThruFilter) chiefApprovedDateThruFilter.classList.toggle("d-none", isOutstanding);
+    if (outstandingStatusFilter) outstandingStatusFilter.classList.toggle("d-none", !isOutstanding);
     if (spvDateFromFilter) spvDateFromFilter.classList.toggle("d-none", isOutstanding);
     if (spvDateThruFilter) spvDateThruFilter.classList.toggle("d-none", isOutstanding);
     if (outstandingDateFilter) outstandingDateFilter.classList.toggle("d-none", !isOutstanding);
@@ -11887,14 +11893,15 @@ function setChiefBatchStatus(status) {
 
 function ensureChiefOutstandingGridStructure() {
     const panel = document.getElementById("chiefOutstandingInspectionPanel");
+    const filterHost = document.getElementById("chiefBatchApprovedDateFilters");
     if (!panel) return;
 
-    // Keep the status filter inside the visible Outstanding Inspection panel.
+    // Keep the Status filter in the shared filter row, alongside the approved-date controls.
     let filter = document.getElementById("chiefBatchOutstandingStatusFilter");
-    if (!filter) {
+    if (!filter && filterHost) {
         filter = document.createElement("div");
         filter.id = "chiefBatchOutstandingStatusFilter";
-        filter.className = "inspection-filter-control mb-2";
+        filter.className = "inspection-filter-control";
         filter.style.maxWidth = "260px";
         filter.innerHTML =
             '<label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>' +
@@ -11903,8 +11910,7 @@ function ensureChiefOutstandingGridStructure() {
             '<option value="MISSING">Belum Ada Inspeksi</option>' +
             '<option value="PENDING_SPV">Pending SPV</option>' +
             '</select>';
-        const tableWrap = panel.querySelector(".table-responsive");
-        panel.insertBefore(filter, tableWrap || panel.firstChild);
+        filterHost.appendChild(filter);
         const statusSelect = filter.querySelector("select");
         if (statusSelect) {
             statusSelect.addEventListener("change", function () {
@@ -11913,8 +11919,12 @@ function ensureChiefOutstandingGridStructure() {
                     loadChiefOutstandingInspections();
             });
         }
+    } else if (filter && filterHost && filter.parentNode !== filterHost) {
+        // Move an older deployed filter out of the table panel into the shared filter row.
+        filterHost.appendChild(filter);
     }
-    filter.classList.remove("d-none");
+    if (filter)
+        filter.classList.toggle("d-none", currentChiefBatchStatus !== "OUTSTANDING_INSPECTION");
 
     // Some deployed pages may still contain the previous three-column table.
     // Add the Status heading at runtime as a compatibility safeguard.
