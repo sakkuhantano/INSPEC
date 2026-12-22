@@ -2735,6 +2735,9 @@ new SqlParameter("@InspectionID", TokenInt(record, "ServerInspectionID")),
             locationId = (locationId ?? "").Trim();
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
 
+            // SA is allowed to inspect every section within the already-authorized
+            // company/location. Other employees remain restricted to their assigned sections.
+            bool isSa = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
             string sectionList = GFC.GetEmployeeSection(employeeId);
             string typeCode = Limit(inspectionTypeCode, 10).ToUpperInvariant();
             string detailCode = Limit(inspectionTypeDetailCode, 20).ToUpperInvariant();
@@ -2754,10 +2757,13 @@ WHERE IT.InspectionTypeCode=@TypeCode AND IT.IsActive=1
       AND ISNULL(IT.InspectionPointMode,'')='MAP'
       AND ISNULL(IT.ScheduleSelectionMode,'PARAM') IN ('PARAM','INSPECT')
   )
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=IT.SectionID)",
+  AND (@IsSa=1 OR EXISTS (
+      SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=IT.SectionID
+  ))",
                     new SqlParameter[] {
                         new SqlParameter("@TypeCode", typeCode),
-                        new SqlParameter("@SectionList", sectionList)
+                        new SqlParameter("@SectionList", sectionList),
+                        new SqlParameter("@IsSa", isSa ? 1 : 0)
                     });
                 if (type == null || type.Rows.Count == 0)
                     throw new HttpException(403, "Inspection Type is not configured for BATCH/MAP with PARAM or INSPECT schedule, or not assigned to this inspector.");
