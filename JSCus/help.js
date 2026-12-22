@@ -76,6 +76,117 @@
             window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
         }
 
+        function wireHelpScrollTools() {
+            var tools = document.getElementById("helpScrollTools");
+            var scrollUp = document.getElementById("helpScrollUp");
+            var scrollDown = document.getElementById("helpScrollDown");
+            if (!tools || !scrollUp || !scrollDown || tools.getAttribute("data-wired") === "1") return;
+
+            tools.setAttribute("data-wired", "1");
+
+            // Keep the fixed controls outside content containers so they are never clipped.
+            if (document.body && tools.parentElement !== document.body) {
+                document.body.appendChild(tools);
+            }
+
+            function getMetrics() {
+                var docScroller = document.scrollingElement || document.documentElement;
+                var html = document.documentElement;
+                var body = document.body;
+                var viewportHeight = window.innerHeight || html.clientHeight || 0;
+                var max = Math.max(
+                    0,
+                    docScroller ? (docScroller.scrollHeight || 0) - (docScroller.clientHeight || viewportHeight) : 0,
+                    html ? (html.scrollHeight || 0) - (html.clientHeight || viewportHeight) : 0,
+                    body ? (body.scrollHeight || 0) - viewportHeight : 0
+                );
+                var position = Math.max(
+                    window.pageYOffset || 0,
+                    window.scrollY || 0,
+                    docScroller ? docScroller.scrollTop || 0 : 0,
+                    html ? html.scrollTop || 0 : 0,
+                    body ? body.scrollTop || 0 : 0
+                );
+
+                if (max > 4) return { target: window, max: max, position: position };
+
+                var candidates = [
+                    document.getElementById("contentbody"),
+                    document.getElementById("content"),
+                    document.querySelector(".wrapper"),
+                    body
+                ].filter(Boolean);
+
+                for (var i = 0; i < candidates.length; i++) {
+                    var element = candidates[i];
+                    if (element === docScroller || element === html) continue;
+                    var style = window.getComputedStyle(element);
+                    var overflowY = style.overflowY;
+                    var elementMax = Math.max(0, element.scrollHeight - element.clientHeight);
+                    if (elementMax > 4 && (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay")) {
+                        return { target: element, max: elementMax, position: element.scrollTop || 0 };
+                    }
+                }
+
+                return { target: window, max: max, position: position };
+            }
+
+            function update() {
+                var metrics = getMetrics();
+                var canScroll = metrics.max > 4;
+                var atTop = metrics.position <= 4;
+                var atBottom = metrics.max - metrics.position <= 4;
+
+                tools.classList.toggle("is-visible", canScroll);
+                tools.style.setProperty("display", canScroll ? "flex" : "none", "important");
+                scrollUp.classList.toggle("is-edge", atTop);
+                scrollDown.classList.toggle("is-edge", atBottom);
+                scrollUp.setAttribute("aria-disabled", String(!canScroll || atTop));
+                scrollDown.setAttribute("aria-disabled", String(!canScroll || atBottom));
+            }
+
+            function scrollTo(position) {
+                var metrics = getMetrics();
+                if (metrics.max <= 4) return;
+                var top = position === "top" ? 0 : metrics.max;
+                if (metrics.target === window) window.scrollTo({ top: top, behavior: "smooth" });
+                else metrics.target.scrollTo({ top: top, behavior: "smooth" });
+            }
+
+            scrollUp.addEventListener("click", function () {
+                if (scrollUp.getAttribute("aria-disabled") !== "true") scrollTo("top");
+            });
+            scrollDown.addEventListener("click", function () {
+                if (scrollDown.getAttribute("aria-disabled") !== "true") scrollTo("bottom");
+            });
+
+            window.addEventListener("scroll", update, { passive: true });
+            window.addEventListener("resize", update);
+            window.addEventListener("load", update);
+            document.addEventListener("scroll", update, true);
+
+            if (window.MutationObserver && contentHost) {
+                var mutationObserver = new MutationObserver(function () {
+                    window.requestAnimationFrame(update);
+                });
+                mutationObserver.observe(contentHost, {
+                    childList: true, subtree: true, characterData: true, attributes: true
+                });
+            }
+
+            if (window.ResizeObserver) {
+                var resizeObserver = new ResizeObserver(update);
+                resizeObserver.observe(document.documentElement);
+                if (document.body) resizeObserver.observe(document.body);
+                if (contentHost) resizeObserver.observe(contentHost);
+            }
+
+            update();
+            window.requestAnimationFrame(update);
+            window.setTimeout(update, 250);
+            window.setTimeout(update, 1000);
+        }
+
         function loadArticle(link, updateHistory) {
             if (!link || !contentHost) return;
 
@@ -181,6 +292,7 @@
         });
 
         applyCategoryFilter();
+        wireHelpScrollTools();
         loadDefaultArticle();
     });
 }());
