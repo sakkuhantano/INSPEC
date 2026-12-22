@@ -1,0 +1,56 @@
+<article class="help-article" id="help-motor" data-help-category="staff">
+    <div class="help-article-kicker">14 · STAFF / TECHNICIAN</div>
+    <h2>Melakukan Inspection Motor</h2>
+    <p class="help-lead">Inspection Motor digunakan untuk mencatat pemeriksaan kendaraan satu per satu dalam satu daftar. Setiap motor memiliki checklist dan foto sendiri, sedangkan Follow Up dan Final Inspection Summary berlaku untuk keseluruhan inspeksi.</p>
+
+    <h3>1. Memahami daftar Motor</h3>
+    <p>Setelah inspeksi Motor dibuka, bagian <strong>DAFTAR MOTOR</strong> menampilkan kendaraan dalam baris ringkas. Tekan baris motor untuk membuka checklist dan dokumentasi kendaraan tersebut.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Inspection Motor — tampilan desktop</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg" alt="Daftar Motor desktop dengan pencarian, tambah motor, status, checklist dan foto" loading="lazy">
+      <figcaption class="help-ui-caption">Setiap baris menunjukkan nomor motor, Nomor Polisi, dan status pemeriksaan. Tekan baris untuk membuka detail; tombol Delete Motor hanya menghapus kendaraan yang dipilih dari daftar inspeksi ini.</figcaption>
+    </figure>
+    <p>Gunakan kolom pencarian untuk mencari berdasarkan Nomor Polisi. Pada komputer, daftar dapat diatur menjadi 5, 10, 20, 50, atau 100 kendaraan per halaman. Gunakan navigasi halaman bila jumlah kendaraan melebihi satu halaman.</p>
+    <p>Tekan <strong>ADD MOTOR</strong> untuk menambahkan kendaraan. Periksa kembali daftar agar kendaraan yang sama tidak dimasukkan lebih dari sekali.</p>
+
+    <h3>2. Memilih motor melalui HP</h3>
+    <p>Pada HP, daftar ringkas digantikan oleh <strong>POINT NAVIGATOR</strong>. Pilih Nomor Polisi pada daftar tersebut. Checklist kendaraan yang dipilih akan ditampilkan di bawah Point Navigator sehingga petugas dapat berpindah kendaraan tanpa harus membuka banyak panel secara bersamaan.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Inspection Motor — tampilan HP</div>
+      <img class="help-ui-mobile" src="/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg" alt="Point Navigator Motor pada HP dan checklist kendaraan yang sedang dipilih" loading="lazy">
+      <figcaption class="help-ui-caption">Pilih baris kendaraan pada Point Navigator. Status setiap motor tetap terlihat sehingga kendaraan yang belum diperiksa atau belum lengkap mudah dikenali.</figcaption>
+    </figure>
+
+    <h3>3. Mengisi checklist setiap motor</h3>
+    <p>Contoh template Motor yang digunakan pada panduan ini memiliki lima item berikut:</p>
+    <div class="help-role-grid">
+      <div><span class="help-role-label">NOMOR POLISI · TEXT</span><p>Isi nomor polisi kendaraan. Nomor Polisi harus tersedia agar motor dapat disimpan sebagai selesai.</p></div>
+      <div><span class="help-role-label">JENIS · TEXT</span><p>Isi jenis kendaraan sesuai kondisi yang diperiksa, misalnya Matic atau Manual.</p></div>
+      <div><span class="help-role-label">JUMLAH HELM · INPUT</span><p>Masukkan jumlah helm dalam bentuk angka. Satuan yang ditampilkan adalah <strong>pcs</strong>.</p></div>
+      <div><span class="help-role-label">JAKET · OPTION</span><p>Pilih salah satu jawaban: <strong>Ada</strong> atau <strong>Tidak Ada</strong>.</p></div>
+      <div><span class="help-role-label">REMARK · TEXT</span><p>Isi keterangan tambahan untuk kendaraan tersebut. Remark ini merupakan item checklist tersendiri, bukan kolom tambahan yang muncul karena pilihan pada item Jaket.</p></div>
+    </div>
+    <p>Kolom teks digunakan untuk isian seperti Nomor Polisi, Jenis, dan Remark. Item Remark pada template ini adalah item kelima yang berdiri sebagai satu pertanyaan checklist; berbeda dari Remark kondisional pada contoh Housekeeping. Isi setiap item sesuai keadaan kendaraan. Kewajiban pengisian mengikuti pengaturan template; Nomor Polisi harus tersedia untuk menyimpan motor sebagai selesai.</p>
+
+    <h3>4. Mengambil foto dan menyimpan motor</h3>
+    <p>Bagian <strong>Foto</strong> berada setelah checklist pada kendaraan yang sedang dibuka. Pada tampilan Motor, tombol foto AFTER tersedia. Bila kebutuhan foto pada template menetapkan BEFORE atau BOTH, tombol BEFORE juga akan ditampilkan.</p>
+    <p>Ambil foto yang memperlihatkan kendaraan yang sama dengan Nomor Polisi pada checklist. Setelah jawaban dan foto dilengkapi, tekan <strong>SIMPAN MOTOR</strong>. Penyimpanan ini berlaku untuk kendaraan yang sedang dibuka; lanjutkan ke kendaraan berikutnya melalui daftar atau Point Navigator.</p>
+
+    <h3>5. Follow Up dan Final Inspection Summary</h3>
+    <p>Bagian <strong>FOLLOW UP WORK ORDER RECOMMENDATION</strong> dan <strong>FINAL INSPECTION SUMMARY</strong> berada setelah daftar motor. Keduanya berlaku untuk keseluruhan inspeksi Motor, bukan dibuat terpisah untuk setiap kendaraan. Bagian tersebut ditampilkan sesuai pengaturan template.</p>
+    <p>Gunakan Follow Up bila ada pekerjaan lanjutan yang perlu direkomendasikan. Final Inspection Summary berisi rangkuman kondisi dan hasil pemeriksaan seluruh kendaraan.</p>
+
+    <h3>6. Submit semua motor</h3>
+    <ol class="help-steps">
+      <li>Periksa kembali Nomor Polisi, Jenis, Jumlah Helm, Jaket, dan Remark pada setiap kendaraan.</li>
+      <li>Pastikan foto setiap motor telah diambil sesuai kebutuhan template.</li>
+      <li>Pastikan setiap kendaraan sudah disimpan dan statusnya tidak lagi BELUM DIPERIKSA atau BELUM LENGKAP.</li>
+      <li>Lengkapi Follow Up dan Final Inspection Summary bila bagian tersebut diminta.</li>
+      <li>Tekan <strong>Submit Semua Motor</strong> setelah seluruh kendaraan siap. Aplikasi akan memeriksa seluruh daftar motor, bukan hanya kendaraan yang sedang terlihat di layar.</li>
+      <li>Setelah Submit berhasil, data inspeksi menjadi terkunci pada perangkat. Jalankan Sync agar hasilnya terkirim untuk proses berikutnya.</li>
+    </ol>
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <div><strong>Periksa semua kendaraan sebelum Submit.</strong><br>Jangan hanya memeriksa motor yang sedang terbuka. Submit Semua Motor menyelesaikan seluruh kendaraan dalam satu transaksi.</div>
+    </div>
+  </article>
