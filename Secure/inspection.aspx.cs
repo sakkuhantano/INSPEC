@@ -9469,10 +9469,6 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                 !Int32.TryParse(smtpPort, out parsedPort) || parsedPort <= 0)
                 throw new InvalidOperationException("Konfigurasi SMTP aplikasi belum lengkap.");
 
-            int inspectionTypeCount = templateRows.AsEnumerable()
-                .Select(row => Convert.ToString(row["InspectionTypeCode"]).Trim())
-                .Where(code => code.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             int pendingSpvTemplateCount = templateRows.AsEnumerable()
                 .Count(row => Convert.ToInt32(row["PendingSPVInspectionCount"]) > 0);
             int noInspectionTemplateCount = Math.Max(0, templateRows.Rows.Count - pendingSpvTemplateCount);
