@@ -3,7 +3,7 @@ INSPEC HELP CENTER - IMAGE DEPLOYMENT
 The HelpDocs articles reference image URLs under:
 /ToolsLib/INSPEC/Help/Images/
 
-Copy the four JPEG illustration files and all twenty-six SVG screen illustrations from the repository into this physical IIS folder:
+Copy the four JPEG illustration files and all twenty-eight SVG screen illustrations from the repository into this physical IIS folder:
 D:\WEB\ToolsLib\INSPEC\Help\Images\
 
 Create the Images folder if it does not exist. The JPEG files are:
@@ -36,6 +36,8 @@ The twenty-six SVG files in HelpDocs/Images/ are:
 - ui-inspection-followup-hksa.svg
 - ui-inspection-summary-hksa.svg
 - ui-spv-approval-sample.svg
+- ui-spv-approval-send-chief.svg
+- ui-chief-approval-email.svg
 - ui-chief-batch-sample.svg
 - ui-inspection-motor-desktop.svg
 - ui-inspection-motor-mobile.svg
