@@ -12,7 +12,7 @@ Create the Images folder if it does not exist. The JPEG files are:
 - pump-inspection.jpg
 - spv-field-review.jpg
 
-The twenty-six SVG files in HelpDocs/Images/ are:
+The twenty-eight SVG files in HelpDocs/Images/ are:
 - ui-dashboard.svg
 - ui-inspection-entry.svg
 - ui-inspection-checklist.svg
