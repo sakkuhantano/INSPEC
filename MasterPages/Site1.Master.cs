@@ -21,7 +21,7 @@ namespace INSPEC.MasterPages
             // bypass normal INSPEC browser authentication.
             string chiefAction = (Request.QueryString["chiefAction"] ?? String.Empty).Trim().ToLowerInvariant();
             string chiefToken = (Request.QueryString["token"] ?? String.Empty).Trim();
-            if ((chiefAction == "download" || chiefAction == "approve") &&
+            if ((chiefAction == "download" || chiefAction == "failure-download" || chiefAction == "approve") &&
                 !String.IsNullOrWhiteSpace(chiefToken))
                 return;
 
