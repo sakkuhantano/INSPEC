@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Web;
 using System.Web.UI;
 using WAL;
 
@@ -25,14 +26,46 @@ namespace INSPEC.Secure
             "13-FAQ-Troubleshooting.html"
         };
 
+        private bool isArticleRequest;
+        private string articleResponse = String.Empty;
+
         protected void Page_Load(object sender, EventArgs e)
         {
-            StringBuilder html = new StringBuilder();
+            string requestedFile = (Request.QueryString["article"] ?? String.Empty).Trim();
+            if (String.IsNullOrWhiteSpace(requestedFile))
+                return;
 
-            foreach (string fileName in HelpDocumentFiles)
-                html.Append(ReadHelpDocument(fileName));
+            isArticleRequest = true;
+            Response.Clear();
+            Response.ContentType = "text/html";
+            Response.ContentEncoding = Encoding.UTF8;
+            Response.Charset = "utf-8";
+            Response.Cache.SetCacheability(HttpCacheability.NoCache);
+            Response.Cache.SetNoStore();
+            Response.TrySkipIisCustomErrors = true;
 
-            litHelpDocuments.Text = html.ToString();
+            // Only the known Help article filenames can be requested. Never
+            // accept an arbitrary path from the query string.
+            bool isAllowed = Array.IndexOf(HelpDocumentFiles, requestedFile) >= 0;
+            if (!isAllowed)
+            {
+                Response.StatusCode = 404;
+                articleResponse = "<article class=\"help-article\"><h2>Panduan tidak ditemukan</h2><p>Artikel yang diminta tidak tersedia.</p></article>";
+                return;
+            }
+
+            articleResponse = ReadHelpDocument(requestedFile);
+        }
+
+        protected override void Render(HtmlTextWriter writer)
+        {
+            if (isArticleRequest)
+            {
+                writer.Write(articleResponse);
+                return;
+            }
+
+            base.Render(writer);
         }
 
         private string ReadHelpDocument(string fileName)
@@ -41,9 +74,8 @@ namespace INSPEC.Secure
             string bundledPath = Path.Combine(bundledFolder, fileName);
             string externalFolder = GetExternalHelpFolder();
 
-            // The shared Help folder is the primary source. Missing documents are
-            // copied from the deployed HelpDocs folder once, without overwriting
-            // files that an administrator has already customized.
+            // The shared Help folder remains the primary source. A missing
+            // external document is copied from the bundled article once.
             if (!String.IsNullOrWhiteSpace(externalFolder))
             {
                 try
@@ -60,17 +92,15 @@ namespace INSPEC.Secure
                 }
                 catch
                 {
-                    // Fall back to the copy deployed with the web application.
-                    // The Help page remains available when the shared folder is
-                    // temporarily unavailable or the application pool is read-only.
+                    // Use the bundled copy if the shared Help folder is unavailable.
                 }
             }
 
             if (File.Exists(bundledPath))
                 return File.ReadAllText(bundledPath, Encoding.UTF8);
 
-            return "<article class=\"help-article\" data-help-category=\"basics\"><h2>Dokumen belum tersedia</h2><p>File panduan " +
-                System.Web.HttpUtility.HtmlEncode(fileName) + " tidak ditemukan.</p></article>";
+            return "<article class=\"help-article\"><h2>Dokumen belum tersedia</h2><p>File panduan " +
+                HttpUtility.HtmlEncode(fileName) + " tidak ditemukan.</p></article>";
         }
 
         private static string GetExternalHelpFolder()
