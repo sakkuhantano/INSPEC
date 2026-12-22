@@ -141,18 +141,23 @@ ORDER BY CASE WHEN Status='Active' THEN 0 ELSE 1 END, Version DESC",
         {
             using (var br = new WAL.BR.CF())
             {
+                bool isSA = String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase);
                 DataTable dt = br.EQueryP(@"
 SELECT TOP 50 T.IDTemplate,T.TemplateNo,T.TemplateName
 FROM dbo.PIP_M_CheckListWOPM T
 WHERE T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
+  AND T.CompanyID=@CompanyID
   AND (T.TemplateNo LIKE '%' + @Keyword + '%' OR T.TemplateName LIKE '%' + @Keyword + '%')
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
 ORDER BY T.TemplateNo",
                     new SqlParameter[] {
                         new SqlParameter("@Keyword", (keyword ?? "").Trim()),
                         new SqlParameter("@CompanyID", Master.Mn_CompanyID),
-                        new SqlParameter("@LocationID", Master.Mn_LocationID)
+                        new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", isSA ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo)
                     });
                 return dt.DefaultView;
             }
