@@ -25,4 +25,26 @@
                 <div class="help-callout help-callout-danger"><i class="bi bi-shield-exclamation"></i><div><strong>Jangan hapus data browser / site data sebelum semua transaksi Pending Sync berhasil terkirim.</strong><br />Draft lokal dan foto yang belum tersinkron dapat hilang bila penyimpanan browser dibersihkan atau perangkat diganti.</div></div>
                 <h3>Data milik akun</h3>
                 <p>Transaksi lokal diikat ke akun pemiliknya. Jangan berpindah akun untuk mengirim transaksi milik teknisi lain. Bila ada konflik sinkronisasi, periksa informasi konflik dan ikuti pilihan penyelesaian yang ditampilkan aplikasi.</p>
-            </article>
+            
+<section class="help-procedure">
+<h3>Alur aman saat bekerja offline</h3>
+<ol class="help-steps">
+<li>Sebelum menuju area tanpa sinyal, buka INSPEC saat masih terhubung ke internet.</li>
+<li>Pastikan master data / daftar pekerjaan yang diperlukan sudah termuat dan akun yang benar sedang aktif.</li>
+<li>Kerjakan inspeksi dan gunakan Save Draft bila belum selesai. Tunggu pesan bahwa penyimpanan selesai sebelum menutup tab atau browser.</li>
+<li>Jika inspeksi sudah lengkap, tekan Submit sesuai alur aplikasi. Submit tidak otomatis berarti data sudah sampai ke server.</li>
+<li>Setelah kembali mendapat koneksi, login dengan akun pemilik transaksi lalu tekan Sync.</li>
+<li>Tunggu hingga proses selesai. Periksa antrean Pending Sync dan status transaksi. Ulangi Sync bila masih ada transaksi yang tertahan.</li>
+<li>Jika muncul error, catat pesan, nomor inspeksi, waktu, dan akun. Jangan menghapus cache, site data, IndexedDB, atau foto lokal untuk mencoba memperbaiki error.</li>
+</ol>
+<h3>Bedakan empat kondisi</h3>
+<ul>
+<li><strong>Draft:</strong> pekerjaan belum selesai dan masih bisa dilanjutkan.</li>
+<li><strong>Submitted / DONE lokal:</strong> pekerjaan ditandai selesai di perangkat, tetapi bisa saja masih menunggu pengiriman.</li>
+<li><strong>Pending Sync:</strong> data belum berhasil dikirim ke server.</li>
+<li><strong>Synced:</strong> server sudah menerima transaksi. Baru setelah itu data dapat diproses di antrean review server.</li>
+</ul>
+<div class="help-callout help-callout-danger"><i class="bi bi-exclamation-octagon"></i><div><strong>Jangan lakukan clear browsing data saat masih ada Draft atau Pending Sync.</strong><br>Membersihkan penyimpanan browser dapat menghapus data lokal dan foto yang belum terkirim. Hubungi administrator sebelum melakukan reset browser atau mengganti perangkat.</div></div>
+</section>
+
+</article>
