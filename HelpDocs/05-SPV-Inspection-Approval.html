@@ -40,4 +40,32 @@
                 <h3>Batch ke Chief</h3>
                 <p>Untuk transaksi yang memenuhi kriteria, pilih beberapa inspeksi lalu gunakan <strong>Preview</strong> untuk meninjau laporan atau <strong>Send to CHIEF</strong> untuk mengirimkannya ke proses batch Chief. Pengiriman batch hanya tersedia untuk kombinasi workflow yang memenuhi aturan aplikasi.</p>
                 <p>Gunakan <strong>Select All</strong> dengan hati-hati karena pilihan mengikuti hasil filter aktif. Pagination membantu berpindah halaman; periksa jumlah pilihan sebelum melakukan tindakan batch.</p>
+            
+                <section class="help-procedure">
+                    <h3>Prosedur SPV – pemeriksaan antrean sampai keputusan</h3>
+                    <ol class="help-steps">
+                        <li><strong>Masuk ke workspace SPV.</strong> Buka menu Inspection Approval. Jika akun memiliki akses SPV dan Chief, gunakan switch workspace yang tersedia untuk memastikan sedang berada di SPV.</li>
+                        <li><strong>Refresh antrean.</strong> Muat data terbaru sebelum mulai review. Perhatikan Company / Location dan Section yang sedang aktif.</li>
+                        <li><strong>Pilih tab Outstanding.</strong> Ini adalah antrean inspeksi yang menunggu keputusan SPV. Jangan menyamakan tab Batch Submitted dengan status Chief Approved.</li>
+                        <li><strong>Atur filter.</strong> Gunakan Section, Batch Status, Inspection Type, Detail, Schedule Time, Template, serta rentang Inspection Date untuk mempersempit antrean. Filter tanggal Approved, Batch Sent, atau Void mengikuti tab/status terkait.</li>
+                        <li><strong>Buka transaksi.</strong> Pilih nomor inspeksi untuk masuk ke detail. Periksa tab PARAMETERS untuk memastikan tanggal, detail, template, tenant/suite, jadwal, dan informasi transaksi sesuai.</li>
+                        <li><strong>Periksa CHECKLIST.</strong> Telusuri setiap section, jawaban, angka, remark, foto BEFORE/AFTER, Final Summary, dan Follow Up. Bandingkan dengan bukti dan standar kerja yang berlaku.</li>
+                        <li><strong>Periksa kualitas bukti.</strong> Pastikan foto benar-benar milik equipment/lokasi yang diperiksa, dapat dibaca, dan mendukung jawaban teknisi. Jika bukti tidak cukup, jangan approve hanya karena semua field terisi.</li>
+                        <li><strong>Isi Supervisor Remark.</strong> Catat catatan review bila diperlukan, terutama temuan yang perlu diketahui Chief atau tindak lanjut.</li>
+                        <li><strong>Approve atau Void.</strong> Approve hanya jika hasil dapat diterima. Void digunakan untuk mengembalikan transaksi yang harus diperbaiki; isi alasan yang jelas dan spesifik sebelum konfirmasi.</li>
+                        <li><strong>Periksa hasil tindakan.</strong> Kembali ke daftar dan pastikan status berpindah ke tab yang sesuai. Refresh bila daftar belum diperbarui.</li>
+                        <li><strong>Batch ke Chief bila workflow mendukung.</strong> Pilih transaksi yang memenuhi kriteria, tinjau Preview, lalu gunakan Send to CHIEF / batch action yang tersedia. Periksa jumlah pilihan sebelum mengirim.</li>
+                    </ol>
+                    <div class="help-callout help-callout-warning"><i class="bi bi-exclamation-triangle-fill"></i><div><strong>Void bukan tombol “reject” tanpa penjelasan.</strong><br />Alasan Void harus menjelaskan apa yang salah dan apa yang perlu diperbaiki oleh teknisi. Jangan melakukan Void All sebelum memastikan filter dan cakupan data yang aktif.</div></div>
+                    <h3>Checklist review SPV</h3>
+                    <ul>
+                        <li>Identitas inspeksi, tanggal, lokasi, Section, Type, Detail, dan Schedule Time benar.</li>
+                        <li>Checklist wajib lengkap dan jawaban masuk akal terhadap kondisi lapangan.</li>
+                        <li>Remark abnormal menjelaskan temuan dan tidak kosong bila diwajibkan.</li>
+                        <li>Foto memenuhi Photo Requirement dan sesuai objek.</li>
+                        <li>Summary dan Follow Up sesuai aturan template / Exception.</li>
+                        <li>Keputusan, Supervisor Remark, serta alasan Void sudah tepat.</li>
+                    </ul>
+                </section>
+
             </article>
