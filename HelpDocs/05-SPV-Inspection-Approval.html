@@ -1,51 +1,41 @@
 <article class="help-article" id="help-spv" data-help-category="spv">
     <div class="help-article-kicker">05 · SUPERVISOR</div>
     <h2>SPV – Inspection Approval</h2>
-    <p class="help-lead">Halaman Inspection Approval digunakan oleh SPV untuk memeriksa hasil inspeksi yang telah diselesaikan Staff. SPV memastikan data, jawaban checklist, foto, dan tindak lanjut sudah sesuai sebelum memberikan keputusan.</p>
+    <p class="help-lead">Halaman Inspection Approval digunakan oleh SPV untuk memeriksa hasil inspeksi yang telah diselesaikan Staff. SPV memastikan data, jawaban checklist, foto, dan tindak lanjut sudah sesuai sebelum memberikan keputusan atau mengirim hasil yang telah disetujui kepada Chief.</p>
 
     <h3>1. Memahami antrean Outstanding</h3>
     <p>Tab <strong>Outstanding</strong> menampilkan inspeksi yang masih menunggu keputusan SPV. Setiap baris memuat nomor hasil inspeksi, jenis pemeriksaan, tanggal, jadwal, waktu mulai sampai selesai, nama teknisi, tanggal persetujuan/pengiriman, dan status.</p>
     <figure class="help-ui-figure">
       <div class="help-ui-title">Contoh Inspection Approval — antrean Outstanding</div>
-      <img src="/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg" alt="Contoh antrean SPV berisi tiga inspeksi yang berstatus Pending SPV" loading="lazy">
-      <figcaption class="help-ui-caption">Data dalam gambar merupakan contoh latihan. Nomor inspeksi, nama petugas, jenis pemeriksaan, dan tanggal mengikuti data contoh yang diberikan untuk panduan.</figcaption>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg" alt="Contoh antrean SPV berisi inspeksi yang berstatus Pending SPV" loading="lazy">
+      <figcaption class="help-ui-caption">Data dalam gambar merupakan contoh latihan. Nomor inspeksi, nama petugas, jenis pemeriksaan, dan tanggal mengikuti data contoh untuk panduan.</figcaption>
     </figure>
 
-    <h3>2. Arti kolom pada daftar</h3>
+    <h3>2. Memahami filter dan tab</h3>
+    <p>Gunakan filter untuk menemukan inspeksi berdasarkan <strong>Profitcenter</strong>, <strong>Section</strong>, <strong>Batch Status</strong>, <strong>Inspection Type Code</strong>, <strong>Inspection Detail Code</strong>, <strong>Schedule Time</strong>, dan <strong>Template</strong>. Filter tanggal membantu mempersempit hasil sesuai periode yang diperlukan.</p>
     <ul>
-      <li><strong>No.</strong> — nomor urut pada daftar yang sedang ditampilkan.</li>
-      <li><strong>Kotak pilihan</strong> — untuk memilih satu atau beberapa inspeksi sebelum melakukan tindakan yang tersedia.</li>
-      <li><strong>Trans No.</strong> — nomor inspeksi inspeksi. Klik nomor ini untuk membuka detail inspeksi.</li>
-      <li><strong>Inspection Type</strong> — jenis pemeriksaan beserta detail area atau objeknya.</li>
-      <li><strong>Date dan Time</strong> — tanggal inspeksi dan jam jadwal yang dipilih.</li>
-      <li><strong>Start – End</strong> — waktu pelaksanaan yang tercatat pada inspeksi.</li>
-      <li><strong>Technician</strong> — nama dan nomor karyawan petugas yang melakukan inspeksi.</li>
-      <li><strong>Approved / Sent</strong> — tanggal persetujuan atau pengiriman sesuai daftar yang sedang dibuka. Tanda “-” berarti belum ada tanggal yang ditampilkan pada kolom tersebut.</li>
-      <li><strong>Status</strong> — pada contoh ini, <strong>PENDING SPV</strong> berarti masih menunggu keputusan supervisor.</li>
+      <li><strong>Batch Status – Not yet sent</strong>: menampilkan inspeksi yang belum dimasukkan ke batch Chief.</li>
+      <li><strong>Batch Status – In CHIEF batch</strong>: menampilkan inspeksi yang sudah dimasukkan ke batch Chief.</li>
+      <li><strong>OUTSTANDING</strong>: inspeksi yang masih menunggu keputusan SPV.</li>
+      <li><strong>APPROVED</strong>: inspeksi yang sudah disetujui SPV. Tab ini menjadi tempat memilih inspeksi untuk dikirim kepada Chief.</li>
+      <li><strong>BATCH SUBMITTED</strong>: inspeksi yang sudah dikirim dalam batch untuk ditinjau Chief. Status ini bukan berarti Chief sudah menyetujuinya.</li>
+      <li><strong>VOID</strong>: inspeksi yang sudah dibatalkan melalui proses Void.</li>
     </ul>
+    <p>Jenis rentang tanggal mengikuti tab yang sedang dibuka. Pada tab Approved, gunakan <strong>Inspection Date</strong> dan <strong>Approved Date</strong>. Pada Batch Submitted, gunakan <strong>Batch Sent Date</strong>. Pada Void, gunakan <strong>Void Date</strong>.</p>
 
-    <h3>3. Gunakan filter dan tab dengan benar</h3>
-    <p>Gunakan filter Section, Inspection Type, Inspection Detail, Template, Schedule Time, dan rentang tanggal untuk mempersempit daftar. Bila hasil yang dicari tidak terlihat, periksa kembali tanggal serta pilihan filter.</p>
-    <div class="help-role-grid">
-      <div><span class="help-role-label">OUTSTANDING</span><p>Inspeksi yang masih menunggu keputusan SPV.</p></div>
-      <div><span class="help-role-label">APPROVED</span><p>Inspeksi yang sudah disetujui. Daftar ini dapat digunakan untuk meninjau kembali hasil persetujuan.</p></div>
-      <div><span class="help-role-label">BATCH SUBMITTED</span><p>Inspeksi yang sudah dimasukkan ke batch untuk ditinjau Chief. Status ini berarti sudah dikirim dalam batch, bukan berarti Chief sudah menyetujuinya.</p></div>
-      <div><span class="help-role-label">VOID</span><p>Inspeksi yang sudah dibatalkan melalui proses Void.</p></div>
-    </div>
-
-    <h3>4. Buka nomor inspeksi dan periksa hasilnya</h3>
+    <h3>3. Buka nomor inspeksi dan periksa hasilnya</h3>
     <ol class="help-steps">
       <li>Pilih satu nomor inspeksi pada kolom <strong>Trans No.</strong>.</li>
       <li>Periksa informasi pemeriksaan: jenis, lokasi, template, tanggal, jadwal, dan nama teknisi.</li>
       <li>Buka bagian <strong>PARAMETERS</strong> untuk memastikan lokasi dan jadwal yang dipilih sesuai penugasan.</li>
       <li>Buka bagian <strong>CHECKLIST</strong>. Periksa jawaban setiap item, nilai, remark, dan kondisi yang ditandai tidak normal atau kurang baik.</li>
-      <li>Periksa foto BEFORE dan AFTER. Pastikan foto menunjukkan lokasi dan objek yang sama serta cukup jelas untuk mendukung hasil pemeriksaan.</li>
+      <li>Periksa foto BEFORE dan AFTER sesuai kebutuhan template. Pastikan foto menunjukkan lokasi dan objek yang sama serta cukup jelas untuk mendukung hasil pemeriksaan.</li>
       <li>Baca Final Inspection Summary. Bila ada Follow Up, periksa Responsible Section dan uraian pekerjaan agar tindak lanjut dapat dipahami tim penerima.</li>
-      <li>Bila perlu, tuliskan Supervisor Remark sesuai hasil review.</li>
+      <li>Bila diperlukan, baca Supervisor Remark sebagai catatan hasil pemeriksaan.</li>
     </ol>
     <figure class="help-ui-figure">
       <div class="help-ui-title">Tampilan pemeriksaan detail oleh SPV</div>
-      <img src="/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg" alt="Tampilan halaman persetujuan inspeksi SPV" loading="lazy">
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg" alt="Tampilan detail Inspection Approval untuk memeriksa parameter dan checklist" loading="lazy">
       <figcaption class="help-ui-caption">Buka detail inspeksi sebelum memberikan keputusan. Jangan hanya mengandalkan informasi ringkas pada daftar.</figcaption>
     </figure>
 
@@ -53,7 +43,8 @@
       <img src="/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg" alt="Supervisor dan teknisi meninjau hasil pemeriksaan pada perangkat" loading="lazy">
       <figcaption>Contoh diskusi lapangan ketika SPV memeriksa hasil bersama teknisi. Keputusan akhir tetap dilakukan setelah bukti pada inspeksi ditinjau. <span>Ilustrasi fotorealistis, bukan foto inspeksi aktual.</span></figcaption>
     </figure>
-    <h3>5. Approve atau Void</h3>
+
+    <h3>4. Approve atau Void</h3>
     <p>Setelah semua bukti diperiksa, pilih tindakan yang sesuai.</p>
     <ul>
       <li><strong>Approve</strong> — digunakan bila inspeksi sudah diperiksa dan hasilnya dapat diterima.</li>
@@ -61,13 +52,53 @@
     </ul>
     <p>Kotak pilihan dapat digunakan untuk memilih beberapa inspeksi, lalu menjalankan tindakan yang tersedia. Sebelum menekan tombol, periksa jumlah dan nomor inspeksi yang terpilih. Jangan memilih semua baris hanya untuk mempercepat proses bila belum seluruhnya diperiksa.</p>
 
-    <h3>6. Mengirim inspeksi ke Chief bila tersedia</h3>
-    <p>Untuk jenis inspeksi yang menggunakan persetujuan batch, inspeksi yang sudah disetujui SPV dapat dipilih dan dikirim ke Chief melalui tindakan yang tersedia. Pastikan pilihan inspeksi berasal dari jenis pemeriksaan dan kelompok persetujuan yang sesuai. Setelah dikirim, inspeksi dapat dilihat pada tab <strong>Batch Submitted</strong>.</p>
+    <h3>5. Mengirim inspeksi yang sudah disetujui kepada Chief</h3>
+    <p>Pengiriman dilakukan dari tab <strong>Approved</strong>. Pilih inspeksi yang sudah berstatus SPV Approved dan memenuhi ketentuan pengiriman. Untuk menjaga konsistensi pemeriksaan, inspeksi yang dipilih harus berasal dari mode alur persetujuan yang sama. Pilihan dapat mencakup inspeksi jenis STANDARD atau BATCH/PARAM sesuai alur yang digunakan.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Daftar Approved dengan tombol Send to CHIEF</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg" alt="Tampilan daftar inspeksi Approved dengan tombol Send to CHIEF" loading="lazy">
+      <figcaption class="help-ui-caption">Tombol Send to CHIEF digunakan untuk mengirim inspeksi yang dipilih setelah SPV memastikan data dan jumlah pilihannya benar.</figcaption>
+    </figure>
+    <ol class="help-steps">
+      <li>Buka tab <strong>Approved</strong>.</li>
+      <li>Atur filter Profitcenter, Section, jenis pemeriksaan, detail pemeriksaan, Template, dan periode tanggal bila diperlukan.</li>
+      <li>Pilih <strong>Not yet sent</strong> pada Batch Status untuk memudahkan pencarian inspeksi yang belum dikirim.</li>
+      <li>Centang inspeksi yang akan dikirim. Periksa kembali nomor inspeksi dan angka <strong>Selected</strong>.</li>
+      <li>Gunakan <strong>Preview</strong> bila perlu memeriksa laporan dari inspeksi yang dipilih.</li>
+      <li>Tekan <strong>Send to CHIEF</strong> untuk memasukkan inspeksi terpilih ke batch Chief.</li>
+      <li>Buka tab <strong>Batch Submitted</strong> untuk memastikan inspeksi sudah tercatat sebagai bagian dari batch yang dikirim.</li>
+    </ol>
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-exclamation-triangle"></i>
+      <div><strong>Periksa pilihan sebelum menekan Send to CHIEF.</strong><br>
+        Pastikan semua inspeksi sudah disetujui SPV, berasal dari alur persetujuan yang sama, dan tidak ada inspeksi yang ikut terpilih secara tidak sengaja.
+      </div>
+    </div>
 
+    <h3>6. Email approval otomatis untuk Chief</h3>
+    <p>Setelah batch dikirim, email pemberitahuan approval akan dikirim otomatis melalui jadwal yang berjalan di server. Pengiriman email mengikuti jadwal yang telah ditetapkan oleh pengelola sistem. SPV tidak perlu mengirim email secara manual.</p>
+    <p>Email ditujukan kepada Chief yang berwenang memeriksa batch. Isinya mencakup nomor batch, Profitcenter, rentang tanggal inspeksi, tanggal persetujuan SPV, waktu batch dikirim, jumlah inspeksi, jumlah file laporan XLSX, serta ringkasan template inspeksi.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh email approval yang diterima Chief</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg" alt="Contoh email approval batch INSPEC dengan informasi batch, ringkasan template, tautan Download Reports dan Approve All Inspection" loading="lazy">
+      <figcaption class="help-ui-caption">Gambar menunjukkan contoh email untuk batch STANDARD. Nama, nomor batch, tanggal, dan jumlah laporan merupakan data contoh.</figcaption>
+    </figure>
+    <p>Di dalam email terdapat dua tautan utama:</p>
+    <ul>
+      <li><strong>Download Reports</strong> — membuka halaman untuk mengunduh file laporan yang tersedia pada batch tersebut. Jumlah file laporan ditampilkan pada bagian informasi batch.</li>
+      <li><strong>Approve All Inspection</strong> — membuka proses persetujuan untuk seluruh inspeksi dalam batch. Tautan approval ditujukan khusus kepada NIK Chief penerima dan hanya dapat digunakan satu kali. Jika Chief lain sudah lebih dahulu melakukan approval, tautan tersebut otomatis tidak berlaku.</li>
+    </ul>
     <div class="help-callout help-callout-warning">
       <i class="bi bi-shield-exclamation"></i>
-      <div><strong>Tanggung jawab SPV adalah memastikan mutu hasil inspeksi.</strong><br>
-        Periksa isi checklist, foto, waktu pelaksanaan, dan tindak lanjut sebelum Approve. Persetujuan tidak seharusnya diberikan hanya karena semua kolom tampak terisi.
+      <div><strong>Jangan meneruskan tautan approval kepada orang lain.</strong><br>
+        Tautan tersebut bersifat khusus untuk Chief penerima. Bila tautan sudah tidak berlaku karena batch telah disetujui Chief lain, gunakan halaman INSPEC untuk melihat status batch terbaru.
+      </div>
+    </div>
+
+    <div class="help-callout help-callout-info">
+      <i class="bi bi-info-circle"></i>
+      <div><strong>Peran SPV dan Chief berbeda.</strong><br>
+        SPV memeriksa dan menyetujui hasil inspeksi, kemudian mengirimkannya dalam batch. Chief melakukan pemeriksaan dan persetujuan tahap berikutnya melalui INSPEC atau tautan approval pada email.
       </div>
     </div>
   </article>
