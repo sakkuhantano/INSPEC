@@ -3,16 +3,16 @@ INSPEC HELP CENTER - IMAGE DEPLOYMENT
 The HelpDocs articles reference image URLs under:
 /ToolsLib/INSPEC/Help/Images/
 
-Copy the four JPEG files from the supplied INSPEC-Help-Images.zip and all seventeen SVG files listed below from the repository into this physical IIS folder:
+Copy the four JPEG illustration files and all twenty-six SVG screen illustrations from the repository into this physical IIS folder:
 D:\WEB\ToolsLib\INSPEC\Help\Images\
 
-Create the Images folder if it does not exist. The expected files are:
+Create the Images folder if it does not exist. The JPEG files are:
 - hvac-inspection.jpg
 - electrical-inspection.jpg
 - pump-inspection.jpg
 - spv-field-review.jpg
 
-Source-derived INSPEC full-screen UI references (SVG) are stored in the repository under HelpDocs/Images/:
+The twenty-six SVG files in HelpDocs/Images/ are:
 - ui-dashboard.svg
 - ui-inspection-entry.svg
 - ui-inspection-checklist.svg
@@ -30,14 +30,26 @@ Source-derived INSPEC full-screen UI references (SVG) are stored in the reposito
 - ui-login-mobile.svg
 - ui-dashboard-sa-example.svg
 - ui-inspection-records.svg
+- ui-inspection-param-hksa.svg
+- ui-inspection-exception-reason.svg
+- ui-inspection-before-hksa.svg
+- ui-inspection-checklist-hksa.svg
+- ui-inspection-after-hksa.svg
+- ui-inspection-followup-hksa.svg
+- ui-inspection-summary-hksa.svg
+- ui-spv-approval-sample.svg
+- ui-chief-batch-sample.svg
 
-Copy all seventeen SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/. The SVGs reconstruct the shared MasterPage shell and page controls from Site1.Master, CSS, ASPX, and JavaScript. The Login desktop/mobile screens are reconstructed from Login.aspx and its responsive CSS. The SA dashboard is an illustrative administrator scenario with broad module authorizations; actual menus still depend on SysWeb2 authorization and server role checks. Dynamic values, menu visibility, and row data are representative examples, not live user data or pixel captures from an authenticated IIS session.
+The new HK-SA images illustrate the inspection entry sequence using sample training data:
+HK-SA (Housekeeping Service Area), HK-SA-T01 v1.0, and HK-SA-LT01 (Service Area Lantai 1). The sample assumes a template version that asks for BEFORE and AFTER photos, Final Summary, and Follow Up. Actual available types, details, templates, checklist items, and photo requirements depend on the workspace and template used at the work site.
+
+The SPV queue and Chief batch illustrations use example names, dates, and transaction numbers for training. They are not live user or transaction data. The illustrations are drawn to match the visible application structure and controls; they are not pixel captures from a live authenticated browser session. The login desktop/mobile images are reconstructions of the published login appearance.
 
 IIS must expose D:\WEB\ToolsLib as the /ToolsLib virtual path (or equivalent static-content mapping), and the application-pool identity must have Read permission on the Images folder. Verify each image URL in a browser. If the site's virtual path differs, update the /ToolsLib/INSPEC/Help/Images/ prefix in the HelpDocs HTML files.
 
-Images are AI-generated photorealistic illustrations, not actual photographs of INSPEC employees or site records.
+The four JPEG illustrations are photorealistic generated scenes, not actual photographs of INSPEC employees or site records.
 
 IMPORTANT - DEPLOY UPDATED GUIDE CONTENT
-Secure/Help.aspx.cs reads the shared folder first:
+The Help page reads the shared folder first:
 D:\WEB\ToolsLib\INSPEC\Help\
 It only copies a HelpDocs HTML file from the application folder when the external file does not exist. It does NOT overwrite an existing external HTML file. Therefore, to publish the latest guide content, copy/replace the updated 01-*.html through 13-*.html files from the repository HelpDocs folder into D:\WEB\ToolsLib\INSPEC\Help\ as well as copying Images\ there. Keep a backup of the current external HTML files before replacing them.
