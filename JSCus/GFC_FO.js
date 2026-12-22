@@ -159,7 +159,7 @@ function getLoginData() {
 }
 function initIndexedDB() {
     return new Promise((resolve, reject) => {
-    const request = indexedDB.open("OfflineAppDB", 8);
+    const request = indexedDB.open("OfflineAppDB", 9);
 
     // JALAN jika DB belum ada / version naik
     request.onupgradeneeded = function (event) {
