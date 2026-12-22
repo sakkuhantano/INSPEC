@@ -47,6 +47,7 @@
             <a href="#help-dailylog" data-help-file="09-Daily-Log.html" data-help-category="modules"><span>09</span> Daily Log</a>
             <a href="#help-meter" data-help-file="10-Meter-Reading.html" data-help-category="modules"><span>10</span> Meter Reading</a>
             <a href="#help-motor" data-help-file="11-Motor-Inspection.html" data-help-category="staff"><span>11</span> Staff – Inspection Motor</a>
+            <a href="#help-lighting-parking" data-help-file="14-Lighting-and-Parking-Inspection.html" data-help-category="modules"><span>14</span> Lighting & Parking Inspection</a>
             <a href="#help-profile" data-help-file="12-Profile-and-Settings.html" data-help-category="basics"><span>12</span> Profile & Settings</a>
             <a href="#help-faq" data-help-file="13-FAQ-Troubleshooting.html" data-help-category="basics"><span>13</span> FAQ & Troubleshooting</a>
             <div class="help-toc-note"><i class="bi bi-info-circle me-1"></i>Menu yang terlihat bergantung pada hak akses akun, Section, dan modul yang diaktifkan.</div>
