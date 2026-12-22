@@ -16,7 +16,7 @@
         var field=row.querySelector('[id$="hidScheduleTimes"]');
         return (field&&field.value?field.value.split(';'):[])
             .map(function(x){return x.trim();})
-            .filter(function(x){return /^([01]\d|2[0-3]):[0-5]\d$/.test(x);})
+            .filter(function(x){return /^([01]\\d|2[0-3]):[0-5]\\d$/.test(x);})
             .filter(function(x,i,a){return a.indexOf(x)===i;}).sort();
     }
     function render(row){
@@ -37,7 +37,7 @@
         document.addEventListener('click',function(e){
             var add=e.target.closest('[data-add-section-time]');if(!add)return;
             var row=add.closest('.section-schedule-card'),input=row&&row.querySelector('[data-section-time-input]'),field=row&&row.querySelector('[id$="hidScheduleTimes"]');
-            if(!row||!input||!field||!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.value||'')){if(input)input.focus();return;}
+            if(!row||!input||!field||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(input.value||'')){if(input)input.focus();return;}
             var list=times(row);if(list.indexOf(input.value)<0)list.push(input.value);
             field.value=list.sort().join(';');input.value='';render(row);input.focus();
         });
