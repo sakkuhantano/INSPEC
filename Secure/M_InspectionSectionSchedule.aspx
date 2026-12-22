@@ -32,8 +32,6 @@
         var input = row.querySelector("[data-section-time-input]");
         var add = row.querySelector("[data-add-section-time]");
         var enabled = !!(check && check.checked);
-        if (input) input.disabled = !enabled;
-        if (add) add.disabled = !enabled;
         if (!field || !host) return;
         var list = getTimes(row);
         field.value = list.join(";");
@@ -71,7 +69,11 @@
         var check = row.querySelector('input[type="checkbox"]');
         var input = row.querySelector("[data-section-time-input]");
         var field = row.querySelector('[id$="hidScheduleTimes"]');
-        if (!check || !check.checked || !input || !field) return false;
+        if (!check || !input || !field) return false;
+        if (!check.checked) {
+            check.checked = true;
+            render(row);
+        }
         var time = input.value || "";
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
             input.focus();
