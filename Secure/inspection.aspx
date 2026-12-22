@@ -4094,6 +4094,14 @@
                         <span class="input-group-text inspection-date-picker-trigger"><i class="bi bi-calendar3" aria-hidden="true"></i><input type="date" id="pickerChiefOutstandingInspectionDate" class="inspection-native-date-overlay" aria-label="Open Inspection Date calendar" /></span>
                     </div>
                 </div>
+                <div id="chiefBatchOutstandingStatusFilter" class="inspection-filter-control d-none">
+                    <label for="selChiefOutstandingInspectionStatus" class="form-label small mb-1">Status</label>
+                    <select id="selChiefOutstandingInspectionStatus" class="form-select form-select-sm">
+                        <option value="ALL">All</option>
+                        <option value="MISSING">Belum Ada Inspeksi</option>
+                        <option value="PENDING_SPV">Pending SPV</option>
+                    </select>
+                </div>
                 <div id="chiefBatchOutstandingTypeFilter" class="inspection-filter-control d-none">
                     <label for="selChiefOutstandingInspectionType" class="form-label small mb-1">Inspection Type</label>
                     <select id="selChiefOutstandingInspectionType" class="form-select form-select-sm">
@@ -4134,16 +4142,18 @@
                 <div class="table-responsive">
                     <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
                         <colgroup>
-                            <col style="width:6%" />
-                            <col style="width:45%" />
-                            <col style="width:48%" />
+                            <col style="width:5%" />
+                            <col style="width:37%" />
+                            <col style="width:40%" />
+                            <col style="width:18%" />
                         </colgroup>
                         <thead><tr>
                             <th class="text-center">No.</th>
-                            <th role="button" tabindex="0" data-chief-outstanding-sort="InspectionType" aria-sort="ascending">Inspection Type <span class="chief-batch-sort-indicator">↑</span></th>
+                            <th role="button" tabindex="0" data-chief-outstanding-sort="InspectionType" aria-sort="ascending">Inspection Type / Detail <span class="chief-batch-sort-indicator">↑</span></th>
                             <th>Schedule Time</th>
+                            <th>Status</th>
                         </tr></thead>
-                        <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="3" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
+                        <tbody id="chiefOutstandingInspectionRows"><tr><td colspan="4" class="text-muted text-center py-3">Pilih tanggal inspeksi.</td></tr></tbody>
                     </table>
                 </div>
                 <div id="chiefOutstandingInspectionPager" class="chief-batch-pager mt-2 d-none">
