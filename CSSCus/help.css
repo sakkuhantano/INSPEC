@@ -157,14 +157,29 @@
     .help-toast-group{break-inside:avoid;box-shadow:none}
 }
 
-
-/* Keep portrait/mobile screen illustrations compact inside the article column. */
+/* UI illustrations: show desktop screens at their native SVG canvas width so labels stay legible.
+   Narrow screens can scroll the illustration horizontally without shrinking the text. */
+.help-ui-figure{
+    max-width:100%;
+    min-width:0;
+    overflow-x:auto;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+}
+.help-ui-figure svg,
+.help-ui-figure img:not(.help-ui-mobile):not([src*="ui-login-mobile"]){
+    display:block;
+    width:1440px;
+    max-width:none;
+    height:auto;
+    object-fit:contain;
+}
 .help-ui-figure img.help-ui-mobile,
 .help-ui-figure img[src*="ui-login-mobile"]{
     display:block;
-    width:min(100%, 340px);
-    max-width:340px;
-    max-height:680px;
+    width:185px !important;
+    max-width:185px !important;
+    max-height:none !important;
     height:auto;
     margin:0 auto;
     object-fit:contain;
@@ -172,4 +187,16 @@
 .help-ui-figure,
 .help-article,
 .help-articles{min-width:0;max-width:100%}
-.help-ui-figure img{max-width:100%;height:auto}
+@media print{
+    .help-ui-figure{overflow:visible}
+    .help-ui-figure svg,
+    .help-ui-figure img:not(.help-ui-mobile):not([src*="ui-login-mobile"]){
+        width:100%;
+        max-width:100%;
+    }
+    .help-ui-figure img.help-ui-mobile,
+    .help-ui-figure img[src*="ui-login-mobile"]{
+        width:185px !important;
+        max-width:185px !important;
+    }
+}
