@@ -3,7 +3,7 @@ INSPEC HELP CENTER - IMAGE DEPLOYMENT
 The HelpDocs articles reference image URLs under:
 /ToolsLib/INSPEC/Help/Images/
 
-Copy the four JPEG files from the supplied INSPEC-Help-Images.zip and the six SVG files listed below from the repository into this physical IIS folder:
+Copy the four JPEG files from the supplied INSPEC-Help-Images.zip and all seventeen SVG files listed below from the repository into this physical IIS folder:
 D:\WEB\ToolsLib\INSPEC\Help\Images\
 
 Create the Images folder if it does not exist. The expected files are:
@@ -26,8 +26,12 @@ Source-derived INSPEC full-screen UI references (SVG) are stored in the reposito
 - ui-lighting-inspection.svg
 - ui-parking-inspection.svg
 - ui-profile-settings.svg
+- ui-login-desktop.svg
+- ui-login-mobile.svg
+- ui-dashboard-sa-example.svg
+- ui-inspection-records.svg
 
-Copy these thirteen SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/. The SVGs reconstruct the shared MasterPage shell and page controls from Site1.Master, CSS, ASPX, and JavaScript; dynamic values, menu visibility, and row data are representative examples, not live user data or pixel captures from an authenticated IIS session.
+Copy all seventeen SVG files into the same IIS Images folder as the JPEGs above. The HelpDocs HTML pages reference them from /ToolsLib/INSPEC/Help/Images/. The SVGs reconstruct the shared MasterPage shell and page controls from Site1.Master, CSS, ASPX, and JavaScript. The Login desktop/mobile screens are reconstructed from Login.aspx and its responsive CSS. The SA dashboard is an illustrative administrator scenario with broad module authorizations; actual menus still depend on SysWeb2 authorization and server role checks. Dynamic values, menu visibility, and row data are representative examples, not live user data or pixel captures from an authenticated IIS session.
 
 IIS must expose D:\WEB\ToolsLib as the /ToolsLib virtual path (or equivalent static-content mapping), and the application-pool identity must have Read permission on the Images folder. Verify each image URL in a browser. If the site's virtual path differs, update the /ToolsLib/INSPEC/Help/Images/ prefix in the HelpDocs HTML files.
 
