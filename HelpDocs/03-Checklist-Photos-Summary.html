@@ -1,65 +1,96 @@
 <article class="help-article" id="help-checklist" data-help-category="staff">
-                <div class="help-article-kicker">03 · STAFF / TECHNICIAN</div>
-                <h2>Checklist, foto, remark & Final Summary</h2>
-                
-                <h3>Checklist</h3>
-                <ul>
-                    <li>Isi setiap bagian checklist mengikuti instruksi pada Template.</li>
-                    <li>Untuk item dengan pilihan jawaban, pilih kondisi yang benar. Untuk item angka, masukkan nilai dan satuan sesuai instruksi.</li>
-                    <li>Pada inspeksi point-based, pilih kondisi point seperti <strong>NORMAL</strong> atau <strong>ABNORMAL</strong> jika kontrol tersebut tersedia. Isi Abnormal Remark apabila diminta.</li>
-                    <li>Item yang wajib diisi ditentukan oleh konfigurasi Template Version. Item wajib yang belum lengkap akan menghalangi proses Complete.</li>
-                </ul>
-                <h3>Foto BEFORE / AFTER</h3>
-                <p>Persyaratan foto berasal dari Template Version yang digunakan saat inspeksi dibuat.</p>
-                <div class="help-requirement-grid">
-                    <div><strong>NONE</strong><span>Tidak ada foto yang diwajibkan oleh template.</span></div>
-                    <div><strong>BEFORE</strong><span>Minimal satu foto BEFORE diperlukan sebelum checklist dapat dibuka dan diselesaikan.</span></div>
-                    <div><strong>AFTER</strong><span>Foto AFTER diperlukan sebelum inspeksi dapat di-Complete.</span></div>
-                    <div><strong>BOTH</strong><span>Minimal satu foto BEFORE dan satu foto AFTER diperlukan.</span></div>
-                </div>
-                <p>Gunakan kamera perangkat atau pemilih foto yang tersedia. Periksa preview agar foto sesuai dengan objek dan kondisi inspeksi.</p>
-                <h3>Final Inspection Summary</h3>
-                <p>Tulis ringkasan hasil pemeriksaan, tindakan yang dilakukan, dan kondisi akhir objek. Kolom ini wajib diisi bila Template Version mewajibkan Summary. Pada <strong>Exception Inspection</strong>, Final Inspection Summary tetap wajib walaupun template normal tidak mewajibkannya.</p>
-                <h3>Exception Inspection</h3>
-                <p>Gunakan mode Exception hanya untuk kondisi yang memang memenuhi alasan pengecualian. Pilih salah satu alasan yang tersedia:</p>
-                <ul>
-                    <li><strong>UNDER_REPAIR</strong> – objek sedang dalam perbaikan.</li>
-                    <li><strong>OUT_OF_SERVICE</strong> – objek tidak beroperasi / tidak dapat digunakan.</li>
-                    <li><strong>ACCESS_RESTRICTED</strong> – akses ke objek dibatasi.</li>
-                    <li><strong>OTHER</strong> – alasan lain yang perlu dijelaskan.</li>
-                </ul>
-                <p>Dalam mode Exception, persyaratan checklist dan foto normal dapat dikecualikan sesuai alur Exception. Namun, Exception Reason dan Final Inspection Summary tetap harus diisi sebelum Complete. Jelaskan kondisi sebenarnya secara jelas pada Summary.</p>
-                <h3>Follow Up</h3>
-                <p>Apabila template meminta rekomendasi tindak lanjut dan pilihan <strong>Recommend Follow Up</strong> digunakan, pilih Responsible Section dan isi Follow Up Work Order Description. Pastikan uraian menjelaskan pekerjaan lanjutan yang diperlukan.</p>
-                <div class="help-callout help-callout-warning"><i class="bi bi-exclamation-circle-fill"></i><div><strong>Sebelum menekan Submit:</strong><br />Periksa checklist, foto sesuai requirement, Exception Reason bila Exception, Final Summary bila wajib, dan Follow Up bila direkomendasikan.</div></div>
-            
-                <section class="help-procedure">
-                    <h3>Langkah mengisi satu item checklist</h3>
-                    <ol class="help-steps">
-                        <li>Baca nama item, instruksi, satuan, dan batas input sebelum menjawab.</li>
-                        <li>Periksa objek secara langsung. Pilih jawaban yang benar-benar mewakili kondisi aktual.</li>
-                        <li>Untuk input angka, masukkan nilai sesuai alat ukur dan satuan yang diminta. Jangan mengubah satuan tanpa konversi yang benar.</li>
-                        <li>Isi remark saat diminta atau ketika ada kondisi abnormal, penyimpangan, atau tindakan koreksi. Jelaskan lokasi dan gejalanya, bukan hanya menulis “problem”.</li>
-                        <li>Gunakan navigasi Section untuk berpindah bagian. Pastikan seluruh bagian diperiksa sebelum Submit.</li>
-                    </ol>
-                    <h3>Standar foto lapangan</h3>
-                    <ul>
-                        <li>Ambil foto yang relevan dengan item atau equipment yang sedang diperiksa.</li>
-                        <li>Ambil gambar cukup lebar untuk mengenali lokasi, lalu close-up untuk menunjukkan temuan bila diperlukan.</li>
-                        <li>Pastikan foto tidak blur, gelap, tertutup, atau menunjukkan objek yang berbeda.</li>
-                        <li>BEFORE dan AFTER harus menggambarkan kondisi sebelum dan sesudah pekerjaan yang sama. Jangan menggunakan foto lama sebagai bukti pekerjaan hari ini.</li>
-                        <li>Jika Photo Requirement = NONE, foto tidak diwajibkan oleh template. Jika BEFORE, AFTER, atau BOTH, ikuti persis kebutuhan yang ditetapkan template.</li>
-                    </ul>
-                    <h3>Final Summary dan Follow Up</h3>
-                    <ol class="help-steps">
-                        <li>Isi Summary dengan ringkasan hasil pemeriksaan, kondisi akhir, dan tindakan yang sudah dilakukan. Hindari kalimat umum yang tidak menjelaskan hasil.</li>
-                        <li>Jika template tidak mewajibkan Summary, field dapat tidak ditampilkan. Namun, pada alur Exception, Summary dapat tetap diminta sesuai aturan exception yang berlaku.</li>
-                        <li>Jika memilih Recommend Follow Up, pilih Responsible Section yang akan menangani pekerjaan lanjutan.</li>
-                        <li>Isi Follow Up Remark dengan uraian pekerjaan, lokasi, kondisi temuan, dan tindakan yang diharapkan. Pastikan rekomendasi dapat dipahami oleh section penerima.</li>
-                        <li>Periksa kembali semua foto dan teks sebelum Submit. Summary dan Follow Up bukan pengganti jawaban checklist.</li>
-                    </ol>
-                </section>
+    <div class="help-article-kicker">03 · STAFF / TECHNICIAN</div>
+    <h2>Checklist, foto, remark &amp; Final Summary</h2>
+    <p class="help-lead">Checklist adalah bagian utama dari hasil inspeksi. Jawaban harus menggambarkan kondisi yang benar-benar ditemukan, sedangkan foto dan remark memberikan bukti atau penjelasan tambahan.</p>
 
-            <figure class="help-photo"><img src="/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg" alt="Teknisi melakukan pemeriksaan visual panel listrik menggunakan alat ukur" loading="lazy" /><figcaption>Contoh dokumentasi pemeriksaan panel dari posisi aman. Jangan membuka panel bertegangan tanpa otorisasi. <span>Ilustrasi fotorealistis hasil generasi AI, bukan foto dokumentasi inspeksi aktual.</span></figcaption></figure>
-<figure class="help-ui-figure"><div class="help-ui-title">Checklist — full application layout</div><img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg" alt="Inspection checklist with INSPEC top bar, left sidebar, and notification toast" loading="lazy" /></figure>
-</article>
+    <h3>1. Memahami susunan checklist</h3>
+    <p>Checklist dapat dibagi menjadi beberapa bagian, misalnya Service Area, Pantry Area, Equipment Room, atau area lain. Buka setiap bagian dan periksa seluruh item di dalamnya. Jenis jawaban mengikuti pertanyaan pada template.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh checklist Housekeeping Service Area</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg" alt="Contoh checklist Housekeeping dengan pilihan Bersih dan Kurang Bersih" loading="lazy">
+      <figcaption class="help-ui-caption">Untuk contoh Housekeeping, setiap item memiliki pilihan BERSIH dan KURANG BERSIH. Pilih satu jawaban yang sesuai dengan hasil pengamatan.</figcaption>
+    </figure>
+    <ul>
+      <li><strong>Pilihan kondisi:</strong> tekan tombol yang sesuai dengan hasil pemeriksaan. Bila ada kondisi yang kurang baik, jangan memilih BERSIH hanya agar inspeksi terlihat lengkap.</li>
+      <li><strong>Input angka:</strong> isi angka sesuai alat ukur dan satuan yang diminta. Jangan menebak atau mengubah satuan tanpa perhitungan yang benar.</li>
+      <li><strong>Remark:</strong> isi ketika diminta atau ketika jawaban membutuhkan penjelasan. Sebutkan lokasi, gejala, dan kondisi yang ditemukan; hindari keterangan terlalu umum seperti “problem”.</li>
+      <li><strong>Item wajib:</strong> item yang ditetapkan wajib oleh template harus dilengkapi sebelum inspeksi dapat diselesaikan.</li>
+    </ul>
+
+    <h3>2. Foto BEFORE dan AFTER</h3>
+    <p>Kebutuhan foto ditentukan oleh template yang digunakan. Ada template yang tidak meminta foto, ada yang meminta foto sebelum atau sesudah, dan ada yang meminta keduanya.</p>
+    <div class="help-requirement-grid">
+      <div><strong>NONE</strong><span>Foto tidak diwajibkan oleh template.</span></div>
+      <div><strong>BEFORE</strong><span>Minimal satu foto awal diperlukan sebelum checklist dapat diisi.</span></div>
+      <div><strong>AFTER</strong><span>Foto kondisi akhir diperlukan sebelum inspeksi dapat diselesaikan.</span></div>
+      <div><strong>BOTH</strong><span>Minimal satu foto BEFORE dan satu foto AFTER diperlukan.</span></div>
+    </div>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Dokumentasi BEFORE</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg" alt="Contoh layar pengambilan foto sebelum inspeksi" loading="lazy">
+      <figcaption class="help-ui-caption">Ambil foto sebelum mulai pemeriksaan atau pekerjaan. Bila template meminta BEFORE, checklist akan menunggu sampai foto awal tersedia.</figcaption>
+    </figure>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Dokumentasi AFTER</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg" alt="Contoh layar pengambilan foto setelah inspeksi" loading="lazy">
+      <figcaption class="help-ui-caption">Ambil foto setelah pemeriksaan atau pekerjaan selesai. Usahakan lokasi dan sudut pengambilan foto sama dengan foto BEFORE.</figcaption>
+    </figure>
+    <p>Gunakan kamera perangkat atau pemilih foto yang tersedia. Periksa preview sebelum melanjutkan. Tanggal dan jam pengambilan foto ditambahkan secara otomatis.</p>
+
+    <h3>3. Standar foto lapangan</h3>
+    <ul>
+      <li>Ambil foto yang benar-benar berkaitan dengan item atau equipment yang diperiksa.</li>
+      <li>Ambil satu foto yang menunjukkan lokasi secara luas, kemudian foto lebih dekat bila ada temuan khusus.</li>
+      <li>Pastikan foto tidak blur, terlalu gelap, tertutup, atau menunjukkan objek yang berbeda.</li>
+      <li>Foto BEFORE dan AFTER harus menggambarkan pekerjaan yang sama. Jangan menggunakan foto lama sebagai bukti inspeksi hari ini.</li>
+      <li>Untuk panel listrik atau equipment berbahaya, ambil foto hanya dari posisi aman. Jangan membuka panel atau pelindung tanpa kewenangan dan prosedur keselamatan.</li>
+    </ul>
+    <figure class="help-photo">
+      <img src="/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg" alt="Teknisi melakukan pemeriksaan visual panel listrik dari posisi aman" loading="lazy">
+      <figcaption>Contoh dokumentasi visual panel listrik. Foto harus membantu mengenali objek dan temuan tanpa mengharuskan petugas mengambil risiko keselamatan. <span>Ilustrasi fotorealistis, bukan foto inspeksi aktual.</span></figcaption>
+    </figure>
+
+    <h3>4. Inspection Availability — Available atau Exception</h3>
+    <p>Pilih Available ketika pemeriksaan dapat dilakukan. Pilih Exception hanya bila ada alasan nyata yang menghalangi pemeriksaan, misalnya area sedang diperbaiki, equipment tidak beroperasi, atau akses dibatasi.</p>
+    <ul>
+      <li><strong>Under Repair / Dalam Perbaikan</strong> — objek sedang dalam pekerjaan perbaikan.</li>
+      <li><strong>Out of Service / Breakdown</strong> — objek tidak beroperasi atau tidak dapat digunakan.</li>
+      <li><strong>Access Restricted</strong> — petugas tidak dapat masuk atau mendekati objek karena pembatasan akses.</li>
+      <li><strong>Other</strong> — alasan lain yang harus diterangkan pada ringkasan inspeksi.</li>
+    </ul>
+    <p>Untuk Exception, pilih alasan yang benar dan isi Final Inspection Summary dengan keterangan kondisi. Jangan menggunakan Exception untuk melewati item yang sebenarnya dapat diperiksa.</p>
+
+    <h3>5. Follow Up Work Order Recommendation</h3>
+    <p>Gunakan Follow Up bila ditemukan kerusakan atau pekerjaan lanjutan yang perlu ditangani tim lain. Pilih <strong>Recommend Follow Up</strong>, tentukan Responsible Section, lalu jelaskan pekerjaan secara spesifik.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh rekomendasi pekerjaan lanjutan</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg" alt="Contoh Follow Up Work Order ke tim ELEC untuk memperbaiki lampu berkedip" loading="lazy">
+      <figcaption class="help-ui-caption">Contoh temuan: lampu berkedip di Service Area Lantai 1. Rekomendasi ditujukan ke ELEC — Electrical dengan uraian pekerjaan yang jelas.</figcaption>
+    </figure>
+    <p>Contoh uraian: <strong>“Tolong cek &amp; perbaiki lampu berkedip di Service Area Lantai 1”</strong>.</p>
+    <p>Rekomendasi ini dicatat pada inspeksi terlebih dahulu. Work Order tindak lanjut akan dibuat dan dihubungkan setelah inspeksi melewati tahap persetujuan yang berlaku. Jadi, jangan menganggap Work Order sudah terbit segera setelah Staff menekan Submit.</p>
+
+    <h3>6. Final Inspection Summary</h3>
+    <p>Summary menjelaskan hasil keseluruhan pemeriksaan, kondisi akhir, dan tindak lanjut yang direkomendasikan. Isilah dengan kalimat yang ringkas tetapi cukup jelas untuk dibaca SPV dan tim yang akan menangani pekerjaan berikutnya.</p>
+    <figure class="help-ui-figure">
+      <div class="help-ui-title">Contoh Final Inspection Summary</div>
+      <img src="/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg" alt="Contoh Final Inspection Summary untuk Housekeeping Service Area" loading="lazy">
+      <figcaption class="help-ui-caption">Ringkasan contoh menyebut bagian yang bersih, temuan Wall Skirting, dan rekomendasi perbaikan lampu kepada tim Electrical.</figcaption>
+    </figure>
+
+    <h3>7. Sebelum Submit</h3>
+    <ol class="help-steps">
+      <li>Periksa semua jawaban checklist dan pastikan tidak ada item wajib yang terlewat.</li>
+      <li>Pastikan foto sesuai kebutuhan template dan menunjukkan objek yang benar.</li>
+      <li>Periksa remark untuk setiap temuan yang membutuhkan keterangan.</li>
+      <li>Pastikan Exception Reason benar bila inspeksi memakai Exception.</li>
+      <li>Periksa Responsible Section dan uraian Follow Up bila ada rekomendasi.</li>
+      <li>Baca kembali Final Inspection Summary.</li>
+      <li>Gunakan Save Draft bila pekerjaan belum selesai. Tekan Submit bila pemeriksaan sudah lengkap.</li>
+      <li>Jalankan Sync dan pastikan transaksi berhasil dikirim.</li>
+    </ol>
+    <div class="help-callout help-callout-warning">
+      <i class="bi bi-exclamation-circle-fill"></i>
+      <div><strong>Ingat:</strong> Submit menyelesaikan inspeksi pada perangkat. Sync mengirimkan hasilnya agar dapat diterima dan ditinjau pada tahap berikutnya.</div>
+    </div>
+  </article>
