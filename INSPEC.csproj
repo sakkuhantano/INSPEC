@@ -106,6 +106,7 @@
     <Content Include="HelpDocs\11-Lighting-and-Parking-Inspection.html" />
     <Content Include="HelpDocs\12-Profile-and-Settings.html" />
     <Content Include="HelpDocs\13-FAQ-Troubleshooting.html" />
+    <Content Include="HelpDocs\14-Motor-Inspection.html" />
     <Content Include="Secure\dashboard.aspx" />
     <Content Include="Secure\meterreading.aspx" />
     <Content Include="Secure\workorder.aspx" />
