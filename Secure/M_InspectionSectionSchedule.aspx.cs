@@ -194,12 +194,19 @@ SELECT S.IDSection,S.SectionName,
                ORDER BY X.EffectiveFrom DESC,X.InspectionSectionScheduleID DESC),'') AS ScheduleTimes
 FROM dbo.PIP_M_CheckListWOPM_Section S
 JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDVersion=S.IDVersion
+JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=V.IDTemplate
 WHERE V.IDTemplate=@IDTemplate AND V.IDVersion=@IDVersion
+  AND T.CompanyID=@CompanyID
+  AND (ISNULL(T.CompanyScope,'S')='A'
+       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)
   AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Item I WHERE I.IDSection=S.IDSection)
 ORDER BY S.DisplayOrder,S.IDSection",
                     new SqlParameter[] {
                         new SqlParameter("@CompanyID", Master.Mn_CompanyID),
                         new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo),
                         new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@IDVersion", versionId)
                     });
@@ -244,12 +251,40 @@ ORDER BY S.DisplayOrder,S.IDSection",
                     .Select(x => x.Trim()).Distinct().OrderBy(x => x).ToArray();
                 if (check.Checked)
                 {
-                    if (times.Length == 0 || times.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x, @"^([01]d|2[0-3]):[0-5]d$")))
+                    if (times.Length == 0 || times.Any(x => !System.Text.RegularExpressions.Regex.IsMatch(x, @"^([01]\\d|2[0-3]):[0-5]\\d$")))
                     {
                         GF.MsgBox(this, "Setiap section yang dicentang harus memiliki minimal satu Schedule Time dengan format HH:mm.", "BS-5.3.0");
                         return false;
                     }
                     selected.Add(Tuple.Create(sectionId, String.Join(";", times)));
+                }
+            }
+
+            // Dropdown values are client-controlled; repeat the access check before saving.
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable access = br.EQueryP(@"
+SELECT TOP 1 T.IDTemplate
+FROM dbo.PIP_M_CheckListWOPM T
+JOIN dbo.PIP_M_CheckListWOPM_Version V ON V.IDTemplate=T.IDTemplate AND V.IDVersion=@IDVersion
+WHERE T.IDTemplate=@IDTemplate AND T.CompanyID=@CompanyID
+  AND T.IsActive=1 AND ISNULL(T.TemplateType,'W')='I'
+  AND V.Status IN ('Active','Archieved')
+  AND (ISNULL(T.CompanyScope,'S')='A'
+       OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+  AND (@IsSA=1 OR ISNULL(T.ProfitCenterNo,'')=@ProfitCenterNo)",
+                    new SqlParameter[] {
+                        new SqlParameter("@IDTemplate", templateId),
+                        new SqlParameter("@IDVersion", versionId),
+                        new SqlParameter("@CompanyID", Master.Mn_CompanyID),
+                        new SqlParameter("@LocationID", Master.Mn_LocationID),
+                        new SqlParameter("@IsSA", String.Equals(Master.Mn_UserID, "sa", StringComparison.OrdinalIgnoreCase) ? 1 : 0),
+                        new SqlParameter("@ProfitCenterNo", Master.Mn_ProfitCenterNo)
+                    });
+                if (access.Rows.Count == 0)
+                {
+                    GF.MsgBox(this, "Template tidak tersedia untuk Company / Profit Center user ini.", "BS-5.3.0");
+                    return false;
                 }
             }
 
