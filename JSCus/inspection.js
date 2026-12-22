@@ -11817,7 +11817,7 @@ function refreshChiefBatchCurrentTab() {
             .catch(function (error) {
                 const host = document.getElementById("chiefOutstandingInspectionRows");
                 const pager = document.getElementById("chiefOutstandingInspectionPager");
-                if (host) host.innerHTML = '<tr><td colspan="3" class="text-danger text-center py-3">' +
+                if (host) host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
                     escInspection(error.message || "Gagal memuat filter Outstanding Inspection.") + '</td></tr>';
                 if (pager) pager.classList.add("d-none");
             });
