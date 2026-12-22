@@ -40,6 +40,13 @@ The twenty-six SVG files in HelpDocs/Images/ are:
 - ui-spv-approval-sample.svg
 - ui-chief-batch-sample.svg
 
+IMPORTANT - FOLLOW UP SCREEN ILLUSTRATION
+The file ui-inspection-followup-hksa.svg must be copied to:
+D:\WEB\ToolsLib\INSPEC\Help\Images\ui-inspection-followup-hksa.svg
+Its repository source is:
+HelpDocs/Images/ui-inspection-followup-hksa.svg
+The Staff and Checklist articles refer to this exact filename. Copy it together with the other SVG files when updating IIS.
+
 The new HK-SA images illustrate the inspection entry sequence using sample training data:
 HK-SA (Housekeeping Service Area), HK-SA-T01 v1.0, and HK-SA-LT01 (Service Area Lantai 1). The sample assumes a template version that asks for BEFORE and AFTER photos, Final Summary, and Follow Up. Actual available types, details, templates, checklist items, and photo requirements depend on the workspace and template used at the work site.
 
