@@ -1,5 +1,5 @@
 
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 790" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 790" role="img" width="2880" height="1580">
 <defs>
  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f7f7"/><stop offset="1" stop-color="#eef3f6"/></linearGradient>
  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a6d6e"/><stop offset="1" stop-color="#11a49a"/></linearGradient>
