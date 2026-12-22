@@ -55,4 +55,46 @@
                 </ul>
                 <h3>Memeriksa dan melanjutkan transaksi</h3>
                 <p>Gunakan tombol <strong>Back to List</strong> untuk kembali ke daftar. Draft dapat dibuka kembali oleh pemiliknya pada perangkat yang menyimpannya. Transaksi yang sudah Complete dan tersinkron ke server umumnya bersifat read-only untuk input Staff.</p>
+            
+                <section class="help-procedure">
+                    <h3>Prosedur lapangan – dari persiapan sampai Submit</h3>
+                    <ol class="help-steps">
+                        <li><strong>Terima penugasan.</strong> Pastikan objek, lokasi, Section, jenis inspeksi, dan rentang waktu pekerjaan sesuai instruksi atasan atau jadwal kerja.</li>
+                        <li><strong>Siapkan perangkat.</strong> Pastikan baterai cukup, kamera dapat digunakan, browser sudah login, dan koneksi tersedia untuk mengambil master data. Bila area memiliki koneksi tidak stabil, buka aplikasi dan siapkan data sebelum masuk area tersebut.</li>
+                        <li><strong>Periksa Company / Location.</strong> Cocokkan workspace aktif dengan lokasi pekerjaan. Jangan membuat transaksi di Company atau Location yang salah.</li>
+                        <li><strong>Jalankan Sync lebih dahulu.</strong> Kirim transaksi lokal yang masih menunggu. Jika ada error, catat pesannya dan jangan menghapus data browser.</li>
+                        <li><strong>Buka menu Inspection.</strong> Masuk ke daftar Inspection, lalu pilih New untuk membuat transaksi baru.</li>
+                        <li><strong>Pilih Inspection Type.</strong> Pilih kategori pekerjaan yang benar. Pilihan yang tersedia dibatasi oleh Section dan hak akses akun.</li>
+                        <li><strong>Pilih Inspection Template.</strong> Baca nama template dan pastikan template tersebut sesuai dengan peralatan / pekerjaan. Template menentukan section checklist, jenis jawaban, kewajiban remark, foto, summary, dan Follow Up.</li>
+                        <li><strong>Pilih Inspection Detail.</strong> Cari dengan Detail Code atau nama lokasi. Pastikan objek yang dipilih benar, bukan hanya nama yang mirip.</li>
+                        <li><strong>Isi Tenant dan Suite bila diminta.</strong> Untuk detail tenant, cari Tenant ID/nama tenant, lalu pilih Suite No. yang benar. Jangan memilih suite yang sudah tidak tersedia atau sedang digunakan transaksi lain.</li>
+                        <li><strong>Pilih Schedule Time bila tersedia.</strong> Pilih slot yang benar-benar sesuai dengan waktu inspeksi. Periksa tanggal inspeksi yang ditampilkan.</li>
+                        <li><strong>Periksa Availability / Exception.</strong> Bila kontrol ini tampil, pilih kondisi sesuai keadaan lapangan. Jika memilih EXCEPTION, pilih Exception Reason yang sesuai; jangan menggunakan Exception hanya untuk melewati jadwal atau checklist.</li>
+                        <li><strong>Tekan Start Checklist.</strong> Tunggu sampai checklist terbentuk. Bila gagal, baca pesan validasi dan perbaiki parameter yang disebutkan.</li>
+                        <li><strong>Lakukan pemeriksaan fisik.</strong> Ikuti urutan section dan item. Jangan menebak nilai atau memilih NORMAL tanpa memeriksa objek. Catat angka, satuan, kondisi, dan remark sesuai fakta lapangan.</li>
+                        <li><strong>Dokumentasikan kondisi.</strong> Ambil foto BEFORE / AFTER sesuai requirement template. Pastikan foto menunjukkan objek yang benar, cukup jelas, dan tidak tertukar dengan equipment lain.</li>
+                        <li><strong>Isi Final Inspection Summary dan Follow Up.</strong> Summary mengikuti konfigurasi template. Bila merekomendasikan Follow Up, aktifkan pilihan tersebut, pilih Responsible Section, lalu isi uraian tindakan lanjutan secara spesifik.</li>
+                        <li><strong>Periksa ulang sebelum Submit.</strong> Telusuri kembali semua section, jawaban wajib, remark, foto, summary, dan Follow Up. Gunakan Save Draft bila pekerjaan belum selesai atau perlu dilanjutkan nanti.</li>
+                        <li><strong>Tekan Submit.</strong> Konfirmasi tindakan. Bila validasi menunjukkan item yang belum lengkap, buka bagian yang ditunjuk, perbaiki, lalu Submit kembali.</li>
+                        <li><strong>Jalankan Sync dan verifikasi.</strong> Submit menyelesaikan transaksi pada perangkat; Sync mengirimkannya ke server. Pastikan transaksi tidak lagi tertahan di antrean Pending Sync.</li>
+                    </ol>
+                    <div class="help-callout help-callout-warning"><i class="bi bi-shield-exclamation"></i><div><strong>Keselamatan tetap nomor satu.</strong><br />Ikuti izin kerja, prosedur LOTO, PPE, dan aturan akses area. Jangan membuka panel, menyentuh komponen bertegangan, atau mengoperasikan equipment hanya demi melengkapi checklist jika tidak memiliki otorisasi.</div></div>
+                    <h3>Contoh penerapan di lapangan</h3>
+                    <div class="help-role-grid">
+                        <div><span class="help-role-label">AHU / HVAC</span><p>Catat kondisi unit, suara/getaran, indikator, temperatur atau parameter yang diminta. Foto nameplate dan kondisi unit bila relevan.</p></div>
+                        <div><span class="help-role-label">ELECTRICAL PANEL</span><p>Periksa indikator dan kondisi visual dari posisi aman. Catat parameter yang memang diizinkan untuk diukur. Foto label panel dan temuan tanpa membuka bagian berbahaya.</p></div>
+                        <div><span class="help-role-label">PUMP ROOM</span><p>Periksa kebocoran, suara, getaran, pressure gauge, dan kondisi sekitar sesuai checklist. Catat angka gauge beserta satuannya.</p></div>
+                        <div><span class="help-role-label">WATER / ENERGY METER</span><p>Pastikan nomor meter cocok dengan objek, baca digit dengan teliti, foto tampilan meter, dan perhatikan satuan serta kemungkinan rollover.</p></div>
+                    </div>
+                    <h3>Dynamic Motor Inspection</h3>
+                    <ol class="help-steps">
+                        <li>Mulai checklist menggunakan Inspection Type / Detail Motor yang sesuai. Daftar motor dapat menampilkan pencarian Nopol dan tombol Add Motor.</li>
+                        <li>Periksa record kendaraan pertama yang disediakan aplikasi, lalu isi Nopol yang benar sebelum melengkapi checklist.</li>
+                        <li>Buka record motor, isi setiap section dan foto yang diwajibkan untuk kendaraan tersebut, kemudian gunakan Save Motor bila tersedia.</li>
+                        <li>Gunakan pencarian Nopol untuk menemukan record tertentu. Jangan mengandalkan urutan baris saja bila jumlah kendaraan banyak.</li>
+                        <li>Tekan Add Motor untuk membuat record kendaraan berikutnya. Ulangi sampai semua kendaraan yang ditugaskan tercatat.</li>
+                        <li>Periksa kembali Nopol dan kelengkapan masing-masing motor, kemudian gunakan Submit All Motors / Submit sesuai tombol yang tampil.</li>
+                    </ol>
+                </section>
+
             </article>
