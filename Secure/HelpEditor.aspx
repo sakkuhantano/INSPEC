@@ -9,14 +9,37 @@
         .help-editor-canvas{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem;background:var(--bs-body-bg);outline:none}
         .help-editor-canvas:focus{border-color:var(--bs-primary);box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb),.12)}
         .help-editor-preview{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem}
-        .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.45rem;padding:.55rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
-        .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.35rem;width:100%;min-width:0;overflow-x:auto;overflow-y:visible;white-space:nowrap;padding-bottom:2px}
-        .help-editor-toolbar-row>*{flex:0 0 auto}
-        .help-editor-toolbar .btn{min-width:36px}
+        .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.4rem;padding:.5rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
+        .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.22rem;width:100%;min-width:0;overflow:visible;white-space:nowrap;padding:0}
+        .help-editor-toolbar-row>*{flex:0 1 auto;min-width:0}
+        .help-editor-toolbar .btn{min-width:27px;padding:.25rem .35rem;white-space:nowrap}
+        .help-editor-toolbar-row-primary select{width:100px!important;min-width:0!important;flex:0 1 100px}
+        .help-editor-toolbar-row-primary input[type=color]{width:30px;height:30px;flex:0 0 30px;padding:2px}
         .help-editor-toolbar-row-secondary .help-editor-choice-menu{position:fixed;z-index:2000}
-        .help-editor-choice{position:relative;display:inline-flex}
-        .help-editor-choice-trigger{display:inline-flex;align-items:center;gap:.45rem;min-width:145px;justify-content:space-between}
-        .help-editor-choice-trigger .help-editor-choice-current{display:inline-flex;align-items:center;gap:.45rem;min-width:0}
+        .help-editor-choice{position:relative;display:inline-flex;flex:0 1 140px;min-width:0}
+        .help-editor-choice-trigger{display:inline-flex;align-items:center;gap:.3rem;min-width:0;width:100%;padding:.25rem .35rem;justify-content:space-between;font-size:.78rem}
+        .help-editor-choice-trigger .help-editor-choice-current{display:inline-flex;align-items:center;gap:.3rem;min-width:0;overflow:hidden}
+        .help-editor-choice-trigger .help-editor-choice-current span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .help-editor-toolbar-row-secondary .help-editor-choice:first-of-type{flex-basis:125px}
+        .help-editor-toolbar-row-secondary .help-editor-choice:nth-of-type(2){flex-basis:145px}
+        .help-editor-color-picker{width:32px;height:32px;flex:0 0 32px;padding:2px}
+        @media(max-width:767.98px){
+            .help-editor-toolbar{gap:.3rem;padding:.35rem}
+            .help-editor-toolbar-row{gap:.15rem}
+            .help-editor-toolbar .btn{min-width:24px;padding:.2rem .28rem;font-size:.75rem}
+            .help-editor-toolbar-row-primary select{width:78px!important;flex-basis:78px}
+            .help-editor-toolbar-row-primary input[type=color]{width:27px;height:27px;flex-basis:27px}
+            .help-editor-toolbar-row-secondary .help-editor-choice{flex:1 1 0}
+            .help-editor-toolbar-row-secondary .help-editor-choice-trigger{font-size:.72rem;padding:.2rem .25rem}
+            .help-editor-toolbar-row-secondary .help-editor-choice-trigger .bi-chevron-down{font-size:.65rem}
+            .help-editor-toolbar-row-secondary .d-inline-flex .btn{font-size:0;min-width:27px;padding:.2rem .3rem}
+            .help-editor-toolbar-row-secondary .d-inline-flex .btn i{font-size:.9rem;margin:0!important}
+        }
+        @media(max-width:430px){
+            .help-editor-toolbar-row-primary select{width:65px!important;flex-basis:65px}
+            .help-editor-toolbar-row-primary .btn[onclick="HelpEditor.insertHelpSteps()"]{font-size:0;min-width:25px}
+            .help-editor-toolbar-row-primary .btn[onclick="HelpEditor.insertHelpSteps()"] i{font-size:.9rem;margin:0!important}
+        }
         .help-editor-choice-menu{position:absolute;z-index:1060;top:calc(100% + .25rem);left:0;min-width:190px;max-height:280px;overflow:auto;padding:.3rem;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.55rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.14)}
         .help-editor-choice-item{display:flex;width:100%;align-items:center;gap:.55rem;padding:.42rem .55rem;border:0;border-radius:.35rem;background:transparent;color:var(--bs-body-color);text-align:left;font-size:.82rem}
         .help-editor-choice-item:hover,.help-editor-choice-item:focus{background:var(--bs-tertiary-bg);outline:none}
