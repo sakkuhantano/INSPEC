@@ -589,11 +589,11 @@
                 </div>
                 <input type="color" id="helpCardBackground" class="form-control form-control-color help-editor-color-picker" value="#eef5ff" title="Warna custom RGB" aria-label="Warna custom RGB" oninput="HelpEditor.syncCardBackgroundPreset()" />
                 <span class="d-inline-flex align-items-center gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Card</button>
-                    <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
+                    <button type="button" class="btn btn-sm btn-light border" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i></button>
                 </span>
                 </div>
                 <div class="help-editor-toolbar-row help-editor-toolbar-row-actions">
+                    <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
                     <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-sm btn-outline-primary" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
                     <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-sm btn-primary" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
                 </div>
