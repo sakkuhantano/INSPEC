@@ -92,6 +92,7 @@
     <Content Include="Login.aspx" />
     <Content Include="MasterPages\Site1.Master" />
     <Content Include="UserControls\toast.ascx" />
+    <Content Include="Database\INSPEC_HelpCenter_Migration.sql" />
     <Content Include="Secure\Help.aspx" />
     <Content Include="Secure\HelpEditor.aspx" />
     <Content Include="HelpDocs\01-Getting-Started.html" />
