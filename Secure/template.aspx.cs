@@ -581,13 +581,7 @@ SELECT a.IDTemplate,
                WHERE aa.IDTemplate = a.IDTemplate
                  AND aa.Status = 'Active'
            ) THEN 1 ELSE 0 END AS BIT),
-       CanDeleted = CAST(
-           CASE WHEN NOT EXISTS (
-               SELECT 1
-               FROM PIP_M_CheckListWOPM_Version aa
-               WHERE aa.IDTemplate = a.IDTemplate
-                 AND aa.Status = 'Active'
-           ) THEN 1 ELSE 0 END AS BIT),
+       CanDeleted = CAST(1 AS BIT),
        Revision = CONVERT(varchar(23), a.UpdateDate, 121)
            + '|' + CONVERT(varchar(20), (
                SELECT COUNT(*)
@@ -2160,15 +2154,6 @@ IF NOT EXISTS (
 BEGIN
     ROLLBACK TRANSACTION;
     RAISERROR('Template was not found.',16,1);
-    RETURN;
-END;
-IF EXISTS (
-    SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version WITH (UPDLOCK,HOLDLOCK)
-    WHERE IDTemplate=@IDTemplate AND Status='Active'
-)
-BEGIN
-    ROLLBACK TRANSACTION;
-    RAISERROR('Template cannot be deactivated while it has an Active version.',16,1);
     RETURN;
 END;
 UPDATE dbo.PIP_M_CheckListWOPM
