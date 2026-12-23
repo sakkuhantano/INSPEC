@@ -71,9 +71,19 @@
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
             }
-            function insertWarningCallout() {
+            function insertCustomCallout() {
                 var e = editor();
                 if (!e) return;
+
+                var iconPicker = document.getElementById("helpCardIcon");
+                var backgroundPicker = document.getElementById("helpCardBackground");
+                var iconClass = iconPicker ? iconPicker.value : "bi-lightbulb-fill";
+                var backgroundColor = backgroundPicker ? backgroundPicker.value : "#eef5ff";
+
+                if (!/^bi-[a-z0-9-]+$/.test(iconClass))
+                    iconClass = "bi-lightbulb-fill";
+                if (!/^#[0-9a-f]{6}$/i.test(backgroundColor))
+                    backgroundColor = "#eef5ff";
 
                 restoreSelection();
                 var selection = window.getSelection();
@@ -91,30 +101,30 @@
                     selectedContent = range.extractContents();
 
                 var card = document.createElement("div");
-                card.className = "help-callout help-callout-warning";
+                card.className = "help-callout help-callout-custom";
+                card.style.backgroundColor = backgroundColor;
 
                 var icon = document.createElement("i");
-                icon.className = "bi bi-exclamation-triangle-fill";
+                icon.className = "bi " + iconClass;
                 icon.setAttribute("aria-hidden", "true");
 
                 var body = document.createElement("div");
                 var heading = document.createElement("strong");
-                heading.textContent = "Perhatian!";
+                heading.textContent = "Judul card";
                 body.appendChild(heading);
                 body.appendChild(document.createElement("br"));
 
                 if (selectedContent && selectedContent.childNodes.length) {
                     body.appendChild(selectedContent);
                 } else {
-                    body.appendChild(document.createTextNode("Tulis pesan peringatan di sini."));
+                    body.appendChild(document.createTextNode("Tulis isi card di sini."));
                 }
 
                 card.appendChild(icon);
                 card.appendChild(body);
 
-                // When the cursor is inside a paragraph, place the card between
-                // paragraphs and preserve the text that follows the cursor.
-                var paragraph = range.commonAncestorContainer;
+                // Put the card between paragraphs and keep the text after the cursor.
+                var paragraph = range.startContainer;
                 if (paragraph && paragraph.nodeType === 3)
                     paragraph = paragraph.parentNode;
                 while (paragraph && paragraph !== e &&
@@ -133,9 +143,8 @@
                     var parent = paragraph.parentNode;
                     parent.insertBefore(card, paragraph.nextSibling);
 
-                    if (afterParagraph.textContent || afterParagraph.querySelector("img,video,iframe,table")) {
+                    if (afterParagraph.textContent || afterParagraph.querySelector("img,video,iframe,table"))
                         parent.insertBefore(afterParagraph, card.nextSibling);
-                    }
 
                     if (!paragraph.textContent && !paragraph.querySelector("img,video,iframe,table"))
                         parent.removeChild(paragraph);
@@ -143,7 +152,7 @@
                     range.insertNode(card);
                 }
 
-                // Put the caret at the end of the new card so its text can be edited immediately.
+                // Place the caret inside the card body for immediate editing.
                 var endRange = document.createRange();
                 endRange.selectNodeContents(body);
                 endRange.collapse(false);
@@ -224,7 +233,7 @@
             }
             return {
                 syncContent:syncContent, command:command, heading:heading,
-                insertLink:insertLink, insertTable:insertTable, insertWarningCallout:insertWarningCallout,
+                insertLink:insertLink, insertTable:insertTable, insertCustomCallout:insertCustomCallout,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
         })();
@@ -297,7 +306,20 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar bernomor" onclick="HelpEditor.command('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
-                <button type="button" class="btn btn-sm btn-light border" title="Kotak Peringatan" onclick="HelpEditor.insertWarningCallout()"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Peringatan</button>
+                <select id="helpCardIcon" class="form-select form-select-sm" style="width:auto;min-width:145px" title="Pilih ikon card" aria-label="Ikon card">
+                    <option value="bi-lightbulb-fill">Lampu</option>
+                    <option value="bi-question-circle-fill">Pertanyaan</option>
+                    <option value="bi-info-circle-fill">Informasi</option>
+                    <option value="bi-exclamation-triangle-fill">Peringatan</option>
+                    <option value="bi-check-circle-fill">Selesai / Tips</option>
+                    <option value="bi-shield-check">Keamanan</option>
+                    <option value="bi-clipboard-check-fill">Checklist</option>
+                    <option value="bi-chat-square-text-fill">Catatan</option>
+                    <option value="bi-star-fill">Penting</option>
+                    <option value="bi-gear-fill">Pengaturan</option>
+                </select>
+                <input type="color" id="helpCardBackground" class="form-control form-control-color" value="#eef5ff" title="Warna background card" aria-label="Warna background card" />
+                <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Sisipkan Card</button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
