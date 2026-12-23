@@ -1694,7 +1694,7 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'13-Lighting-and-Parking-Inspection.html',N'Lighting Inspection & Parking Inspection',N'modules',13,@Html_13,N'Lighting Inspection & Parking Inspection',N'modules',13,@Html_13,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'13-Lighting-and-Parking-Inspection.html',N'Lighting Inspection & Parking Inspection',N'modules',12,@Html_13,N'Lighting Inspection & Parking Inspection',N'modules',12,@Html_13,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'13-Lighting-and-Parking-Inspection.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
@@ -1776,7 +1776,7 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'12-Profile-and-Settings.html',N'Profile & Settings',N'basics',12,@Html_12,N'Profile & Settings',N'basics',12,@Html_12,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'12-Profile-and-Settings.html',N'Profile & Settings',N'basics',13,@Html_12,N'Profile & Settings',N'basics',13,@Html_12,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'12-Profile-and-Settings.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
