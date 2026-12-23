@@ -357,9 +357,9 @@ namespace INSPEC.Secure
                 {
                     mediaId = Convert.ToInt32(existing.Rows[0]["DocumentMediaID"]);
                     string existingPath = Convert.ToString(existing.Rows[0]["MediaPath"]);
-                    string mediaBaseUrl = (PB.Url_WebFolder1 ?? String.Empty).Trim();
-                    if (!String.IsNullOrWhiteSpace(existingPath) && !String.IsNullOrWhiteSpace(mediaBaseUrl))
-                        return mediaBaseUrl.TrimEnd('/') + "/" + existingPath.Replace('\\', '/').TrimStart('/');
+                    string existingMediaBaseUrl = (PB.Url_WebFolder1 ?? String.Empty).Trim();
+                    if (!String.IsNullOrWhiteSpace(existingPath) && !String.IsNullOrWhiteSpace(existingMediaBaseUrl))
+                        return existingMediaBaseUrl.TrimEnd('/') + "/" + existingPath.Replace('\\', '/').TrimStart('/');
                     return Convert.ToString(existing.Rows[0]["MediaURL"]);
                 }
             }
