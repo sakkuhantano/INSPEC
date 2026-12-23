@@ -1,6 +1,6 @@
 <%@ Page Title="Help Editor" Language="C#" ValidateRequest="false" MasterPageFile="~/MasterPages/Site_BS_5.Master" AutoEventWireup="true" CodeBehind="HelpEditor.aspx.cs" Inherits="INSPEC.Secure.HelpEditor" %>
 <%@ MasterType VirtualPath="~/MasterPages/Site_BS_5.Master" %>
-<asp:Content ID="HelpEditorHead" ContentPlaceHolderID="head" runat="server">
+<asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link rel="stylesheet" type="text/css" href="../CSSCus/help.css" />
     <style>
         .help-editor-page{max-width:1500px;margin:0 auto;padding:1rem 0 2rem}
@@ -71,7 +71,7 @@
         document.addEventListener("DOMContentLoaded", HelpEditor.init);
     </script>
 </asp:Content>
-<asp:Content ID="HelpEditorBody" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+<asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <div class="help-editor-page container-fluid">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
