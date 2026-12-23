@@ -109,7 +109,6 @@
 
                 if (list) {
                     list.classList.add("help-steps");
-                    list.removeAttribute("style");
                 }
 
                 rememberSelection();
