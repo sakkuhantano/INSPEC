@@ -470,12 +470,12 @@ namespace INSPEC.Secure
 
         private static string SanitizeEditorHtml(string html)
         {
-            html = Regex.Replace(html ?? String.Empty, @"<script\\b[^>]*>[\\s\\S]*?</script\\s*>", String.Empty, RegexOptions.IgnoreCase);
-            html = Regex.Replace(html, @"\\s+on[a-z]+\\s*=\\s*(""[^""]*""|'[^']*')", String.Empty, RegexOptions.IgnoreCase);
-            html = Regex.Replace(html, @"(href|src)\\s*=\\s*(""|')\\s*javascript:[\\s\\S]*?\\2", "$1=\"#\"", RegexOptions.IgnoreCase);
+            html = Regex.Replace(html ?? String.Empty, @"<script\b[^>]*>[\s\S]*?</script\s*>", String.Empty, RegexOptions.IgnoreCase);
+            html = Regex.Replace(html, @"\s+on[a-z]+\s*=\s*(""[^""]*""|'[^']*')", String.Empty, RegexOptions.IgnoreCase);
+            html = Regex.Replace(html, @"(href|src)\s*=\s*(""|')\s*javascript:[\s\S]*?\2", "$1=\"#\"", RegexOptions.IgnoreCase);
 
             // Only YouTube's privacy-enhanced player is accepted as an iframe source.
-            html = Regex.Replace(html, @"<iframe\\b(?:(?!youtube-nocookie\\.com)[\\s\\S])*?</iframe\\s*>", String.Empty, RegexOptions.IgnoreCase);
+            html = Regex.Replace(html, @"<iframe\b(?:(?!youtube-nocookie\.com)[\s\S])*?</iframe\s*>", String.Empty, RegexOptions.IgnoreCase);
             return html;
         }
 
