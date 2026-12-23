@@ -12,6 +12,8 @@
         .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.4rem;padding:.5rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
         .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.22rem;width:100%;min-width:0;overflow:visible;white-space:nowrap;padding:0}
         .help-editor-toolbar-row>*{flex:0 1 auto;min-width:0}
+        .help-editor-toolbar-row-actions{justify-content:flex-end;gap:.4rem;padding-top:.4rem;border-top:1px solid var(--bs-border-color)}
+        .help-editor-toolbar-row-actions .btn{min-width:105px}
         .help-editor-toolbar .btn{min-width:27px;padding:.25rem .35rem;white-space:nowrap}
         .help-editor-toolbar-row-primary select{width:100px!important;min-width:0!important;flex:0 1 100px}
         .help-editor-toolbar-row-primary input[type=color]{width:30px;height:30px;flex:0 0 30px;padding:2px}
@@ -591,6 +593,10 @@
                     <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
                 </span>
                 </div>
+                <div class="help-editor-toolbar-row help-editor-toolbar-row-actions">
+                    <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-sm btn-outline-primary" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
+                    <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-sm btn-primary" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
+                </div>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
             <div id="helpEditorPreview" class="help-editor-preview d-none"></div>
@@ -655,14 +661,10 @@
                     </div>
                 </div>
             </div>
-            <div class="row g-2 mt-3 align-items-end">
-                <div class="col-12 col-lg-8">
+            <div class="row g-2 mt-3">
+                <div class="col-12">
                     <label class="form-label small">Catatan perubahan</label>
                     <asp:TextBox ID="txtChangeRemark" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Contoh: Menambahkan langkah pemeriksaan..." />
-                </div>
-                <div class="col-12 col-lg-4 d-flex gap-2">
-                    <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-outline-primary flex-fill" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
-                    <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-primary flex-fill" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
                 </div>
             </div>
         </section>
