@@ -676,7 +676,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'02-Inspection-Entry-Staff.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'02-Inspection-Entry-Staff.html',N'Melakukan Inspection Entry',N'staff',2,@Html_02,N'Melakukan Inspection Entry',N'staff',2,@Html_02,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'02-Inspection-Entry-Staff.html';
@@ -804,7 +804,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'03-Checklist-Photos-Summary.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'03-Checklist-Photos-Summary.html',N'Checklist, foto, remark & Final Summary',N'staff',3,@Html_03,N'Checklist, foto, remark & Final Summary',N'staff',3,@Html_03,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'03-Checklist-Photos-Summary.html';
@@ -887,7 +887,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'04-Offline-and-Sync.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'04-Offline-and-Sync.html',N'Draft, koneksi dan sinkronisasi',N'offline',4,@Html_04,N'Draft, koneksi dan sinkronisasi',N'offline',4,@Html_04,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'04-Offline-and-Sync.html';
@@ -1026,7 +1026,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'05-SPV-Inspection-Approval.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'05-SPV-Inspection-Approval.html',N'SPV – Inspection Approval',N'spv',5,@Html_05,N'SPV – Inspection Approval',N'spv',5,@Html_05,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'05-SPV-Inspection-Approval.html';
@@ -1128,7 +1128,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'06-Chief-Batch-Approval.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'06-Chief-Batch-Approval.html',N'Chief – Batch Approval',N'chief',6,@Html_06,N'Chief – Batch Approval',N'chief',6,@Html_06,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'06-Chief-Batch-Approval.html';
@@ -1188,7 +1188,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'07-Outstanding-Inspection.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'07-Outstanding-Inspection.html',N'Outstanding Inspection',N'schedule',7,@Html_07,N'Outstanding Inspection',N'schedule',7,@Html_07,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'07-Outstanding-Inspection.html';
@@ -1289,7 +1289,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'08-Work-Orders.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'08-Work-Orders.html',N'Work Orders',N'modules',8,@Html_08,N'Work Orders',N'modules',8,@Html_08,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'08-Work-Orders.html';
@@ -1334,7 +1334,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'09-Daily-Log.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'09-Daily-Log.html',N'Daily Log Employee',N'modules',9,@Html_09,N'Daily Log Employee',N'modules',9,@Html_09,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'09-Daily-Log.html';
@@ -1405,7 +1405,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'10-Meter-Reading.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'10-Meter-Reading.html',N'Meter Reading – Electricity, Water & Gas',N'modules',10,@Html_10,N'Meter Reading – Electricity, Water & Gas',N'modules',10,@Html_10,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'10-Meter-Reading.html';
@@ -1581,7 +1581,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'11-Motor-Inspection.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'11-Motor-Inspection.html',N'Panduan Inspeksi Motor',N'staff',11,@Html_11,N'Panduan Inspeksi Motor',N'staff',11,@Html_11,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'11-Motor-Inspection.html';
@@ -1693,7 +1693,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'13-Lighting-and-Parking-Inspection.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'13-Lighting-and-Parking-Inspection.html',N'Lighting Inspection & Parking Inspection',N'modules',12,@Html_13,N'Lighting Inspection & Parking Inspection',N'modules',12,@Html_13,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'13-Lighting-and-Parking-Inspection.html';
@@ -1775,7 +1775,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'12-Profile-and-Settings.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'12-Profile-and-Settings.html',N'Profile & Settings',N'basics',13,@Html_12,N'Profile & Settings',N'basics',13,@Html_12,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'12-Profile-and-Settings.html';
@@ -1909,7 +1909,7 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'14-FAQ-Troubleshooting.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
         VALUES(@NextID,N'14-FAQ-Troubleshooting.html',N'Pertanyaan umum dan cara mengatasi kendala',N'basics',14,@Html_14,N'Pertanyaan umum dan cara mengatasi kendala',N'basics',14,@Html_14,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'14-FAQ-Troubleshooting.html';
