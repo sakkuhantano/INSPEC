@@ -258,3 +258,21 @@
 .help-callout-custom>i{
     flex:0 0 auto;
 }
+
+
+/* Mobile-device screenshots in Help Center articles should stay phone-sized. */
+.help-figure img[alt*="pada HP"]{
+    display:block;
+    width:100%;
+    max-width:360px;
+    max-height:640px;
+    height:auto;
+    object-fit:contain;
+    margin:0 auto;
+}
+@media(max-width:575.98px){
+    .help-figure img[alt*="pada HP"]{
+        max-width:320px;
+        max-height:560px;
+    }
+}
