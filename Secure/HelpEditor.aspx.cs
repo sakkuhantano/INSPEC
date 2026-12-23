@@ -345,7 +345,7 @@ namespace INSPEC.Secure
             using (var br = new WAL.BR.CF())
             {
                 DataTable existing = br.EQueryP(
-                    @"SELECT TOP 1 DocumentMediaID,MediaURL
+                    @"SELECT TOP 1 DocumentMediaID,MediaURL,MediaPath
                       FROM dbo.INSPEC_M_HelpDocumentMedia
                       WHERE MediaType=@Type AND MediaHash=@Hash AND IsActive=1",
                     new SqlParameter[] {
@@ -356,6 +356,10 @@ namespace INSPEC.Secure
                 if (existing.Rows.Count > 0)
                 {
                     mediaId = Convert.ToInt32(existing.Rows[0]["DocumentMediaID"]);
+                    string existingPath = Convert.ToString(existing.Rows[0]["MediaPath"]);
+                    string mediaBaseUrl = (PB.Url_WebFolder1 ?? String.Empty).Trim();
+                    if (!String.IsNullOrWhiteSpace(existingPath) && !String.IsNullOrWhiteSpace(mediaBaseUrl))
+                        return mediaBaseUrl.TrimEnd('/') + "/" + existingPath.Replace('\\', '/').TrimStart('/');
                     return Convert.ToString(existing.Rows[0]["MediaURL"]);
                 }
             }
