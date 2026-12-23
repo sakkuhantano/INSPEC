@@ -286,6 +286,7 @@ namespace INSPEC.Secure
 
         protected void btnUploadMedia_Click(object sender, EventArgs e)
         {
+            EnsureSelectedDocument();
             if (!fuMedia.HasFile)
                 throw new InvalidOperationException("Pilih file gambar atau video terlebih dahulu.");
             if (fuMedia.PostedFile.ContentLength > 300 * 1024 * 1024)
@@ -403,6 +404,7 @@ namespace INSPEC.Secure
 
         protected void btnInsertVideo_Click(object sender, EventArgs e)
         {
+            EnsureSelectedDocument();
             string rawUrl = (txtVideoUrl.Text ?? String.Empty).Trim();
             Uri uri;
             if (!Uri.TryCreate(rawUrl, UriKind.Absolute, out uri) || uri.Scheme != Uri.UriSchemeHttps)
@@ -469,6 +471,14 @@ namespace INSPEC.Secure
                 return Convert.ToInt32(d.Rows[0]["DocumentMediaID"]);
             }
         }
+
+        private void EnsureSelectedDocument()
+        {
+            int documentId;
+            if (!Int32.TryParse(hfDocumentID.Value, out documentId) || documentId <= 0)
+                throw new InvalidOperationException("Pilih atau buat artikel terlebih dahulu.");
+        }
+
 
         private static string SanitizeEditorHtml(string html)
         {
