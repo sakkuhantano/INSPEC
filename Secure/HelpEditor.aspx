@@ -9,6 +9,7 @@
         .help-editor-canvas{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem;background:var(--bs-body-bg);outline:none}
         .help-editor-canvas:focus{border-color:var(--bs-primary);box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb),.12)}
         .help-editor-preview{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem}
+        .help-editor-preview-modal .help-editor-preview{min-height:0;max-height:none;overflow:visible;border:0;border-radius:0;padding:0;background:var(--bs-body-bg)}
         .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.4rem;padding:.5rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
         .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.22rem;width:100%;min-width:0;overflow:visible;white-space:nowrap;padding:0}
         .help-editor-toolbar-row>*{flex:0 1 auto;min-width:0}
@@ -410,17 +411,25 @@
             }
             function togglePreview() {
                 syncContent();
-                var e = editor(), p = preview();
-                if (!e || !p) return;
-                var show = p.classList.contains("d-none");
-                if (show) {
-                    p.innerHTML = e.innerHTML;
-                    p.classList.remove("d-none"); e.classList.add("d-none");
-                    document.getElementById("btnHelpPreview").innerHTML = '<i class="bi bi-pencil me-1"></i>Kembali ke Editor';
-                } else {
-                    e.classList.remove("d-none"); p.classList.add("d-none");
-                    document.getElementById("btnHelpPreview").innerHTML = '<i class="bi bi-eye me-1"></i>Preview';
+
+                var e = editor();
+                var p = preview();
+                var modalElement = document.getElementById("helpPreviewModal");
+
+                if (!e || !p || !modalElement)
+                    return false;
+
+                // Refresh the preview every time the dialog opens.
+                p.innerHTML = e.innerHTML;
+                p.scrollTop = 0;
+
+                if (!window.bootstrap || !window.bootstrap.Modal) {
+                    window.alert("Preview tidak dapat dibuka. Muat ulang halaman dan coba lagi.");
+                    return false;
                 }
+
+                window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+                return false;
             }
             function init() {
                 var e = editor(), h = hidden();
@@ -599,7 +608,7 @@
                 </div>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
-            <div id="helpEditorPreview" class="help-editor-preview d-none"></div>
+
             <div class="modal fade" id="helpMediaModal" tabindex="-1" aria-labelledby="helpMediaModalTitle" aria-hidden="true">
                 <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
                     <div class="modal-content">
@@ -657,6 +666,22 @@
                         <div class="modal-footer">
                             <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
                             <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-primary btn-sm" OnClick="btnUploadMedia_Click" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal fade" id="helpPreviewModal" tabindex="-1" aria-labelledby="helpPreviewModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fs-6 fw-bold" id="helpPreviewModalTitle"><i class="bi bi-eye me-2 text-primary"></i>Preview Artikel</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body help-editor-preview-modal">
+                            <div id="helpEditorPreview" class="help-editor-preview"></div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup Preview</button>
                         </div>
                     </div>
                 </div>
