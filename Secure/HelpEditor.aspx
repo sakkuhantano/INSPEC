@@ -11,6 +11,15 @@
         .help-editor-preview{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem}
         .help-editor-toolbar{display:flex;flex-wrap:wrap;gap:.35rem;padding:.55rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
         .help-editor-toolbar .btn{min-width:36px}
+        .help-editor-choice{position:relative;display:inline-flex}
+        .help-editor-choice-trigger{display:inline-flex;align-items:center;gap:.45rem;min-width:145px;justify-content:space-between}
+        .help-editor-choice-trigger .help-editor-choice-current{display:inline-flex;align-items:center;gap:.45rem;min-width:0}
+        .help-editor-choice-menu{position:absolute;z-index:1060;top:calc(100% + .25rem);left:0;min-width:190px;max-height:280px;overflow:auto;padding:.3rem;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.55rem;box-shadow:0 .5rem 1rem rgba(0,0,0,.14)}
+        .help-editor-choice-item{display:flex;width:100%;align-items:center;gap:.55rem;padding:.42rem .55rem;border:0;border-radius:.35rem;background:transparent;color:var(--bs-body-color);text-align:left;font-size:.82rem}
+        .help-editor-choice-item:hover,.help-editor-choice-item:focus{background:var(--bs-tertiary-bg);outline:none}
+        .help-editor-choice-item i{width:1.2rem;text-align:center;font-size:1rem}
+        .help-editor-color-swatch{display:inline-block;flex:0 0 1rem;width:1rem;height:1rem;border:1px solid rgba(0,0,0,.2);border-radius:.25rem}
+        .help-editor-color-picker{align-self:center}
         .help-editor-document-list{max-height:65vh;overflow:auto}
         .help-editor-document-list .form-select{font-size:.82rem}
         .help-editor-status{min-height:1.5rem}
@@ -114,26 +123,82 @@
                 rememberSelection();
                 syncContent();
             }
-            function setCardBackground(value) {
+            function closeChoicePickers() {
+                var menus = ["helpCardIconMenu", "helpCardBackgroundMenu"];
+                var buttons = ["helpCardIconButton", "helpCardBackgroundButton"];
+                for (var i = 0; i < menus.length; i++) {
+                    var menu = document.getElementById(menus[i]);
+                    var button = document.getElementById(buttons[i]);
+                    if (menu) menu.classList.add("d-none");
+                    if (button) button.setAttribute("aria-expanded", "false");
+                }
+            }
+
+            function toggleChoicePicker(menuId, buttonId) {
+                var menu = document.getElementById(menuId);
+                var button = document.getElementById(buttonId);
+                if (!menu || !button) return;
+                var shouldOpen = menu.classList.contains("d-none");
+                closeChoicePickers();
+                if (shouldOpen) {
+                    menu.classList.remove("d-none");
+                    button.setAttribute("aria-expanded", "true");
+                }
+            }
+
+            function chooseCardIcon(value, label) {
+                if (!/^bi-[a-z0-9-]+$/.test(value || ""))
+                    return;
+                var picker = document.getElementById("helpCardIcon");
+                var preview = document.getElementById("helpCardIconPreview");
+                var text = document.getElementById("helpCardIconLabel");
+                if (picker) picker.value = value;
+                if (preview) preview.className = "bi " + value;
+                if (text) text.textContent = label || "Ikon";
+                closeChoicePickers();
+            }
+
+            function setCardBackground(value, label) {
+                if (!/^#[0-9a-f]{6}$/i.test(value || ""))
+                    return;
                 var picker = document.getElementById("helpCardBackground");
-                if (picker && /^#[0-9a-f]{6}$/i.test(value || ""))
-                    picker.value = value;
+                var preset = document.getElementById("helpCardBackgroundPreset");
+                var swatch = document.getElementById("helpCardBackgroundSwatch");
+                var text = document.getElementById("helpCardBackgroundLabel");
+                if (picker) picker.value = value;
+                if (preset) preset.value = value;
+                if (swatch) swatch.style.backgroundColor = value;
+                if (text) text.textContent = label || "Custom RGB";
+                closeChoicePickers();
             }
 
             function syncCardBackgroundPreset() {
                 var picker = document.getElementById("helpCardBackground");
                 var preset = document.getElementById("helpCardBackgroundPreset");
                 if (!picker || !preset) return;
-                var matched = false;
-                for (var i = 0; i < preset.options.length; i++) {
-                    if (preset.options[i].value &&
-                        preset.options[i].value.toLowerCase() === picker.value.toLowerCase()) {
-                        preset.selectedIndex = i;
-                        matched = true;
-                        break;
-                    }
+                preset.value = picker.value;
+                var swatch = document.getElementById("helpCardBackgroundSwatch");
+                var text = document.getElementById("helpCardBackgroundLabel");
+                if (swatch) swatch.style.backgroundColor = picker.value;
+                if (text) {
+                    var names = {
+                        "#eef5ff":"Biru lembut",
+                        "#fff3cd":"Kuning lembut",
+                        "#e7f5ec":"Hijau lembut",
+                        "#fce8e8":"Merah muda",
+                        "#f1ebff":"Ungu lembut",
+                        "#fce7f3":"Pink lembut",
+                        "#e6f7fb":"Cyan lembut",
+                        "#fff0e0":"Oranye lembut",
+                        "#f1f3f5":"Abu-abu",
+                        "#f5f5dc":"Beige",
+                        "#f0fff0":"Honeydew",
+                        "#f0f8ff":"Alice blue",
+                        "#e6e6fa":"Lavender",
+                        "#ffffff":"Putih"
+                    };
+                    text.textContent = names[picker.value.toLowerCase()] || "Custom RGB";
                 }
-                if (!matched) preset.value = "";
             }
 
             function insertCustomCallout() {
@@ -295,11 +360,23 @@
                 // Do not post the previous article's HTML when switching the article dropdown.
                 var documents = document.getElementById("<%= ddlDocuments.ClientID %>");
                 if (documents && h) documents.addEventListener("change", function () { h.value = ""; }, true);
+
+                syncCardBackgroundPreset();
+                document.addEventListener("click", function (event) {
+                    var node = event.target;
+                    while (node && node !== document) {
+                        if (node.classList && node.classList.contains("help-editor-choice"))
+                            return;
+                        node = node.parentNode;
+                    }
+                    closeChoicePickers();
+                });
             }
             return {
                 syncContent:syncContent, command:command, heading:heading,
                 insertLink:insertLink, insertTable:insertTable, insertHelpSteps:insertHelpSteps,
                 insertCustomCallout:insertCustomCallout,
+                toggleChoicePicker:toggleChoicePicker, chooseCardIcon:chooseCardIcon,
                 setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
@@ -376,36 +453,47 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar langkah dengan nomor bulat biru" onclick="HelpEditor.insertHelpSteps()"><i class="bi bi-list-ol text-primary me-1"></i>Langkah</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
-                <select id="helpCardIcon" class="form-select form-select-sm" style="width:auto;min-width:145px" title="Pilih ikon card" aria-label="Ikon card">
-                    <option value="bi-lightbulb-fill">Lampu</option>
-                    <option value="bi-question-circle-fill">Pertanyaan</option>
-                    <option value="bi-info-circle-fill">Informasi</option>
-                    <option value="bi-exclamation-triangle-fill">Peringatan</option>
-                    <option value="bi-check-circle-fill">Selesai / Tips</option>
-                    <option value="bi-shield-check">Keamanan</option>
-                    <option value="bi-clipboard-check-fill">Checklist</option>
-                    <option value="bi-chat-square-text-fill">Catatan</option>
-                    <option value="bi-star-fill">Penting</option>
-                    <option value="bi-gear-fill">Pengaturan</option>
-                </select>
-                <select id="helpCardBackgroundPreset" class="form-select form-select-sm" style="width:auto;min-width:155px" title="Pilihan warna background card" aria-label="Pilihan warna background card" onchange="HelpEditor.setCardBackground(this.value)">
-                    <option value="#eef5ff" selected>Biru lembut</option>
-                    <option value="#fff3cd">Kuning lembut</option>
-                    <option value="#e7f5ec">Hijau lembut</option>
-                    <option value="#fce8e8">Merah muda</option>
-                    <option value="#f1ebff">Ungu lembut</option>
-                    <option value="#fce7f3">Pink lembut</option>
-                    <option value="#e6f7fb">Cyan lembut</option>
-                    <option value="#fff0e0">Oranye lembut</option>
-                    <option value="#f1f3f5">Abu-abu</option>
-                    <option value="#f5f5dc">Beige</option>
-                    <option value="#f0fff0">Honeydew</option>
-                    <option value="#f0f8ff">Alice blue</option>
-                    <option value="#e6e6fa">Lavender</option>
-                    <option value="#ffffff">Putih</option>
-                    <option value="">Custom RGB</option>
-                </select>
-                <input type="color" id="helpCardBackground" class="form-control form-control-color" value="#eef5ff" title="Warna custom RGB" aria-label="Warna custom RGB" oninput="HelpEditor.syncCardBackgroundPreset()" />
+                <input type="hidden" id="helpCardIcon" value="bi-lightbulb-fill" />
+                <div class="help-editor-choice">
+                    <button type="button" id="helpCardIconButton" class="btn btn-sm btn-light border help-editor-choice-trigger" title="Pilih ikon card" aria-label="Pilih ikon card" aria-haspopup="true" aria-expanded="false" onclick="HelpEditor.toggleChoicePicker('helpCardIconMenu','helpCardIconButton')">
+                        <span class="help-editor-choice-current"><i id="helpCardIconPreview" class="bi bi-lightbulb-fill"></i><span id="helpCardIconLabel">Lampu</span></span><i class="bi bi-chevron-down small"></i>
+                    </button>
+                    <div id="helpCardIconMenu" class="help-editor-choice-menu d-none" role="menu" aria-label="Pilihan ikon card">
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-lightbulb-fill','Lampu')"><i class="bi bi-lightbulb-fill"></i><span>Lampu</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-question-circle-fill','Pertanyaan')"><i class="bi bi-question-circle-fill"></i><span>Pertanyaan</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-info-circle-fill','Informasi')"><i class="bi bi-info-circle-fill"></i><span>Informasi</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-exclamation-triangle-fill','Peringatan')"><i class="bi bi-exclamation-triangle-fill"></i><span>Peringatan</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-check-circle-fill','Selesai / Tips')"><i class="bi bi-check-circle-fill"></i><span>Selesai / Tips</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-shield-check','Keamanan')"><i class="bi bi-shield-check"></i><span>Keamanan</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-clipboard-check-fill','Checklist')"><i class="bi bi-clipboard-check-fill"></i><span>Checklist</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-chat-square-text-fill','Catatan')"><i class="bi bi-chat-square-text-fill"></i><span>Catatan</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-star-fill','Penting')"><i class="bi bi-star-fill"></i><span>Penting</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.chooseCardIcon('bi-gear-fill','Pengaturan')"><i class="bi bi-gear-fill"></i><span>Pengaturan</span></button>
+                    </div>
+                </div>
+                <input type="hidden" id="helpCardBackgroundPreset" value="#eef5ff" />
+                <div class="help-editor-choice">
+                    <button type="button" id="helpCardBackgroundButton" class="btn btn-sm btn-light border help-editor-choice-trigger" title="Pilih warna background card" aria-label="Pilih warna background card" aria-haspopup="true" aria-expanded="false" onclick="HelpEditor.toggleChoicePicker('helpCardBackgroundMenu','helpCardBackgroundButton')">
+                        <span class="help-editor-choice-current"><span id="helpCardBackgroundSwatch" class="help-editor-color-swatch" style="background-color:#eef5ff"></span><span id="helpCardBackgroundLabel">Biru lembut</span></span><i class="bi bi-chevron-down small"></i>
+                    </button>
+                    <div id="helpCardBackgroundMenu" class="help-editor-choice-menu d-none" role="menu" aria-label="Pilihan warna background card">
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#eef5ff','Biru lembut')"><span class="help-editor-color-swatch" style="background-color:#eef5ff"></span><span>Biru lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#fff3cd','Kuning lembut')"><span class="help-editor-color-swatch" style="background-color:#fff3cd"></span><span>Kuning lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#e7f5ec','Hijau lembut')"><span class="help-editor-color-swatch" style="background-color:#e7f5ec"></span><span>Hijau lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#fce8e8','Merah muda')"><span class="help-editor-color-swatch" style="background-color:#fce8e8"></span><span>Merah muda</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#f1ebff','Ungu lembut')"><span class="help-editor-color-swatch" style="background-color:#f1ebff"></span><span>Ungu lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#fce7f3','Pink lembut')"><span class="help-editor-color-swatch" style="background-color:#fce7f3"></span><span>Pink lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#e6f7fb','Cyan lembut')"><span class="help-editor-color-swatch" style="background-color:#e6f7fb"></span><span>Cyan lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#fff0e0','Oranye lembut')"><span class="help-editor-color-swatch" style="background-color:#fff0e0"></span><span>Oranye lembut</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#f1f3f5','Abu-abu')"><span class="help-editor-color-swatch" style="background-color:#f1f3f5"></span><span>Abu-abu</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#f5f5dc','Beige')"><span class="help-editor-color-swatch" style="background-color:#f5f5dc"></span><span>Beige</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#f0fff0','Honeydew')"><span class="help-editor-color-swatch" style="background-color:#f0fff0"></span><span>Honeydew</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#f0f8ff','Alice blue')"><span class="help-editor-color-swatch" style="background-color:#f0f8ff"></span><span>Alice blue</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#e6e6fa','Lavender')"><span class="help-editor-color-swatch" style="background-color:#e6e6fa"></span><span>Lavender</span></button>
+                        <button type="button" class="help-editor-choice-item" role="menuitem" onclick="HelpEditor.setCardBackground('#ffffff','Putih')"><span class="help-editor-color-swatch" style="background-color:#ffffff"></span><span>Putih</span></button>
+                    </div>
+                </div>
+                <input type="color" id="helpCardBackground" class="form-control form-control-color help-editor-color-picker" value="#eef5ff" title="Warna custom RGB" aria-label="Warna custom RGB" oninput="HelpEditor.syncCardBackgroundPreset()" />
                 <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Sisipkan Card</button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
