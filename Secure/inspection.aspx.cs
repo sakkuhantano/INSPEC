@@ -1212,7 +1212,10 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                     throw new Exception(pointPrefix + "Foto BEFORE wajib dilampirkan sesuai Master Checklist Version.");
                                 if (isDynamicPoints)
                                 {
-                                    if (!isException && requiresAfterPhoto && !hasAfter)
+                                    // Dynamic Motor OPTION may require AFTER evidence only when
+                                    // the selected Template Version enables AFTER/BOTH photos.
+                                    if (!isException && (photoRequirement == "AFTER" || photoRequirement == "BOTH") &&
+                                        requiresAfterPhoto && !hasAfter)
                                         throw new Exception(pointPrefix + "Foto AFTER wajib dilampirkan karena terdapat pilihan OPTION yang mewajibkan remark.");
                                 }
                                 else if (!isException && (photoRequirement == "AFTER" || photoRequirement == "BOTH") && !hasAfter)
