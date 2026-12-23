@@ -71,6 +71,28 @@
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
             }
+            function setCardBackground(value) {
+                var picker = document.getElementById("helpCardBackground");
+                if (picker && /^#[0-9a-f]{6}$/i.test(value || ""))
+                    picker.value = value;
+            }
+
+            function syncCardBackgroundPreset() {
+                var picker = document.getElementById("helpCardBackground");
+                var preset = document.getElementById("helpCardBackgroundPreset");
+                if (!picker || !preset) return;
+                var matched = false;
+                for (var i = 0; i < preset.options.length; i++) {
+                    if (preset.options[i].value &&
+                        preset.options[i].value.toLowerCase() === picker.value.toLowerCase()) {
+                        preset.selectedIndex = i;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) preset.value = "";
+            }
+
             function insertCustomCallout() {
                 var e = editor();
                 if (!e) return;
@@ -234,6 +256,7 @@
             return {
                 syncContent:syncContent, command:command, heading:heading,
                 insertLink:insertLink, insertTable:insertTable, insertCustomCallout:insertCustomCallout,
+                setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
         })();
@@ -318,7 +341,24 @@
                     <option value="bi-star-fill">Penting</option>
                     <option value="bi-gear-fill">Pengaturan</option>
                 </select>
-                <input type="color" id="helpCardBackground" class="form-control form-control-color" value="#eef5ff" title="Warna background card" aria-label="Warna background card" />
+                <select id="helpCardBackgroundPreset" class="form-select form-select-sm" style="width:auto;min-width:155px" title="Pilihan warna background card" aria-label="Pilihan warna background card" onchange="HelpEditor.setCardBackground(this.value)">
+                    <option value="#eef5ff" selected>Biru lembut</option>
+                    <option value="#fff3cd">Kuning lembut</option>
+                    <option value="#e7f5ec">Hijau lembut</option>
+                    <option value="#fce8e8">Merah muda</option>
+                    <option value="#f1ebff">Ungu lembut</option>
+                    <option value="#fce7f3">Pink lembut</option>
+                    <option value="#e6f7fb">Cyan lembut</option>
+                    <option value="#fff0e0">Oranye lembut</option>
+                    <option value="#f1f3f5">Abu-abu</option>
+                    <option value="#f5f5dc">Beige</option>
+                    <option value="#f0fff0">Honeydew</option>
+                    <option value="#f0f8ff">Alice blue</option>
+                    <option value="#e6e6fa">Lavender</option>
+                    <option value="#ffffff">Putih</option>
+                    <option value="">Custom RGB</option>
+                </select>
+                <input type="color" id="helpCardBackground" class="form-control form-control-color" value="#eef5ff" title="Warna custom RGB" aria-label="Warna custom RGB" oninput="HelpEditor.syncCardBackgroundPreset()" />
                 <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Sisipkan Card</button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
