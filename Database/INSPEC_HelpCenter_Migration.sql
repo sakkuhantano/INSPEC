@@ -3,6 +3,13 @@
 -- Existing media files are NOT copied. This script registers their existing Help URLs only.
 SET NOCOUNT ON;
 
+-- Keep databases that already ran the earlier script compatible with the standardized table name.
+IF OBJECT_ID(N'dbo.INSPEC_M_DocumentMedia', N'U') IS NOT NULL
+   AND OBJECT_ID(N'dbo.INSPEC_M_HelpDocumentMedia', N'U') IS NULL
+BEGIN
+    EXEC sp_rename N'dbo.INSPEC_M_DocumentMedia', N'INSPEC_M_HelpDocumentMedia';
+END;
+
 IF OBJECT_ID(N'dbo.INSPEC_M_HelpDocument', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.INSPEC_M_HelpDocument
@@ -50,11 +57,11 @@ BEGIN
     );
 END;
 
-IF OBJECT_ID(N'dbo.INSPEC_M_DocumentMedia', N'U') IS NULL
+IF OBJECT_ID(N'dbo.INSPEC_M_HelpDocumentMedia', N'U') IS NULL
 BEGIN
-    CREATE TABLE dbo.INSPEC_M_DocumentMedia
+    CREATE TABLE dbo.INSPEC_M_HelpDocumentMedia
     (
-        DocumentMediaID INT NOT NULL CONSTRAINT PK_INSPEC_M_DocumentMedia PRIMARY KEY,
+        DocumentMediaID INT NOT NULL CONSTRAINT PK_INSPEC_M_HelpDocumentMedia PRIMARY KEY,
         MediaType VARCHAR(10) NOT NULL,
         MediaName NVARCHAR(255) NOT NULL,
         MediaFileName NVARCHAR(255) NULL,
@@ -63,10 +70,10 @@ BEGIN
         ContentType NVARCHAR(150) NULL,
         FileSize BIGINT NULL,
         MediaHash VARBINARY(32) NULL,
-        IsActive BIT NOT NULL CONSTRAINT DF_INSPEC_M_DocumentMedia_IsActive DEFAULT (1),
+        IsActive BIT NOT NULL CONSTRAINT DF_INSPEC_M_HelpDocumentMedia_IsActive DEFAULT (1),
         CreatedBy NVARCHAR(50) NOT NULL,
         CreatedDate DATETIME NOT NULL,
-        CONSTRAINT CK_INSPEC_M_DocumentMedia_MediaType CHECK (MediaType IN ('IMAGE','VIDEO'))
+        CONSTRAINT CK_INSPEC_M_HelpDocumentMedia_MediaType CHECK (MediaType IN ('IMAGE','VIDEO'))
     );
 END;
 
@@ -109,251 +116,251 @@ BEGIN TRY
     DECLARE @Media_M035 INT;
     DECLARE @Media_M036 INT;
 
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg')
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-login-desktop',N'ui-login-desktop.svg',N'INSPEC\Help\Images\ui-login-desktop.svg',N'/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M002=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg')
+    SELECT @Media_M002=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-desktop.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-login-mobile',N'ui-login-mobile.svg',N'INSPEC\Help\Images\ui-login-mobile.svg',N'/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M003=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg')
+    SELECT @Media_M003=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-login-mobile.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-dashboard-sa-example',N'ui-dashboard-sa-example.svg',N'INSPEC\Help\Images\ui-dashboard-sa-example.svg',N'/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M004=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg')
+    SELECT @Media_M004=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-dashboard-sa-example.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-records',N'ui-inspection-records.svg',N'INSPEC\Help\Images\ui-inspection-records.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M005=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg')
+    SELECT @Media_M005=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-records.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-entry',N'ui-inspection-entry.svg',N'INSPEC\Help\Images\ui-inspection-entry.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M006=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg')
+    SELECT @Media_M006=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-entry.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-param-hksa',N'ui-inspection-param-hksa.svg',N'INSPEC\Help\Images\ui-inspection-param-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M007=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg')
+    SELECT @Media_M007=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-param-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-exception-reason',N'ui-inspection-exception-reason.svg',N'INSPEC\Help\Images\ui-inspection-exception-reason.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M008=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg')
+    SELECT @Media_M008=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-exception-reason.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-before-hksa',N'ui-inspection-before-hksa.svg',N'INSPEC\Help\Images\ui-inspection-before-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M009=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg')
+    SELECT @Media_M009=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-before-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-checklist-hksa',N'ui-inspection-checklist-hksa.svg',N'INSPEC\Help\Images\ui-inspection-checklist-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M010=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg')
+    SELECT @Media_M010=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-after-hksa',N'ui-inspection-after-hksa.svg',N'INSPEC\Help\Images\ui-inspection-after-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M011=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg')
+    SELECT @Media_M011=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-after-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-followup-hksa',N'ui-inspection-followup-hksa.svg',N'INSPEC\Help\Images\ui-inspection-followup-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M012=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg')
+    SELECT @Media_M012=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-followup-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-summary-hksa',N'ui-inspection-summary-hksa.svg',N'INSPEC\Help\Images\ui-inspection-summary-hksa.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M013=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg')
+    SELECT @Media_M013=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-summary-hksa.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'hvac-inspection',N'hvac-inspection.jpg',N'INSPEC\Help\Images\hvac-inspection.jpg',N'/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M014=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg')
+    SELECT @Media_M014=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/hvac-inspection.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'electrical-inspection',N'electrical-inspection.jpg',N'INSPEC\Help\Images\electrical-inspection.jpg',N'/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M015=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg')
+    SELECT @Media_M015=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/electrical-inspection.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-sync-progress',N'ui-sync-progress.svg',N'INSPEC\Help\Images\ui-sync-progress.svg',N'/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M016=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg')
+    SELECT @Media_M016=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-sync-progress.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-spv-approval-sample',N'ui-spv-approval-sample.svg',N'INSPEC\Help\Images\ui-spv-approval-sample.svg',N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M017=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg')
+    SELECT @Media_M017=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-sample.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-spv-approval',N'ui-spv-approval.svg',N'INSPEC\Help\Images\ui-spv-approval.svg',N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M018=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg')
+    SELECT @Media_M018=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'spv-field-review',N'spv-field-review.jpg',N'INSPEC\Help\Images\spv-field-review.jpg',N'/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M019=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg')
+    SELECT @Media_M019=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/spv-field-review.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-spv-approval-send-chief',N'ui-spv-approval-send-chief.svg',N'INSPEC\Help\Images\ui-spv-approval-send-chief.svg',N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M020=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg')
+    SELECT @Media_M020=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-spv-approval-send-chief.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-chief-approval-email',N'ui-chief-approval-email.svg',N'INSPEC\Help\Images\ui-chief-approval-email.svg',N'/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M021=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg')
+    SELECT @Media_M021=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-approval-email.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-chief-batch-sample',N'ui-chief-batch-sample.svg',N'INSPEC\Help\Images\ui-chief-batch-sample.svg',N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M022=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg')
+    SELECT @Media_M022=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch-sample.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-chief-batch',N'ui-chief-batch.svg',N'INSPEC\Help\Images\ui-chief-batch.svg',N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M023=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg')
+    SELECT @Media_M023=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-batch.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-chief-outstanding',N'ui-chief-outstanding.svg',N'INSPEC\Help\Images\ui-chief-outstanding.svg',N'/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M024=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-workorder.svg')
+    SELECT @Media_M024=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-chief-outstanding.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-workorder.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-workorder',N'ui-workorder.svg',N'INSPEC\Help\Images\ui-workorder.svg',N'/ToolsLib/INSPEC/Help/Images/ui-workorder.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M025=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-workorder.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/pump-inspection.jpg')
+    SELECT @Media_M025=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-workorder.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/pump-inspection.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'pump-inspection',N'pump-inspection.jpg',N'INSPEC\Help\Images\pump-inspection.jpg',N'/ToolsLib/INSPEC/Help/Images/pump-inspection.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M026=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/pump-inspection.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-daily-log.svg')
+    SELECT @Media_M026=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/pump-inspection.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-daily-log.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-daily-log',N'ui-daily-log.svg',N'INSPEC\Help\Images\ui-daily-log.svg',N'/ToolsLib/INSPEC/Help/Images/ui-daily-log.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M027=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-daily-log.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-meter-reading.svg')
+    SELECT @Media_M027=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-daily-log.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-meter-reading.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-meter-reading',N'ui-meter-reading.svg',N'INSPEC\Help\Images\ui-meter-reading.svg',N'/ToolsLib/INSPEC/Help/Images/ui-meter-reading.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M028=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-meter-reading.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg')
+    SELECT @Media_M028=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-meter-reading.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-motor-desktop',N'ui-inspection-motor-desktop.svg',N'INSPEC\Help\Images\ui-inspection-motor-desktop.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M029=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg')
+    SELECT @Media_M029=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-desktop.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-motor-mobile',N'ui-inspection-motor-mobile.svg',N'INSPEC\Help\Images\ui-inspection-motor-mobile.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M030=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-inspection.jpg')
+    SELECT @Media_M030=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-motor-mobile.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-inspection.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-lighting-inspection',N'ui-lighting-inspection.jpg',N'INSPEC\Help\Images\ui-lighting-inspection.jpg',N'/ToolsLib/INSPEC/Help/Images/ui-lighting-inspection.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M031=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-inspection.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-status-evidence.jpg')
+    SELECT @Media_M031=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-inspection.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-status-evidence.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-lighting-status-evidence',N'ui-lighting-status-evidence.jpg',N'INSPEC\Help\Images\ui-lighting-status-evidence.jpg',N'/ToolsLib/INSPEC/Help/Images/ui-lighting-status-evidence.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M032=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-status-evidence.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-inspection.jpg')
+    SELECT @Media_M032=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-lighting-status-evidence.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-inspection.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-parking-inspection',N'ui-parking-inspection.jpg',N'INSPEC\Help\Images\ui-parking-inspection.jpg',N'/ToolsLib/INSPEC/Help/Images/ui-parking-inspection.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M033=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-inspection.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-vehicle-damage.jpg')
+    SELECT @Media_M033=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-inspection.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-vehicle-damage.jpg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-parking-vehicle-damage',N'ui-parking-vehicle-damage.jpg',N'INSPEC\Help\Images\ui-parking-vehicle-damage.jpg',N'/ToolsLib/INSPEC/Help/Images/ui-parking-vehicle-damage.jpg',N'image/jpeg',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M034=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-vehicle-damage.jpg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-profile-settings.svg')
+    SELECT @Media_M034=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-parking-vehicle-damage.jpg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-profile-settings.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-profile-settings',N'ui-profile-settings.svg',N'INSPEC\Help\Images\ui-profile-settings.svg',N'/ToolsLib/INSPEC/Help/Images/ui-profile-settings.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M035=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-profile-settings.svg';
-    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg')
+    SELECT @Media_M035=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-profile-settings.svg';
+    IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK, HOLDLOCK) WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg')
     BEGIN
-        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_DocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
+        SELECT @NextID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX, HOLDLOCK);
+        INSERT dbo.INSPEC_M_HelpDocumentMedia(DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
         VALUES(@NextID,'IMAGE',N'ui-inspection-checklist',N'ui-inspection-checklist.svg',N'INSPEC\Help\Images\ui-inspection-checklist.svg',N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg',N'image/svg+xml',NULL,NULL,1,N'MIGRATION',GETDATE());
     END;
-    SELECT @Media_M036=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg';
+    SELECT @Media_M036=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaURL=N'/ToolsLib/INSPEC/Help/Images/ui-inspection-checklist.svg';
 
     DECLARE @Html_01 NVARCHAR(MAX);
     SET @Html_01 = CAST(N'<article class="help-article" id="help-basics" data-help-category="basics">
@@ -1932,4 +1939,4 @@ END CATCH;
 -- Verification
 SELECT COUNT(*) AS HelpDocumentCount FROM dbo.INSPEC_M_HelpDocument;
 SELECT COUNT(*) AS InitialVersionCount FROM dbo.INSPEC_M_HelpDocumentVersion WHERE VersionNo=1;
-SELECT MediaType,COUNT(*) AS MediaCount FROM dbo.INSPEC_M_DocumentMedia GROUP BY MediaType;
+SELECT MediaType,COUNT(*) AS MediaCount FROM dbo.INSPEC_M_HelpDocumentMedia GROUP BY MediaType;
