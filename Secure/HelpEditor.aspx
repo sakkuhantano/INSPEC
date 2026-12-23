@@ -333,6 +333,7 @@
             }
 
             function removeMediaInsertionMarkers(node) {
+                var isRoot = !node;
                 node = node || editor();
                 if (!node) return;
 
@@ -346,7 +347,9 @@
                     }
                     child = next;
                 }
-                syncContent();
+
+                if (isRoot)
+                    syncContent();
             }
 
             function openMediaDialog() {
