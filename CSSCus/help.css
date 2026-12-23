@@ -307,3 +307,22 @@
     object-fit:contain;
 }
 
+/* Lighting status/evidence form is a mobile UI screenshot, not a full-width article photo. */
+.help-figure img[src*="ui-lighting-status-evidence"],
+.help-figure img[alt*="Form status ON atau OFF"]{
+    display:block;
+    width:100%;
+    max-width:360px;
+    max-height:640px;
+    height:auto;
+    object-fit:contain;
+    margin:.25rem auto 0;
+}
+@media(max-width:575.98px){
+    .help-figure img[src*="ui-lighting-status-evidence"],
+    .help-figure img[alt*="Form status ON atau OFF"]{
+        max-width:320px;
+        max-height:560px;
+    }
+}
+
