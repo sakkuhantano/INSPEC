@@ -11,6 +11,24 @@ namespace INSPEC.Secure
 {
     public partial class Help : Page
     {
+        private static readonly string[] LegacyHelpDocumentFiles = new string[]
+        {
+            "01-Getting-Started.html",
+            "02-Inspection-Entry-Staff.html",
+            "03-Checklist-Photos-Summary.html",
+            "04-Offline-and-Sync.html",
+            "05-SPV-Inspection-Approval.html",
+            "06-Chief-Batch-Approval.html",
+            "07-Outstanding-Inspection.html",
+            "08-Work-Orders.html",
+            "09-Daily-Log.html",
+            "10-Meter-Reading.html",
+            "11-Motor-Inspection.html",
+            "12-Profile-and-Settings.html",
+            "13-Lighting-and-Parking-Inspection.html",
+            "14-FAQ-Troubleshooting.html"
+        };
+
         private bool isArticleRequest;
         private string articleResponse = String.Empty;
 
@@ -151,7 +169,7 @@ namespace INSPEC.Secure
         private string ReadLegacyHelpDocument(string fileName)
         {
             if (Path.GetFileName(fileName) != fileName ||
-                !fileName.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+                Array.IndexOf(LegacyHelpDocumentFiles, fileName) < 0)
                 return NotFoundArticle();
 
             string bundledFolder = Server.MapPath("~/HelpDocs");
