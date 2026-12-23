@@ -65,6 +65,15 @@
                     e.addEventListener("input", syncContent);
                     e.addEventListener("blur", syncContent);
                 }
+
+                // Selecting another article does not need to post the previous HTML.
+                // Clear it during capture, before the DropDownList AutoPostBack handler runs.
+                var documents = document.getElementById("<%= ddlDocuments.ClientID %>");
+                if (documents && h) {
+                    documents.addEventListener("change", function () {
+                        h.value = "";
+                    }, true);
+                }
             }
             return { syncContent:syncContent, command:command, heading:heading, insertLink:insertLink, insertTable:insertTable, togglePreview:togglePreview, init:init };
         })();
