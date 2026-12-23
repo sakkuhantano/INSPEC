@@ -492,7 +492,7 @@
         </div>
         <a href="Help.aspx" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali ke Help Center</a>
     </div>--%>
-    <asp:Label ID="lblStatus" runat="server" CssClass="help-editor-status small text-muted d-block mb-2" />
+    
     <div class="help-editor-workspace">
         <aside class="help-editor-sidebar">
             <label class="form-label fw-semibold small" for="<%= ddlDocuments.ClientID %>">Daftar Artikel</label>
