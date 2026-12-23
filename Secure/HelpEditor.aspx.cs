@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
@@ -183,7 +184,7 @@ namespace INSPEC.Secure
             if (!Int32.TryParse(txtDisplayOrder.Text, out displayOrder) || displayOrder < 1)
                 throw new InvalidOperationException("Urutan artikel harus berupa angka lebih besar dari 0.");
 
-            string html = hfContentHtml.Value ?? String.Empty;
+            string html = SanitizeEditorHtml(hfContentHtml.Value ?? String.Empty);
             if (String.IsNullOrWhiteSpace(html))
                 throw new InvalidOperationException("Isi artikel belum diisi.");
 
@@ -465,6 +466,17 @@ namespace INSPEC.Secure
                 );
                 return Convert.ToInt32(d.Rows[0]["DocumentMediaID"]);
             }
+        }
+
+        private static string SanitizeEditorHtml(string html)
+        {
+            html = Regex.Replace(html ?? String.Empty, @"<script\\b[^>]*>[\\s\\S]*?</script\\s*>", String.Empty, RegexOptions.IgnoreCase);
+            html = Regex.Replace(html, @"\\s+on[a-z]+\\s*=\\s*(""[^""]*""|'[^']*')", String.Empty, RegexOptions.IgnoreCase);
+            html = Regex.Replace(html, @"(href|src)\\s*=\\s*(""|')\\s*javascript:[\\s\\S]*?\\2", "$1=\"#\"", RegexOptions.IgnoreCase);
+
+            // Only YouTube's privacy-enhanced player is accepted as an iframe source.
+            html = Regex.Replace(html, @"<iframe\\b(?:(?!youtube-nocookie\\.com)[\\s\\S])*?</iframe\\s*>", String.Empty, RegexOptions.IgnoreCase);
+            return html;
         }
 
         private static string AppendToArticle(string html, string fragment)
