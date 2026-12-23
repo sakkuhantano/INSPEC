@@ -3446,6 +3446,42 @@
         text-align:center;
         line-height:1.25;
     }
+
+    /* Keep the three Chief Batch tabs readable on phones: two tabs on the
+       first row and Outstanding Inspection across the second row. */
+    @media (max-width:575.98px) {
+        #chiefBatchPanel #chiefBatchStatusTabs {
+            display:grid !important;
+            grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+            align-items:stretch;
+            width:100% !important;
+            min-width:0 !important;
+            gap:.4rem !important;
+            overflow:visible !important;
+        }
+        #chiefBatchPanel #chiefBatchStatusTabs .nav-item {
+            flex:none !important;
+            width:auto !important;
+            min-width:0 !important;
+        }
+        #chiefBatchPanel #chiefBatchStatusTabs .nav-item:nth-child(3) {
+            grid-column:1 / -1;
+        }
+        #chiefBatchPanel #chiefBatchStatusTabs .nav-link {
+            display:flex !important;
+            align-items:center;
+            justify-content:center;
+            width:100% !important;
+            min-width:0 !important;
+            min-height:46px;
+            padding:.45rem .35rem !important;
+            border-radius:.55rem !important;
+            white-space:normal !important;
+            overflow-wrap:anywhere;
+            text-align:center;
+            line-height:1.2;
+        }
+    }
     #chiefBatchPanel #btnRecoverChiefBatchReports {
         max-width:100%;
         white-space:normal;
