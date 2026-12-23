@@ -8838,7 +8838,7 @@ function updateInspectionScrollTools() {
     // They reappear automatically when the technician opens a Motor checklist.
     const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
     const mobileMotorPicker = !!(window.matchMedia &&
-        window.matchMedia("(max-width: 575.98px)").matches &&
+        window.matchMedia("(max-width: 767.98px)").matches &&
         currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord) &&
         motorWorkspace && !motorWorkspace.classList.contains("d-none"));
     if (mobileMotorPicker) {
