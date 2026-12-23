@@ -71,6 +71,50 @@
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
             }
+            function insertHelpSteps() {
+                var e = editor();
+                if (!e) return;
+
+                if (!restoreSelection())
+                    e.focus();
+
+                function findOrderedList(node) {
+                    if (node && node.nodeType === 3)
+                        node = node.parentNode;
+                    while (node && node !== e) {
+                        if (node.nodeType === 1 && node.tagName === "OL")
+                            return node;
+                        node = node.parentNode;
+                    }
+                    return null;
+                }
+
+                var selection = window.getSelection();
+                var list = null;
+                if (selection && selection.rangeCount > 0) {
+                    list = findOrderedList(selection.getRangeAt(0).commonAncestorContainer);
+                    if (!list)
+                        list = findOrderedList(selection.anchorNode);
+                }
+
+                if (!list) {
+                    document.execCommand("insertOrderedList", false, null);
+                    selection = window.getSelection();
+                    if (selection && selection.rangeCount > 0) {
+                        list = findOrderedList(selection.getRangeAt(0).commonAncestorContainer);
+                        if (!list)
+                            list = findOrderedList(selection.anchorNode);
+                    }
+                }
+
+                if (list) {
+                    list.classList.add("help-steps");
+                    list.removeAttribute("style");
+                }
+
+                rememberSelection();
+                syncContent();
+            }
             function setCardBackground(value) {
                 var picker = document.getElementById("helpCardBackground");
                 if (picker && /^#[0-9a-f]{6}$/i.test(value || ""))
@@ -255,7 +299,8 @@
             }
             return {
                 syncContent:syncContent, command:command, heading:heading,
-                insertLink:insertLink, insertTable:insertTable, insertCustomCallout:insertCustomCallout,
+                insertLink:insertLink, insertTable:insertTable, insertHelpSteps:insertHelpSteps,
+                insertCustomCallout:insertCustomCallout,
                 setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
@@ -327,6 +372,7 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Subjudul" onclick="HelpEditor.heading('h4')">H4</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar" onclick="HelpEditor.command('insertUnorderedList')"><i class="bi bi-list-ul"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar bernomor" onclick="HelpEditor.command('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Daftar langkah dengan nomor bulat biru" onclick="HelpEditor.insertHelpSteps()"><i class="bi bi-list-ol text-primary me-1"></i>Langkah</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
                 <select id="helpCardIcon" class="form-select form-select-sm" style="width:auto;min-width:145px" title="Pilih ikon card" aria-label="Ikon card">
