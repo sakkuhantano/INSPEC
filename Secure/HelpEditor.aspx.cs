@@ -339,7 +339,7 @@ namespace INSPEC.Secure
             {
                 DataTable existing = br.EQueryP(
                     @"SELECT TOP 1 DocumentMediaID,MediaURL
-                      FROM dbo.INSPEC_M_DocumentMedia
+                      FROM dbo.INSPEC_M_HelpDocumentMedia
                       WHERE MediaType=@Type AND MediaHash=@Hash AND IsActive=1",
                     new SqlParameter[] {
                         new SqlParameter("@Type", mediaType),
@@ -377,17 +377,17 @@ namespace INSPEC.Secure
                 DataTable d = br.EQueryP(
                     @"BEGIN TRANSACTION;
                       DECLARE @ID INT;
-                      SELECT TOP 1 @ID=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK,HOLDLOCK)
+                      SELECT TOP 1 @ID=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK,HOLDLOCK)
                        WHERE MediaType=@Type AND MediaHash=@Hash;
                       IF @ID IS NULL
                       BEGIN
-                        SELECT @ID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX,HOLDLOCK);
-                        INSERT dbo.INSPEC_M_DocumentMedia
+                        SELECT @ID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX,HOLDLOCK);
+                        INSERT dbo.INSPEC_M_HelpDocumentMedia
                           (DocumentMediaID,MediaType,MediaName,MediaFileName,MediaPath,MediaURL,ContentType,FileSize,MediaHash,IsActive,CreatedBy,CreatedDate)
                         VALUES(@ID,@Type,@Name,@FileName,@Path,@URL,@ContentType,@FileSize,@Hash,1,@UserID,GETDATE());
                       END;
                       COMMIT TRANSACTION;
-                      SELECT TOP 1 DocumentMediaID,MediaURL FROM dbo.INSPEC_M_DocumentMedia WHERE MediaType=@Type AND MediaHash=@Hash;",
+                      SELECT TOP 1 DocumentMediaID,MediaURL FROM dbo.INSPEC_M_HelpDocumentMedia WHERE MediaType=@Type AND MediaHash=@Hash;",
                     new SqlParameter[] {
                         new SqlParameter("@Type", mediaType),
                         new SqlParameter("@Hash", SqlDbType.VarBinary, 32) { Value = hash },
@@ -454,12 +454,12 @@ namespace INSPEC.Secure
                 DataTable d = br.EQueryP(
                     @"BEGIN TRANSACTION;
                       DECLARE @ID INT;
-                      SELECT TOP 1 @ID=DocumentMediaID FROM dbo.INSPEC_M_DocumentMedia WITH (UPDLOCK,HOLDLOCK)
+                      SELECT TOP 1 @ID=DocumentMediaID FROM dbo.INSPEC_M_HelpDocumentMedia WITH (UPDLOCK,HOLDLOCK)
                        WHERE MediaType='VIDEO' AND MediaURL=@URL;
                       IF @ID IS NULL
                       BEGIN
-                        SELECT @ID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_DocumentMedia WITH (TABLOCKX,HOLDLOCK);
-                        INSERT dbo.INSPEC_M_DocumentMedia
+                        SELECT @ID=ISNULL(MAX(DocumentMediaID),0)+1 FROM dbo.INSPEC_M_HelpDocumentMedia WITH (TABLOCKX,HOLDLOCK);
+                        INSERT dbo.INSPEC_M_HelpDocumentMedia
                           (DocumentMediaID,MediaType,MediaName,MediaURL,ContentType,IsActive,CreatedBy,CreatedDate)
                         VALUES(@ID,'VIDEO',@Name,@URL,N'text/html',1,@UserID,GETDATE());
                       END;
