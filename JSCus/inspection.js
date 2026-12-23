@@ -2556,6 +2556,9 @@ function inspectionTemplateRequiresFollowUp(template) {
 
 function isInspectionMotorAfterPhotoRequired(record, point) {
     if (!record || !isDynamicInspectionType(record)) return false;
+    // NONE is authoritative: Motor OPTION remark rules must never turn photos
+    // into mandatory evidence when the selected Template Version disables photos.
+    if (getInspectionPhotoRequirement(record) === "NONE") return false;
     const template = record.TemplateSnapshot || {};
     let sections = template.sections || template.Sections || [];
     if (!Array.isArray(sections)) sections = [];
