@@ -93,6 +93,7 @@
     <Content Include="MasterPages\Site1.Master" />
     <Content Include="UserControls\toast.ascx" />
     <Content Include="Secure\Help.aspx" />
+    <Content Include="Secure\HelpEditor.aspx" />
     <Content Include="HelpDocs\01-Getting-Started.html" />
     <Content Include="HelpDocs\02-Inspection-Entry-Staff.html" />
     <Content Include="HelpDocs\03-Checklist-Photos-Summary.html" />
@@ -178,6 +179,12 @@
     <Compile Include="MasterPages\Site1.Master.designer.cs" />
     <Compile Include="UserControls\toast.ascx.cs" />
     <Compile Include="UserControls\toast.ascx.designer.cs" />
+    <Compile Include="Secure\HelpEditor.aspx.cs">
+      <DependentUpon>HelpEditor.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="Secure\HelpEditor.aspx.designer.cs">
+      <DependentUpon>HelpEditor.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Secure\Help.aspx.cs">
       <DependentUpon>Help.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
