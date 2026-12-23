@@ -118,7 +118,6 @@ namespace INSPEC.Secure
                 hfContentHtml.Value = Convert.ToString(row["ContentHTML"]);
             }
             BindVersions(documentId);
-            lblStatus.Text = String.Empty;
         }
 
         private void ClearEditor()
@@ -165,17 +164,19 @@ namespace INSPEC.Secure
                 BindDocuments(newId);
                 LoadDocument(newId);
             }
-            lblStatus.Text = "Artikel baru dibuat. Lengkapi isinya, lalu simpan sebagai draft.";
+            GF.MsgBox(this, "Artikel baru dibuat. Lengkapi isinya, lalu simpan sebagai draft.", "BS-5.3.0");
         }
 
         protected void btnSaveDraft_Click(object sender, EventArgs e)
         {
             SaveDocument(false);
+            GF.MsgBox(this, "Draft berhasil disimpan. Versi yang sedang tampil di Help Center tidak berubah.", "BS-5.3.0");
         }
 
         protected void btnPublish_Click(object sender, EventArgs e)
         {
             SaveDocument(true);
+            GF.MsgBox(this, "Artikel berhasil dipublikasikan. Help Center sekarang menampilkan versi ini.", "BS-5.3.0");
         }
 
         private void SaveDocument(bool publish)
@@ -257,9 +258,6 @@ namespace INSPEC.Secure
             txtChangeRemark.Text = String.Empty;
             BindDocuments(documentId);
             LoadDocument(documentId);
-            lblStatus.Text = publish
-                ? "Artikel berhasil dipublikasikan. Help Center sekarang menampilkan versi ini."
-                : "Draft berhasil disimpan. Versi yang sedang tampil di Help Center tidak berubah.";
         }
 
         protected void btnRestoreVersion_Click(object sender, EventArgs e)
@@ -291,7 +289,7 @@ namespace INSPEC.Secure
                 hfContentHtml.Value = Convert.ToString(row["ContentHTML"]);
             }
             SaveDocument(false);
-            lblStatus.Text = "Versi dipulihkan sebagai draft baru. Publish jika sudah siap ditampilkan.";
+            GF.MsgBox(this, "Versi dipulihkan sebagai draft baru. Publish jika sudah siap ditampilkan.", "BS-5.3.0");
         }
 
         protected void btnUploadMedia_Click(object sender, EventArgs e)
@@ -408,7 +406,7 @@ namespace INSPEC.Secure
             }
 
             hfContentHtml.Value = InsertAtMediaAnchor(html, mediaHtml);
-            lblStatus.Text = "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
+            GF.MsgBox(this, "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.", "BS-5.3.0");
         }
 
         private string GetOrCreateUploadedMedia(string mediaType, string mediaName, string extension, string contentType, HttpPostedFile postedFile, byte[] hash, out int mediaId)
@@ -529,7 +527,7 @@ namespace INSPEC.Secure
                 : "<div class=\"help-video-wrap\"><video controls playsinline data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(embedUrl) + "\"></video></div>";
             hfContentHtml.Value = InsertAtMediaAnchor(html, videoHtml);
             txtVideoUrl.Text = String.Empty;
-            lblStatus.Text = "Video berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
+            GF.MsgBox(this, "Video berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.", "BS-5.3.0");
         }
 
         private int GetOrCreateExternalVideo(string name, string url)
