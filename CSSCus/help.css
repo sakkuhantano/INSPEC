@@ -278,3 +278,32 @@
         max-height:560px;
     }
 }
+
+/* Standard images inserted by HelpEditor. */
+.help-figure{
+    margin:1rem 0 1.15rem;
+    max-width:980px;
+}
+.help-figure img{
+    display:block;
+    width:100%;
+    max-width:100%;
+    height:auto;
+    margin:0 auto;
+    border:1px solid var(--bs-border-color);
+    border-radius:.55rem;
+}
+.help-figure figcaption{
+    margin-top:.5rem;
+    color:var(--bs-secondary-color);
+    font-size:.72rem;
+    line-height:1.5;
+}
+
+/* Desktop application screenshots inserted from HelpEditor. */
+.help-ui-figure img.help-ui-desktop{
+    max-width:100%;
+    max-height:720px;
+    object-fit:contain;
+}
+
