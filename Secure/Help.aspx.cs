@@ -53,11 +53,11 @@ namespace INSPEC.Secure
             using (var br = new WAL.BR.CF())
             {
                 DataTable d = br.EQueryP(
-                    @"SELECT HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,
-                             RIGHT('00'+CONVERT(VARCHAR(10),DisplayOrder),2) AS DisplayNo
+                    @"SELECT HelpDocumentID,DocumentKey,PublishedTitle AS Title,PublishedCategory AS Category,PublishedDisplayOrder AS DisplayOrder,
+                             RIGHT('00'+CONVERT(VARCHAR(10),PublishedDisplayOrder),2) AS DisplayNo
                       FROM dbo.INSPEC_M_HelpDocument
-                      WHERE IsActive=1 AND IsPublished=1
-                      ORDER BY DisplayOrder,HelpDocumentID",
+                      WHERE IsActive=1 AND IsPublished=1 AND PublishedContentHTML IS NOT NULL
+                      ORDER BY PublishedDisplayOrder,HelpDocumentID",
                     new SqlParameter[0]
                 );
                 rptHelpDocuments.DataSource = d;
@@ -93,13 +93,13 @@ namespace INSPEC.Secure
                 using (var br = new WAL.BR.CF())
                 {
                     DataTable d = br.EQueryP(
-                        @"SELECT TOP 1 ContentHTML
+                        @"SELECT TOP 1 PublishedContentHTML
                           FROM dbo.INSPEC_M_HelpDocument
-                          WHERE DocumentKey=@K AND IsActive=1 AND IsPublished=1",
+                          WHERE DocumentKey=@K AND IsActive=1 AND IsPublished=1 AND PublishedContentHTML IS NOT NULL",
                         new SqlParameter[] { new SqlParameter("@K", documentKey) }
                     );
                     if (d.Rows.Count > 0)
-                        return Convert.ToString(d.Rows[0]["ContentHTML"]);
+                        return Convert.ToString(d.Rows[0]["PublishedContentHTML"]);
                 }
             }
             catch
