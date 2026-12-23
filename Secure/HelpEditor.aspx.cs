@@ -423,10 +423,12 @@ namespace INSPEC.Secure
                     throw new InvalidOperationException("URL YouTube tidak berisi ID video yang valid.");
                 embedUrl = "https://www.youtube-nocookie.com/embed/" + Uri.EscapeDataString(videoId);
             }
-            else if (!(rawUrl.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
-                       rawUrl.EndsWith(".webm", StringComparison.OrdinalIgnoreCase) ||
-                       rawUrl.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidOperationException("Gunakan URL YouTube atau tautan langsung MP4, WEBM, atau OGG.");
+            else
+            {
+                string videoExtension = Path.GetExtension(uri.AbsolutePath).ToLowerInvariant();
+                if (!(videoExtension == ".mp4" || videoExtension == ".webm" || videoExtension == ".ogg"))
+                    throw new InvalidOperationException("Gunakan URL YouTube atau tautan langsung MP4, WEBM, atau OGG.");
+            }
 
             string mediaName = (txtTitle.Text ?? String.Empty).Trim();
             if (mediaName.Length == 0) mediaName = "Video Tutorial";
