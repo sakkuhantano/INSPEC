@@ -322,6 +322,16 @@
                 rememberSelection();
                 syncContent();
             }
+            function toggleImageOptions() {
+                var type = document.getElementById("ddlImageFigureType");
+                var options = document.getElementById("helpUiImageOptions");
+                if (!type || !options) return;
+                if (type.value === "help-ui-figure")
+                    options.classList.remove("d-none");
+                else
+                    options.classList.add("d-none");
+            }
+
             function prepareMediaInsertion() {
                 var e = editor();
                 if (!e) return true;
@@ -392,6 +402,7 @@
                 if (documents && h) documents.addEventListener("change", function () { h.value = ""; }, true);
 
                 syncCardBackgroundPreset();
+                toggleImageOptions();
                 document.addEventListener("click", function (event) {
                     var node = event.target;
                     while (node && node !== document) {
@@ -408,7 +419,8 @@
                 insertCustomCallout:insertCustomCallout,
                 toggleChoicePicker:toggleChoicePicker, chooseCardIcon:chooseCardIcon,
                 setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
-                prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
+                prepareMediaInsertion:prepareMediaInsertion, toggleImageOptions:toggleImageOptions,
+                togglePreview:togglePreview, init:init
             };
         })();
         document.addEventListener("DOMContentLoaded", HelpEditor.init);
@@ -544,6 +556,40 @@
                     </div>
                     <div class="col-12 col-md-5">
                         <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-outline-primary btn-sm w-100" OnClick="btnUploadMedia_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
+                    </div>
+                    <div class="col-12">
+                        <div class="row g-2">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small">Format gambar</label>
+                                <asp:DropDownList ID="ddlImageFigureType" runat="server" ClientIDMode="Static" CssClass="form-select form-select-sm" onchange="HelpEditor.toggleImageOptions();">
+                                    <asp:ListItem Value="help-figure" Selected="True">Gambar biasa</asp:ListItem>
+                                    <asp:ListItem Value="help-ui-figure">Screenshot UI INSPEC</asp:ListItem>
+                                </asp:DropDownList>
+                            </div>
+                            <div class="col-12 col-md-8">
+                                <div id="helpUiImageOptions" class="row g-2 d-none">
+                                    <div class="col-12 col-md-7">
+                                        <label class="form-label small">Judul screenshot UI</label>
+                                        <asp:TextBox ID="txtImageTitle" runat="server" CssClass="form-control form-control-sm" MaxLength="180" />
+                                    </div>
+                                    <div class="col-12 col-md-5">
+                                        <label class="form-label small">Tampilan</label>
+                                        <asp:DropDownList ID="ddlImageDevice" runat="server" CssClass="form-select form-select-sm">
+                                            <asp:ListItem Value="mobile" Selected="True">HP</asp:ListItem>
+                                            <asp:ListItem Value="desktop">Desktop</asp:ListItem>
+                                        </asp:DropDownList>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small">Alt text / deskripsi gambar</label>
+                                <asp:TextBox ID="txtImageAlt" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Deskripsikan isi gambar..." />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label small">Caption / keterangan gambar</label>
+                                <asp:TextBox ID="txtImageCaption" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Keterangan yang tampil di bawah gambar (opsional)" />
+                            </div>
+                        </div>
                     </div>
                     <div class="col-12">
                         <label class="form-label small">Atau masukkan URL video YouTube / MP4</label>

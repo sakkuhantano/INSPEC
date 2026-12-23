@@ -333,9 +333,80 @@ namespace INSPEC.Secure
             string mediaUrl = GetOrCreateUploadedMedia(mediaType, mediaName, extension, contentType, fuMedia.PostedFile, hash, out mediaId);
 
             string html = hfContentHtml.Value ?? String.Empty;
-            string mediaHtml = mediaType == "IMAGE"
-                ? "<figure class=\"help-ui-figure\"><img class=\"img-fluid\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\" alt=\"" + HttpUtility.HtmlAttributeEncode(mediaName) + "\" loading=\"lazy\" /></figure>"
-                : "<div class=\"help-video-wrap\"><video controls playsinline preload=\"metadata\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\"></video></div>";
+            string mediaHtml;
+
+            if (mediaType == "IMAGE")
+            {
+                string altText = (txtImageAlt.Text ?? String.Empty).Trim();
+                if (altText.Length == 0)
+                    altText = mediaName;
+
+                string caption = (txtImageCaption.Text ?? String.Empty).Trim();
+                string imageUrl = HttpUtility.HtmlAttributeEncode(mediaUrl);
+                string encodedAlt = HttpUtility.HtmlAttributeEncode(altText);
+
+                if (String.Equals(ddlImageFigureType.SelectedValue, "help-ui-figure", StringComparison.OrdinalIgnoreCase))
+                {
+                    string imageTitle = (txtImageTitle.Text ?? String.Empty).Trim();
+                    if (imageTitle.Length == 0)
+                        imageTitle = mediaName;
+
+                    string deviceClass = String.Equals(ddlImageDevice.SelectedValue, "desktop", StringComparison.OrdinalIgnoreCase)
+                        ? "help-ui-desktop" : "help-ui-mobile";
+
+                    StringBuilder figure = new StringBuilder();
+                    figure.Append("<figure class=\"help-ui-figure\">");
+                    figure.Append("<div class=\"help-ui-title\">")
+                          .Append(HttpUtility.HtmlEncode(imageTitle))
+                          .Append("</div>");
+                    figure.Append("<img class=\"img-fluid ")
+                          .Append(deviceClass)
+                          .Append("\" data-document-media-id=\"")
+                          .Append(mediaId)
+                          .Append("\" src=\"")
+                          .Append(imageUrl)
+                          .Append("\" alt=\"")
+                          .Append(encodedAlt)
+                          .Append("\" loading=\"lazy\" />");
+
+                    if (caption.Length > 0)
+                    {
+                        figure.Append("<figcaption class=\"help-ui-caption\">")
+                              .Append(HttpUtility.HtmlEncode(caption))
+                              .Append("</figcaption>");
+                    }
+
+                    figure.Append("</figure>");
+                    mediaHtml = figure.ToString();
+                }
+                else
+                {
+                    StringBuilder figure = new StringBuilder();
+                    figure.Append("<figure class=\"help-figure\">");
+                    figure.Append("<img class=\"img-fluid\" data-document-media-id=\"")
+                          .Append(mediaId)
+                          .Append("\" src=\"")
+                          .Append(imageUrl)
+                          .Append("\" alt=\"")
+                          .Append(encodedAlt)
+                          .Append("\" loading=\"lazy\" />");
+
+                    if (caption.Length > 0)
+                    {
+                        figure.Append("<figcaption>")
+                              .Append(HttpUtility.HtmlEncode(caption))
+                              .Append("</figcaption>");
+                    }
+
+                    figure.Append("</figure>");
+                    mediaHtml = figure.ToString();
+                }
+            }
+            else
+            {
+                mediaHtml = "<div class=\"help-video-wrap\"><video controls playsinline preload=\"metadata\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\"></video></div>";
+            }
+
             hfContentHtml.Value = InsertAtMediaAnchor(html, mediaHtml);
             lblStatus.Text = "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
         }
