@@ -51,7 +51,10 @@ namespace INSPEC.Secure
             {
                 DataTable d = br.EQueryP(
                     @"SELECT HelpDocumentID,
-                             Title + CASE WHEN IsPublished=1 THEN ' (Published)' ELSE ' (Draft)' END AS DocumentLabel
+                             Title + CASE
+                                 WHEN IsPublished=0 THEN ' (Draft)'
+                                 WHEN UpdatedDate>PublishedDate THEN ' (Draft changes)'
+                                 ELSE ' (Published)' END AS DocumentLabel
                       FROM dbo.INSPEC_M_HelpDocument
                       WHERE IsActive=1
                       ORDER BY DisplayOrder,HelpDocumentID",
