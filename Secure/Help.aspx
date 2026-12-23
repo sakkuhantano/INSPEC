@@ -1,4 +1,5 @@
 ﻿<%@ Page Title="INSPEC Help Center" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="Help.aspx.cs" Inherits="INSPEC.Secure.Help" %>
+<%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="HelpHead" ContentPlaceHolderID="head" runat="server">
     <link rel="stylesheet" type="text/css" href="../CSSCus/help.css" />
 </asp:Content>
@@ -17,6 +18,7 @@
             <div id="helpSearchSummary" class="help-search-summary" aria-live="polite">Pilih panduan di sebelah kanan untuk mulai membaca.</div>
         </div>
         <div class="help-hero-actions">
+            <asp:HyperLink ID="lnkHelpEditor" runat="server" NavigateUrl="HelpEditor.aspx" CssClass="btn btn-outline-light me-2" Visible="false"><i class="bi bi-pencil-square me-2"></i>Kelola Panduan</asp:HyperLink>
             <button type="button" id="btnHelpPrint" class="btn btn-light"><i class="bi bi-printer me-2"></i>Print / Save PDF</button>
         </div>
     </section>
@@ -36,21 +38,12 @@
     <div class="help-layout">
         <aside class="help-toc">
             <div class="help-toc-title">DAFTAR PANDUAN</div>
-            <a href="#help-basics" data-help-file="01-Getting-Started.html" data-help-category="basics"><span>01</span> Mulai menggunakan INSPEC</a>
-            <a href="#help-staff" data-help-file="02-Inspection-Entry-Staff.html" data-help-category="staff"><span>02</span> Staff – Inspection Entry</a>
-            <a href="#help-checklist" data-help-file="03-Checklist-Photos-Summary.html" data-help-category="staff"><span>03</span> Checklist, foto & summary</a>
-            <a href="#help-offline" data-help-file="04-Offline-and-Sync.html" data-help-category="offline"><span>04</span> Draft, offline & Sync</a>
-            <a href="#help-spv" data-help-file="05-SPV-Inspection-Approval.html" data-help-category="spv"><span>05</span> SPV – Inspection Approval</a>
-            <a href="#help-chief" data-help-file="06-Chief-Batch-Approval.html" data-help-category="chief"><span>06</span> Chief – Batch Approval</a>
-            <a href="#help-schedule" data-help-file="07-Outstanding-Inspection.html" data-help-category="schedule"><span>07</span> Outstanding Inspection</a>
-            <a href="#help-workorder" data-help-file="08-Work-Orders.html" data-help-category="modules"><span>08</span> Work Orders</a>
-            <a href="#help-dailylog" data-help-file="09-Daily-Log.html" data-help-category="modules"><span>09</span> Daily Log</a>
-            <a href="#help-meter" data-help-file="10-Meter-Reading.html" data-help-category="modules"><span>10</span> Meter Reading</a>
-            <a href="#help-motor" data-help-file="11-Motor-Inspection.html" data-help-category="staff"><span>11</span> Staff – Inspection Motor</a>
-            <a href="#help-lighting-parking" data-help-file="13-Lighting-and-Parking-Inspection.html" data-help-category="modules"><span>13</span> Lighting & Parking Inspection</a>
-            <a href="#help-profile" data-help-file="12-Profile-and-Settings.html" data-help-category="basics"><span>12</span> Profile & Settings</a>
-            <a href="#help-faq" data-help-file="14-FAQ-Troubleshooting.html" data-help-category="basics"><span>14</span> FAQ & Troubleshooting</a>
-            <div class="help-toc-note"><i class="bi bi-info-circle me-1"></i>Menu yang terlihat bergantung pada hak akses akun, Section, dan modul yang diaktifkan.</div>
+            <asp:Repeater ID="rptHelpDocuments" runat="server">
+                <ItemTemplate>
+                    <a href="#help-document" data-help-file='<%#: Eval("DocumentKey") %>' data-help-category='<%#: Eval("Category") %>'><span><%#: Eval("DisplayNo") %></span> <%#: Eval("Title") %></a>
+                </ItemTemplate>
+            </asp:Repeater>
+            <div class="help-toc-note"><i class="bi bi-info-circle me-1"></i>Menu panduan menampilkan artikel yang sudah diterbitkan.</div>
         </aside>
 
         <div class="help-articles" id="helpArticles">
