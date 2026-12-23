@@ -5314,7 +5314,10 @@ async function saveBatchInspectionPoint(status, options) {
         const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
         if (!exceptionMode && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
             errors.push({ message: "Foto BEFORE wajib diambil (minimal 1 foto)." });
-        if (!exceptionMode && (requirement === "AFTER" || requirement === "BOTH") && !hasAfter)
+        const afterRequired = isDynamicInspectionType(record)
+            ? ((requirement === "AFTER" || requirement === "BOTH") && isInspectionMotorAfterPhotoRequired(record, { Items: items }))
+            : (requirement === "AFTER" || requirement === "BOTH");
+        if (!exceptionMode && afterRequired && !hasAfter)
             errors.push({ message: "Foto AFTER wajib diambil (minimal 1 foto)." });
         if (errors.length) {
             point.Status = "INCOMPLETE";
@@ -5369,7 +5372,10 @@ async function saveBatchInspectionPoint(status, options) {
         const hasBefore = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
         const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
         if ((requirement === "BEFORE" || requirement === "BOTH") && !hasBefore) validationIssueCount++;
-        if ((requirement === "AFTER" || requirement === "BOTH") && !hasAfter) validationIssueCount++;
+        const afterRequired = isDynamicInspectionType(record)
+            ? ((requirement === "AFTER" || requirement === "BOTH") && isInspectionMotorAfterPhotoRequired(record, { Items: items }))
+            : (requirement === "AFTER" || requirement === "BOTH");
+        if (afterRequired && !hasAfter) validationIssueCount++;
         if (conditionRequired) {
             const condition = String(point.PointCondition || "").toUpperCase();
             if (condition !== "NORMAL" && condition !== "ABNORMAL") validationIssueCount++;
@@ -5693,9 +5699,10 @@ window.submitInspectionBatch = async function () {
             const hasAfter = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
             if (!exceptionMode && (requirement === "BEFORE" || requirement === "BOTH") && !hasBefore)
                 errors.push(Object.assign({}, errorBase, { message: "Foto BEFORE belum dilampirkan.", target: "photo-before" }));
-            const afterRequired = isDynamicInspectionType(record)
-                ? isInspectionMotorAfterPhotoRequired(record, { Items: items })
-                : (requirement === "AFTER" || requirement === "BOTH");
+            const afterRequired = (requirement === "AFTER" || requirement === "BOTH") &&
+                (isDynamicInspectionType(record)
+                    ? isInspectionMotorAfterPhotoRequired(record, { Items: items })
+                    : true);
             if (!exceptionMode && afterRequired && !hasAfter)
                 errors.push(Object.assign({}, errorBase, { message: "Foto AFTER belum dilampirkan.", target: "photo-after" }));
             if (isInspectionFlagEnabled(masterPoint.IsNormalAbnormalRequired, false)) {
