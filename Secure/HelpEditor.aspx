@@ -652,7 +652,7 @@
                     </div>
                 </div>
             </div>
-
+            <div class="row g-2 mt-3 align-items-end">
                 <div class="col-12 col-lg-8">
                     <label class="form-label small">Catatan perubahan</label>
                     <asp:TextBox ID="txtChangeRemark" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Contoh: Menambahkan langkah pemeriksaan..." />
