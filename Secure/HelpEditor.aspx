@@ -354,6 +354,8 @@
                 </div>
             </div>
             <div class="help-editor-toolbar mb-2" role="toolbar" aria-label="Format artikel">
+                <button type="button" class="btn btn-sm btn-light border" title="Undo" aria-label="Undo" onclick="HelpEditor.command('undo')"><i class="bi bi-arrow-counterclockwise"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Redo" aria-label="Redo" onclick="HelpEditor.command('redo')"><i class="bi bi-arrow-clockwise"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tebal" onclick="HelpEditor.command('bold')"><i class="bi bi-type-bold"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Miring" onclick="HelpEditor.command('italic')"><i class="bi bi-type-italic"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Garis bawah" onclick="HelpEditor.command('underline')"><i class="bi bi-type-underline"></i></button>
