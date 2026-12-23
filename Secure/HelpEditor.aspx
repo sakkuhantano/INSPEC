@@ -147,7 +147,7 @@
             <hr />
             <label class="form-label fw-semibold small" for="<%= ddlVersions.ClientID %>">Riwayat Versi</label>
             <asp:DropDownList ID="ddlVersions" runat="server" CssClass="form-select form-select-sm mb-2" />
-            <asp:Button ID="btnRestoreVersion" runat="server" Text="Pulihkan Versi" CssClass="btn btn-outline-secondary btn-sm w-100" OnClick="btnRestoreVersion_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
+            <asp:Button ID="btnRestoreVersion" runat="server" Text="Pulihkan Versi" CssClass="btn btn-outline-secondary btn-sm w-100" OnClick="btnRestoreVersion_Click" OnClientClick="return HelpEditor.syncContent();" />
             <div class="form-text mt-3">Pemulihan membuat revisi baru. Versi lama tetap tersimpan.</div>
         </aside>
         <section class="help-editor-main">
@@ -213,7 +213,7 @@
                         <label class="form-label small">Atau masukkan URL video YouTube / MP4</label>
                         <div class="input-group">
                             <asp:TextBox ID="txtVideoUrl" runat="server" CssClass="form-control form-control-sm" placeholder="https://..." />
-                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.syncContent();" />
+                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
                         </div>
                     </div>
                 </div>
