@@ -13,6 +13,11 @@ BEGIN
         Category NVARCHAR(50) NOT NULL,
         DisplayOrder INT NOT NULL CONSTRAINT DF_INSPEC_M_HelpDocument_DisplayOrder DEFAULT (0),
         ContentHTML NVARCHAR(MAX) NOT NULL,
+        PublishedTitle NVARCHAR(250) NULL,
+        PublishedCategory NVARCHAR(50) NULL,
+        PublishedDisplayOrder INT NULL,
+        PublishedContentHTML NVARCHAR(MAX) NULL,
+        PublishedVersionNo INT NULL,
         IsPublished BIT NOT NULL CONSTRAINT DF_INSPEC_M_HelpDocument_IsPublished DEFAULT (0),
         IsActive BIT NOT NULL CONSTRAINT DF_INSPEC_M_HelpDocument_IsActive DEFAULT (1),
         CreatedBy NVARCHAR(50) NOT NULL,
@@ -33,7 +38,10 @@ BEGIN
         HelpDocumentID INT NOT NULL,
         VersionNo INT NOT NULL,
         Title NVARCHAR(250) NOT NULL,
+        Category NVARCHAR(50) NOT NULL,
+        DisplayOrder INT NOT NULL,
         ContentHTML NVARCHAR(MAX) NOT NULL,
+        VersionStatus VARCHAR(10) NOT NULL,
         ChangeRemark NVARCHAR(500) NULL,
         CreatedBy NVARCHAR(50) NOT NULL,
         CreatedDate DATETIME NOT NULL,
@@ -452,15 +460,15 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocument WITH (UPDLOCK, HOLDLOCK) WHERE DocumentKey=N'01-Getting-Started.html')
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'01-Getting-Started.html',N'Mulai menggunakan INSPEC',N'basics',1,@Html_01,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,PublishedTitle,PublishedCategory,PublishedDisplayOrder,PublishedContentHTML,PublishedVersionNo,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
+        VALUES(@NextID,N'01-Getting-Started.html',N'Mulai menggunakan INSPEC',N'basics',1,@Html_01,N'Mulai menggunakan INSPEC',N'basics',1,@Html_01,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'01-Getting-Started.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_02 NVARCHAR(MAX);
@@ -669,14 +677,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'02-Inspection-Entry-Staff.html',N'Melakukan Inspection Entry',N'staff',2,@Html_02,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'02-Inspection-Entry-Staff.html',N'Melakukan Inspection Entry',N'staff',2,@Html_02,N'Melakukan Inspection Entry',N'staff',2,@Html_02,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'02-Inspection-Entry-Staff.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_03 NVARCHAR(MAX);
@@ -797,14 +805,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'03-Checklist-Photos-Summary.html',N'Checklist, foto, remark & Final Summary',N'staff',3,@Html_03,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'03-Checklist-Photos-Summary.html',N'Checklist, foto, remark & Final Summary',N'staff',3,@Html_03,N'Checklist, foto, remark & Final Summary',N'staff',3,@Html_03,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'03-Checklist-Photos-Summary.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_04 NVARCHAR(MAX);
@@ -880,14 +888,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'04-Offline-and-Sync.html',N'Draft, koneksi dan sinkronisasi',N'offline',4,@Html_04,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'04-Offline-and-Sync.html',N'Draft, koneksi dan sinkronisasi',N'offline',4,@Html_04,N'Draft, koneksi dan sinkronisasi',N'offline',4,@Html_04,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'04-Offline-and-Sync.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_05 NVARCHAR(MAX);
@@ -1019,14 +1027,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'05-SPV-Inspection-Approval.html',N'SPV – Inspection Approval',N'spv',5,@Html_05,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'05-SPV-Inspection-Approval.html',N'SPV – Inspection Approval',N'spv',5,@Html_05,N'SPV – Inspection Approval',N'spv',5,@Html_05,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'05-SPV-Inspection-Approval.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_06 NVARCHAR(MAX);
@@ -1121,14 +1129,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'06-Chief-Batch-Approval.html',N'Chief – Batch Approval',N'chief',6,@Html_06,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'06-Chief-Batch-Approval.html',N'Chief – Batch Approval',N'chief',6,@Html_06,N'Chief – Batch Approval',N'chief',6,@Html_06,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'06-Chief-Batch-Approval.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_07 NVARCHAR(MAX);
@@ -1181,14 +1189,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'07-Outstanding-Inspection.html',N'Outstanding Inspection',N'schedule',7,@Html_07,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'07-Outstanding-Inspection.html',N'Outstanding Inspection',N'schedule',7,@Html_07,N'Outstanding Inspection',N'schedule',7,@Html_07,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'07-Outstanding-Inspection.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_08 NVARCHAR(MAX);
@@ -1282,14 +1290,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'08-Work-Orders.html',N'Work Orders',N'modules',8,@Html_08,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'08-Work-Orders.html',N'Work Orders',N'modules',8,@Html_08,N'Work Orders',N'modules',8,@Html_08,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'08-Work-Orders.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_09 NVARCHAR(MAX);
@@ -1327,14 +1335,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'09-Daily-Log.html',N'Daily Log Employee',N'modules',9,@Html_09,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'09-Daily-Log.html',N'Daily Log Employee',N'modules',9,@Html_09,N'Daily Log Employee',N'modules',9,@Html_09,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'09-Daily-Log.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_10 NVARCHAR(MAX);
@@ -1398,14 +1406,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'10-Meter-Reading.html',N'Meter Reading – Electricity, Water & Gas',N'modules',10,@Html_10,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'10-Meter-Reading.html',N'Meter Reading – Electricity, Water & Gas',N'modules',10,@Html_10,N'Meter Reading – Electricity, Water & Gas',N'modules',10,@Html_10,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'10-Meter-Reading.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_11 NVARCHAR(MAX);
@@ -1574,14 +1582,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'11-Motor-Inspection.html',N'Panduan Inspeksi Motor',N'staff',11,@Html_11,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'11-Motor-Inspection.html',N'Panduan Inspeksi Motor',N'staff',11,@Html_11,N'Panduan Inspeksi Motor',N'staff',11,@Html_11,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'11-Motor-Inspection.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_13 NVARCHAR(MAX);
@@ -1686,14 +1694,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'13-Lighting-and-Parking-Inspection.html',N'Lighting Inspection & Parking Inspection',N'modules',13,@Html_13,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'13-Lighting-and-Parking-Inspection.html',N'Lighting Inspection & Parking Inspection',N'modules',13,@Html_13,N'Lighting Inspection & Parking Inspection',N'modules',13,@Html_13,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'13-Lighting-and-Parking-Inspection.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_12 NVARCHAR(MAX);
@@ -1768,14 +1776,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'12-Profile-and-Settings.html',N'Profile & Settings',N'basics',12,@Html_12,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'12-Profile-and-Settings.html',N'Profile & Settings',N'basics',12,@Html_12,N'Profile & Settings',N'basics',12,@Html_12,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'12-Profile-and-Settings.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     DECLARE @Html_14 NVARCHAR(MAX);
@@ -1902,14 +1910,14 @@ BEGIN TRY
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentID),0)+1 FROM dbo.INSPEC_M_HelpDocument WITH (TABLOCKX, HOLDLOCK);
         INSERT dbo.INSPEC_M_HelpDocument(HelpDocumentID,DocumentKey,Title,Category,DisplayOrder,ContentHTML,IsPublished,IsActive,CreatedBy,CreatedDate,UpdatedBy,UpdatedDate,PublishedBy,PublishedDate)
-        VALUES(@NextID,N'14-FAQ-Troubleshooting.html',N'Pertanyaan umum dan cara mengatasi kendala',N'basics',14,@Html_14,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
+        VALUES(@NextID,N'14-FAQ-Troubleshooting.html',N'Pertanyaan umum dan cara mengatasi kendala',N'basics',14,@Html_14,N'Pertanyaan umum dan cara mengatasi kendala',N'basics',14,@Html_14,1,1,1,N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE(),N'MIGRATION',GETDATE());
     END;
     SELECT @DocumentID=HelpDocumentID FROM dbo.INSPEC_M_HelpDocument WHERE DocumentKey=N'14-FAQ-Troubleshooting.html';
     IF NOT EXISTS (SELECT 1 FROM dbo.INSPEC_M_HelpDocumentVersion WHERE HelpDocumentID=@DocumentID AND VersionNo=1)
     BEGIN
         SELECT @NextID=ISNULL(MAX(HelpDocumentVersionID),0)+1 FROM dbo.INSPEC_M_HelpDocumentVersion WITH (TABLOCKX, HOLDLOCK);
-        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,ContentHTML,ChangeRemark,CreatedBy,CreatedDate)
-        SELECT @NextID,@DocumentID,1,Title,ContentHTML,N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
+        INSERT dbo.INSPEC_M_HelpDocumentVersion(HelpDocumentVersionID,HelpDocumentID,VersionNo,Title,Category,DisplayOrder,ContentHTML,VersionStatus,ChangeRemark,CreatedBy,CreatedDate)
+        SELECT @NextID,@DocumentID,1,Title,Category,DisplayOrder,ContentHTML,'PUBLISHED',N'Migrasi awal dari file HTML Help Center',N'MIGRATION',GETDATE() FROM dbo.INSPEC_M_HelpDocument WHERE HelpDocumentID=@DocumentID;
     END;
 
     COMMIT TRANSACTION;
