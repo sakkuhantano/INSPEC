@@ -9,9 +9,11 @@
         .help-editor-canvas{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem;background:var(--bs-body-bg);outline:none}
         .help-editor-canvas:focus{border-color:var(--bs-primary);box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb),.12)}
         .help-editor-preview{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem}
-        .help-editor-toolbar{display:flex;flex-wrap:wrap;gap:.35rem;padding:.55rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
+        .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.45rem;padding:.55rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
+        .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.35rem;width:100%;min-width:0;overflow-x:auto;overflow-y:visible;white-space:nowrap;padding-bottom:2px}
+        .help-editor-toolbar-row>*{flex:0 0 auto}
         .help-editor-toolbar .btn{min-width:36px}
-        .help-editor-toolbar-break{flex-basis:100%;height:0;min-height:0}
+        .help-editor-toolbar-row-secondary .help-editor-choice-menu{position:fixed;z-index:2000}
         .help-editor-choice{position:relative;display:inline-flex}
         .help-editor-choice-trigger{display:inline-flex;align-items:center;gap:.45rem;min-width:145px;justify-content:space-between}
         .help-editor-choice-trigger .help-editor-choice-current{display:inline-flex;align-items:center;gap:.45rem;min-width:0}
@@ -143,6 +145,10 @@
                 closeChoicePickers();
                 if (shouldOpen) {
                     menu.classList.remove("d-none");
+                    var rect = button.getBoundingClientRect();
+                    menu.style.position = "fixed";
+                    menu.style.top = Math.min(rect.bottom + 4, window.innerHeight - 300) + "px";
+                    menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 210)) + "px";
                     button.setAttribute("aria-expanded", "true");
                 }
             }
@@ -432,6 +438,7 @@
                 </div>
             </div>
             <div class="help-editor-toolbar mb-2" role="toolbar" aria-label="Format artikel">
+                <div class="help-editor-toolbar-row help-editor-toolbar-row-primary">
                 <button type="button" class="btn btn-sm btn-light border" title="Undo" aria-label="Undo" onclick="HelpEditor.command('undo')"><i class="bi bi-arrow-counterclockwise"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Redo" aria-label="Redo" onclick="HelpEditor.command('redo')"><i class="bi bi-arrow-clockwise"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tebal" onclick="HelpEditor.command('bold')"><i class="bi bi-type-bold"></i></button>
@@ -454,7 +461,8 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar langkah dengan nomor bulat biru" onclick="HelpEditor.insertHelpSteps()"><i class="bi bi-list-ol text-primary me-1"></i>Langkah</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
-                <span class="help-editor-toolbar-break" aria-hidden="true"></span>
+                </div>
+                <div class="help-editor-toolbar-row help-editor-toolbar-row-secondary">
                 <input type="hidden" id="helpCardIcon" value="bi-lightbulb-fill" />
                 <div class="help-editor-choice">
                     <button type="button" id="helpCardIconButton" class="btn btn-sm btn-light border help-editor-choice-trigger" title="Pilih ikon card" aria-label="Pilih ikon card" aria-haspopup="true" aria-expanded="false" onclick="HelpEditor.toggleChoicePicker('helpCardIconMenu','helpCardIconButton')">
@@ -500,6 +508,7 @@
                     <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Card</button>
                     <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
                 </span>
+                </div>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
             <div id="helpEditorPreview" class="help-editor-preview d-none"></div>
