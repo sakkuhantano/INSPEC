@@ -12,6 +12,8 @@
         .help-editor-toolbar{display:flex;flex-direction:column;flex-wrap:nowrap;gap:.4rem;padding:.5rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
         .help-editor-toolbar-row{display:flex;flex-wrap:nowrap;align-items:center;gap:.22rem;width:100%;min-width:0;overflow:visible;white-space:nowrap;padding:0}
         .help-editor-toolbar-row>*{flex:0 1 auto;min-width:0}
+        .help-editor-toolbar-row-actions{justify-content:flex-end;gap:.4rem;padding-top:.4rem;border-top:1px solid var(--bs-border-color)}
+        .help-editor-toolbar-row-actions .btn{min-width:105px}
         .help-editor-toolbar .btn{min-width:27px;padding:.25rem .35rem;white-space:nowrap}
         .help-editor-toolbar-row-primary select{width:100px!important;min-width:0!important;flex:0 1 100px}
         .help-editor-toolbar-row-primary input[type=color]{width:30px;height:30px;flex:0 0 30px;padding:2px}
@@ -332,6 +334,41 @@
                     options.classList.add("d-none");
             }
 
+            function removeMediaInsertionMarkers(node) {
+                var isRoot = !node;
+                node = node || editor();
+                if (!node) return;
+
+                var child = node.firstChild;
+                while (child) {
+                    var next = child.nextSibling;
+                    if (child.nodeType === 8 && child.nodeValue === "HELP_MEDIA_INSERT") {
+                        node.removeChild(child);
+                    } else if (child.nodeType === 1) {
+                        removeMediaInsertionMarkers(child);
+                    }
+                    child = next;
+                }
+
+                if (isRoot)
+                    syncContent();
+            }
+
+            function openMediaDialog() {
+                var modalElement = document.getElementById("helpMediaModal");
+                if (!modalElement || !window.bootstrap || !window.bootstrap.Modal) {
+                    window.alert("Dialog media tidak dapat dibuka. Muat ulang halaman dan coba lagi.");
+                    return false;
+                }
+
+                // Remove a pending marker left by a previously cancelled dialog,
+                // then capture the current editor position before focus moves to the modal.
+                removeMediaInsertionMarkers();
+                prepareMediaInsertion();
+                window.bootstrap.Modal.getOrCreateInstance(modalElement).show();
+                return false;
+            }
+
             function prepareMediaInsertion() {
                 var e = editor();
                 if (!e) return true;
@@ -403,6 +440,16 @@
 
                 syncCardBackgroundPreset();
                 toggleImageOptions();
+
+                var mediaModal = document.getElementById("helpMediaModal");
+                if (mediaModal) {
+                    mediaModal.addEventListener("hidden.bs.modal", function () {
+                        // Closing without submitting cancels the pending insertion.
+                        removeMediaInsertionMarkers();
+                        savedRange = null;
+                    });
+                }
+
                 document.addEventListener("click", function (event) {
                     var node = event.target;
                     while (node && node !== document) {
@@ -419,7 +466,8 @@
                 insertCustomCallout:insertCustomCallout,
                 toggleChoicePicker:toggleChoicePicker, chooseCardIcon:chooseCardIcon,
                 setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
-                prepareMediaInsertion:prepareMediaInsertion, toggleImageOptions:toggleImageOptions,
+                prepareMediaInsertion:prepareMediaInsertion, openMediaDialog:openMediaDialog,
+                removeMediaInsertionMarkers:removeMediaInsertionMarkers, toggleImageOptions:toggleImageOptions,
                 togglePreview:togglePreview, init:init
             };
         })();
@@ -496,6 +544,7 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar langkah dengan nomor bulat biru" onclick="HelpEditor.insertHelpSteps()"><i class="bi bi-list-ol text-primary me-1"></i>Langkah</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Sisipkan gambar atau video" aria-label="Sisipkan gambar atau video" onclick="HelpEditor.openMediaDialog()"><i class="bi bi-images"></i></button>
                 </div>
                 <div class="help-editor-toolbar-row help-editor-toolbar-row-secondary">
                 <input type="hidden" id="helpCardIcon" value="bi-lightbulb-fill" />
@@ -544,71 +593,78 @@
                     <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
                 </span>
                 </div>
+                <div class="help-editor-toolbar-row help-editor-toolbar-row-actions">
+                    <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-sm btn-outline-primary" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
+                    <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-sm btn-primary" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
+                </div>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
             <div id="helpEditorPreview" class="help-editor-preview d-none"></div>
-            <div class="border rounded-3 p-3 mt-3">
-                <div class="fw-semibold small mb-2">Tambahkan Gambar atau Video</div>
-                <div class="row g-2 align-items-end">
-                    <div class="col-12 col-md-7">
-                        <label class="form-label small">Upload gambar / video</label>
-                        <asp:FileUpload ID="fuMedia" runat="server" CssClass="form-control form-control-sm" />
-                    </div>
-                    <div class="col-12 col-md-5">
-                        <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-outline-primary btn-sm w-100" OnClick="btnUploadMedia_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
-                    </div>
-                    <div class="col-12">
-                        <div class="row g-2">
-                            <div class="col-12 col-md-4">
-                                <label class="form-label small">Format gambar</label>
-                                <asp:DropDownList ID="ddlImageFigureType" runat="server" ClientIDMode="Static" CssClass="form-select form-select-sm" onchange="HelpEditor.toggleImageOptions();">
-                                    <asp:ListItem Value="help-figure" Selected="True">Gambar biasa</asp:ListItem>
-                                    <asp:ListItem Value="help-ui-figure">Screenshot UI INSPEC</asp:ListItem>
-                                </asp:DropDownList>
+            <div class="modal fade" id="helpMediaModal" tabindex="-1" aria-labelledby="helpMediaModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title fs-6 fw-bold" id="helpMediaModalTitle"><i class="bi bi-images me-2 text-primary"></i>Tambahkan Gambar atau Video</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Upload gambar / video</label>
+                                <asp:FileUpload ID="fuMedia" runat="server" CssClass="form-control form-control-sm" />
                             </div>
-                            <div class="col-12 col-md-8">
-                                <div id="helpUiImageOptions" class="row g-2 d-none">
-                                    <div class="col-12 col-md-7">
-                                        <label class="form-label small">Judul screenshot UI</label>
-                                        <asp:TextBox ID="txtImageTitle" runat="server" CssClass="form-control form-control-sm" MaxLength="180" />
-                                    </div>
-                                    <div class="col-12 col-md-5">
-                                        <label class="form-label small">Tampilan</label>
-                                        <asp:DropDownList ID="ddlImageDevice" runat="server" CssClass="form-select form-select-sm">
-                                            <asp:ListItem Value="mobile" Selected="True">HP</asp:ListItem>
-                                            <asp:ListItem Value="desktop">Desktop</asp:ListItem>
-                                        </asp:DropDownList>
+                            <div class="row g-2 mb-3">
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label small fw-semibold">Format gambar</label>
+                                    <asp:DropDownList ID="ddlImageFigureType" runat="server" ClientIDMode="Static" CssClass="form-select form-select-sm" onchange="HelpEditor.toggleImageOptions();">
+                                        <asp:ListItem Value="help-figure" Selected="True">Gambar biasa</asp:ListItem>
+                                        <asp:ListItem Value="help-ui-figure">Screenshot UI INSPEC</asp:ListItem>
+                                    </asp:DropDownList>
+                                </div>
+                                <div class="col-12 col-md-8">
+                                    <div id="helpUiImageOptions" class="row g-2 d-none">
+                                        <div class="col-12 col-md-7">
+                                            <label class="form-label small">Judul screenshot UI</label>
+                                            <asp:TextBox ID="txtImageTitle" runat="server" CssClass="form-control form-control-sm" MaxLength="180" />
+                                        </div>
+                                        <div class="col-12 col-md-5">
+                                            <label class="form-label small">Tampilan</label>
+                                            <asp:DropDownList ID="ddlImageDevice" runat="server" CssClass="form-select form-select-sm">
+                                                <asp:ListItem Value="mobile" Selected="True">HP</asp:ListItem>
+                                                <asp:ListItem Value="desktop">Desktop</asp:ListItem>
+                                            </asp:DropDownList>
+                                        </div>
                                     </div>
                                 </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label small">Alt text / deskripsi gambar</label>
+                                    <asp:TextBox ID="txtImageAlt" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Deskripsikan isi gambar..." />
+                                </div>
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label small">Caption / keterangan gambar</label>
+                                    <asp:TextBox ID="txtImageCaption" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Keterangan gambar (opsional)" />
+                                </div>
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label small">Alt text / deskripsi gambar</label>
-                                <asp:TextBox ID="txtImageAlt" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Deskripsikan isi gambar..." />
+                            <hr class="my-3" />
+                            <div>
+                                <label class="form-label small fw-semibold">Atau masukkan URL video YouTube / MP4</label>
+                                <div class="input-group">
+                                    <asp:TextBox ID="txtVideoUrl" runat="server" CssClass="form-control form-control-sm" placeholder="https://..." />
+                                    <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" />
+                                </div>
                             </div>
-                            <div class="col-12 col-md-6">
-                                <label class="form-label small">Caption / keterangan gambar</label>
-                                <asp:TextBox ID="txtImageCaption" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Keterangan yang tampil di bawah gambar (opsional)" />
-                            </div>
+                            <div class="form-text mt-3">Media akan disisipkan pada posisi kursor terakhir di artikel. File yang sama hanya disimpan satu kali dan dapat digunakan kembali.</div>
                         </div>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small">Atau masukkan URL video YouTube / MP4</label>
-                        <div class="input-group">
-                            <asp:TextBox ID="txtVideoUrl" runat="server" CssClass="form-control form-control-sm" placeholder="https://..." />
-                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                            <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-primary btn-sm" OnClick="btnUploadMedia_Click" />
                         </div>
                     </div>
                 </div>
-                <div class="form-text">Letakkan kursor pada posisi gambar atau video yang diinginkan sebelum menekan tombol sisipkan. File media disimpan satu kali dan dapat dipakai kembali di artikel atau revisi lain.</div>
             </div>
-            <div class="row g-2 mt-3 align-items-end">
-                <div class="col-12 col-lg-8">
+            <div class="row g-2 mt-3">
+                <div class="col-12">
                     <label class="form-label small">Catatan perubahan</label>
                     <asp:TextBox ID="txtChangeRemark" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Contoh: Menambahkan langkah pemeriksaan..." />
-                </div>
-                <div class="col-12 col-lg-4 d-flex gap-2">
-                    <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-outline-primary flex-fill" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
-                    <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-primary flex-fill" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
                 </div>
             </div>
         </section>
