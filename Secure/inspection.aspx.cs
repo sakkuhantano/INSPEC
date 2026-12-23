@@ -990,7 +990,9 @@ ORDER BY F.IDItem,F.DisplayOrder",
                                     JObject answer;
                                     submittedItemsById.TryGetValue(itemId, out answer);
                                     string value = answer == null ? "" : TokenString(answer, "Value");
-                                    if (isDynamicPoints && itemType == "OPTION" && !String.IsNullOrWhiteSpace(Convert.ToString(templateItem["RemarkRequiredOptions"])))
+                                    if ((photoRequirement == "AFTER" || photoRequirement == "BOTH") &&
+                                        isDynamicPoints && itemType == "OPTION" &&
+                                        !String.IsNullOrWhiteSpace(Convert.ToString(templateItem["RemarkRequiredOptions"])))
                                     {
                                         string selectedOption = value.Trim();
                                         if (selectedOption.Length > 0 &&
