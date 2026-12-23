@@ -4175,6 +4175,34 @@
                 </ul>
             </div>
             <div id="chiefOutstandingInspectionPanel" class="d-none">
+                <div id="chiefOutstandingInspectionPagerTop" class="chief-batch-pager mt-2 mb-2 d-none">
+                    <small id="chiefOutstandingInspectionPageInfoTop" class="chief-batch-pager-info text-muted">0-0 of 0 inspections • Page 1 of 1</small>
+                    <div class="chief-batch-pager-controls">
+                        <div class="chief-batch-page-size">
+                            <label for="selChiefOutstandingInspectionPageSizeTop">Rows per page</label>
+                            <select id="selChiefOutstandingInspectionPageSizeTop" class="form-select form-select-sm" aria-label="Inspections per page">
+                                <option value="10">10</option>
+                                <option value="20" selected>20</option>
+                                <option value="50">50</option>
+                                <option value="100">100</option>
+                            </select>
+                        </div>
+                        <div class="chief-batch-page-jump">
+                            <label for="txtChiefOutstandingInspectionGoPageTop">Go to page</label>
+                            <div class="chief-batch-page-jump-input">
+                                <input type="number" id="txtChiefOutstandingInspectionGoPageTop" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" max="1">
+                                <span id="chiefOutstandingInspectionPageCountLabelTop">/ 1</span>
+                                <button type="button" id="btnChiefOutstandingInspectionGoPageTop" class="btn btn-sm btn-outline-primary">Go</button>
+                            </div>
+                        </div>
+                        <div class="chief-batch-page-navigation" role="group" aria-label="Outstanding inspection pages">
+                            <button type="button" id="btnChiefOutstandingInspectionFirstPageTop" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                            <button type="button" id="btnChiefOutstandingInspectionPrevPageTop" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                            <button type="button" id="btnChiefOutstandingInspectionNextPageTop" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                            <button type="button" id="btnChiefOutstandingInspectionLastPageTop" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="table-responsive">
                     <table id="chiefOutstandingInspectionTable" class="table table-sm table-hover align-middle chief-outstanding-inspection-table">
                         <colgroup>
@@ -4218,6 +4246,34 @@
                             <button type="button" id="btnChiefOutstandingInspectionNextPage" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
                             <button type="button" id="btnChiefOutstandingInspectionLastPage" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
                         </div>
+                    </div>
+                </div>
+            </div>
+            <div id="chiefBatchQueuePagerTop" class="chief-batch-pager mt-2 mb-2">
+                <small id="chiefBatchQueuePageInfoTop" class="chief-batch-pager-info text-muted">0-0 of 0 batches • Page 1 of 1</small>
+                <div class="chief-batch-pager-controls">
+                    <div class="chief-batch-page-size">
+                        <label for="selChiefBatchQueuePageSizeTop">Rows per page</label>
+                        <select id="selChiefBatchQueuePageSizeTop" class="form-select form-select-sm" aria-label="Batches per page">
+                            <option value="10">10</option>
+                            <option value="20" selected>20</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                    <div class="chief-batch-page-jump">
+                        <label for="txtChiefBatchQueueGoPageTop">Go to page</label>
+                        <div class="chief-batch-page-jump-input">
+                            <input type="number" id="txtChiefBatchQueueGoPageTop" class="form-control form-control-sm text-center" min="1" step="1" value="1" inputmode="numeric" aria-label="Go to page" max="1">
+                            <span id="chiefBatchQueuePageCountLabelTop">/ 1</span>
+                            <button type="button" id="btnChiefBatchQueueGoPageTop" class="btn btn-sm btn-outline-primary">Go</button>
+                        </div>
+                    </div>
+                    <div class="chief-batch-page-navigation" role="group" aria-label="Chief batch list pages">
+                        <button type="button" id="btnChiefBatchQueueFirstPageTop" class="btn btn-sm btn-outline-secondary" title="Go to first page" aria-label="First page" disabled>«</button>
+                        <button type="button" id="btnChiefBatchQueuePrevPageTop" class="btn btn-sm btn-outline-secondary" title="Previous page" aria-label="Previous page" disabled>‹</button>
+                        <button type="button" id="btnChiefBatchQueueNextPageTop" class="btn btn-sm btn-outline-secondary" title="Next page" aria-label="Next page" disabled>›</button>
+                        <button type="button" id="btnChiefBatchQueueLastPageTop" class="btn btn-sm btn-outline-secondary" title="Go to last page" aria-label="Last page" disabled>»</button>
                     </div>
                 </div>
             </div>
