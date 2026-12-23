@@ -9347,6 +9347,27 @@ function wireInspectionApprovalEvents() {
         chiefOutstandingInspectionPage = 1;
         renderChiefOutstandingInspections();
     });
+    addInspectionApprovalListener("selChiefOutstandingInspectionPageSizeTop", "change", function (event) {
+        chiefOutstandingInspectionPageSize = Math.max(1, Number(event.target.value) || 20);
+        chiefOutstandingInspectionPage = 1;
+        renderChiefOutstandingInspections();
+    });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionFirstPageTop", "click", function () { goToChiefOutstandingInspectionPage(1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionPrevPageTop", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage - 1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionNextPageTop", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage + 1); });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionLastPageTop", "click", function () {
+        goToChiefOutstandingInspectionPage(Math.ceil(chiefOutstandingInspectionRows.length / chiefOutstandingInspectionPageSize));
+    });
+    addInspectionApprovalListener("btnChiefOutstandingInspectionGoPageTop", "click", function () {
+        const input = document.getElementById("txtChiefOutstandingInspectionGoPageTop");
+        goToChiefOutstandingInspectionPage(input ? input.value : 1);
+    });
+    addInspectionApprovalListener("txtChiefOutstandingInspectionGoPageTop", "keydown", function (event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            goToChiefOutstandingInspectionPage(event.target.value);
+        }
+    });
     addInspectionApprovalListener("btnChiefOutstandingInspectionFirstPage", "click", function () { goToChiefOutstandingInspectionPage(1); });
     addInspectionApprovalListener("btnChiefOutstandingInspectionPrevPage", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage - 1); });
     addInspectionApprovalListener("btnChiefOutstandingInspectionNextPage", "click", function () { goToChiefOutstandingInspectionPage(chiefOutstandingInspectionPage + 1); });
@@ -9387,6 +9408,27 @@ function wireInspectionApprovalEvents() {
         chiefBatchQueuePageSize = Math.max(1, Number(event.target.value) || 20);
         chiefBatchQueuePage = 1;
         renderChiefBatchQueue();
+    });
+    addInspectionApprovalListener("selChiefBatchQueuePageSizeTop", "change", function (event) {
+        chiefBatchQueuePageSize = Math.max(1, Number(event.target.value) || 20);
+        chiefBatchQueuePage = 1;
+        renderChiefBatchQueue();
+    });
+    addInspectionApprovalListener("btnChiefBatchQueueFirstPageTop", "click", function () { goToChiefBatchQueuePage(1); });
+    addInspectionApprovalListener("btnChiefBatchQueuePrevPageTop", "click", function () { goToChiefBatchQueuePage(chiefBatchQueuePage - 1); });
+    addInspectionApprovalListener("btnChiefBatchQueueNextPageTop", "click", function () { goToChiefBatchQueuePage(chiefBatchQueuePage + 1); });
+    addInspectionApprovalListener("btnChiefBatchQueueLastPageTop", "click", function () {
+        goToChiefBatchQueuePage(Math.ceil(chiefBatchQueueRows.length / chiefBatchQueuePageSize));
+    });
+    addInspectionApprovalListener("btnChiefBatchQueueGoPageTop", "click", function () {
+        const input = document.getElementById("txtChiefBatchQueueGoPageTop");
+        goToChiefBatchQueuePage(input ? input.value : 1);
+    });
+    addInspectionApprovalListener("txtChiefBatchQueueGoPageTop", "keydown", function (event) {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            goToChiefBatchQueuePage(event.target.value);
+        }
     });
     addInspectionApprovalListener("btnChiefBatchQueueFirstPage", "click", function () { goToChiefBatchQueuePage(1); });
     addInspectionApprovalListener("btnChiefBatchQueuePrevPage", "click", function () { goToChiefBatchQueuePage(chiefBatchQueuePage - 1); });
@@ -11861,9 +11903,11 @@ function refreshChiefBatchCurrentTab() {
             .catch(function (error) {
                 const host = document.getElementById("chiefOutstandingInspectionRows");
                 const pager = document.getElementById("chiefOutstandingInspectionPager");
+                const pagerTop = document.getElementById("chiefOutstandingInspectionPagerTop");
                 if (host) host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
                     escInspection(error.message || "Gagal memuat filter Outstanding Inspection.") + '</td></tr>';
                 if (pager) pager.classList.add("d-none");
+                if (pagerTop) pagerTop.classList.add("d-none");
             });
     } else {
         loadChiefApprovalBatchQueue();
@@ -11894,6 +11938,7 @@ function setChiefBatchStatus(status) {
     const queueGrid = document.getElementById("chiefBatchQueueGrid");
     const queueCards = document.getElementById("chiefBatchQueueCards");
     const queuePager = document.getElementById("chiefBatchQueuePager");
+    const queuePagerTop = document.getElementById("chiefBatchQueuePagerTop");
     if (chiefApprovedDateFilters)
         chiefApprovedDateFilters.classList.toggle("d-none", currentChiefBatchStatus !== "APPROVED" && !isOutstanding);
     const chiefApprovedDateFromFilter = document.getElementById("chiefBatchApprovedDateFromFilter");
@@ -11912,6 +11957,7 @@ function setChiefBatchStatus(status) {
     if (queueGrid) queueGrid.classList.toggle("d-none", isOutstanding);
     if (queueCards) queueCards.classList.toggle("d-none", isOutstanding);
     if (queuePager) queuePager.classList.toggle("d-none", isOutstanding);
+    if (queuePagerTop) queuePagerTop.classList.toggle("d-none", isOutstanding);
     if (isOutstanding) {
         const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
         if (dateInput && !dateInput.value)
@@ -11995,14 +12041,17 @@ async function loadChiefOutstandingInspections() {
     const panel = document.getElementById("chiefOutstandingInspectionPanel");
     const host = document.getElementById("chiefOutstandingInspectionRows");
     const pager = document.getElementById("chiefOutstandingInspectionPager");
+    const pagerTop = document.getElementById("chiefOutstandingInspectionPagerTop");
     if (!panel || !host) return;
     ensureChiefOutstandingGridStructure();
     const queueGrid = document.getElementById("chiefBatchQueueGrid");
     const queueCards = document.getElementById("chiefBatchQueueCards");
     const queuePager = document.getElementById("chiefBatchQueuePager");
+    const queuePagerTop = document.getElementById("chiefBatchQueuePagerTop");
     if (queueGrid) queueGrid.classList.add("d-none");
     if (queueCards) queueCards.classList.add("d-none");
     if (queuePager) queuePager.classList.add("d-none");
+    if (queuePagerTop) queuePagerTop.classList.add("d-none");
     panel.classList.remove("d-none");
     const dateInput = document.getElementById("txtChiefOutstandingInspectionDate");
     const inspectionDate = dateInput ? parseInspectionDateFilter(dateInput.value) : "";
@@ -12010,10 +12059,12 @@ async function loadChiefOutstandingInspections() {
         chiefOutstandingInspectionRows = [];
         host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">Inspection Date tidak valid.</td></tr>';
         if (pager) pager.classList.add("d-none");
+        if (pagerTop) pagerTop.classList.add("d-none");
         return;
     }
     host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3"><span class="spinner-border spinner-border-sm me-2"></span>Mengambil jadwal inspeksi...</td></tr>';
     if (pager) pager.classList.add("d-none");
+    if (pagerTop) pagerTop.classList.add("d-none");
     try {
         const pcSelect = document.getElementById("selChiefBatchProfitCenter");
         const result = await inspectionApprovalPost("GetChiefOutstandingInspections", {
@@ -12036,12 +12087,14 @@ async function loadChiefOutstandingInspections() {
         host.innerHTML = '<tr><td colspan="4" class="text-danger text-center py-3">' +
             escInspection(error.message || "Gagal memuat Outstanding Inspection.") + '</td></tr>';
         if (pager) pager.classList.add("d-none");
+        if (pagerTop) pagerTop.classList.add("d-none");
     }
 }
 
 function renderChiefOutstandingInspections() {
     const host = document.getElementById("chiefOutstandingInspectionRows");
     const pager = document.getElementById("chiefOutstandingInspectionPager");
+    const pagerTop = document.getElementById("chiefOutstandingInspectionPagerTop");
     if (!host) return;
     ensureChiefOutstandingGridStructure();
     const rows = chiefOutstandingInspectionRows.slice().sort(function (a, b) {
@@ -12058,6 +12111,7 @@ function renderChiefOutstandingInspections() {
     if (!total) {
         host.innerHTML = '<tr><td colspan="4" class="text-muted text-center py-3">Tidak ada data Outstanding Inspection untuk filter yang dipilih pada tanggal ini.</td></tr>';
         if (pager) pager.classList.add("d-none");
+        if (pagerTop) pagerTop.classList.add("d-none");
         return;
     }
     host.innerHTML = pageRows.map((row, index) => {
@@ -12073,17 +12127,32 @@ function renderChiefOutstandingInspections() {
     }).join("");
     const from = start + 1;
     const to = Math.min(start + pageRows.length, total);
-    const info = document.getElementById("chiefOutstandingInspectionPageInfo");
-    const goInput = document.getElementById("txtChiefOutstandingInspectionGoPage");
-    const pageCountLabel = document.getElementById("chiefOutstandingInspectionPageCountLabel");
-    if (info) info.textContent = from + "-" + to + " of " + total + " items • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
-    if (goInput) { goInput.value = chiefOutstandingInspectionPage; goInput.max = pageCount; }
-    if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
+    const infoText = from + "-" + to + " of " + total + " items • Page " + chiefOutstandingInspectionPage + " of " + pageCount;
+    ["chiefOutstandingInspectionPageInfo", "chiefOutstandingInspectionPageInfoTop"].forEach(function (id) {
+        const info = document.getElementById(id);
+        if (info) info.textContent = infoText;
+    });
+    ["txtChiefOutstandingInspectionGoPage", "txtChiefOutstandingInspectionGoPageTop"].forEach(function (id) {
+        const goInput = document.getElementById(id);
+        if (goInput) { goInput.value = chiefOutstandingInspectionPage; goInput.max = pageCount; }
+    });
+    ["chiefOutstandingInspectionPageCountLabel", "chiefOutstandingInspectionPageCountLabelTop"].forEach(function (id) {
+        const pageCountLabel = document.getElementById(id);
+        if (pageCountLabel) pageCountLabel.textContent = "/ " + pageCount;
+    });
+    ["selChiefOutstandingInspectionPageSize", "selChiefOutstandingInspectionPageSizeTop"].forEach(function (id) {
+        const pageSizeSelect = document.getElementById(id);
+        if (pageSizeSelect) pageSizeSelect.value = String(chiefOutstandingInspectionPageSize);
+    });
     [
         ["btnChiefOutstandingInspectionFirstPage", chiefOutstandingInspectionPage <= 1],
         ["btnChiefOutstandingInspectionPrevPage", chiefOutstandingInspectionPage <= 1],
         ["btnChiefOutstandingInspectionNextPage", chiefOutstandingInspectionPage >= pageCount],
-        ["btnChiefOutstandingInspectionLastPage", chiefOutstandingInspectionPage >= pageCount]
+        ["btnChiefOutstandingInspectionLastPage", chiefOutstandingInspectionPage >= pageCount],
+        ["btnChiefOutstandingInspectionFirstPageTop", chiefOutstandingInspectionPage <= 1],
+        ["btnChiefOutstandingInspectionPrevPageTop", chiefOutstandingInspectionPage <= 1],
+        ["btnChiefOutstandingInspectionNextPageTop", chiefOutstandingInspectionPage >= pageCount],
+        ["btnChiefOutstandingInspectionLastPageTop", chiefOutstandingInspectionPage >= pageCount]
     ].forEach(function (item) {
         const button = document.getElementById(item[0]);
         if (button) button.disabled = item[1];
@@ -12095,6 +12164,7 @@ function renderChiefOutstandingInspections() {
         if (indicator) indicator.textContent = chiefOutstandingInspectionSort.direction === "asc" ? "↑" : "↓";
     }
     if (pager) pager.classList.remove("d-none");
+    if (pagerTop) pagerTop.classList.remove("d-none");
 }
 
 function goToChiefOutstandingInspectionPage(page) {
@@ -12114,7 +12184,9 @@ async function loadChiefApprovalBatchQueue() {
             if (grid) grid.classList.add("d-none");
             if (cardsHost) cardsHost.classList.add("d-none");
             const queuePager = document.getElementById("chiefBatchQueuePager");
+            const queuePagerTop = document.getElementById("chiefBatchQueuePagerTop");
             if (queuePager) queuePager.classList.add("d-none");
+            if (queuePagerTop) queuePagerTop.classList.add("d-none");
             let panel = document.getElementById("chiefBatchQueueLoadingPanel");
             if (!panel && listView) {
                 panel = document.createElement("div");
@@ -12319,25 +12391,42 @@ function updateChiefBatchQueuePager() {
     chiefBatchQueuePage = Math.min(Math.max(1, Number(chiefBatchQueuePage) || 1), pageCount);
     const first = total ? ((chiefBatchQueuePage - 1) * pageSize) + 1 : 0;
     const last = Math.min(total, chiefBatchQueuePage * pageSize);
-    const info = document.getElementById("chiefBatchQueuePageInfo");
-    if (info) info.textContent = (total ? first.toLocaleString() + "-" + last.toLocaleString() : "0") +
+    const infoText = (total ? first.toLocaleString() + "-" + last.toLocaleString() : "0") +
         " of " + total.toLocaleString() + " batches • Page " + chiefBatchQueuePage.toLocaleString() +
         " of " + pageCount.toLocaleString();
-    const count = document.getElementById("chiefBatchQueuePageCountLabel");
-    if (count) count.textContent = "/ " + pageCount.toLocaleString();
-    const input = document.getElementById("txtChiefBatchQueueGoPage");
-    if (input) { input.min = "1"; input.max = String(pageCount); input.value = String(chiefBatchQueuePage); }
+    ["chiefBatchQueuePageInfo", "chiefBatchQueuePageInfoTop"].forEach(function (id) {
+        const info = document.getElementById(id);
+        if (info) info.textContent = infoText;
+    });
+    ["chiefBatchQueuePageCountLabel", "chiefBatchQueuePageCountLabelTop"].forEach(function (id) {
+        const count = document.getElementById(id);
+        if (count) count.textContent = "/ " + pageCount.toLocaleString();
+    });
+    ["txtChiefBatchQueueGoPage", "txtChiefBatchQueueGoPageTop"].forEach(function (id) {
+        const input = document.getElementById(id);
+        if (input) { input.min = "1"; input.max = String(pageCount); input.value = String(chiefBatchQueuePage); }
+    });
+    ["selChiefBatchQueuePageSize", "selChiefBatchQueuePageSizeTop"].forEach(function (id) {
+        const pageSizeSelect = document.getElementById(id);
+        if (pageSizeSelect) pageSizeSelect.value = String(chiefBatchQueuePageSize);
+    });
     [
         ["btnChiefBatchQueueFirstPage", chiefBatchQueuePage <= 1 || total === 0],
         ["btnChiefBatchQueuePrevPage", chiefBatchQueuePage <= 1 || total === 0],
         ["btnChiefBatchQueueNextPage", chiefBatchQueuePage >= pageCount || total === 0],
-        ["btnChiefBatchQueueLastPage", chiefBatchQueuePage >= pageCount || total === 0]
+        ["btnChiefBatchQueueLastPage", chiefBatchQueuePage >= pageCount || total === 0],
+        ["btnChiefBatchQueueFirstPageTop", chiefBatchQueuePage <= 1 || total === 0],
+        ["btnChiefBatchQueuePrevPageTop", chiefBatchQueuePage <= 1 || total === 0],
+        ["btnChiefBatchQueueNextPageTop", chiefBatchQueuePage >= pageCount || total === 0],
+        ["btnChiefBatchQueueLastPageTop", chiefBatchQueuePage >= pageCount || total === 0]
     ].forEach(function (item) {
         const button = document.getElementById(item[0]);
         if (button) button.disabled = item[1];
     });
     const pager = document.getElementById("chiefBatchQueuePager");
+    const pagerTop = document.getElementById("chiefBatchQueuePagerTop");
     if (pager) pager.classList.toggle("d-none", total === 0);
+    if (pagerTop) pagerTop.classList.toggle("d-none", total === 0);
 }
 function goToChiefBatchQueuePage(page) {
     const total = chiefBatchQueueRows.length;
