@@ -17,6 +17,7 @@ namespace INSPEC.Secure
     {
         #region Variables
         private const string _MenuID = "10018";
+        private const string _MediaInsertionMarker = "<!--HELP_MEDIA_INSERT-->";
         #endregion
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -335,7 +336,7 @@ namespace INSPEC.Secure
             string mediaHtml = mediaType == "IMAGE"
                 ? "<figure class=\"help-ui-figure\"><img class=\"img-fluid\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\" alt=\"" + HttpUtility.HtmlAttributeEncode(mediaName) + "\" loading=\"lazy\" /></figure>"
                 : "<div class=\"help-video-wrap\"><video controls playsinline preload=\"metadata\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\"></video></div>";
-            hfContentHtml.Value = AppendToArticle(html, mediaHtml);
+            hfContentHtml.Value = InsertAtMediaAnchor(html, mediaHtml);
             lblStatus.Text = "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
         }
 
@@ -344,7 +345,7 @@ namespace INSPEC.Secure
             using (var br = new WAL.BR.CF())
             {
                 DataTable existing = br.EQueryP(
-                    @"SELECT TOP 1 DocumentMediaID,MediaURL
+                    @"SELECT TOP 1 DocumentMediaID,MediaURL,MediaPath
                       FROM dbo.INSPEC_M_HelpDocumentMedia
                       WHERE MediaType=@Type AND MediaHash=@Hash AND IsActive=1",
                     new SqlParameter[] {
@@ -355,6 +356,10 @@ namespace INSPEC.Secure
                 if (existing.Rows.Count > 0)
                 {
                     mediaId = Convert.ToInt32(existing.Rows[0]["DocumentMediaID"]);
+                    string existingPath = Convert.ToString(existing.Rows[0]["MediaPath"]);
+                    string mediaBaseUrl = (PB.Url_WebFolder1 ?? String.Empty).Trim();
+                    if (!String.IsNullOrWhiteSpace(existingPath) && !String.IsNullOrWhiteSpace(mediaBaseUrl))
+                        return mediaBaseUrl.TrimEnd('/') + "/" + existingPath.Replace('\\', '/').TrimStart('/');
                     return Convert.ToString(existing.Rows[0]["MediaURL"]);
                 }
             }
@@ -377,7 +382,10 @@ namespace INSPEC.Secure
             }
 
             string relativePath = Path.Combine("INSPEC", "Help", "Media", fileName);
-            string mediaUrl = "/ToolsLib/INSPEC/Help/Media/" + fileName;
+            string mediaBaseUrl = (PB.Url_WebFolder1 ?? String.Empty).Trim();
+            if (String.IsNullOrWhiteSpace(mediaBaseUrl))
+                throw new InvalidOperationException("URL WebFolder INSPEC belum dikonfigurasi.");
+            string mediaUrl = mediaBaseUrl.TrimEnd('/') + "/INSPEC/Help/Media/" + fileName;
             using (var br = new WAL.BR.CF())
             {
                 DataTable d = br.EQueryP(
@@ -448,7 +456,7 @@ namespace INSPEC.Secure
             string videoHtml = embedUrl.Contains("youtube-nocookie.com/embed/")
                 ? "<div class=\"help-video-wrap\"><iframe data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(embedUrl) + "\" title=\"" + HttpUtility.HtmlAttributeEncode(mediaName) + "\" loading=\"lazy\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share\" allowfullscreen></iframe></div>"
                 : "<div class=\"help-video-wrap\"><video controls playsinline data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(embedUrl) + "\"></video></div>";
-            hfContentHtml.Value = AppendToArticle(html, videoHtml);
+            hfContentHtml.Value = InsertAtMediaAnchor(html, videoHtml);
             txtVideoUrl.Text = String.Empty;
             lblStatus.Text = "Video berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
         }
@@ -500,12 +508,18 @@ namespace INSPEC.Secure
             return html;
         }
 
-        private static string AppendToArticle(string html, string fragment)
+        private static string InsertAtMediaAnchor(string html, string fragment)
         {
-            int close = (html ?? String.Empty).LastIndexOf("</article>", StringComparison.OrdinalIgnoreCase);
+            html = html ?? String.Empty;
+            int marker = html.IndexOf(_MediaInsertionMarker, StringComparison.Ordinal);
+            if (marker >= 0)
+                return html.Remove(marker, _MediaInsertionMarker.Length).Insert(marker, fragment);
+
+            // Keep end-of-article behavior as a fallback when no cursor position exists.
+            int close = html.LastIndexOf("</article>", StringComparison.OrdinalIgnoreCase);
             if (close >= 0)
                 return html.Insert(close, fragment);
-            return (html ?? String.Empty) + fragment;
+            return html + fragment;
         }
     }
 }

@@ -20,6 +20,7 @@
     </style>
     <script type="text/javascript">
         window.HelpEditor = (function () {
+            var savedRange = null;
             function editor() { return document.getElementById("helpEditorCanvas"); }
             function preview() { return document.getElementById("helpEditorPreview"); }
             function hidden() { return document.getElementById("<%= hfContentHtml.ClientID %>"); }
@@ -28,13 +29,39 @@
                 if (e && hidden()) hidden().value = e.innerHTML;
                 return true;
             }
+            function rangeIsInsideEditor(range, e) {
+                if (!range || !e) return false;
+                var node = range.commonAncestorContainer;
+                if (node && node.nodeType === 3) node = node.parentNode;
+                return node === e || e.contains(node);
+            }
+            function rememberSelection() {
+                var e = editor(), selection = window.getSelection();
+                if (!e || !selection || selection.rangeCount === 0) return;
+                var range = selection.getRangeAt(0);
+                if (rangeIsInsideEditor(range, e)) savedRange = range.cloneRange();
+            }
+            function restoreSelection() {
+                var e = editor(), selection = window.getSelection();
+                if (!e || !selection || !savedRange || !rangeIsInsideEditor(savedRange, e)) return false;
+                e.focus();
+                selection.removeAllRanges();
+                selection.addRange(savedRange);
+                return true;
+            }
             function command(name, value) {
                 var e = editor(); if (!e) return;
-                e.focus(); document.execCommand(name, false, value || null); syncContent();
+                if (!restoreSelection()) e.focus();
+                document.execCommand(name, false, value || null);
+                rememberSelection();
+                syncContent();
             }
             function heading(tag) {
                 var e = editor(); if (!e) return;
-                e.focus(); document.execCommand("formatBlock", false, tag); syncContent();
+                if (!restoreSelection()) e.focus();
+                document.execCommand("formatBlock", false, tag);
+                rememberSelection();
+                syncContent();
             }
             function insertLink() {
                 var url = window.prompt("Masukkan alamat tautan:");
@@ -43,6 +70,45 @@
             }
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
+            }
+            function prepareMediaInsertion() {
+                var e = editor();
+                if (!e) return true;
+                restoreSelection();
+                var selection = window.getSelection();
+                var range = null;
+                if (selection && selection.rangeCount > 0 && rangeIsInsideEditor(selection.getRangeAt(0), e)) {
+                    range = selection.getRangeAt(0).cloneRange();
+                } else {
+                    range = document.createRange();
+                    range.selectNodeContents(e);
+                    range.collapse(false);
+                }
+                // Keep selected text and place the media immediately after it.
+                range.collapse(false);
+                var marker = document.createComment("HELP_MEDIA_INSERT");
+                range.insertNode(marker);
+
+                // Split a paragraph at the marker so a block image/video is inserted
+                // between paragraphs instead of becoming invalid nested paragraph content.
+                var block = marker.parentNode;
+                while (block && block !== e && !(block.nodeType === 1 && block.tagName === "P"))
+                    block = block.parentNode;
+                if (block && block !== e && block.parentNode) {
+                    var afterRange = document.createRange();
+                    afterRange.setStartAfter(marker);
+                    afterRange.setEnd(block, block.childNodes.length);
+                    var afterContent = afterRange.extractContents();
+                    var afterParagraph = block.cloneNode(false);
+                    afterParagraph.appendChild(afterContent);
+                    var parent = block.parentNode;
+                    parent.insertBefore(marker, block.nextSibling);
+                    if (afterParagraph.childNodes.length)
+                        parent.insertBefore(afterParagraph, marker.nextSibling);
+                }
+
+                savedRange = null;
+                return syncContent();
             }
             function togglePreview() {
                 syncContent();
@@ -62,20 +128,23 @@
                 var e = editor(), h = hidden();
                 if (e && h && h.value) e.innerHTML = h.value;
                 if (e) {
-                    e.addEventListener("input", syncContent);
+                    e.addEventListener("input", function () { rememberSelection(); syncContent(); });
+                    e.addEventListener("keyup", rememberSelection);
+                    e.addEventListener("mouseup", rememberSelection);
                     e.addEventListener("blur", syncContent);
+                    document.addEventListener("selectionchange", function () {
+                        if (document.activeElement === e) rememberSelection();
+                    });
                 }
-
-                // Selecting another article does not need to post the previous HTML.
-                // Clear it during capture, before the DropDownList AutoPostBack handler runs.
+                // Do not post the previous article's HTML when switching the article dropdown.
                 var documents = document.getElementById("<%= ddlDocuments.ClientID %>");
-                if (documents && h) {
-                    documents.addEventListener("change", function () {
-                        h.value = "";
-                    }, true);
-                }
+                if (documents && h) documents.addEventListener("change", function () { h.value = ""; }, true);
             }
-            return { syncContent:syncContent, command:command, heading:heading, insertLink:insertLink, insertTable:insertTable, togglePreview:togglePreview, init:init };
+            return {
+                syncContent:syncContent, command:command, heading:heading,
+                insertLink:insertLink, insertTable:insertTable,
+                prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
+            };
         })();
         document.addEventListener("DOMContentLoaded", HelpEditor.init);
     </script>
@@ -130,6 +199,16 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Tebal" onclick="HelpEditor.command('bold')"><i class="bi bi-type-bold"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Miring" onclick="HelpEditor.command('italic')"><i class="bi bi-type-italic"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Garis bawah" onclick="HelpEditor.command('underline')"><i class="bi bi-type-underline"></i></button>
+                <input type="color" class="form-control form-control-color" value="#212529" title="Warna teks" aria-label="Warna teks" onchange="HelpEditor.command('foreColor',this.value)" />
+                <select class="form-select form-select-sm" style="width:auto;min-width:125px" title="Jenis huruf" aria-label="Jenis huruf" onchange="HelpEditor.command('fontName',this.value);this.selectedIndex=0;">
+                    <option value="">Jenis huruf</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Tahoma">Tahoma</option>
+                    <option value="Verdana">Verdana</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                </select>
                 <button type="button" class="btn btn-sm btn-light border" title="Judul bagian" onclick="HelpEditor.heading('h3')">H3</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Subjudul" onclick="HelpEditor.heading('h4')">H4</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar" onclick="HelpEditor.command('insertUnorderedList')"><i class="bi bi-list-ul"></i></button>
@@ -148,17 +227,17 @@
                         <asp:FileUpload ID="fuMedia" runat="server" CssClass="form-control form-control-sm" />
                     </div>
                     <div class="col-12 col-md-5">
-                        <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-outline-primary btn-sm w-100" OnClick="btnUploadMedia_Click" OnClientClick="return HelpEditor.syncContent();" />
+                        <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-outline-primary btn-sm w-100" OnClick="btnUploadMedia_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
                     </div>
                     <div class="col-12">
                         <label class="form-label small">Atau masukkan URL video YouTube / MP4</label>
                         <div class="input-group">
                             <asp:TextBox ID="txtVideoUrl" runat="server" CssClass="form-control form-control-sm" placeholder="https://..." />
-                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.syncContent();" />
+                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.prepareMediaInsertion();" />
                         </div>
                     </div>
                 </div>
-                <div class="form-text">File media disimpan satu kali dan dapat dipakai kembali di artikel atau revisi lain.</div>
+                <div class="form-text">Letakkan kursor pada posisi gambar atau video yang diinginkan sebelum menekan tombol sisipkan. File media disimpan satu kali dan dapat dipakai kembali di artikel atau revisi lain.</div>
             </div>
             <div class="row g-2 mt-3 align-items-end">
                 <div class="col-12 col-lg-8">
