@@ -2,6 +2,7 @@ using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Web;
@@ -309,7 +310,43 @@ namespace INSPEC.Secure
 
             byte[] hash;
             using (SHA256 sha = SHA256.Create())
-                hash = sha.ComputeHash(fuMedia.FileBytes);
+            {
+                fuMedia.PostedFile.InputStream.Position = 0;
+                hash = sha.ComputeHash(fuMedia.PostedFile.InputStream);
+                fuMedia.PostedFile.InputStream.Position = 0;
+            }
+
+            string mediaName = Path.GetFileNameWithoutExtension(fuMedia.FileName);
+            int mediaId;
+            string mediaUrl = GetOrCreateUploadedMedia(mediaType, mediaName, extension, contentType, fuMedia.PostedFile, hash, out mediaId);
+
+            string html = hfContentHtml.Value ?? String.Empty;
+            string mediaHtml = mediaType == "IMAGE"
+                ? "<figure class=\"help-ui-figure\"><img class=\"img-fluid\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\" alt=\"" + HttpUtility.HtmlAttributeEncode(mediaName) + "\" loading=\"lazy\" /></figure>"
+                : "<div class=\"help-video-wrap\"><video controls playsinline preload=\"metadata\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\"></video></div>";
+            hfContentHtml.Value = AppendToArticle(html, mediaHtml);
+            lblStatus.Text = "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
+        }
+
+        private string GetOrCreateUploadedMedia(string mediaType, string mediaName, string extension, string contentType, HttpPostedFile postedFile, byte[] hash, out int mediaId)
+        {
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable existing = br.EQueryP(
+                    @"SELECT TOP 1 DocumentMediaID,MediaURL
+                      FROM dbo.INSPEC_M_DocumentMedia
+                      WHERE MediaType=@Type AND MediaHash=@Hash AND IsActive=1",
+                    new SqlParameter[] {
+                        new SqlParameter("@Type", mediaType),
+                        new SqlParameter("@Hash", SqlDbType.VarBinary, 32) { Value = hash }
+                    }
+                );
+                if (existing.Rows.Count > 0)
+                {
+                    mediaId = Convert.ToInt32(existing.Rows[0]["DocumentMediaID"]);
+                    return Convert.ToString(existing.Rows[0]["MediaURL"]);
+                }
+            }
 
             string webFolder = (PB.Path_WebFolder1 ?? String.Empty).Trim();
             if (String.IsNullOrWhiteSpace(webFolder))
@@ -322,23 +359,14 @@ namespace INSPEC.Secure
             string fileName = BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant() + extension;
             string physicalPath = Path.Combine(mediaFolder, fileName);
             if (!File.Exists(physicalPath))
-                fuMedia.SaveAs(physicalPath);
+            {
+                postedFile.InputStream.Position = 0;
+                using (FileStream output = File.Create(physicalPath))
+                    postedFile.InputStream.CopyTo(output);
+            }
 
             string relativePath = Path.Combine("INSPEC", "Help", "Media", fileName);
             string mediaUrl = "/ToolsLib/INSPEC/Help/Media/" + fileName;
-            string mediaName = Path.GetFileNameWithoutExtension(fuMedia.FileName);
-            int mediaId = GetOrCreateUploadedMedia(mediaType, mediaName, fileName, relativePath, mediaUrl, contentType, fuMedia.PostedFile.ContentLength, hash);
-
-            string html = hfContentHtml.Value ?? String.Empty;
-            string mediaHtml = mediaType == "IMAGE"
-                ? "<figure class=\"help-ui-figure\"><img class=\"img-fluid\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\" alt=\"" + HttpUtility.HtmlAttributeEncode(mediaName) + "\" loading=\"lazy\" /></figure>"
-                : "<div class=\"help-video-wrap\"><video controls playsinline preload=\"metadata\" data-document-media-id=\"" + mediaId + "\" src=\"" + HttpUtility.HtmlAttributeEncode(mediaUrl) + "\"></video></div>";
-            hfContentHtml.Value = AppendToArticle(html, mediaHtml);
-            lblStatus.Text = "Media berhasil ditambahkan. Simpan draft untuk menyimpan perubahan artikel.";
-        }
-
-        private int GetOrCreateUploadedMedia(string mediaType, string mediaName, string fileName, string mediaPath, string mediaUrl, string contentType, int fileSize, byte[] hash)
-        {
             using (var br = new WAL.BR.CF())
             {
                 DataTable d = br.EQueryP(
@@ -354,20 +382,21 @@ namespace INSPEC.Secure
                         VALUES(@ID,@Type,@Name,@FileName,@Path,@URL,@ContentType,@FileSize,@Hash,1,@UserID,GETDATE());
                       END;
                       COMMIT TRANSACTION;
-                      SELECT @ID AS DocumentMediaID;",
+                      SELECT TOP 1 DocumentMediaID,MediaURL FROM dbo.INSPEC_M_DocumentMedia WHERE MediaType=@Type AND MediaHash=@Hash;",
                     new SqlParameter[] {
                         new SqlParameter("@Type", mediaType),
                         new SqlParameter("@Hash", SqlDbType.VarBinary, 32) { Value = hash },
                         new SqlParameter("@Name", mediaName),
                         new SqlParameter("@FileName", fileName),
-                        new SqlParameter("@Path", mediaPath),
+                        new SqlParameter("@Path", relativePath),
                         new SqlParameter("@URL", mediaUrl),
                         new SqlParameter("@ContentType", contentType),
-                        new SqlParameter("@FileSize", fileSize),
+                        new SqlParameter("@FileSize", postedFile.ContentLength),
                         new SqlParameter("@UserID", Convert.ToString(Master.Mn_EmployeeID).Trim())
                     }
                 );
-                return Convert.ToInt32(d.Rows[0]["DocumentMediaID"]);
+                mediaId = Convert.ToInt32(d.Rows[0]["DocumentMediaID"]);
+                return Convert.ToString(d.Rows[0]["MediaURL"]);
             }
         }
 
