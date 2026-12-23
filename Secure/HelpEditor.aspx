@@ -485,13 +485,13 @@
 </asp:Content>
 <asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <div class="help-editor-page container-fluid">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+<%--    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
         <div>
             <h1 class="h4 fw-bold mb-1">Help Center Editor</h1>
             <div class="small text-muted">Kelola artikel, gambar, video, dan riwayat revisi panduan.</div>
         </div>
         <a href="Help.aspx" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali ke Help Center</a>
-    </div>
+    </div>--%>
     <asp:Label ID="lblStatus" runat="server" CssClass="help-editor-status small text-muted d-block mb-2" />
     <div class="help-editor-workspace">
         <aside class="help-editor-sidebar">
