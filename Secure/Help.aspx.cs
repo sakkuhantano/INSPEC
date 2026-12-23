@@ -52,17 +52,55 @@ namespace INSPEC.Secure
         {
             using (var br = new WAL.BR.CF())
             {
-                DataTable d = br.EQueryP(
-                    @"SELECT HelpDocumentID,DocumentKey,PublishedTitle AS Title,PublishedCategory AS Category,PublishedDisplayOrder AS DisplayOrder,
-                             RIGHT('00'+CONVERT(VARCHAR(10),PublishedDisplayOrder),2) AS DisplayNo
-                      FROM dbo.INSPEC_M_HelpDocument
-                      WHERE IsActive=1 AND IsPublished=1 AND PublishedContentHTML IS NOT NULL
-                      ORDER BY PublishedDisplayOrder,HelpDocumentID",
-                    new SqlParameter[0]
-                );
+                DataTable d;
+                try
+                {
+                    d = br.EQueryP(
+                        @"SELECT HelpDocumentID,DocumentKey,PublishedTitle AS Title,PublishedCategory AS Category,PublishedDisplayOrder AS DisplayOrder,
+                                 RIGHT('00'+CONVERT(VARCHAR(10),PublishedDisplayOrder),2) AS DisplayNo
+                          FROM dbo.INSPEC_M_HelpDocument
+                          WHERE IsActive=1 AND IsPublished=1 AND PublishedContentHTML IS NOT NULL
+                          ORDER BY PublishedDisplayOrder,HelpDocumentID",
+                        new SqlParameter[0]
+                    );
+                }
+                catch
+                {
+                    // Keep the existing Help navigation available until the SQL migration is run.
+                    d = GetLegacyHelpDocuments();
+                }
                 rptHelpDocuments.DataSource = d;
                 rptHelpDocuments.DataBind();
             }
+        }
+
+        private static DataTable GetLegacyHelpDocuments()
+        {
+            DataTable d = new DataTable();
+            d.Columns.Add("DocumentKey", typeof(string));
+            d.Columns.Add("Category", typeof(string));
+            d.Columns.Add("DisplayNo", typeof(string));
+            d.Columns.Add("Title", typeof(string));
+            string[,] rows = new string[,]
+            {
+                { "01-Getting-Started.html", "basics", "01", "Mulai menggunakan INSPEC" },
+                { "02-Inspection-Entry-Staff.html", "staff", "02", "Staff – Inspection Entry" },
+                { "03-Checklist-Photos-Summary.html", "staff", "03", "Checklist, foto & summary" },
+                { "04-Offline-and-Sync.html", "offline", "04", "Draft, offline & Sync" },
+                { "05-SPV-Inspection-Approval.html", "spv", "05", "SPV – Inspection Approval" },
+                { "06-Chief-Batch-Approval.html", "chief", "06", "Chief – Batch Approval" },
+                { "07-Outstanding-Inspection.html", "schedule", "07", "Outstanding Inspection" },
+                { "08-Work-Orders.html", "modules", "08", "Work Orders" },
+                { "09-Daily-Log.html", "modules", "09", "Daily Log" },
+                { "10-Meter-Reading.html", "modules", "10", "Meter Reading" },
+                { "11-Motor-Inspection.html", "staff", "11", "Staff – Inspection Motor" },
+                { "13-Lighting-and-Parking-Inspection.html", "modules", "12", "Lighting & Parking Inspection" },
+                { "12-Profile-and-Settings.html", "basics", "13", "Profile & Settings" },
+                { "14-FAQ-Troubleshooting.html", "basics", "14", "FAQ & Troubleshooting" }
+            };
+            for (int i = 0; i < rows.GetLength(0); i++)
+                d.Rows.Add(rows[i, 0], rows[i, 1], rows[i, 2], rows[i, 3]);
+            return d;
         }
 
         private bool IsAdministrator()
