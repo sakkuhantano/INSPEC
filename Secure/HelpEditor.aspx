@@ -71,6 +71,162 @@
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
             }
+            function insertHelpSteps() {
+                var e = editor();
+                if (!e) return;
+
+                if (!restoreSelection())
+                    e.focus();
+
+                function findOrderedList(node) {
+                    if (node && node.nodeType === 3)
+                        node = node.parentNode;
+                    while (node && node !== e) {
+                        if (node.nodeType === 1 && node.tagName === "OL")
+                            return node;
+                        node = node.parentNode;
+                    }
+                    return null;
+                }
+
+                var selection = window.getSelection();
+                var list = null;
+                if (selection && selection.rangeCount > 0) {
+                    list = findOrderedList(selection.getRangeAt(0).commonAncestorContainer);
+                    if (!list)
+                        list = findOrderedList(selection.anchorNode);
+                }
+
+                if (!list) {
+                    document.execCommand("insertOrderedList", false, null);
+                    selection = window.getSelection();
+                    if (selection && selection.rangeCount > 0) {
+                        list = findOrderedList(selection.getRangeAt(0).commonAncestorContainer);
+                        if (!list)
+                            list = findOrderedList(selection.anchorNode);
+                    }
+                }
+
+                if (list) {
+                    list.classList.add("help-steps");
+                }
+
+                rememberSelection();
+                syncContent();
+            }
+            function setCardBackground(value) {
+                var picker = document.getElementById("helpCardBackground");
+                if (picker && /^#[0-9a-f]{6}$/i.test(value || ""))
+                    picker.value = value;
+            }
+
+            function syncCardBackgroundPreset() {
+                var picker = document.getElementById("helpCardBackground");
+                var preset = document.getElementById("helpCardBackgroundPreset");
+                if (!picker || !preset) return;
+                var matched = false;
+                for (var i = 0; i < preset.options.length; i++) {
+                    if (preset.options[i].value &&
+                        preset.options[i].value.toLowerCase() === picker.value.toLowerCase()) {
+                        preset.selectedIndex = i;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched) preset.value = "";
+            }
+
+            function insertCustomCallout() {
+                var e = editor();
+                if (!e) return;
+
+                var iconPicker = document.getElementById("helpCardIcon");
+                var backgroundPicker = document.getElementById("helpCardBackground");
+                var iconClass = iconPicker ? iconPicker.value : "bi-lightbulb-fill";
+                var backgroundColor = backgroundPicker ? backgroundPicker.value : "#eef5ff";
+
+                if (!/^bi-[a-z0-9-]+$/.test(iconClass))
+                    iconClass = "bi-lightbulb-fill";
+                if (!/^#[0-9a-f]{6}$/i.test(backgroundColor))
+                    backgroundColor = "#eef5ff";
+
+                restoreSelection();
+                var selection = window.getSelection();
+                var range;
+                if (selection && selection.rangeCount > 0 && rangeIsInsideEditor(selection.getRangeAt(0), e)) {
+                    range = selection.getRangeAt(0).cloneRange();
+                } else {
+                    range = document.createRange();
+                    range.selectNodeContents(e);
+                    range.collapse(false);
+                }
+
+                var selectedContent = null;
+                if (!range.collapsed)
+                    selectedContent = range.extractContents();
+
+                var card = document.createElement("div");
+                card.className = "help-callout help-callout-custom";
+                card.style.backgroundColor = backgroundColor;
+
+                var icon = document.createElement("i");
+                icon.className = "bi " + iconClass;
+                icon.setAttribute("aria-hidden", "true");
+
+                var body = document.createElement("div");
+                var heading = document.createElement("strong");
+                heading.textContent = "Judul card";
+                body.appendChild(heading);
+                body.appendChild(document.createElement("br"));
+
+                if (selectedContent && selectedContent.childNodes.length) {
+                    body.appendChild(selectedContent);
+                } else {
+                    body.appendChild(document.createTextNode("Tulis isi card di sini."));
+                }
+
+                card.appendChild(icon);
+                card.appendChild(body);
+
+                // Put the card between paragraphs and keep the text after the cursor.
+                var paragraph = range.startContainer;
+                if (paragraph && paragraph.nodeType === 3)
+                    paragraph = paragraph.parentNode;
+                while (paragraph && paragraph !== e &&
+                       !(paragraph.nodeType === 1 && paragraph.tagName === "P"))
+                    paragraph = paragraph.parentNode;
+
+                if (paragraph && paragraph !== e && paragraph.parentNode) {
+                    var tailRange = document.createRange();
+                    tailRange.setStart(range.startContainer, range.startOffset);
+                    tailRange.setEnd(paragraph, paragraph.childNodes.length);
+                    var tailContent = tailRange.extractContents();
+
+                    var afterParagraph = paragraph.cloneNode(false);
+                    afterParagraph.appendChild(tailContent);
+
+                    var parent = paragraph.parentNode;
+                    parent.insertBefore(card, paragraph.nextSibling);
+
+                    if (afterParagraph.textContent || afterParagraph.querySelector("img,video,iframe,table"))
+                        parent.insertBefore(afterParagraph, card.nextSibling);
+
+                    if (!paragraph.textContent && !paragraph.querySelector("img,video,iframe,table"))
+                        parent.removeChild(paragraph);
+                } else {
+                    range.insertNode(card);
+                }
+
+                // Place the caret inside the card body for immediate editing.
+                var endRange = document.createRange();
+                endRange.selectNodeContents(body);
+                endRange.collapse(false);
+                selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(endRange);
+                rememberSelection();
+                syncContent();
+            }
             function prepareMediaInsertion() {
                 var e = editor();
                 if (!e) return true;
@@ -142,7 +298,9 @@
             }
             return {
                 syncContent:syncContent, command:command, heading:heading,
-                insertLink:insertLink, insertTable:insertTable,
+                insertLink:insertLink, insertTable:insertTable, insertHelpSteps:insertHelpSteps,
+                insertCustomCallout:insertCustomCallout,
+                setCardBackground:setCardBackground, syncCardBackgroundPreset:syncCardBackgroundPreset,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
         })();
@@ -213,8 +371,40 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Subjudul" onclick="HelpEditor.heading('h4')">H4</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar" onclick="HelpEditor.command('insertUnorderedList')"><i class="bi bi-list-ul"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar bernomor" onclick="HelpEditor.command('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Daftar langkah dengan nomor bulat biru" onclick="HelpEditor.insertHelpSteps()"><i class="bi bi-list-ol text-primary me-1"></i>Langkah</button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
+                <select id="helpCardIcon" class="form-select form-select-sm" style="width:auto;min-width:145px" title="Pilih ikon card" aria-label="Ikon card">
+                    <option value="bi-lightbulb-fill">Lampu</option>
+                    <option value="bi-question-circle-fill">Pertanyaan</option>
+                    <option value="bi-info-circle-fill">Informasi</option>
+                    <option value="bi-exclamation-triangle-fill">Peringatan</option>
+                    <option value="bi-check-circle-fill">Selesai / Tips</option>
+                    <option value="bi-shield-check">Keamanan</option>
+                    <option value="bi-clipboard-check-fill">Checklist</option>
+                    <option value="bi-chat-square-text-fill">Catatan</option>
+                    <option value="bi-star-fill">Penting</option>
+                    <option value="bi-gear-fill">Pengaturan</option>
+                </select>
+                <select id="helpCardBackgroundPreset" class="form-select form-select-sm" style="width:auto;min-width:155px" title="Pilihan warna background card" aria-label="Pilihan warna background card" onchange="HelpEditor.setCardBackground(this.value)">
+                    <option value="#eef5ff" selected>Biru lembut</option>
+                    <option value="#fff3cd">Kuning lembut</option>
+                    <option value="#e7f5ec">Hijau lembut</option>
+                    <option value="#fce8e8">Merah muda</option>
+                    <option value="#f1ebff">Ungu lembut</option>
+                    <option value="#fce7f3">Pink lembut</option>
+                    <option value="#e6f7fb">Cyan lembut</option>
+                    <option value="#fff0e0">Oranye lembut</option>
+                    <option value="#f1f3f5">Abu-abu</option>
+                    <option value="#f5f5dc">Beige</option>
+                    <option value="#f0fff0">Honeydew</option>
+                    <option value="#f0f8ff">Alice blue</option>
+                    <option value="#e6e6fa">Lavender</option>
+                    <option value="#ffffff">Putih</option>
+                    <option value="">Custom RGB</option>
+                </select>
+                <input type="color" id="helpCardBackground" class="form-control form-control-color" value="#eef5ff" title="Warna custom RGB" aria-label="Warna custom RGB" oninput="HelpEditor.syncCardBackgroundPreset()" />
+                <button type="button" class="btn btn-sm btn-outline-primary" title="Sisipkan card dengan ikon dan warna terpilih" onclick="HelpEditor.insertCustomCallout()"><i class="bi bi-card-text me-1"></i>Sisipkan Card</button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
