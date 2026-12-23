@@ -5407,6 +5407,7 @@ async function saveBatchInspectionPoint(status, options) {
         window.closeInspectionMapPointChecklistSheet(true);
     document.getElementById("inspectionChecklistPane").classList.add("d-none");
     if (typeof showInspectionMapWorkspace === "function") showInspectionMapWorkspace(record, true);
+    updateInspectionScrollTools();
     if (typeof refreshInspectionMapPointStatuses === "function") refreshInspectionMapPointStatuses();
     if (!options.silent) showToast(point.PointCode + " tersimpan dengan status " + point.Status + ".", "success");
 }
@@ -7538,6 +7539,7 @@ function showInspectionEditorTab(tab) {
         }
         document.body.classList.remove("inspection-map-tab-active", "inspection-map-mobile-active");
         updateInspectionParameterTabGate();
+        updateInspectionScrollTools();
         return;
     }
     const isBatch = currentInspectionRecord &&
@@ -7574,6 +7576,7 @@ function showInspectionEditorTab(tab) {
     document.getElementById("btnInspectionChecklistTab").classList.toggle("active", !p);
     const sectionNavHost = document.getElementById("inspectionSectionNavHost");
     if (sectionNavHost) sectionNavHost.classList.toggle("d-none", p);
+    updateInspectionScrollTools();
 }
 function isInspectionParameterSelectionComplete() {
     const typeCode = document.getElementById("selInspectionType").value;
@@ -8830,6 +8833,21 @@ function updateInspectionScrollTools() {
     const scrollUp = document.getElementById("inspectionScrollUp");
     const scrollDown = document.getElementById("inspectionScrollDown");
     if (!tools || !scrollUp || !scrollDown) return;
+
+    // On mobile, hide the floating page-scroll controls while the Motor picker is active.
+    // They reappear automatically when the technician opens a Motor checklist.
+    const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
+    const mobileMotorPicker = !!(window.matchMedia &&
+        window.matchMedia("(max-width: 575.98px)").matches &&
+        currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord) &&
+        motorWorkspace && !motorWorkspace.classList.contains("d-none"));
+    if (mobileMotorPicker) {
+        tools.classList.remove("is-visible");
+        tools.style.setProperty("display", "none", "important");
+        tools.setAttribute("aria-hidden", "true");
+        return;
+    }
+    tools.removeAttribute("aria-hidden");
 
     const metrics = getInspectionScrollMetrics();
     const canScroll = metrics.max > 4;
