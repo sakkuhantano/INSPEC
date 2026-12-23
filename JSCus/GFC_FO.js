@@ -2165,12 +2165,49 @@ async function uploadPendingInspections() {
             const requirement = ["NONE", "BEFORE", "AFTER", "BOTH"].includes(requirementValue) ? requirementValue : "BOTH";
             const requiredTypes = requirement === "BOTH" ? ["BEFORE", "AFTER"] :
                 requirement === "BEFORE" ? ["BEFORE"] : requirement === "AFTER" ? ["AFTER"] : [];
+            const isDynamicMotorParam = String(record.InspectionMode || "").toUpperCase() === "BATCH" &&
+                String(record.InspectionPointMode || "").toUpperCase() === "DYNAMIC" &&
+                String(record.ScheduleSelectionMode || "PARAM").toUpperCase() === "PARAM";
+            const motorPointRequiresAfterPhoto = point => {
+                if (!isDynamicMotorParam || requirement === "NONE") return false;
+                const snapshot = record.TemplateSnapshot || {};
+                const sections = Array.isArray(snapshot.sections) ? snapshot.sections :
+                    (Array.isArray(snapshot.Sections) ? snapshot.Sections : []);
+                const answers = Array.isArray(point && point.Items) ? point.Items : [];
+                for (const answer of answers) {
+                    const itemId = Number(answer.IDItem || answer.idItem || 0);
+                    const selected = String(answer.Value == null
+                        ? (answer.value == null ? "" : answer.value) : answer.Value).trim();
+                    if (!itemId || !selected) continue;
+                    let templateItem = null;
+                    for (const section of sections) {
+                        const items = Array.isArray(section.items) ? section.items :
+                            (Array.isArray(section.Items) ? section.Items : []);
+                        templateItem = items.find(item =>
+                            Number(item.idItem || item.IDItem || 0) === itemId);
+                        if (templateItem) break;
+                    }
+                    if (!templateItem ||
+                        String(templateItem.type || templateItem.ItemType || "").toUpperCase() !== "OPTION") continue;
+                    const raw = templateItem.photoAfterRequiredOptions !== undefined
+                        ? templateItem.photoAfterRequiredOptions
+                        : (templateItem.PhotoAfterRequiredOptions !== undefined
+                            ? templateItem.PhotoAfterRequiredOptions : templateItem.RemarkRequiredOptions);
+                    const options = Array.isArray(raw) ? raw : String(raw || "").split(";");
+                    if (options.some(option =>
+                        String(option == null ? "" : option).trim().toUpperCase() === selected.toUpperCase()))
+                        return true;
+                }
+                return false;
+            };
             if (["BATCH", "LIGHTNING"].includes(String(record.InspectionMode || "STANDARD").toUpperCase())) {
                 const pointRows = record.Points || [];
                 const eachPointReady = pointRows.length > 0 && pointRows.every(point => {
                     const pointPhotos = photos.filter(photo => String(photo.PointID || "") === String(point.ClientPointID || ""));
+                    const pointRequiredTypes = requiredTypes.filter(type =>
+                        type !== "AFTER" || !isDynamicMotorParam || motorPointRequiresAfterPhoto(point));
                     return ["DONE", "ABNORMAL"].includes(String(point.Status || "").toUpperCase()) &&
-                        requiredTypes.every(type => pointPhotos.some(photo => String(photo.Type || "").toUpperCase() === type));
+                        pointRequiredTypes.every(type => pointPhotos.some(photo => String(photo.Type || "").toUpperCase() === type));
                 });
                 if (eachPointReady) ready.push(record); else waiting++;
             } else if (requiredTypes.every(type => photos.some(photo => String(photo.Type || "").toUpperCase() === type))) ready.push(record);
