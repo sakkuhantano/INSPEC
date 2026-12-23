@@ -1,0 +1,167 @@
+<%@ Page Title="Help Editor" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="HelpEditor.aspx.cs" Inherits="INSPEC.Secure.HelpEditor" %>
+<%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
+<asp:Content ID="HelpEditorHead" ContentPlaceHolderID="head" runat="server">
+    <link rel="stylesheet" type="text/css" href="../CSSCus/help.css" />
+    <style>
+        .help-editor-page{max-width:1500px;margin:0 auto;padding:1rem 0 2rem}
+        .help-editor-workspace{display:grid;grid-template-columns:260px minmax(0,1fr);gap:1rem}
+        .help-editor-sidebar,.help-editor-main{background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.85rem;padding:1rem;min-width:0}
+        .help-editor-canvas{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem;background:var(--bs-body-bg);outline:none}
+        .help-editor-canvas:focus{border-color:var(--bs-primary);box-shadow:0 0 0 .2rem rgba(var(--bs-primary-rgb),.12)}
+        .help-editor-preview{min-height:480px;max-height:70vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.65rem;padding:1.25rem}
+        .help-editor-toolbar{display:flex;flex-wrap:wrap;gap:.35rem;padding:.55rem;border:1px solid var(--bs-border-color);border-radius:.65rem;background:var(--bs-tertiary-bg)}
+        .help-editor-toolbar .btn{min-width:36px}
+        .help-editor-document-list{max-height:65vh;overflow:auto}
+        .help-editor-document-list .form-select{font-size:.82rem}
+        .help-editor-status{min-height:1.5rem}
+        .help-editor-canvas img,.help-editor-preview img{max-width:100%;height:auto}
+        .help-editor-canvas video,.help-editor-preview video,.help-editor-canvas iframe,.help-editor-preview iframe{max-width:100%;width:min(100%,760px);aspect-ratio:16/9}
+        @media(max-width:767.98px){.help-editor-workspace{grid-template-columns:1fr}.help-editor-document-list{max-height:220px}.help-editor-canvas,.help-editor-preview{min-height:380px}}
+    </style>
+    <script type="text/javascript">
+        window.HelpEditor = (function () {
+            function editor() { return document.getElementById("helpEditorCanvas"); }
+            function preview() { return document.getElementById("helpEditorPreview"); }
+            function hidden() { return document.getElementById("<%= hfContentHtml.ClientID %>"); }
+            function syncContent() {
+                var e = editor();
+                if (e && hidden()) hidden().value = e.innerHTML;
+                return true;
+            }
+            function command(name, value) {
+                var e = editor(); if (!e) return;
+                e.focus(); document.execCommand(name, false, value || null); syncContent();
+            }
+            function heading(tag) {
+                var e = editor(); if (!e) return;
+                e.focus(); document.execCommand("formatBlock", false, tag); syncContent();
+            }
+            function insertLink() {
+                var url = window.prompt("Masukkan alamat tautan:");
+                if (!url) return;
+                command("createLink", url);
+            }
+            function insertTable() {
+                command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
+            }
+            function togglePreview() {
+                syncContent();
+                var e = editor(), p = preview();
+                if (!e || !p) return;
+                var show = p.classList.contains("d-none");
+                if (show) {
+                    p.innerHTML = e.innerHTML;
+                    p.classList.remove("d-none"); e.classList.add("d-none");
+                    document.getElementById("btnHelpPreview").innerHTML = '<i class="bi bi-pencil me-1"></i>Kembali ke Editor';
+                } else {
+                    e.classList.remove("d-none"); p.classList.add("d-none");
+                    document.getElementById("btnHelpPreview").innerHTML = '<i class="bi bi-eye me-1"></i>Preview';
+                }
+            }
+            function init() {
+                var e = editor(), h = hidden();
+                if (e && h && h.value) e.innerHTML = h.value;
+                if (e) {
+                    e.addEventListener("input", syncContent);
+                    e.addEventListener("blur", syncContent);
+                }
+            }
+            return { syncContent:syncContent, command:command, heading:heading, insertLink:insertLink, insertTable:insertTable, togglePreview:togglePreview, init:init };
+        })();
+        document.addEventListener("DOMContentLoaded", HelpEditor.init);
+    </script>
+</asp:Content>
+<asp:Content ID="HelpEditorBody" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+<div class="help-editor-page container-fluid">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1">Help Center Editor</h1>
+            <div class="small text-muted">Kelola artikel, gambar, video, dan riwayat revisi panduan.</div>
+        </div>
+        <a href="Help.aspx" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i>Kembali ke Help Center</a>
+    </div>
+    <asp:Label ID="lblStatus" runat="server" CssClass="help-editor-status small text-muted d-block mb-2" />
+    <div class="help-editor-workspace">
+        <aside class="help-editor-sidebar">
+            <label class="form-label fw-semibold small" for="<%= ddlDocuments.ClientID %>">Daftar Artikel</label>
+            <asp:DropDownList ID="ddlDocuments" runat="server" CssClass="form-select form-select-sm mb-2" AutoPostBack="true" OnSelectedIndexChanged="ddlDocuments_SelectedIndexChanged" />
+            <asp:Button ID="btnNewDocument" runat="server" Text="Artikel Baru" CssClass="btn btn-outline-primary btn-sm w-100 mb-3" OnClick="btnNewDocument_Click" />
+            <hr />
+            <label class="form-label fw-semibold small" for="<%= ddlVersions.ClientID %>">Riwayat Versi</label>
+            <asp:DropDownList ID="ddlVersions" runat="server" CssClass="form-select form-select-sm mb-2" />
+            <asp:Button ID="btnRestoreVersion" runat="server" Text="Pulihkan Versi" CssClass="btn btn-outline-secondary btn-sm w-100" OnClick="btnRestoreVersion_Click" OnClientClick="return HelpEditor.syncContent();" />
+            <div class="form-text mt-3">Pemulihan membuat revisi baru. Versi lama tetap tersimpan.</div>
+        </aside>
+        <section class="help-editor-main">
+            <asp:HiddenField ID="hfDocumentID" runat="server" />
+            <asp:HiddenField ID="hfContentHtml" runat="server" ClientIDMode="Static" />
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-lg-7">
+                    <label class="form-label small fw-semibold">Judul Artikel</label>
+                    <asp:TextBox ID="txtTitle" runat="server" CssClass="form-control" MaxLength="250" />
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label small fw-semibold">Kategori</label>
+                    <asp:DropDownList ID="ddlCategory" runat="server" CssClass="form-select">
+                        <asp:ListItem Value="basics">Dasar</asp:ListItem>
+                        <asp:ListItem Value="staff">Staff</asp:ListItem>
+                        <asp:ListItem Value="spv">SPV</asp:ListItem>
+                        <asp:ListItem Value="chief">Chief</asp:ListItem>
+                        <asp:ListItem Value="schedule">Jadwal</asp:ListItem>
+                        <asp:ListItem Value="offline">Offline &amp; Sync</asp:ListItem>
+                        <asp:ListItem Value="modules">Modul Lain</asp:ListItem>
+                    </asp:DropDownList>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label class="form-label small fw-semibold">Urutan</label>
+                    <asp:TextBox ID="txtDisplayOrder" runat="server" CssClass="form-control" TextMode="Number" />
+                </div>
+            </div>
+            <div class="help-editor-toolbar mb-2" role="toolbar" aria-label="Format artikel">
+                <button type="button" class="btn btn-sm btn-light border" title="Tebal" onclick="HelpEditor.command('bold')"><i class="bi bi-type-bold"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Miring" onclick="HelpEditor.command('italic')"><i class="bi bi-type-italic"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Garis bawah" onclick="HelpEditor.command('underline')"><i class="bi bi-type-underline"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Judul bagian" onclick="HelpEditor.heading('h3')">H3</button>
+                <button type="button" class="btn btn-sm btn-light border" title="Subjudul" onclick="HelpEditor.heading('h4')">H4</button>
+                <button type="button" class="btn btn-sm btn-light border" title="Daftar" onclick="HelpEditor.command('insertUnorderedList')"><i class="bi bi-list-ul"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Daftar bernomor" onclick="HelpEditor.command('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
+                <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
+            </div>
+            <div id="helpEditorCanvas" class="help-editor-canvas help-article" contenteditable="true" spellcheck="true"></div>
+            <div id="helpEditorPreview" class="help-editor-preview help-article d-none"></div>
+            <div class="border rounded-3 p-3 mt-3">
+                <div class="fw-semibold small mb-2">Tambahkan Gambar atau Video</div>
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small">Upload gambar / video</label>
+                        <asp:FileUpload ID="fuMedia" runat="server" CssClass="form-control form-control-sm" />
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <asp:Button ID="btnUploadMedia" runat="server" Text="Upload & Sisipkan" CssClass="btn btn-outline-primary btn-sm w-100" OnClick="btnUploadMedia_Click" OnClientClick="return HelpEditor.syncContent();" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Atau masukkan URL video YouTube / MP4</label>
+                        <div class="input-group">
+                            <asp:TextBox ID="txtVideoUrl" runat="server" CssClass="form-control form-control-sm" placeholder="https://..." />
+                            <asp:Button ID="btnInsertVideo" runat="server" Text="Sisipkan Video" CssClass="btn btn-outline-secondary btn-sm" OnClick="btnInsertVideo_Click" OnClientClick="return HelpEditor.syncContent();" />
+                        </div>
+                    </div>
+                </div>
+                <div class="form-text">File media disimpan satu kali dan dapat dipakai kembali di artikel atau revisi lain.</div>
+            </div>
+            <div class="row g-2 mt-3 align-items-end">
+                <div class="col-12 col-lg-8">
+                    <label class="form-label small">Catatan perubahan</label>
+                    <asp:TextBox ID="txtChangeRemark" runat="server" CssClass="form-control form-control-sm" MaxLength="500" placeholder="Contoh: Menambahkan langkah pemeriksaan..." />
+                </div>
+                <div class="col-12 col-lg-4 d-flex gap-2">
+                    <asp:Button ID="btnSaveDraft" runat="server" Text="Save Draft" CssClass="btn btn-outline-primary flex-fill" OnClick="btnSaveDraft_Click" OnClientClick="return HelpEditor.syncContent();" />
+                    <asp:Button ID="btnPublish" runat="server" Text="Publish" CssClass="btn btn-primary flex-fill" OnClick="btnPublish_Click" OnClientClick="return HelpEditor.syncContent();" />
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+</asp:Content>
