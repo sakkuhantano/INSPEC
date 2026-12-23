@@ -86,7 +86,27 @@
                 }
                 // Keep selected text and place the media immediately after it.
                 range.collapse(false);
-                range.insertNode(document.createComment("HELP_MEDIA_INSERT"));
+                var marker = document.createComment("HELP_MEDIA_INSERT");
+                range.insertNode(marker);
+
+                // Split a paragraph at the marker so a block image/video is inserted
+                // between paragraphs instead of becoming invalid nested paragraph content.
+                var block = marker.parentNode;
+                while (block && block !== e && !(block.nodeType === 1 && block.tagName === "P"))
+                    block = block.parentNode;
+                if (block && block !== e && block.parentNode) {
+                    var afterRange = document.createRange();
+                    afterRange.setStartAfter(marker);
+                    afterRange.setEnd(block, block.childNodes.length);
+                    var afterContent = afterRange.extractContents();
+                    var afterParagraph = block.cloneNode(false);
+                    afterParagraph.appendChild(afterContent);
+                    var parent = block.parentNode;
+                    parent.insertBefore(marker, block.nextSibling);
+                    if (afterParagraph.childNodes.length)
+                        parent.insertBefore(afterParagraph, marker.nextSibling);
+                }
+
                 savedRange = null;
                 return syncContent();
             }
