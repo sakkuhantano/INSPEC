@@ -1,4 +1,4 @@
-<%@ Page Title="Help Editor" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="HelpEditor.aspx.cs" Inherits="INSPEC.Secure.HelpEditor" %>
+<%@ Page Title="Help Editor" Language="C#" ValidateRequest="false" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="HelpEditor.aspx.cs" Inherits="INSPEC.Secure.HelpEditor" %>
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
 <asp:Content ID="HelpEditorHead" ContentPlaceHolderID="head" runat="server">
     <link rel="stylesheet" type="text/css" href="../CSSCus/help.css" />
