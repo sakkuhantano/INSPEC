@@ -94,7 +94,7 @@
         </aside>
         <section class="help-editor-main">
             <asp:HiddenField ID="hfDocumentID" runat="server" />
-            <asp:HiddenField ID="hfContentHtml" runat="server" ClientIDMode="Static" />
+            <asp:HiddenField ID="hfContentHtml" runat="server" ClientIDMode="Static" ValidateRequestMode="Disabled" />
             <div class="row g-2 mb-3">
                 <div class="col-12 col-lg-7">
                     <label class="form-label small fw-semibold">Judul Artikel</label>
