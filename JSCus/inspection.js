@@ -8834,14 +8834,18 @@ function updateInspectionScrollTools() {
     const scrollDown = document.getElementById("inspectionScrollDown");
     if (!tools || !scrollUp || !scrollDown) return;
 
-    // On mobile, hide the floating page-scroll controls while the Motor picker is active.
-    // They reappear automatically when the technician opens a Motor checklist.
+    // Hide the floating page-scroll controls while either Motor picker is open:
+    // the input workspace picker, or the mobile list inside Approval detail.
     const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
-    const mobileMotorPicker = !!(window.matchMedia &&
+    const mobileMotorWorkspacePicker = !!(window.matchMedia &&
         window.matchMedia("(max-width: 767.98px)").matches &&
         currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord) &&
         motorWorkspace && !motorWorkspace.classList.contains("d-none"));
-    if (mobileMotorPicker) {
+    const approvalMotorPickerOpen = !!(window.matchMedia &&
+        window.matchMedia("(max-width: 991.98px)").matches &&
+        document.body &&
+        document.body.classList.contains("inspection-motor-picker-open"));
+    if (mobileMotorWorkspacePicker || approvalMotorPickerOpen) {
         tools.classList.remove("is-visible");
         tools.style.setProperty("display", "none", "important");
         tools.setAttribute("aria-hidden", "true");
@@ -11191,6 +11195,11 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
                 renderMotorList();
             }));
         }
+
+        // The picker-open state is a BODY class, so the scroll-tools updater
+        // must be called explicitly after the class is toggled.
+        if (typeof updateInspectionScrollTools === "function")
+            updateInspectionScrollTools();
     };
     window.renderInspectionApprovalMotorList = renderMotorList;
     return '<div class="row g-3 inspection-approval-motor-layout">' +
