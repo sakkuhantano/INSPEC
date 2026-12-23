@@ -1909,6 +1909,88 @@ async function validatePendingInspectionConfigurations(records, companyId, locat
     return { validRecords: validRecords, blockedRecords: blockedRecords };
 }
 
+async function refreshPendingInspectionRecordsFromLatestMasters(login, companyId, locationId) {
+    if (!db || !db.objectStoreNames.contains("inspection_templates") ||
+        !db.objectStoreNames.contains("inspection_records")) return { updated: 0, skipped: 0 };
+
+    const employeeId = String(login && login.employeeid || "");
+    const [templates, records] = await Promise.all([
+        new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_templates", "readonly");
+            const req = tx.objectStore("inspection_templates").getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error || tx.error);
+        }),
+        new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readonly");
+            const req = tx.objectStore("inspection_records").getAll();
+            req.onsuccess = () => resolve(req.result || []);
+            req.onerror = () => reject(req.error || tx.error);
+        })
+    ]);
+
+    const normalize = value => String(value == null ? "" : value).trim().toUpperCase();
+    const latestByTemplate = new Map();
+    (templates || []).forEach(template => {
+        if (normalize(template.TemplateType || "I") !== "I") return;
+        if (template.CompanyID != null && String(template.CompanyID) !== String(companyId)) return;
+        if (template.LocationID != null && String(template.LocationID) !== String(locationId)) return;
+        const key = String(template.IDTemplate || "");
+        if (!key) return;
+        const current = latestByTemplate.get(key);
+        if (!current || Number(template.IDVersion || 0) > Number(current.IDVersion || 0))
+            latestByTemplate.set(key, template);
+    });
+
+    const updates = [];
+    let skipped = 0;
+    for (const record of records || []) {
+        if (String(record.Status || "").toUpperCase() !== "DONE" ||
+            !["PENDING", ""].includes(String(record.SyncStatus || "").toUpperCase()) ||
+            String(record.CompanyID || "") !== String(companyId) ||
+            String(record.LocationID || "") !== String(locationId) ||
+            String(record.OwnerEmployeeID || "") !== employeeId ||
+            normalize(record.TemplateType || "I") !== "I") continue;
+
+        const latest = latestByTemplate.get(String(record.IDTemplate || ""));
+        if (!latest || !Array.isArray(latest.sections || latest.Sections)) continue;
+        if (normalize(latest.TemplateNo) !== normalize(record.TemplateNo)) continue;
+
+        const latestVersionId = Number(latest.IDVersion || 0);
+        if (!latestVersionId) continue;
+        const latestSnapshot = JSON.parse(JSON.stringify(latest));
+        const snapshotChanged = latestVersionId !== Number(record.IDVersion || 0) ||
+            JSON.stringify(record.TemplateSnapshot || {}) !== JSON.stringify(latestSnapshot) ||
+            normalize(record.PhotoRequirement) !== normalize(latest.PhotoRequirement || "NONE");
+        if (!snapshotChanged) continue;
+
+        // Rebase only master metadata. Never rewrite checklist answers, Motor points,
+        // summary, follow-up, or photo blobs during the pre-upload refresh.
+        record.IDVersion = latestVersionId;
+        record.TemplateVersion = String(latest.Version || record.TemplateVersion || "");
+        record.TemplateNo = latest.TemplateNo || record.TemplateNo;
+        record.TemplateName = latest.TemplateName || record.TemplateName;
+        record.TemplateSnapshot = latestSnapshot;
+        record.PhotoRequirement = normalize(latest.PhotoRequirement || "NONE");
+        record.SyncStatus = "PENDING";
+        record.UpdatedAt = new Date().toISOString();
+        record.MasterVersionRefreshedAt = record.UpdatedAt;
+        updates.push(record);
+    }
+
+    if (updates.length) {
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction("inspection_records", "readwrite");
+            const store = tx.objectStore("inspection_records");
+            updates.forEach(record => store.put(record));
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error || new Error("Gagal memperbarui snapshot Master Inspection pada transaksi lokal."));
+            tx.onabort = () => reject(tx.error || new Error("Pembaruan snapshot Master Inspection dibatalkan."));
+        });
+    }
+    return { updated: updates.length, skipped: skipped };
+}
+
 async function uploadPendingInspections() {
     if (!navigator.onLine || !db || !db.objectStoreNames.contains("inspection_records")) return;
 
@@ -1938,6 +2020,14 @@ async function uploadPendingInspections() {
     const companyId = companyLocation[0] || "";
     const locationId = companyLocation[1] || "";
     const allowedSections = (login.section || "").split(";").filter(Boolean);
+
+    // Sync All downloads the latest active/effective Inspection masters first.
+    // Refresh each pending transaction's version snapshot from that newly cached
+    // master before any local photo preflight or server upload is performed.
+    const masterRefresh = await refreshPendingInspectionRecordsFromLatestMasters(login, companyId, locationId);
+    if (masterRefresh.updated) {
+        console.info("Pending Inspection snapshots refreshed from latest masters:", masterRefresh);
+    }
 
     async function cleanupConfirmedInspections() {
         const records = await new Promise((resolve, reject) => {
