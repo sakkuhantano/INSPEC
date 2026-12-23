@@ -11069,6 +11069,7 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
         const list = document.getElementById("inspectionApprovalDynamicPointList");
         const count = document.getElementById("inspectionApprovalDynamicPointCount");
         const pager = document.getElementById("inspectionApprovalDynamicPointPager");
+        const pagerTop = document.getElementById("inspectionApprovalDynamicPointPagerTop");
         const panel = document.querySelector(".inspection-approval-motor-list-panel");
         const toggle = document.getElementById("inspectionApprovalMotorListToggle");
         const closeButton = document.getElementById("inspectionApprovalMotorListClose");
@@ -11181,20 +11182,22 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
             }
         }
 
-        if (pager) {
-            pager.innerHTML = pageCount > 1
-                ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
-                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage - 1) +
-                    '"' + (data.listPage <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
-                    '<span class="small text-muted">' + data.listPage + ' / ' + pageCount + '</span>' +
-                    '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage + 1) +
-                    '"' + (data.listPage >= pageCount ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></div>'
-                : "";
-            pager.querySelectorAll("[data-motor-approval-page]").forEach(button => button.addEventListener("click", function () {
+        const pagerHtml = pageCount > 1
+            ? '<div class="d-flex align-items-center justify-content-between gap-2 mt-2">' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage - 1) +
+                '"' + (data.listPage <= 1 ? ' disabled' : '') + ' aria-label="Halaman sebelumnya"><i class="bi bi-chevron-left"></i></button>' +
+                '<span class="small text-muted">' + data.listPage + ' / ' + pageCount + '</span>' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary" data-motor-approval-page="' + (data.listPage + 1) +
+                '"' + (data.listPage >= pageCount ? ' disabled' : '') + ' aria-label="Halaman berikutnya"><i class="bi bi-chevron-right"></i></button></div>'
+            : "";
+        [pagerTop, pager].forEach(function (pagerHost) {
+            if (!pagerHost) return;
+            pagerHost.innerHTML = pagerHtml;
+            pagerHost.querySelectorAll("[data-motor-approval-page]").forEach(button => button.addEventListener("click", function () {
                 data.listPage = Number(this.getAttribute("data-motor-approval-page") || 1);
                 renderMotorList();
             }));
-        }
+        });
 
         // The picker-open state is a BODY class, so the scroll-tools updater
         // must be called explicitly after the class is toggled.
@@ -11222,6 +11225,7 @@ function renderInspectionApprovalBatchPoints(template, points, photos, isDynamic
                 '</div>' +
                 '<input type="search" id="inspectionApprovalDynamicPointSearch" class="form-control form-control-sm mb-2" ' +
                     'placeholder="Cari nomor polisi / motor..." autocomplete="off" aria-label="Cari Motor">' +
+                '<div id="inspectionApprovalDynamicPointPagerTop"></div>' +
                 '<div class="list-group" id="inspectionApprovalDynamicPointList"></div>' +
                 '<div id="inspectionApprovalDynamicPointPager"></div>' +
             '</div>' +
