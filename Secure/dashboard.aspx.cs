@@ -114,9 +114,17 @@ namespace INSPEC.Secure
                     section = String.Join(";", requestedSections);
                 }
                 DataTable dt = br.EQuery(
-@"SELECT B.IDTemplate, B.TemplateNo, B.TemplateName, B.SectionID, ISNULL(B.TemplateType,'W') TemplateType, ISNULL(B.InspectionTypeCode,'') InspectionTypeCode, ISNULL(B.InspectionTypeDetailCode,'') InspectionTypeDetailCode, ISNULL(B.CompanyScope,'S') CompanyScope, ISNULL(B.CompanyLocationList,'') CompanyLocationList, ISNULL(B.EmployeeList,'') EmployeeList, a.IDVersion, a.Version, a.StatusOption, ISNULL(a.RemarkRequiredOptions,'') VersionRemarkRequiredOptions, ISNULL(a.SummarySampleText,'') SummarySampleText, ISNULL(a.IsSummaryRequired,1) VersionIsSummaryRequired, ISNULL(a.IsFollowUpRequired,1) VersionIsFollowUpRequired, a.IsRemark1Required VersionIsRemark1Required, a.Remark1Text VersionRemark1Text, a.IsRemark2Required VersionIsRemark2Required, a.Remark2Text VersionRemark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement FROM PIP_M_CheckListWOPM_Version a 
+@"SELECT B.IDTemplate, B.TemplateNo, B.TemplateName, B.SectionID, ISNULL(B.TemplateType,'W') TemplateType, ISNULL(B.InspectionTypeCode,'') InspectionTypeCode, ISNULL(B.InspectionTypeDetailCode,'') InspectionTypeDetailCode, ISNULL(B.CompanyScope,'S') CompanyScope, ISNULL(B.CompanyLocationList,'') CompanyLocationList, ISNULL(B.EmployeeList,'') EmployeeList, a.IDVersion, a.Version, a.StatusOption, ISNULL(a.RemarkRequiredOptions,'') VersionRemarkRequiredOptions, ISNULL(a.SummarySampleText,'') SummarySampleText, ISNULL(a.IsSummaryRequired,1) VersionIsSummaryRequired, ISNULL(a.IsFollowUpRequired,1) VersionIsFollowUpRequired, a.IsRemark1Required VersionIsRemark1Required, a.Remark1Text VersionRemark1Text, a.IsRemark2Required VersionIsRemark2Required, a.Remark2Text VersionRemark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement, a.EffectiveDate FROM PIP_M_CheckListWOPM_Version a 
 JOIN PIP_M_CheckListWOPM b on A.IDTemplate=B.IDTemplate 
-WHERE b.IsActive=1
+WHERE (
+    b.IsActive=1
+    OR (@version<>'' AND EXISTS (
+        SELECT 1 FROM dbo.PIP_T_WO ExistingWO
+        WHERE ExistingWO.TemplateWOPM=B.TemplateNo AND ExistingWO.TemplateVersion=a.Version
+          AND ExistingWO.CompanyID=@CompanyID AND ExistingWO.LocationID=@LocationID
+          AND ExistingWO.SectionID=B.SectionID
+    ))
+)
 AND ISNULL(b.TemplateType,'W')=@TemplateType
 AND (a.Status='Active' OR (@version<>'' AND a.Status='Archieved' AND EXISTS (
     SELECT 1 FROM dbo.PIP_T_WO ExistingWO
@@ -124,6 +132,29 @@ AND (a.Status='Active' OR (@version<>'' AND a.Status='Archieved' AND EXISTS (
       AND ExistingWO.CompanyID=@CompanyID AND ExistingWO.LocationID=@LocationID
       AND ExistingWO.SectionID=B.SectionID
 )))
+AND (
+    @version<>''
+    OR (a.EffectiveDate IS NULL OR CONVERT(date,a.EffectiveDate)<=CONVERT(date,GETDATE()))
+)
+AND (
+    @version<>''
+    OR NOT EXISTS (
+        SELECT 1
+        FROM dbo.PIP_M_CheckListWOPM_Version newer
+        WHERE newer.IDTemplate=a.IDTemplate
+          AND newer.Status='Active'
+          AND (newer.EffectiveDate IS NULL OR CONVERT(date,newer.EffectiveDate)<=CONVERT(date,GETDATE()))
+          AND (
+              ISNULL(newer.EffectiveDate,CONVERT(datetime,'19000101',112)) >
+                  ISNULL(a.EffectiveDate,CONVERT(datetime,'19000101',112))
+              OR (
+                  ISNULL(newer.EffectiveDate,CONVERT(datetime,'19000101',112)) =
+                      ISNULL(a.EffectiveDate,CONVERT(datetime,'19000101',112))
+                  AND newer.IDVersion>a.IDVersion
+              )
+          )
+    )
+)
 AND (
     @TemplateType <> 'I'
     OR ISNULL(B.EmployeeList,'')='' OR (';' + ISNULL(B.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%')
@@ -159,6 +190,7 @@ ORDER BY CASE WHEN ISNULL(b.CompanyScope,'S')='S' THEN 0 ELSE 1 END, B.IDTemplat
                     dict["IDTemplate"] = Convert.ToInt32(row["IDTemplate"]);
                     dict["IDVersion"] = Convert.ToInt32(row["IDVersion"]);
                     dict["Version"] = row["Version"].ToString();
+                    dict["EffectiveDate"] = row["EffectiveDate"] == DBNull.Value ? null : Convert.ToDateTime(row["EffectiveDate"]).ToString("yyyy-MM-dd");
                     dict["SectionID"] = row["SectionID"].ToString();
                     dict["TemplateType"] = row["TemplateType"].ToString();
                     dict["InspectionTypeCode"] = row["InspectionTypeCode"].ToString();
@@ -207,7 +239,17 @@ JOIN PIP_M_CheckListWOPM m ON m.IDTemplate = v.IDTemplate
 WHERE m.IDTemplate=@IDTemplate
   AND v.IDVersion=@IDVersion
   AND m.TemplateNo = @TemplateNo
-  AND m.IsActive=1
+  AND (
+      m.IsActive=1
+      OR (@version<>'' AND EXISTS (
+          SELECT 1 FROM dbo.PIP_T_WO ExistingWO
+          WHERE ExistingWO.TemplateWOPM=m.TemplateNo
+            AND ExistingWO.TemplateVersion=v.Version
+            AND ExistingWO.CompanyID=@CompanyID
+            AND ExistingWO.LocationID=@LocationID
+            AND ExistingWO.SectionID=m.SectionID
+      ))
+  )
   AND ISNULL(m.TemplateType,'W')=@TemplateType
   -- The header query has already authorized the requested Active version or
   -- the exact archived version referenced by an existing WorkOrder.
