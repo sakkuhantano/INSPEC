@@ -14,7 +14,7 @@
         .help-editor-document-list{max-height:65vh;overflow:auto}
         .help-editor-document-list .form-select{font-size:.82rem}
         .help-editor-status{min-height:1.5rem}
-        .help-editor-canvas img,.help-editor-preview img{max-width:100%;height:auto}
+        .help-editor-canvas img,.help-editor-preview img{max-width:100%;height:auto}\n        .help-editor-canvas > .help-article,.help-editor-preview > .help-article{border:0;box-shadow:none;padding:0;margin:0}
         .help-editor-canvas video,.help-editor-preview video,.help-editor-canvas iframe,.help-editor-preview iframe{max-width:100%;width:min(100%,760px);aspect-ratio:16/9}
         @media(max-width:767.98px){.help-editor-workspace{grid-template-columns:1fr}.help-editor-document-list{max-height:220px}.help-editor-canvas,.help-editor-preview{min-height:380px}}
     </style>
@@ -129,8 +129,8 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
-            <div id="helpEditorCanvas" class="help-editor-canvas help-article" contenteditable="true" spellcheck="true"></div>
-            <div id="helpEditorPreview" class="help-editor-preview help-article d-none"></div>
+            <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
+            <div id="helpEditorPreview" class="help-editor-preview d-none"></div>
             <div class="border rounded-3 p-3 mt-3">
                 <div class="fw-semibold small mb-2">Tambahkan Gambar atau Video</div>
                 <div class="row g-2 align-items-end">
