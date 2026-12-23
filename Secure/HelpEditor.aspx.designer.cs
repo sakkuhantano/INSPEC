@@ -2,7 +2,6 @@ namespace INSPEC.Secure
 {
     public partial class HelpEditor
     {
-        protected global::System.Web.UI.WebControls.Label lblStatus;
         protected global::System.Web.UI.WebControls.DropDownList ddlDocuments;
         protected global::System.Web.UI.WebControls.Button btnNewDocument;
         protected global::System.Web.UI.WebControls.DropDownList ddlVersions;
