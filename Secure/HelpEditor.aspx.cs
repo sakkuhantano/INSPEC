@@ -13,37 +13,43 @@ using WAL;
 
 namespace INSPEC.Secure
 {
-    public partial class HelpEditor : Page
+    public partial class HelpEditor : WAL.PB
     {
+        #region Variables
+        private const string _MenuID = "10018";
+        #endregion
         protected void Page_Load(object sender, EventArgs e)
         {
-            EnsureAdministrator();
             if (!IsPostBack)
             {
+                // 0 : cache null   1 : otorisasi menu (true)   2 : otorisasi menu (false)
+                if (base.AllowRead(_MenuID) == 2)
+                    throw new Exception(WAL.GF.MSG_ACCESS_DENIED);
                 BindDocuments(0);
                 if (ddlDocuments.Items.Count > 0)
                     LoadDocument(Convert.ToInt32(ddlDocuments.SelectedValue));
                 else
                     ClearEditor();
             }
+
         }
 
-        private void EnsureAdministrator()
-        {
-            string employeeId = Convert.ToString(Master.Mn_EmployeeID).Trim();
-            if (employeeId.Length == 0)
-                throw new HttpException(403, "Access denied.");
+        //private void EnsureAdministrator()
+        //{
+        //    string employeeId = Convert.ToString(Master.Mn_EmployeeID).Trim();
+        //    if (employeeId.Length == 0)
+        //        throw new HttpException(403, "Access denied.");
 
-            using (var br = new WAL.BR.CF())
-            {
-                DataTable d = br.EQueryP(
-                    @"SELECT CASE WHEN EXISTS(SELECT 1 FROM dbo.SysWebUserUserGroup WHERE UserID=@U AND UserGroupID='administrator') THEN 1 ELSE 0 END AS IsAdmin",
-                    new SqlParameter[] { new SqlParameter("@U", employeeId) }
-                );
-                if (d.Rows.Count == 0 || Convert.ToInt32(d.Rows[0]["IsAdmin"]) != 1)
-                    throw new HttpException(403, "Only INSPEC administrators can edit Help Center articles.");
-            }
-        }
+        //    using (var br = new WAL.BR.CF())
+        //    {
+        //        DataTable d = br.EQueryP(
+        //            @"SELECT CASE WHEN EXISTS(SELECT 1 FROM dbo.SysWebUserUserGroup WHERE UserID=@U AND UserGroupID='administrator') THEN 1 ELSE 0 END AS IsAdmin",
+        //            new SqlParameter[] { new SqlParameter("@U", employeeId) }
+        //        );
+        //        if (d.Rows.Count == 0 || Convert.ToInt32(d.Rows[0]["IsAdmin"]) != 1)
+        //            throw new HttpException(403, "Only INSPEC administrators can edit Help Center articles.");
+        //    }
+        //}
 
         private void BindDocuments(int selectedId)
         {

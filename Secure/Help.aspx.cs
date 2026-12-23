@@ -9,7 +9,7 @@ using WAL;
 
 namespace INSPEC.Secure
 {
-    public partial class Help : Page
+    public partial class Help : WAL.PB
     {
         private static readonly string[] LegacyHelpDocumentFiles = new string[]
         {
@@ -120,7 +120,7 @@ namespace INSPEC.Secure
                 d.Rows.Add(rows[i, 0], rows[i, 1], rows[i, 2], rows[i, 3]);
             return d;
         }
-
+        
         private bool IsAdministrator()
         {
             string employeeId = String.Empty;
