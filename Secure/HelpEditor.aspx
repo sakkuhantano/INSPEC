@@ -71,6 +71,88 @@
             function insertTable() {
                 command("insertHTML", '<table class="table table-bordered"><thead><tr><th>Kolom 1</th><th>Kolom 2</th></tr></thead><tbody><tr><td>Isi</td><td>Isi</td></tr></tbody></table><p></p>');
             }
+            function insertWarningCallout() {
+                var e = editor();
+                if (!e) return;
+
+                restoreSelection();
+                var selection = window.getSelection();
+                var range;
+                if (selection && selection.rangeCount > 0 && rangeIsInsideEditor(selection.getRangeAt(0), e)) {
+                    range = selection.getRangeAt(0).cloneRange();
+                } else {
+                    range = document.createRange();
+                    range.selectNodeContents(e);
+                    range.collapse(false);
+                }
+
+                var selectedContent = null;
+                if (!range.collapsed)
+                    selectedContent = range.extractContents();
+
+                var card = document.createElement("div");
+                card.className = "help-callout help-callout-warning";
+
+                var icon = document.createElement("i");
+                icon.className = "bi bi-exclamation-triangle-fill";
+                icon.setAttribute("aria-hidden", "true");
+
+                var body = document.createElement("div");
+                var heading = document.createElement("strong");
+                heading.textContent = "Perhatian!";
+                body.appendChild(heading);
+                body.appendChild(document.createElement("br"));
+
+                if (selectedContent && selectedContent.childNodes.length) {
+                    body.appendChild(selectedContent);
+                } else {
+                    body.appendChild(document.createTextNode("Tulis pesan peringatan di sini."));
+                }
+
+                card.appendChild(icon);
+                card.appendChild(body);
+
+                // When the cursor is inside a paragraph, place the card between
+                // paragraphs and preserve the text that follows the cursor.
+                var paragraph = range.commonAncestorContainer;
+                if (paragraph && paragraph.nodeType === 3)
+                    paragraph = paragraph.parentNode;
+                while (paragraph && paragraph !== e &&
+                       !(paragraph.nodeType === 1 && paragraph.tagName === "P"))
+                    paragraph = paragraph.parentNode;
+
+                if (paragraph && paragraph !== e && paragraph.parentNode) {
+                    var tailRange = document.createRange();
+                    tailRange.setStart(range.startContainer, range.startOffset);
+                    tailRange.setEnd(paragraph, paragraph.childNodes.length);
+                    var tailContent = tailRange.extractContents();
+
+                    var afterParagraph = paragraph.cloneNode(false);
+                    afterParagraph.appendChild(tailContent);
+
+                    var parent = paragraph.parentNode;
+                    parent.insertBefore(card, paragraph.nextSibling);
+
+                    if (afterParagraph.textContent || afterParagraph.querySelector("img,video,iframe,table")) {
+                        parent.insertBefore(afterParagraph, card.nextSibling);
+                    }
+
+                    if (!paragraph.textContent && !paragraph.querySelector("img,video,iframe,table"))
+                        parent.removeChild(paragraph);
+                } else {
+                    range.insertNode(card);
+                }
+
+                // Put the caret at the end of the new card so its text can be edited immediately.
+                var endRange = document.createRange();
+                endRange.selectNodeContents(body);
+                endRange.collapse(false);
+                selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(endRange);
+                rememberSelection();
+                syncContent();
+            }
             function prepareMediaInsertion() {
                 var e = editor();
                 if (!e) return true;
@@ -142,7 +224,7 @@
             }
             return {
                 syncContent:syncContent, command:command, heading:heading,
-                insertLink:insertLink, insertTable:insertTable,
+                insertLink:insertLink, insertTable:insertTable, insertWarningCallout:insertWarningCallout,
                 prepareMediaInsertion:prepareMediaInsertion, togglePreview:togglePreview, init:init
             };
         })();
@@ -215,6 +297,7 @@
                 <button type="button" class="btn btn-sm btn-light border" title="Daftar bernomor" onclick="HelpEditor.command('insertOrderedList')"><i class="bi bi-list-ol"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tautan" onclick="HelpEditor.insertLink()"><i class="bi bi-link-45deg"></i></button>
                 <button type="button" class="btn btn-sm btn-light border" title="Tabel" onclick="HelpEditor.insertTable()"><i class="bi bi-table"></i></button>
+                <button type="button" class="btn btn-sm btn-light border" title="Kotak Peringatan" onclick="HelpEditor.insertWarningCallout()"><i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Peringatan</button>
                 <button type="button" id="btnHelpPreview" class="btn btn-sm btn-outline-primary ms-auto" onclick="HelpEditor.togglePreview()"><i class="bi bi-eye me-1"></i>Preview</button>
             </div>
             <div id="helpEditorCanvas" class="help-editor-canvas" contenteditable="true" spellcheck="true"></div>
