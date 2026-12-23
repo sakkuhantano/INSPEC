@@ -1,9 +1,9 @@
 ﻿<%@ Page Title="INSPEC Help Center" Language="C#" MasterPageFile="~/MasterPages/Site1.Master" AutoEventWireup="true" CodeBehind="Help.aspx.cs" Inherits="INSPEC.Secure.Help" %>
 <%@ MasterType VirtualPath="~/MasterPages/Site1.Master" %>
-<asp:Content ID="HelpHead" ContentPlaceHolderID="head" runat="server">
+<asp:Content ID="Content1" ContentPlaceHolderID="head" runat="server">
     <link rel="stylesheet" type="text/css" href="../CSSCus/help.css" />
 </asp:Content>
-<asp:Content ID="HelpBody" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
+<asp:Content ID="Content2" ContentPlaceHolderID="ContentPlaceHolder1" runat="server">
 <main class="help-page">
     <section class="help-hero">
         <div class="help-hero-copy">
