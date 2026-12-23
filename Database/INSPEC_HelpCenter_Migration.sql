@@ -60,7 +60,6 @@ BEGIN
         CreatedDate DATETIME NOT NULL,
         CONSTRAINT CK_INSPEC_M_DocumentMedia_MediaType CHECK (MediaType IN ('IMAGE','VIDEO'))
     );
-    CREATE UNIQUE NONCLUSTERED INDEX UX_INSPEC_M_DocumentMedia_MediaURL ON dbo.INSPEC_M_DocumentMedia(MediaURL) WHERE MediaURL IS NOT NULL;
 END;
 
 BEGIN TRY
