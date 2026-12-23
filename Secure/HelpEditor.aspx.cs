@@ -58,7 +58,7 @@ namespace INSPEC.Secure
             {
                 DataTable d = br.EQueryP(
                     @"SELECT HelpDocumentID,
-                             Title + CASE
+                             RIGHT('00'+CONVERT(VARCHAR(10),DisplayOrder),2) + '. ' + Title + CASE
                                  WHEN IsPublished=0 THEN ' (Draft)'
                                  WHEN UpdatedDate>PublishedDate THEN ' (Draft changes)'
                                  ELSE ' (Published)' END AS DocumentLabel
