@@ -1954,7 +1954,7 @@ async function refreshPendingInspectionRecordsFromLatestMasters(login, companyId
 
         const latest = latestByTemplate.get(String(record.IDTemplate || ""));
         if (!latest || !Array.isArray(latest.sections || latest.Sections)) continue;
-        if (normalize(latest.TemplateNo) !== normalize(record.TemplateNo)) continue;
+        if (normalize(latest.TemplateNo) !== normalize(record.TemplateNo || (record.TemplateSnapshot && record.TemplateSnapshot.TemplateNo))) continue;
 
         const latestVersionId = Number(latest.IDVersion || 0);
         if (!latestVersionId) continue;
