@@ -239,17 +239,7 @@ JOIN PIP_M_CheckListWOPM m ON m.IDTemplate = v.IDTemplate
 WHERE m.IDTemplate=@IDTemplate
   AND v.IDVersion=@IDVersion
   AND m.TemplateNo = @TemplateNo
-  AND (
-      m.IsActive=1
-      OR (@version<>'' AND EXISTS (
-          SELECT 1 FROM dbo.PIP_T_WO ExistingWO
-          WHERE ExistingWO.TemplateWOPM=m.TemplateNo
-            AND ExistingWO.TemplateVersion=v.Version
-            AND ExistingWO.CompanyID=@CompanyID
-            AND ExistingWO.LocationID=@LocationID
-            AND ExistingWO.SectionID=m.SectionID
-      ))
-  )
+  -- The header query already validates template activity or the exact historical Work Order reference.
   AND ISNULL(m.TemplateType,'W')=@TemplateType
   -- The header query has already authorized the requested Active version or
   -- the exact archived version referenced by an existing WorkOrder.
