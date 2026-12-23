@@ -12,6 +12,11 @@ namespace INSPEC.Secure
         protected global::System.Web.UI.WebControls.TextBox txtTitle;
         protected global::System.Web.UI.WebControls.DropDownList ddlCategory;
         protected global::System.Web.UI.WebControls.TextBox txtDisplayOrder;
+        protected global::System.Web.UI.WebControls.DropDownList ddlImageFigureType;
+        protected global::System.Web.UI.WebControls.TextBox txtImageTitle;
+        protected global::System.Web.UI.WebControls.DropDownList ddlImageDevice;
+        protected global::System.Web.UI.WebControls.TextBox txtImageAlt;
+        protected global::System.Web.UI.WebControls.TextBox txtImageCaption;
         protected global::System.Web.UI.WebControls.FileUpload fuMedia;
         protected global::System.Web.UI.WebControls.Button btnUploadMedia;
         protected global::System.Web.UI.WebControls.TextBox txtVideoUrl;
