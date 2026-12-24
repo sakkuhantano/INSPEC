@@ -4935,7 +4935,7 @@ WHERE I.InspectionID=@InspectionID
   )
   AND (
       (@TechnicianView=1
-       AND I.OwnerEmployeeID=@EmployeeID
+       AND (@IsAdministrator=1 OR I.OwnerEmployeeID=@EmployeeID
        AND I.Status='DONE'
        AND ISNULL(I.IsSubmitted,0)=1
        AND EXISTS (
@@ -5028,10 +5028,14 @@ WHERE I.InspectionID=@InspectionID
                         new SqlParameter("@InspectionID", inspectionId),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@TechnicianView", technicianView ? 1 : 0),
-                        new SqlParameter("@IsAdministrator", !technicianView && IsInspectionAdministrator(employeeId) ? 1 : 0)
+                        new SqlParameter("@IsAdministrator", technicianView
+                            ? (String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                            : (IsInspectionAdministrator(employeeId) ? 1 : 0))
                     });
                 if (header.Rows.Count == 0)
-                    throw new HttpException(404, "Inspection not found or not authorized for approval.");
+                    throw new HttpException(404, technicianView
+                        ? "Inspection not found or not authorized for Staff Submitted view."
+                        : "Inspection not found or not authorized for approval.");
 
                 DataTable results = br.EQueryP(@"
 SELECT R.IDItem, R.ItemLabel, R.ItemType, R.Value, R.Remark1, R.Remark2, R.IsAnomali,
@@ -10418,13 +10422,85 @@ WHERE I.InspectionID=@InspectionID
             }
         }
 
+        private static DataTable GetAuthorizedStaffSubmittedInspectionSelection(
+            long[] inspectionIds, string companyId, string locationId, string employeeId)
+        {
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            if (inspectionIds == null || inspectionIds.Length == 0)
+                throw new HttpException(400, "Pilih minimal satu transaksi inspeksi.");
+            inspectionIds = inspectionIds.Where(id => id > 0).Distinct().ToArray();
+            if (inspectionIds.Length == 0 || inspectionIds.Length > 1000)
+                throw new HttpException(400, "Jumlah transaksi tidak valid. Maksimal 1.000 transaksi.");
+
+            bool isSa = String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
+            List<SqlParameter> parameters = new List<SqlParameter>();
+            parameters.Add(new SqlParameter("@EmployeeID", employeeId));
+            parameters.Add(new SqlParameter("@IsSa", isSa ? 1 : 0));
+            parameters.Add(new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)));
+            parameters.Add(new SqlParameter("@CompanyID", companyId));
+            parameters.Add(new SqlParameter("@LocationID", locationId));
+            List<string> idParameters = new List<string>();
+            for (int i = 0; i < inspectionIds.Length; i++)
+            {
+                string name = "@InspectionID" + i.ToString(CultureInfo.InvariantCulture);
+                idParameters.Add(name);
+                parameters.Add(new SqlParameter(name, inspectionIds[i]));
+            }
+
+            string sql = @"
+SELECT I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID,
+       I.InspectionTypeCode, I.InspectionTypeName, I.InspectionTypeDetailCode,
+       I.InspectionTypeDetailName, I.InspectionDate, I.OwnerEmployeeID,
+       I.Status, I.IsSubmitted
+FROM dbo.PIP_T_Inspection I
+JOIN dbo.SysWebUser SU ON SU.EmployeeID=@EmployeeID AND SU.IsActive=1
+LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
+WHERE I.InspectionID IN (" + String.Join(",", idParameters.ToArray()) + @")
+  AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
+  AND ISNULL(I.IsActive,1)=1
+  AND I.Status='DONE' AND ISNULL(I.IsSubmitted,0)=1
+  AND ISNULL(NULLIF(IT.ScheduleSelectionMode,''),'PARAM')<>'INSPECT'
+  AND (@IsSa=1 OR I.OwnerEmployeeID=@EmployeeID)
+  AND (@IsSa=1 OR EXISTS
+      (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
+  AND EXISTS
+      (SELECT 1 FROM dbo.PIP_M_CheckListWOPM T
+       WHERE T.IDTemplate=I.IDTemplate AND T.SectionID=I.SectionID
+         AND ISNULL(T.TemplateType,'W')='I'
+         AND (ISNULL(T.CompanyScope,'S')='A'
+              OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
+         AND (ISNULL(T.EmployeeList,'')=''
+              OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%')))
+  AND (
+       EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
+               WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
+                 AND C.CompanyID=I.CompanyID AND C.LocationID=I.LocationID)
+       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('pip', SU.EmployeeID, '') L
+                  WHERE L.CompanyID=I.CompanyID AND L.LocationID=I.LocationID)
+  )
+ORDER BY I.InspectionID";
+
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable rows = br.EQueryP(sql, parameters.ToArray());
+                if (rows == null || rows.Rows.Count != inspectionIds.Length)
+                    throw new HttpException(403,
+                        "Satu atau lebih transaksi bukan Submitted yang sudah tersinkron atau berada di luar hak akses Staff.");
+                if (rows.AsEnumerable().Any(row =>
+                    String.IsNullOrWhiteSpace(Convert.ToString(row["InspectionTypeCode"]).Trim())))
+                    throw new HttpException(400, "Inspection Type Code tidak tersedia pada satu atau lebih transaksi.");
+                return rows;
+            }
+        }
+
         [WebMethod(EnableSession = true)]
         public static object GenerateReport(
             long[] inspectionIds,
             string employeeId,
             string companyId,
             string locationId,
-            string profitCenterNo)
+            string profitCenterNo,
+            bool staffSubmittedPreview)
         {
             List<string> generatedPaths = new List<string>();
             try
@@ -10434,18 +10510,27 @@ WHERE I.InspectionID=@InspectionID
                 // Never trust the employee identity supplied by the browser.
                 employeeId = GFC.CurrentEmployeeID();
                 bool isAdministrator = IsInspectionAdministrator(employeeId);
-                if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
-                profitCenterNo = (profitCenterNo ?? "ALL").Trim();
-                if (profitCenterNo.Length == 0) profitCenterNo = "ALL";
-                if (!isAdministrator && !String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
-                    throw new UnauthorizedAccessException("Profit Center filter hanya tersedia untuk SA/Admin.");
+                DataTable authorized;
+                if (staffSubmittedPreview)
+                {
+                    employeeId = GFC.RequireMenuEmployee("20021");
+                    authorized = GetAuthorizedStaffSubmittedInspectionSelection(
+                        inspectionIds, companyId, locationId, employeeId);
+                    profitCenterNo = "ALL";
+                }
+                else
+                {
+                    if (!isAdministrator) employeeId = GFC.RequireMenuEmployee("20022");
+                    profitCenterNo = (profitCenterNo ?? "ALL").Trim();
+                    if (profitCenterNo.Length == 0) profitCenterNo = "ALL";
+                    if (!isAdministrator && !String.Equals(profitCenterNo, "ALL", StringComparison.OrdinalIgnoreCase))
+                        throw new UnauthorizedAccessException("Profit Center filter hanya tersedia untuk SA/Admin.");
+                    authorized = GetAuthorizedInspectionSelection(
+                        inspectionIds, companyId, locationId, false);
+                }
 
                 // Keep the global retention sweep, then validate the new request before replacing this user's Preview.
                 CleanupInspectionReportStorage(0);
-
-                // Validate every selected transaction, but allow several Inspection Type Codes.
-                DataTable authorized = GetAuthorizedInspectionSelection(
-                    inspectionIds, companyId, locationId, false);
 
                 if (authorized == null || authorized.Rows.Count == 0)
                     throw new InvalidOperationException(
@@ -10537,7 +10622,7 @@ WHERE I.InspectionID=@InspectionID
                 bool isZip = generatedPaths.Count > 1;
                 if (isZip)
                 {
-                    string zipName = "INSPEC_SPV_Reports_" +
+                    string zipName = (staffSubmittedPreview ? "INSPEC_STAFF_Reports_" : "INSPEC_SPV_Reports_") +
                         DateTime.UtcNow.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".zip";
                     string zipPath = CreateInspectionReportZip(
                         generatedPaths, GetInspectionPreviewFolderPath(employeeId), zipName);
@@ -10604,7 +10689,7 @@ WHERE I.InspectionID=@InspectionID
                 }
 
                 WriteReportErrorsLog(
-                    "SPV_MANUAL_REPORT_PREVIEW", 0, "",
+                    staffSubmittedPreview ? "STAFF_MANUAL_REPORT_PREVIEW" : "SPV_MANUAL_REPORT_PREVIEW", 0, "",
                     "", String.Join(",", (inspectionIds ?? new long[0]).Select(id =>
                         id.ToString(CultureInfo.InvariantCulture)).ToArray()), ex);
                 System.Diagnostics.Trace.TraceError("GenerateReport: " + ex);
@@ -10761,7 +10846,7 @@ WHERE I.InspectionID IN (" + String.Join(",", idParameters.ToArray()) + @")
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
   AND (ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+  AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
   AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') M WHERE M.MenuID='20022'))
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
