@@ -1731,8 +1731,43 @@
                 renderList();
                 var targetCard = host.querySelector('[data-motor-point-id="' +
                     targetId.replace(/"/g, '\\"') + '"]');
-                if (targetCard)
-                    targetCard.scrollIntoView({ behavior: "smooth", block: "start" });
+                if (targetCard) {
+                    // Match Add Motor: focus Nomor Polisi and position the complete
+                    // field (including its label) below the sticky editor header.
+                    window.requestAnimationFrame(function () {
+                        window.requestAnimationFrame(function () {
+                            var plateInput = null;
+                            if (hasTemplatePlate && plateTemplate) {
+                                plateInput = targetCard.querySelector(
+                                    '.inspection-item[data-item-id="' +
+                                    String(plateTemplate.idItem || plateTemplate.IDItem) +
+                                    '"] [data-role="value"]'
+                                );
+                            }
+                            if (!plateInput) plateInput = targetCard.querySelector("[data-motor-nopol]");
+                            if (!plateInput) plateInput = targetCard.querySelector(
+                                '.inspection-item[data-item-type="TEXT"] [data-role="value"]'
+                            );
+                            if (!plateInput || plateInput.disabled) return;
+
+                            var stickyHeader = document.getElementById("inspectionEditorStickyHeader");
+                            var stickyBottom = stickyHeader && stickyHeader.getClientRects().length
+                                ? stickyHeader.getBoundingClientRect().bottom : 0;
+                            var plateField = plateInput.closest(".inspection-item") ||
+                                plateInput.parentElement || plateInput;
+                            var targetTop = plateField.getBoundingClientRect().top;
+                            var offset = Math.max(0, stickyBottom) + 16;
+                            var delta = targetTop - offset;
+                            if (Math.abs(delta) > 3)
+                                window.scrollBy({ top: delta, behavior: "smooth" });
+
+                            window.setTimeout(function () {
+                                try { plateInput.focus({ preventScroll: true }); }
+                                catch (_) { plateInput.focus(); }
+                            }, 260);
+                        });
+                    });
+                }
             });
         });
 
