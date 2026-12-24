@@ -580,7 +580,7 @@
         if (oldPickerSheet) oldPickerSheet.remove();
         if (oldPickerBackdrop) oldPickerBackdrop.remove();
         if (oldMobileActions) oldMobileActions.remove();
-        if (document.body) document.body.classList.remove("inspection-motor-picker-open");
+        if (document.body) document.body.classList.remove("inspection-motor-picker-open", "inspection-motor-mobile-active");
 
         var record = currentMapRecord;
         var readOnly = !!currentInspectionReadOnly || !record ||
@@ -1423,6 +1423,7 @@
             mobileActions.innerHTML = '<button type="button" class="btn btn-outline-primary" data-open-motor-picker><i class="bi bi-list-ul me-1"></i>Pilih Motor</button>' +
                 (!readOnly ? '<button type="button" class="btn btn-primary" data-add-motor-mobile><i class="bi bi-plus-lg me-1"></i>Tambah Motor</button>' : '');
             document.body.appendChild(mobileBackdrop); document.body.appendChild(mobileSheet); document.body.appendChild(mobileActions);
+            document.body.classList.add("inspection-motor-mobile-active");
             var closeMotorPicker = function () { motorPickerOpen = false; mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
             if (motorPickerOpen) { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); }
             mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { motorPickerOpen = true; mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
