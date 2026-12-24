@@ -1423,8 +1423,9 @@
             mobileActions.innerHTML = '<button type="button" class="btn btn-outline-primary" data-open-motor-picker><i class="bi bi-list-ul me-1"></i>Pilih Motor</button>' +
                 (!readOnly ? '<button type="button" class="btn btn-primary" data-add-motor-mobile><i class="bi bi-plus-lg me-1"></i>Tambah Motor</button>' : '');
             document.body.appendChild(mobileBackdrop); document.body.appendChild(mobileSheet); document.body.appendChild(mobileActions);
-            var closeMotorPicker = function () { mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
-            mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
+            var closeMotorPicker = function () { motorPickerOpen = false; mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
+            if (motorPickerOpen) { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); }
+            mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { motorPickerOpen = true; mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
             mobileBackdrop.addEventListener("click", closeMotorPicker);
             sheetHeader.querySelector("[data-close-motor-picker]").addEventListener("click", closeMotorPicker);
             var addMobile = mobileActions.querySelector("[data-add-motor-mobile]");
@@ -1636,6 +1637,7 @@
                 if (targetIndex >= 0)
                     motorListPage = Math.floor(targetIndex / motorListPageSize) + 1;
                 motorExpandedPointId = targetId;
+                motorPickerOpen = false;
                 var pickerSheet = document.getElementById("inspectionMotorPickerSheet");
                 var pickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
                 if (pickerSheet) pickerSheet.classList.remove("is-open");
