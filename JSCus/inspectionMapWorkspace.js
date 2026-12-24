@@ -1232,6 +1232,9 @@
             if (motorPageCount <= 1) return "";
             var html = '<nav aria-label="Navigasi Motor" class="inspection-motor-pagination mt-2"><ul class="pagination pagination-sm justify-content-center flex-wrap mb-1">';
             html += '<li class="page-item' + (motorListPage <= 1 ? ' disabled' : '') + '">' +
+                '<button type="button" class="page-link" data-motor-page="1" aria-label="Halaman pertama"' +
+                (motorListPage <= 1 ? ' disabled' : '') + '><i class="bi bi-skip-backward-fill"></i></button></li>' +
+                '<li class="page-item' + (motorListPage <= 1 ? ' disabled' : '') + '">' +
                 '<button type="button" class="page-link" data-motor-page="' + (motorListPage - 1) +
                 '" aria-label="Halaman sebelumnya"' + (motorListPage <= 1 ? ' disabled' : '') + '><i class="bi bi-chevron-left"></i></button></li>';
             var startPage = Math.max(1, motorListPage - 2);
@@ -1252,26 +1255,30 @@
             }
             html += '<li class="page-item' + (motorListPage >= motorPageCount ? ' disabled' : '') + '">' +
                 '<button type="button" class="page-link" data-motor-page="' + (motorListPage + 1) +
-                '" aria-label="Halaman berikutnya"' + (motorListPage >= motorPageCount ? ' disabled' : '') + '><i class="bi bi-chevron-right"></i></button></li>';
+                '" aria-label="Halaman berikutnya"' + (motorListPage >= motorPageCount ? ' disabled' : '') + '><i class="bi bi-chevron-right"></i></button></li>' +
+                '<li class="page-item' + (motorListPage >= motorPageCount ? ' disabled' : '') + '">' +
+                '<button type="button" class="page-link" data-motor-page="' + motorPageCount +
+                '" aria-label="Halaman terakhir"' + (motorListPage >= motorPageCount ? ' disabled' : '') +
+                '><i class="bi bi-skip-forward-fill"></i></button></li>';
             html += '</ul></nav>';
             return html;
         }
 
         function renderMotorPageControls() {
-            var html = '<div class="inspection-motor-page-controls d-flex flex-wrap align-items-center justify-content-between gap-2 my-2">' +
-                '<span class="small text-muted">Menampilkan ' + (filteredPoints.length ? motorPageStart + 1 : 0) +
-                '–' + motorPageLast + ' dari ' + filteredPoints.length + ' motor</span>' +
-                '<div class="d-flex flex-wrap align-items-center gap-2">' +
-                '<label class="small text-muted" for="inspectionMotorPageSize">Per halaman</label>' +
-                '<select id="inspectionMotorPageSize" class="form-select form-select-sm" style="width:82px">' +
+            var html = '<div class="inspection-motor-page-controls">' +
+                '<div class="inspection-motor-page-range">Menampilkan ' + (filteredPoints.length ? motorPageStart + 1 : 0) +
+                '–' + motorPageLast + ' dari ' + filteredPoints.length + ' motor</div>' +
+                '<div class="inspection-motor-page-settings">' +
+                '<div class="inspection-motor-page-size-group"><label for="inspectionMotorPageSize">Per halaman</label>' +
+                '<select id="inspectionMotorPageSize" class="form-select form-select-sm">' +
                 [5, 10, 20, 50, 100].map(function (size) {
                     return '<option value="' + size + '"' + (size === motorListPageSize ? ' selected' : '') + '>' + size + '</option>';
-                }).join("") + '</select>';
+                }).join("") + '</select></div>';
             if (motorPageCount > 1) {
-                html += '<label class="small text-muted" for="inspectionMotorPageJump">Ke halaman</label>' +
+                html += '<div class="inspection-motor-page-jump-group"><label for="inspectionMotorPageJump">Ke halaman</label>' +
                     '<input id="inspectionMotorPageJump" type="number" class="form-control form-control-sm" min="1" max="' +
-                    motorPageCount + '" value="' + motorListPage + '" style="width:76px" aria-label="Nomor halaman Motor">' +
-                    '<button type="button" class="btn btn-sm btn-outline-primary" data-motor-page-jump>Go</button>';
+                    motorPageCount + '" value="' + motorListPage + '" aria-label="Nomor halaman Motor">' +
+                    '<button type="button" class="btn btn-sm btn-primary" data-motor-page-jump>GO</button></div>';
             }
             html += '</div></div>';
             return html;
@@ -1359,7 +1366,7 @@
                   '</div>'
                 : '') +
             '</div>' +
-            (filteredPoints.length
+            (!mobileMotorPicker && filteredPoints.length
                 ? '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">' +
                     '<span class="small text-muted">Menampilkan ' + (motorPageStart + 1) + '–' + motorPageLast +
                     ' dari ' + filteredPoints.length + (motorKeyword ? ' motor yang ditemukan' : ' motor') + '</span>' +
@@ -1390,7 +1397,6 @@
                     var pointStatusClass = pointStatus === "DONE" ? "text-bg-success" : pointStatus === "ABNORMAL" ? "text-bg-danger" : pointStatus === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
                     var pointLabel = getMotorPlate(point) || String(point.PointName || "Nopol belum diisi");
                     return '<button type="button" class="inspection-motor-navigator-row' + (isSelected ? ' is-active' : '') + '" data-motor-navigator-point="' + esc(pointId) + '"' + (isSelected ? ' aria-current="true"' : '') + '>' +
-                        '<span class="inspection-motor-navigator-code">' + esc(point.PointCode || ("M" + (motorPageStart + index + 1))) + '</span>' +
                         '<strong>' + esc(pointLabel) + '</strong><span class="badge ' + pointStatusClass + '">' + esc(statusLabel(pointStatus, point)) + '</span></button>';
                 }).join("") + '</div>';
             var mobileMain = document.createElement("div");
@@ -1409,7 +1415,7 @@
             var mobileSheet = document.createElement("section");
             mobileSheet.id = "inspectionMotorPickerSheet"; mobileSheet.className = "inspection-motor-picker-sheet";
             var sheetHeader = document.createElement("div"); sheetHeader.className = "inspection-motor-picker-sheet-header";
-            sheetHeader.innerHTML = '<strong>DAFTAR MOTOR (' + filteredPoints.length + ')</strong><button type="button" class="btn btn-sm btn-outline-secondary" data-close-motor-picker>Tutup</button>';
+            sheetHeader.innerHTML = '<strong>PILIH MOTOR</strong><button type="button" class="btn btn-sm btn-outline-secondary" data-close-motor-picker>Tutup</button>';
             var sheetContent = document.createElement("div"); sheetContent.className = "inspection-motor-picker-sheet-content";
             var motorToolbar = host.querySelector(".inspection-motor-toolbar");
             var motorPageControls = host.querySelector(".inspection-motor-page-controls");
