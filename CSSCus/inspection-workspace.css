@@ -3479,7 +3479,7 @@
 /* Mobile Staff Motor entry: keep the checklist focused and move navigation
    into a searchable bottom sheet with persistent actions. */
 @media (max-width: 767.98px) {
-  body:has(#inspectionMotorMobileActions) #inspectionMotorPointList {
+  body.inspection-motor-mobile-active #inspectionMotorPointList {
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
   body > #inspectionMotorMobileActions {
