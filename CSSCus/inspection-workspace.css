@@ -3512,24 +3512,84 @@
     min-height: 0 !important;
   }
   body > #inspectionMotorPickerSheet .inspection-motor-toolbar {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    gap: .5rem !important;
-    margin-bottom: .6rem !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .45rem !important;
+    margin-bottom: .45rem !important;
   }
-  body > #inspectionMotorPickerSheet .inspection-motor-toolbar > div:first-child {
-    flex: 1 1 100% !important;
+  body > #inspectionMotorPickerSheet .inspection-motor-toolbar .inspection-motor-search {
+    display: flex !important;
+    width: 100% !important;
     min-width: 0 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-toolbar > div:last-child {
+    display: flex !important;
+    justify-content: flex-start !important;
+    min-width: 0 !important;
+  }
+  body > #inspectionMotorPickerSheet #inspectionMotorSearchCount {
+    font-size: .8rem !important;
+    font-weight: 650 !important;
+    color: var(--bs-body-color) !important;
   }
   body > #inspectionMotorPickerSheet #btnAddInspectionDynamicPointInline {
     display: none !important;
   }
   body > #inspectionMotorPickerSheet .inspection-motor-page-controls {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: .45rem !important;
+    margin: .2rem 0 .5rem !important;
+    min-width: 0 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-page-range {
+    font-size: .76rem !important;
+    color: var(--bs-secondary-color) !important;
+    line-height: 1.25 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-page-settings {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: end !important;
+    gap: .55rem .75rem !important;
+    min-width: 0 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-page-size-group,
+  body > #inspectionMotorPickerSheet .inspection-motor-page-jump-group {
     display: flex !important;
     align-items: center !important;
-    justify-content: space-between !important;
-    gap: .45rem !important;
-    margin: .35rem 0 !important;
+    gap: .35rem !important;
+    min-width: 0 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-page-settings label {
+    margin: 0 !important;
+    color: var(--bs-secondary-color) !important;
+    font-size: .7rem !important;
+    white-space: nowrap !important;
+  }
+  body > #inspectionMotorPickerSheet #inspectionMotorPageSize {
+    width: 66px !important;
+    min-height: 34px !important;
+    padding: .25rem 1.5rem .25rem .45rem !important;
+    font-size: .78rem !important;
+  }
+  body > #inspectionMotorPickerSheet #inspectionMotorPageJump {
+    width: 58px !important;
+    min-height: 34px !important;
+    padding: .25rem .35rem !important;
+    font-size: .78rem !important;
+  }
+  body > #inspectionMotorPickerSheet [data-motor-page-jump] {
+    min-height: 34px !important;
+    padding: .25rem .65rem !important;
+    font-size: .72rem !important;
+    font-weight: 700 !important;
+  }
+  body > #inspectionMotorPickerSheet .inspection-motor-pagination .page-link {
+    min-width: 34px !important;
+    min-height: 34px !important;
+    padding: .3rem .45rem !important;
+    text-align: center !important;
   }
   body > #inspectionMotorPickerSheet .inspection-motor-pagination {
     margin: .25rem 0 .6rem !important;
