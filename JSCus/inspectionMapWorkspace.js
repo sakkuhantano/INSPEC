@@ -1205,10 +1205,6 @@
             window.matchMedia("(max-width: 767.98px)").matches;
         // On phones, keep the full vehicle list in the sheet so choosing a
         // different page does not unexpectedly replace the active checklist.
-        if (mobileMotorPicker && motorListPageSize < 100) {
-            motorListPageSize = 100;
-            motorListPage = 1;
-        }
         if (mobileMotorPicker && filteredPoints.length &&
             !filteredPoints.some(function (point) {
                 return String(point.InspectionPointID) === String(motorExpandedPointId);
@@ -1232,7 +1228,7 @@
 
         function renderMotorPageButtons() {
             if (motorPageCount <= 1) return "";
-            var html = '<nav aria-label="Navigasi Motor" class="mt-2"><ul class="pagination pagination-sm justify-content-center flex-wrap mb-1">';
+            var html = '<nav aria-label="Navigasi Motor" class="inspection-motor-pagination mt-2"><ul class="pagination pagination-sm justify-content-center flex-wrap mb-1">';
             html += '<li class="page-item' + (motorListPage <= 1 ? ' disabled' : '') + '">' +
                 '<button type="button" class="page-link" data-motor-page="' + (motorListPage - 1) +
                 '" aria-label="Halaman sebelumnya"' + (motorListPage <= 1 ? ' disabled' : '') + '><i class="bi bi-chevron-left"></i></button></li>';
@@ -1260,7 +1256,7 @@
         }
 
         function renderMotorPageControls() {
-            var html = '<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 my-2">' +
+            var html = '<div class="inspection-motor-page-controls d-flex flex-wrap align-items-center justify-content-between gap-2 my-2">' +
                 '<span class="small text-muted">Menampilkan ' + (filteredPoints.length ? motorPageStart + 1 : 0) +
                 '–' + motorPageLast + ' dari ' + filteredPoints.length + ' motor</span>' +
                 '<div class="d-flex flex-wrap align-items-center gap-2">' +
