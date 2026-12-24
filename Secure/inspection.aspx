@@ -4759,7 +4759,7 @@
                 <div class="fw-bold"><i class="bi bi-bicycle text-primary me-2"></i>DAFTAR MOTOR</div>
                 <div class="small text-muted">Pilih baris motor untuk membuka checklist dan foto. Daftar tetap ringkas untuk area parkir dengan banyak kendaraan.</div>
             </div>
-            <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="inspection-motor-header-actions">
                 <button type="button" id="btnDeleteInspectionMotorDraft" class="btn btn-outline-danger btn-sm d-none" title="Hapus draft Motor dari perangkat">
                     <i class="bi bi-trash me-1"></i>Delete Draft
                 </button>
