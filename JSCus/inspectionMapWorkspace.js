@@ -576,8 +576,10 @@
         // now stays inline on the page instead of opening a bottom sheet.
         var oldPickerSheet = document.getElementById("inspectionMotorPickerSheet");
         var oldPickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
+        var oldMobileActions = document.getElementById("inspectionMotorMobileActions");
         if (oldPickerSheet) oldPickerSheet.remove();
         if (oldPickerBackdrop) oldPickerBackdrop.remove();
+        if (oldMobileActions) oldMobileActions.remove();
         if (document.body) document.body.classList.remove("inspection-motor-picker-open");
 
         var record = currentMapRecord;
@@ -1610,7 +1612,8 @@
                 window.updateInspectionRemarkPanels(checklist);
             });
 
-        host.querySelectorAll("[data-motor-navigator-point]").forEach(function (button) {
+        var motorNavigatorHost = document.querySelector("#inspectionMotorPickerSheet .inspection-motor-mobile-navigator");
+        if (motorNavigatorHost) motorNavigatorHost.querySelectorAll("[data-motor-navigator-point]").forEach(function (button) {
             button.addEventListener("click", async function (event) {
                 event.preventDefault();
                 var targetId = String(button.getAttribute("data-motor-navigator-point") || "");
@@ -1633,6 +1636,11 @@
                 if (targetIndex >= 0)
                     motorListPage = Math.floor(targetIndex / motorListPageSize) + 1;
                 motorExpandedPointId = targetId;
+                var pickerSheet = document.getElementById("inspectionMotorPickerSheet");
+                var pickerBackdrop = document.getElementById("inspectionMotorPickerBackdrop");
+                if (pickerSheet) pickerSheet.classList.remove("is-open");
+                if (pickerBackdrop) pickerBackdrop.classList.remove("is-open");
+                if (document.body) document.body.classList.remove("inspection-motor-picker-open");
                 renderList();
                 var targetCard = host.querySelector('[data-motor-point-id="' +
                     targetId.replace(/"/g, '\\"') + '"]');
