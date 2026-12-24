@@ -1847,18 +1847,37 @@
                 function (card) { return String(card.getAttribute("data-motor-point-id")) === String(point.InspectionPointID); }
             );
             if (nextCard) {
-                nextCard.scrollIntoView({ behavior: "smooth", block: "center" });
-                // After adding a motor, place the cursor in the first checklist
-                // field (normally Nomor Polisi) so the operator can type immediately.
+                // Focus the actual Nomor Polisi field (template Nopol item first),
+                // then position it below the sticky editor header.
                 window.requestAnimationFrame(function () {
-                    var checklist = nextCard.querySelector("[data-motor-checklist-host]");
-                    var firstField = checklist && checklist.querySelector(
-                        'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([disabled]), textarea:not([disabled]), select:not([disabled])'
-                    );
-                    if (firstField) {
-                        try { firstField.focus({ preventScroll: true }); }
-                        catch (_) { firstField.focus(); }
-                    }
+                    window.requestAnimationFrame(function () {
+                        var plateInput = null;
+                        if (hasTemplatePlate && plateTemplate) {
+                            plateInput = nextCard.querySelector(
+                                '.inspection-item[data-item-id="' +
+                                String(plateTemplate.idItem || plateTemplate.IDItem) +
+                                '"] [data-role="value"]'
+                            );
+                        }
+                        if (!plateInput) plateInput = nextCard.querySelector("[data-motor-nopol]");
+                        if (!plateInput) plateInput = nextCard.querySelector(
+                            '.inspection-item[data-item-type="TEXT"] [data-role="value"]'
+                        );
+                        if (!plateInput || plateInput.disabled) return;
+
+                        var stickyHeader = document.getElementById("inspectionEditorStickyHeader");
+                        var stickyBottom = stickyHeader && stickyHeader.getClientRects().length
+                            ? stickyHeader.getBoundingClientRect().bottom : 0;
+                        var targetTop = plateInput.getBoundingClientRect().top;
+                        var offset = Math.max(0, stickyBottom) + 14;
+                        var delta = targetTop - offset;
+                        if (Math.abs(delta) > 3) window.scrollBy({ top: delta, behavior: "smooth" });
+
+                        window.setTimeout(function () {
+                            try { plateInput.focus({ preventScroll: true }); }
+                            catch (_) { plateInput.focus(); }
+                        }, 220);
+                    });
                 });
             }
         });
