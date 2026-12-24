@@ -1438,7 +1438,9 @@
                 if (!bar) return;
                 var desktop = window.matchMedia && window.matchMedia("(min-width: 992px)").matches;
                 var sidebar = document.getElementById("sidebar");
-                var sidebarOpen = !!(desktop && sidebar && !sidebar.classList.contains("collapsed"));
+                var sidebarOpen = !!(sidebar && (desktop
+                    ? !sidebar.classList.contains("collapsed")
+                    : sidebar.classList.contains("active")));
                 var offset = sidebarOpen ? Math.round(sidebar.getBoundingClientRect().width) : 0;
                 bar.style.setProperty("left", offset + "px", "important");
                 bar.style.setProperty("right", "0px", "important");
