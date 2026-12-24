@@ -1516,7 +1516,7 @@
             if (motorHost) motorHost.scrollIntoView({ behavior: "smooth", block: "start" });
         }
 
-        host.querySelectorAll("[data-motor-page]").forEach(function (button) {
+        document.querySelectorAll("#inspectionMotorPickerSheet [data-motor-page]").forEach(function (button) {
             button.addEventListener("click", async function () {
                 await changeMotorPage(Number(button.getAttribute("data-motor-page") || 0));
             });
@@ -1534,7 +1534,7 @@
             await changeMotorPage(nextPage, nextSize);
         });
         var motorPageJump = document.getElementById("inspectionMotorPageJump");
-        var motorPageJumpButton = host.querySelector("[data-motor-page-jump]");
+        var motorPageJumpButton = document.querySelector("#inspectionMotorPickerSheet [data-motor-page-jump]");
         var submitMotorPageJump = async function () {
             if (!motorPageJump) return;
             await changeMotorPage(Number(motorPageJump.value || 0));
