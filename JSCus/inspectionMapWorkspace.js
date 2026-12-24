@@ -1379,48 +1379,54 @@
                 : null;
             var mobileNavigator = document.createElement("section");
             mobileNavigator.className = "inspection-motor-mobile-navigator";
-            mobileNavigator.setAttribute("aria-label", "Point Navigator Motor");
-            mobileNavigator.innerHTML =
-                '<div class="inspection-motor-mobile-navigator-heading">' +
-                    '<strong><i class="bi bi-signpost-split me-1"></i>POINT NAVIGATOR</strong>' +
-                    '<span>' + filteredPoints.length + ' MOTOR</span>' +
-                '</div>' +
-                '<div class="inspection-motor-mobile-navigator-list">' +
-                    motorPageRows.map(function (point, index) {
-                        var pointId = String(point.InspectionPointID);
-                        var isSelected = pointId === String(motorExpandedPointId);
-                        var pointStatus = getPointVisualStatus(point);
-                        var pointStatusClass = pointStatus === "DONE" ? "text-bg-success" :
-                            pointStatus === "ABNORMAL" ? "text-bg-danger" :
-                            pointStatus === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
-                        var pointLabel = getMotorPlate(point) ||
-                            String(point.PointName || "Nopol belum diisi");
-                        return '<button type="button" class="inspection-motor-navigator-row' +
-                            (isSelected ? ' is-active' : '') + '" data-motor-navigator-point="' +
-                            esc(pointId) + '"' + (isSelected ? ' aria-current="true"' : '') + '>' +
-                            '<span class="inspection-motor-navigator-code">' +
-                                esc(point.PointCode || ("M" + (motorPageStart + index + 1))) + '</span>' +
-                            '<strong>' + esc(pointLabel) + '</strong>' +
-                            '<span class="badge ' + pointStatusClass + '">' +
-                                esc(statusLabel(pointStatus, point)) + '</span>' +
-                        '</button>';
-                    }).join("") +
-                '</div>';
-
+            mobileNavigator.setAttribute("aria-label", "Daftar Motor");
+            mobileNavigator.innerHTML = '<div class="inspection-motor-mobile-navigator-list">' +
+                motorPageRows.map(function (point, index) {
+                    var pointId = String(point.InspectionPointID);
+                    var isSelected = pointId === String(motorExpandedPointId);
+                    var pointStatus = getPointVisualStatus(point);
+                    var pointStatusClass = pointStatus === "DONE" ? "text-bg-success" : pointStatus === "ABNORMAL" ? "text-bg-danger" : pointStatus === "INCOMPLETE" ? "text-bg-warning" : "text-bg-secondary";
+                    var pointLabel = getMotorPlate(point) || String(point.PointName || "Nopol belum diisi");
+                    return '<button type="button" class="inspection-motor-navigator-row' + (isSelected ? ' is-active' : '') + '" data-motor-navigator-point="' + esc(pointId) + '"' + (isSelected ? ' aria-current="true"' : '') + '>' +
+                        '<span class="inspection-motor-navigator-code">' + esc(point.PointCode || ("M" + (motorPageStart + index + 1))) + '</span>' +
+                        '<strong>' + esc(pointLabel) + '</strong><span class="badge ' + pointStatusClass + '">' + esc(statusLabel(pointStatus, point)) + '</span></button>';
+                }).join("") + '</div>';
             var mobileMain = document.createElement("div");
             mobileMain.className = "inspection-motor-mobile-main";
             if (selectedMotorCard) {
                 var selectedToggle = selectedMotorCard.querySelector("[data-toggle-motor-detail]");
                 if (selectedToggle) selectedToggle.style.display = "none";
                 mobileMain.appendChild(selectedMotorCard);
-            } else {
-                mobileMain.innerHTML = '<div class="alert alert-light small">Belum ada motor yang dipilih.</div>';
-            }
-
+            } else mobileMain.innerHTML = '<div class="alert alert-light small">Belum ada motor yang dipilih.</div>';
             var compactList = host.querySelector(".inspection-motor-compact-list");
-            if (compactList) compactList.replaceWith(mobileNavigator);
-            else host.appendChild(mobileNavigator);
-            host.appendChild(mobileMain);
+            if (compactList) compactList.replaceWith(mobileMain); else host.appendChild(mobileMain);
+            var mobileBackdrop = document.createElement("button");
+            mobileBackdrop.type = "button"; mobileBackdrop.id = "inspectionMotorPickerBackdrop";
+            mobileBackdrop.className = "inspection-motor-picker-backdrop";
+            mobileBackdrop.setAttribute("aria-label", "Tutup daftar Motor");
+            var mobileSheet = document.createElement("section");
+            mobileSheet.id = "inspectionMotorPickerSheet"; mobileSheet.className = "inspection-motor-picker-sheet";
+            var sheetHeader = document.createElement("div"); sheetHeader.className = "inspection-motor-picker-sheet-header";
+            sheetHeader.innerHTML = '<strong>DAFTAR MOTOR (' + filteredPoints.length + ')</strong><button type="button" class="btn btn-sm btn-outline-secondary" data-close-motor-picker>Tutup</button>';
+            var sheetContent = document.createElement("div"); sheetContent.className = "inspection-motor-picker-sheet-content";
+            var motorToolbar = host.querySelector(".inspection-motor-toolbar");
+            var motorPageControls = host.querySelector(".inspection-motor-page-controls");
+            var motorPagination = host.querySelector(".inspection-motor-pagination");
+            if (motorToolbar) sheetContent.appendChild(motorToolbar);
+            if (motorPageControls) sheetContent.appendChild(motorPageControls);
+            if (motorPagination) sheetContent.appendChild(motorPagination);
+            sheetContent.appendChild(mobileNavigator); mobileSheet.appendChild(sheetHeader); mobileSheet.appendChild(sheetContent);
+            var mobileActions = document.createElement("div");
+            mobileActions.id = "inspectionMotorMobileActions"; mobileActions.className = "inspection-motor-mobile-actions";
+            mobileActions.innerHTML = '<button type="button" class="btn btn-outline-primary" data-open-motor-picker><i class="bi bi-list-ul me-1"></i>Pilih Motor</button>' +
+                (!readOnly ? '<button type="button" class="btn btn-primary" data-add-motor-mobile><i class="bi bi-plus-lg me-1"></i>Tambah Motor</button>' : '');
+            document.body.appendChild(mobileBackdrop); document.body.appendChild(mobileSheet); document.body.appendChild(mobileActions);
+            var closeMotorPicker = function () { mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
+            mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
+            mobileBackdrop.addEventListener("click", closeMotorPicker);
+            sheetHeader.querySelector("[data-close-motor-picker]").addEventListener("click", closeMotorPicker);
+            var addMobile = mobileActions.querySelector("[data-add-motor-mobile]");
+            if (addMobile) addMobile.addEventListener("click", function () { closeMotorPicker(); var add = document.getElementById("btnAddInspectionDynamicPointInline"); if (add) add.click(); });
         }
 
         if (initialMotorChecklistFocusPending) {
