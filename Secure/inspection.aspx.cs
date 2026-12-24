@@ -3015,15 +3015,14 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
                         item[col.ColumnName] = row[col] == DBNull.Value ? null : row[col];
                     result.Add(item);
                 }
+                // This master query is intentionally global: PIP_M_Section
+                // supplies the SA filter options. Do not pass unused SQL parameters
+                // here; some EQueryP providers reject parameters absent from the SQL.
                 var filterRows = br.EQueryP(@"
 SELECT DISTINCT S.SectionID, LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,''))) ProfitCenterNo
 FROM dbo.PIP_M_Section S
 WHERE ISNULL(S.SectionID,'')<>''
-ORDER BY S.SectionID",
-                    new SqlParameter[] {
-                        new SqlParameter("@CompanyID", companyId),
-                        new SqlParameter("@LocationID", locationId)
-                    });
+ORDER BY S.SectionID");
                 var sectionOptions = new List<Dictionary<string, object>>();
                 var profitCenterOptions = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
                 if (filterRows != null)
