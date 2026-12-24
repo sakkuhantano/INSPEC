@@ -3319,6 +3319,14 @@
             }).map(function (point) { return String(point.InspectionPointID); });
 
             if (transientIds.length) {
+                var wasPersisted = false;
+                if (typeof window.isInspectionRecordPersisted === "function") {
+                    try {
+                        wasPersisted = await window.isInspectionRecordPersisted(exitingRecord.LocalInspectionID);
+                    } catch (persistCheckError) {
+                        console.warn("Unable to check Motor draft before empty-row cleanup:", persistCheckError);
+                    }
+                }
                 exitingRecord.Points = exitingRecord.Points.filter(function (point) {
                     return transientIds.indexOf(String(point.InspectionPointID)) < 0;
                 });
@@ -3330,6 +3338,15 @@
                                 points.splice(i, 1);
                         }
                     });
+                // Update an existing draft after pruning, but never create a
+                // new Draft merely because an untouched placeholder was removed.
+                if (wasPersisted && typeof window.persistInspectionRecord === "function") {
+                    try {
+                        await window.persistInspectionRecord(exitingRecord);
+                    } catch (persistCleanupError) {
+                        console.error("Unable to remove untouched Motor row from saved draft:", persistCleanupError);
+                    }
+                }
             }
         }
 
