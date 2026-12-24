@@ -3783,6 +3783,14 @@
             setInspectionSectionNavForTab("checklist");
             var workspace = document.getElementById("inspectionMapWorkspace");
             if (workspace) workspace.classList.add("d-none");
+
+            // The PARAM tab removes the fixed Motor action bar. Re-entering
+            // CHECKLIST must run the Motor renderer again to recreate its
+            // picker sheet, backdrop, and bottom actions for this transaction.
+            if (currentMapRecord && isDynamicMotorRecord(currentMapRecord) &&
+                typeof window.showInspectionMapWorkspace === "function") {
+                window.showInspectionMapWorkspace(currentMapRecord, true);
+            }
         });
 
         var paramTab = document.getElementById("btnInspectionParamTab");
