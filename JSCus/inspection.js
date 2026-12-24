@@ -8834,6 +8834,31 @@ function updateInspectionScrollTools() {
     const scrollDown = document.getElementById("inspectionScrollDown");
     if (!tools || !scrollUp || !scrollDown) return;
 
+    // The scroll controls are positioned with inline !important styles by
+    // wireInspectionScrollTools(), so a stylesheet bottom offset cannot win.
+    // Measure the actual fixed Motor action bar (including safe-area padding)
+    // and lift the chevrons above it whenever the mobile Motor workspace is active.
+    const motorActions = document.getElementById("inspectionMotorMobileActions");
+    const mobileMotorActionsVisible = !!(
+        document.body &&
+        document.body.classList.contains("inspection-motor-mobile-active") &&
+        motorActions &&
+        window.matchMedia &&
+        window.matchMedia("(max-width: 767.98px)").matches
+    );
+    if (mobileMotorActionsVisible) {
+        const actionBarHeight = Math.ceil(motorActions.getBoundingClientRect().height);
+        tools.style.setProperty("bottom", (actionBarHeight + 14) + "px", "important");
+        tools.style.setProperty("z-index", "2040", "important");
+    } else {
+        tools.style.setProperty("bottom",
+            window.matchMedia && window.matchMedia("(max-width: 575.98px)").matches
+                ? "max(14px, env(safe-area-inset-bottom))"
+                : "max(22px, env(safe-area-inset-bottom))",
+            "important");
+        tools.style.setProperty("z-index", "2070", "important");
+    }
+
     // Hide the floating page-scroll controls while either Motor picker is open:
     // the input workspace picker, or the mobile list inside Approval detail.
     const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
