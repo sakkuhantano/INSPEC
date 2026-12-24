@@ -1354,8 +1354,14 @@
                                 checklistHtml +
                             '</div>' +
                             renderMotorPhotoBlock(point, !readOnly ?
-                                '<button type="button" class="btn btn-primary btn-sm" data-save-motor>' +
-                                    '<i class="bi bi-save me-1"></i>SIMPAN MOTOR</button>' : "") +
+                                '<div class="d-inline-flex align-items-center gap-2 ms-auto">' +
+                                    '<button type="button" class="btn btn-primary btn-sm" data-save-motor ' +
+                                        'title="Simpan Motor" aria-label="Simpan Motor">' +
+                                        '<i class="bi bi-save"></i></button>' +
+                                    '<button type="button" class="btn btn-outline-danger btn-sm" data-delete-motor ' +
+                                        'title="Delete Motor" aria-label="Delete Motor">' +
+                                        '<i class="bi bi-trash me-1"></i>Delete Motor</button>' +
+                                '</div>' : "") +
                         '</div>';
                 }
                 return '<div class="inspection-motor-entry" data-motor-point-id="' + esc(pointId) + '">' +
@@ -1368,9 +1374,6 @@
                             '<span class="badge ' + statusClass + '">' + esc(statusLabel(status, point)) + '</span>' +
                             '<i class="bi ' + (expanded ? "bi-chevron-up" : "bi-chevron-down") + ' inspection-motor-entry-chevron"></i>' +
                         '</button>' +
-                        (!readOnly ? '<button type="button" class="btn btn-outline-danger btn-sm inspection-motor-delete" ' +
-                            'data-delete-motor title="Delete Motor" aria-label="Delete Motor ' + (motorPageStart + index + 1) + '">' +
-                            '<i class="bi bi-trash"></i><span class="d-none d-md-inline ms-1">Delete Motor</span></button>' : '') +
                     '</div>' +
                     detailHtml +
                 '</div>';
