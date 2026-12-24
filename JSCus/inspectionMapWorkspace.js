@@ -1358,10 +1358,10 @@
                                 checklistHtml +
                             '</div>' +
                             renderMotorPhotoBlock(point, !readOnly ?
-                                '<div class="d-inline-flex align-items-center gap-2 ms-auto">' +
+                                '<div class="d-inline-flex align-items-center gap-2">' +
                                     '<button type="button" class="btn btn-primary btn-sm" data-save-motor ' +
-                                        'title="Simpan Motor" aria-label="Simpan Motor">' +
-                                        '<i class="bi bi-save"></i></button>' +
+                                        'title="Save Motor" aria-label="Save Motor">' +
+                                        '<i class="bi bi-floppy me-1"></i>Save Motor</button>' +
                                     '<button type="button" class="btn btn-outline-danger btn-sm" data-delete-motor ' +
                                         'title="Delete Motor" aria-label="Delete Motor">' +
                                         '<i class="bi bi-trash me-1"></i>Delete Motor</button>' +
