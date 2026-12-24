@@ -3481,12 +3481,6 @@
    280px sidebar remains beside the content. Mobile sidebar is an overlay and
    must not reserve horizontal space. */
 @media (min-width: 992px) {
-  body:has(#content:not(.expanded)) > #inspectionMotorMobileActions {
-    left: var(--sidebar-width, 280px) !important;
-    right: 0 !important;
-    width: calc(100% - var(--sidebar-width, 280px)) !important;
-    box-sizing: border-box !important;
-  }
   body > #inspectionMotorMobileActions {
     transition: left .3s ease, width .3s ease !important;
   }
