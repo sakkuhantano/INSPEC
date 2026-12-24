@@ -1430,6 +1430,46 @@
                 (!readOnly ? '<button type="button" class="btn btn-primary" data-add-motor-mobile><i class="bi bi-plus-lg me-1"></i>Tambah Motor</button>' : '');
             document.body.appendChild(mobileBackdrop); document.body.appendChild(mobileSheet); document.body.appendChild(mobileActions);
             document.body.classList.add("inspection-motor-mobile-active");
+
+            // Keep the fixed action bar aligned with the actual Site1 sidebar state.
+            // The sidebar's own class is the source of truth during transitions.
+            window.syncInspectionMotorMobileActionsLayout = function () {
+                var bar = document.getElementById("inspectionMotorMobileActions");
+                if (!bar) return;
+                var desktop = window.matchMedia && window.matchMedia("(min-width: 992px)").matches;
+                var sidebar = document.getElementById("sidebar");
+                var sidebarOpen = !!(desktop && sidebar && !sidebar.classList.contains("collapsed"));
+                var offset = sidebarOpen ? Math.round(sidebar.getBoundingClientRect().width) : 0;
+                bar.style.setProperty("left", offset + "px", "important");
+                bar.style.setProperty("right", "0px", "important");
+                bar.style.setProperty("width", offset ? "calc(100% - " + offset + "px)" : "100%", "important");
+                bar.style.setProperty("box-sizing", "border-box", "important");
+            };
+            window.syncInspectionMotorMobileActionsLayout();
+            if (!window.__inspectionMotorActionsLayoutBound) {
+                window.__inspectionMotorActionsLayoutBound = true;
+                window.addEventListener("resize", function () {
+                    if (window.syncInspectionMotorMobileActionsLayout)
+                        window.syncInspectionMotorMobileActionsLayout();
+                });
+                var sidebarForActions = document.getElementById("sidebar");
+                if (sidebarForActions && window.MutationObserver) {
+                    window.__inspectionMotorActionsLayoutObserver = new MutationObserver(function () {
+                        if (window.syncInspectionMotorMobileActionsLayout)
+                            window.syncInspectionMotorMobileActionsLayout();
+                    });
+                    window.__inspectionMotorActionsLayoutObserver.observe(sidebarForActions, {
+                        attributes: true, attributeFilter: ["class", "style"]
+                    });
+                }
+                var sidebarToggleForActions = document.getElementById("sidebarCollapse");
+                if (sidebarToggleForActions) sidebarToggleForActions.addEventListener("click", function () {
+                    window.requestAnimationFrame(function () {
+                        if (window.syncInspectionMotorMobileActionsLayout)
+                            window.syncInspectionMotorMobileActionsLayout();
+                    });
+                });
+            }
             var closeMotorPicker = function () { motorPickerOpen = false; mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
             if (motorPickerOpen) { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); }
             mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { motorPickerOpen = true; mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
