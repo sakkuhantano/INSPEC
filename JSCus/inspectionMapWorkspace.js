@@ -1883,15 +1883,19 @@
                         var stickyHeader = document.getElementById("inspectionEditorStickyHeader");
                         var stickyBottom = stickyHeader && stickyHeader.getClientRects().length
                             ? stickyHeader.getBoundingClientRect().bottom : 0;
-                        var targetTop = plateInput.getBoundingClientRect().top;
-                        var offset = Math.max(0, stickyBottom) + 14;
+                        // Align the whole field (including the "Nomor Polisi" label),
+                        // not just the input: otherwise the label can remain behind
+                        // the sticky editor header after the input receives focus.
+                        var plateField = plateInput.closest(".inspection-item") || plateInput.parentElement || plateInput;
+                        var targetTop = plateField.getBoundingClientRect().top;
+                        var offset = Math.max(0, stickyBottom) + 16;
                         var delta = targetTop - offset;
                         if (Math.abs(delta) > 3) window.scrollBy({ top: delta, behavior: "smooth" });
 
                         window.setTimeout(function () {
                             try { plateInput.focus({ preventScroll: true }); }
                             catch (_) { plateInput.focus(); }
-                        }, 220);
+                        }, 260);
                     });
                 });
             }
