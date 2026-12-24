@@ -52,6 +52,21 @@
             String(record.InspectionPointMode || "").trim().toUpperCase() === "DYNAMIC";
     }
 
+    // The fixed mobile action bar belongs only to the active Motor checklist.
+    // Remove the DOM nodes on every exit so they cannot leak into PARAM or list views.
+    window.hideInspectionMotorMobileActions = function () {
+        ["inspectionMotorMobileActions", "inspectionMotorPickerSheet", "inspectionMotorPickerBackdrop"].forEach(function (id) {
+            var element = document.getElementById(id);
+            if (element) element.remove();
+        });
+        motorPickerOpen = false;
+        if (document.body) document.body.classList.remove(
+            "inspection-motor-mobile-active", "inspection-motor-picker-open"
+        );
+        if (typeof window.updateInspectionScrollTools === "function")
+            window.updateInspectionScrollTools();
+    };
+
     function normalizedStatus(status) {
         status = String(status || "PENDING").toUpperCase();
         if (status === "DONE" || status === "INSPECTED" || status === "ABNORMAL") return "DONE";
@@ -3263,6 +3278,8 @@
 
     window.resetInspectionMapWorkspace = async function () {
         closeOptionSummaryPopover();
+        if (typeof window.hideInspectionMotorMobileActions === "function")
+            window.hideInspectionMotorMobileActions();
         document.body.classList.remove("inspection-map-mobile-active");
         document.body.classList.remove("inspection-map-tab-active");
         currentMapRecord = null;
@@ -3771,6 +3788,8 @@
         var paramTab = document.getElementById("btnInspectionParamTab");
         if (paramTab) paramTab.addEventListener("click", function () {
             setInspectionSectionNavForTab("param");
+            if (typeof window.hideInspectionMotorMobileActions === "function")
+                window.hideInspectionMotorMobileActions();
             document.body.classList.remove("inspection-map-tab-active");
             var workspace = document.getElementById("inspectionMapWorkspace");
             var motorWorkspace = document.getElementById("inspectionMotorWorkspace");
