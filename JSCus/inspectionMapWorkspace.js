@@ -1051,11 +1051,15 @@
                 }
             }
             point.UpdatedAt = new Date().toISOString();
+            // Once any real answer/photo is saved, this is no longer a
+            // disposable empty row and must survive Back-to-List cleanup.
+            delete point._IsNewEmptyMotor;
 
             var masterPoint = masterPoints.find(function (item) {
                 return Number(item.InspectionPointID) === Number(point.InspectionPointID);
             });
             if (masterPoint) {
+                delete masterPoint._IsNewEmptyMotor;
                 masterPoint.PointName = plate;
                 masterPoint.Nopol = plate;
                 masterPoint.Items = items;
@@ -1831,7 +1835,8 @@
                 MapID: 0,
                 Status: "PENDING",
                 IsNormalAbnormalRequired: false,
-                Items: []
+                Items: [],
+                _IsNewEmptyMotor: true
             };
             setup.points.push(point);
             record.MotorListExplicitlyCleared = false;
@@ -1854,10 +1859,11 @@
                 AbnormalRemark: "",
                 Summary: "",
                 Items: [],
-                NextPhotoSeqNo: 1
+                NextPhotoSeqNo: 1,
+                _IsNewEmptyMotor: true
             });
-            // Do not persist a newly added empty Motor row. Its first real input
-            // will trigger saveMotorPoint and persist the complete draft.
+            // Keep the new row explicitly transient until the operator enters
+            // actual Motor data. Back-to-List cleanup removes untouched rows.
             renderList();
             updateSummary();
             var nextCard = Array.prototype.find.call(
@@ -3287,6 +3293,46 @@
         closeOptionSummaryPopover();
         if (typeof window.hideInspectionMotorMobileActions === "function")
             window.hideInspectionMotorMobileActions();
+
+        // Discard only untouched rows created by the mobile/inline Tambah Motor
+        // action. They are transient UI placeholders, not inspection data.
+        // Rows with any answer or photo are retained even if still incomplete.
+        var exitingRecord = currentMapRecord;
+        if (exitingRecord && Array.isArray(exitingRecord.Points)) {
+            var transientIds = exitingRecord.Points.filter(function (point) {
+                if (!point || point._IsNewEmptyMotor !== true) return false;
+                var hasAnswer = !!String(point.Nopol || point.PointName || "").trim() ||
+                    (Array.isArray(point.Items) ? point.Items : []).some(function (item) {
+                        if (String(item.Value || "").trim()) return true;
+                        var values = item.Values || {};
+                        if (Object.keys(values).some(function (key) {
+                            return values[key] != null && String(values[key]).trim() !== "";
+                        })) return true;
+                        return (Array.isArray(item.RepeatValues) ? item.RepeatValues : []).some(function (row) {
+                            var fields = row && row.Values ? row.Values : {};
+                            return Object.keys(fields).some(function (key) {
+                                return fields[key] != null && String(fields[key]).trim() !== "";
+                            });
+                        });
+                    });
+                return !hasAnswer;
+            }).map(function (point) { return String(point.InspectionPointID); });
+
+            if (transientIds.length) {
+                exitingRecord.Points = exitingRecord.Points.filter(function (point) {
+                    return transientIds.indexOf(String(point.InspectionPointID)) < 0;
+                });
+                [currentPoints, exitingRecord.BatchMapSetup && exitingRecord.BatchMapSetup.points]
+                    .forEach(function (points) {
+                        if (!Array.isArray(points)) return;
+                        for (var i = points.length - 1; i >= 0; i--) {
+                            if (transientIds.indexOf(String(points[i].InspectionPointID)) >= 0)
+                                points.splice(i, 1);
+                        }
+                    });
+            }
+        }
+
         document.body.classList.remove("inspection-map-mobile-active");
         document.body.classList.remove("inspection-map-tab-active");
         currentMapRecord = null;
