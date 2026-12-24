@@ -4935,7 +4935,7 @@ WHERE I.InspectionID=@InspectionID
   )
   AND (
       (@TechnicianView=1
-       AND (@IsAdministrator=1 OR I.OwnerEmployeeID=@EmployeeID
+       AND (@IsAdministrator=1 OR I.OwnerEmployeeID=@EmployeeID)
        AND I.Status='DONE'
        AND ISNULL(I.IsSubmitted,0)=1
        AND EXISTS (
