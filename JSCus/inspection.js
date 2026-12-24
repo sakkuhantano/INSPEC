@@ -7538,6 +7538,12 @@ function showInspectionEditorTab(tab) {
             if (motorWorkspace) motorWorkspace.classList.remove("d-none");
             const sectionNavHost = document.getElementById("inspectionSectionNavHost");
             if (sectionNavHost) sectionNavHost.classList.add("d-none");
+
+            // PARAM exit removes the fixed mobile actions. Re-entering the
+            // Motor checklist must render the Motor list again so its picker
+            // sheet and bottom action bar are recreated.
+            if (typeof window.showInspectionMapWorkspace === "function")
+                window.showInspectionMapWorkspace(currentInspectionRecord, true);
         }
         document.body.classList.remove("inspection-map-tab-active", "inspection-map-mobile-active");
         updateInspectionParameterTabGate();
