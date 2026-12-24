@@ -7509,6 +7509,8 @@ function showInspectionEditorTab(tab) {
     document.body.classList.toggle("inspection-map-mobile-active", !p && !!(currentInspectionRecord && isInspectionMapMode(currentInspectionRecord.InspectionMode) && !isDynamicInspectionType(currentInspectionRecord) && !Number(currentInspectionRecord.ActiveInspectionPointID || 0)));
     if (p) {
         const mapWorkspace = document.getElementById("inspectionMapWorkspace");
+        if (typeof window.hideInspectionMotorMobileActions === "function")
+            window.hideInspectionMotorMobileActions();
         if (mapWorkspace) mapWorkspace.classList.add("d-none");
         if (motorWorkspace) motorWorkspace.classList.add("d-none");
     }
