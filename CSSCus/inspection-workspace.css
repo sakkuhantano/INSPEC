@@ -3486,6 +3486,30 @@
   }
 }
 
+/* Keep Motor batch actions on one horizontal row, including narrow phones. */
+.inspection-modern-shell #inspectionMotorWorkspace .inspection-motor-header-actions {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: .4rem !important;
+  min-width: 0 !important;
+  white-space: nowrap !important;
+}
+.inspection-modern-shell #inspectionMotorWorkspace .inspection-motor-header-actions > .btn {
+  flex: 0 0 auto !important;
+  white-space: nowrap !important;
+}
+@media (max-width: 420px) {
+  .inspection-modern-shell #inspectionMotorWorkspace .inspection-motor-header-actions {
+    gap: .25rem !important;
+  }
+  .inspection-modern-shell #inspectionMotorWorkspace .inspection-motor-header-actions > .btn {
+    padding: .3rem .42rem !important;
+    font-size: .68rem !important;
+  }
+}
+
 /* Mobile Staff Motor entry: keep the checklist focused and move navigation
    into a searchable bottom sheet with persistent actions. */
 @media (max-width: 767.98px) {
