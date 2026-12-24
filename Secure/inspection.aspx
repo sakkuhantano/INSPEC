@@ -4505,6 +4505,10 @@
                 <div class="inspection-filter-control"><label for="selSubmittedScheduleTime" class="form-label small mb-1">Schedule Time</label><select id="selSubmittedScheduleTime" class="form-select form-select-sm"><option value="">All schedules</option></select></div>
             </div>
         </div>
+        <div id="inspectionSubmittedActions" class="inspection-approval-actions mb-2 d-none">
+            <span class="small text-muted align-self-center me-1">Selected: <strong id="staffSubmittedSelectedCount">0</strong></span>
+            <button type="button" id="btnPreviewStaffSubmitted" class="btn btn-sm btn-outline-primary" disabled title="Select submitted inspections to enable Preview"><i class="bi bi-file-earmark-excel me-1"></i>Preview</button>
+        </div>
         <div class="tab-content">
             <div class="tab-pane fade show active" id="inspectionDraftPane" role="tabpanel">
                 <div id="inspectionDraftList" class="small">
