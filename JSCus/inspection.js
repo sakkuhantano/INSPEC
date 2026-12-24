@@ -8837,10 +8837,14 @@ function updateInspectionScrollTools() {
     // Hide the floating page-scroll controls while either Motor picker is open:
     // the input workspace picker, or the mobile list inside Approval detail.
     const motorWorkspace = document.getElementById("inspectionMotorWorkspace");
+    // In Staff Motor checklist, keep the chevrons visible. Hide them only
+    // while the Motor picker sheet is actually open (not merely because the
+    // Motor workspace itself is visible).
     const mobileMotorWorkspacePicker = !!(window.matchMedia &&
         window.matchMedia("(max-width: 767.98px)").matches &&
         currentInspectionRecord && isDynamicInspectionType(currentInspectionRecord) &&
-        motorWorkspace && !motorWorkspace.classList.contains("d-none"));
+        motorWorkspace && !motorWorkspace.classList.contains("d-none") &&
+        document.body && document.body.classList.contains("inspection-motor-picker-open"));
     const approvalMotorPickerOpen = !!(window.matchMedia &&
         window.matchMedia("(max-width: 991.98px)").matches &&
         document.body &&
