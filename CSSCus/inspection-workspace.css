@@ -3521,6 +3521,9 @@
     flex: 1 1 100% !important;
     min-width: 0 !important;
   }
+  body > #inspectionMotorPickerSheet #btnAddInspectionDynamicPointInline {
+    display: none !important;
+  }
   body > #inspectionMotorPickerSheet .inspection-motor-page-controls {
     display: flex !important;
     align-items: center !important;
