@@ -1472,9 +1472,23 @@
                     });
                 });
             }
-            var closeMotorPicker = function () { motorPickerOpen = false; mobileSheet.classList.remove("is-open"); mobileBackdrop.classList.remove("is-open"); document.body.classList.remove("inspection-motor-picker-open"); };
+            var closeMotorPicker = function () {
+                motorPickerOpen = false;
+                mobileSheet.classList.remove("is-open");
+                mobileBackdrop.classList.remove("is-open");
+                document.body.classList.remove("inspection-motor-picker-open");
+                if (typeof window.updateInspectionScrollTools === "function")
+                    window.updateInspectionScrollTools();
+            };
             if (motorPickerOpen) { mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); }
-            mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () { motorPickerOpen = true; mobileSheet.classList.add("is-open"); mobileBackdrop.classList.add("is-open"); document.body.classList.add("inspection-motor-picker-open"); });
+            mobileActions.querySelector("[data-open-motor-picker]").addEventListener("click", function () {
+                motorPickerOpen = true;
+                mobileSheet.classList.add("is-open");
+                mobileBackdrop.classList.add("is-open");
+                document.body.classList.add("inspection-motor-picker-open");
+                if (typeof window.updateInspectionScrollTools === "function")
+                    window.updateInspectionScrollTools();
+            });
             mobileBackdrop.addEventListener("click", closeMotorPicker);
             sheetHeader.querySelector("[data-close-motor-picker]").addEventListener("click", closeMotorPicker);
             var addMobile = mobileActions.querySelector("[data-add-motor-mobile]");
