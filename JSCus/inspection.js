@@ -7440,6 +7440,9 @@ async function closeInspectionForm() {
     const closingRecord = currentInspectionRecord;
     const closingBatch = closingRecord &&
         isInspectionMapMode(closingRecord.InspectionMode);
+    // Back to List must run Motor transient-row cleanup too.
+    if (closingBatch && typeof window.resetInspectionMapWorkspace === "function")
+        await window.resetInspectionMapWorkspace();
     const batchWasSaved = closingBatch
         ? await isInspectionRecordPersisted(closingRecord.LocalInspectionID)
         : false;
