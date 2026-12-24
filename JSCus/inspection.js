@@ -10,6 +10,7 @@ let inspectionTenantSuiteMasterRows = [];
 let inspectionTemplates = [];
 let inspectionRecords = [];
 let serverSubmittedInspectionRecords = [];
+let selectedStaffSubmittedInspectionIds = new Set();
 let serverSlotRecords = [];
 let currentInspectionRecord = null;
 let currentInspectionReadOnly = false;
@@ -767,9 +768,11 @@ function wireInspectionEvents() {
             refreshSavedInspectionList().catch(err => showToast(err.message || "Gagal memfilter submitted.", "warning")));
     });
     const submittedFilters = document.getElementById("inspectionSubmittedFilters");
+    const submittedActions = document.getElementById("inspectionSubmittedActions");
     const updateSubmittedFiltersVisibility = () => {
         const submittedActive = document.getElementById("inspectionSubmittedTab").classList.contains("active");
         if (submittedFilters) submittedFilters.classList.toggle("d-none", !submittedActive);
+        if (submittedActions) submittedActions.classList.toggle("d-none", !submittedActive);
     };
     document.getElementById("inspectionDraftTab").addEventListener("shown.bs.tab", updateSubmittedFiltersVisibility);
     document.getElementById("inspectionSubmittedTab").addEventListener("shown.bs.tab", updateSubmittedFiltersVisibility);
@@ -823,15 +826,6 @@ function wireInspectionEvents() {
     document.getElementById("inspectionPhotoAfterList").addEventListener("click", handleInspectionPhotoListClick);
     ["inspectionDraftList", "inspectionSubmittedList"].forEach(function (listId) {
         document.getElementById(listId).addEventListener("click", async function (event) {
-            const previewButton = event.target.closest("[data-preview-staff-inspection]");
-            if (previewButton) {
-                event.preventDefault();
-                await previewStaffInspectionReport(
-                    Number(previewButton.getAttribute("data-preview-staff-inspection")),
-                    previewButton
-                );
-                return;
-            }
             const deleteButton = event.target.closest("[data-delete-conflict]");
             if (deleteButton) {
                 await queueConflictInspectionDelete(deleteButton.dataset.deleteConflict);
@@ -884,6 +878,18 @@ function wireInspectionEvents() {
             if (serverButton) await openServerSubmittedInspection(serverButton.dataset.openServerInspection);
         });
     });
+    const submittedList = document.getElementById("inspectionSubmittedList");
+    if (submittedList) submittedList.addEventListener("change", function (event) {
+        const checkbox = event.target.closest("[data-staff-preview-select]");
+        if (!checkbox) return;
+        const id = String(checkbox.value || "");
+        if (!id) return;
+        if (checkbox.checked) selectedStaffSubmittedInspectionIds.add(id);
+        else selectedStaffSubmittedInspectionIds.delete(id);
+        updateStaffSubmittedPreviewControls();
+    });
+    const staffPreviewButton = document.getElementById("btnPreviewStaffSubmitted");
+    if (staffPreviewButton) staffPreviewButton.addEventListener("click", previewSelectedStaffInspections);
     window.addEventListener("inspectionConflict", function (event) {
         refreshSavedInspectionList().catch(console.error);
         const count = event.detail && event.detail.count ? event.detail.count : 1;
@@ -6583,65 +6589,82 @@ function getInspectionRecordGridStatus(record, submitted) {
     return { label: status === "DONE" ? "Submitted" : "Draft", badge: "text-bg-primary" };
 }
 
-async function previewStaffInspectionReport(inspectionId, button) {
-    if (!inspectionId || inspectionId <= 0) {
-        showToast("Inspection ID tidak valid.", "warning");
+function updateStaffSubmittedPreviewControls() {
+    const button = document.getElementById("btnPreviewStaffSubmitted");
+    const count = document.getElementById("staffSubmittedSelectedCount");
+    const selectedCount = selectedStaffSubmittedInspectionIds.size;
+    document.querySelectorAll("[data-staff-preview-select]").forEach(checkbox => {
+        checkbox.checked = selectedStaffSubmittedInspectionIds.has(String(checkbox.value || ""));
+    });
+    if (count) count.textContent = String(selectedCount);
+    if (button) button.disabled = selectedCount === 0 || button.dataset.processing === "1";
+}
+
+async function previewSelectedStaffInspections() {
+    const inspectionIds = Array.from(selectedStaffSubmittedInspectionIds)
+        .map(id => Number(id)).filter(id => Number.isFinite(id) && id > 0);
+    if (!inspectionIds.length) {
+        showToast("Pilih minimal satu inspeksi Submitted terlebih dahulu.", "warning");
         return;
     }
     if (!navigator.onLine) {
         showToast("Preview report memerlukan koneksi ke server.", "warning");
         return;
     }
-    if (!button || button.dataset.processing === "1") return;
 
+    const button = document.getElementById("btnPreviewStaffSubmitted");
+    if (!button || button.dataset.processing === "1") return;
     const originalHtml = button.innerHTML;
-    const overlay = document.createElement("div");
     button.dataset.processing = "1";
     button.disabled = true;
     button.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Generating...';
 
+    const overlay = document.createElement("div");
     overlay.setAttribute("role", "status");
     overlay.setAttribute("aria-live", "polite");
     overlay.style.cssText = "position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(15,23,42,.58);backdrop-filter:blur(3px);";
     overlay.innerHTML =
-        '<div style="width:min(390px,100%);padding:1.4rem;border-radius:1rem;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#212529);box-shadow:0 1rem 3rem rgba(0,0,0,.25);text-align:center;">' +
+        '<div style="width:min(410px,100%);padding:1.4rem;border-radius:1rem;background:var(--bs-body-bg,#fff);color:var(--bs-body-color,#212529);box-shadow:0 1rem 3rem rgba(0,0,0,.25);text-align:center;">' +
             '<div class="mb-3"><div class="spinner-border text-primary" style="width:2.6rem;height:2.6rem;" role="status"><span class="visually-hidden">Generating...</span></div></div>' +
             '<div class="fw-bold fs-5 mb-1">Generating Inspection Report</div>' +
-            '<div class="small text-muted">Mohon tunggu, report sedang dibuat dari data yang tersimpan di server.</div>' +
+            '<div class="small text-muted">Memproses ' + inspectionIds.length + ' inspeksi yang dipilih. Mohon tunggu.</div>' +
         '</div>';
     document.body.appendChild(overlay);
 
     try {
-        const response = await fetch("inspection.aspx/GenerateStaffInspectionReport", {
+        const response = await fetch("inspection.aspx/GenerateReport", {
             method: "POST",
             headers: { "Content-Type": "application/json; charset=utf-8" },
             body: JSON.stringify({
-                inspectionId: inspectionId,
+                inspectionIds: inspectionIds,
                 employeeId: inspectionLogin.employeeid,
                 companyId: inspectionCompanyID,
-                locationId: inspectionLocationID
+                locationId: inspectionLocationID,
+                profitCenterNo: "ALL",
+                staffSubmittedPreview: true
             })
         });
-        let payload;
-        try {
-            payload = await response.json();
-        } catch (_) {
-            throw new Error("Server tidak mengembalikan response report yang valid.");
-        }
-        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d")
-            ? payload.d : payload;
-        if (!response.ok || !result || !result.success || !result.filePath)
+        const payload = await response.json();
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        const reports = result && Array.isArray(result.reports) ? result.reports :
+            (result && result.filePath ? [{ fileName: result.fileName, filePath: result.filePath }] : []);
+        if (!response.ok || !result || !result.success || !reports.length)
             throw new Error(result && result.message ? result.message : "Server gagal membuat Inspection Report.");
 
-        showToast("Report berhasil dibuat: " + (result.fileName || "Inspection Report.xlsx"), "success");
-        window.location.href = result.filePath;
+        selectedStaffSubmittedInspectionIds.clear();
+        showToast("Preview report berhasil dibuat untuk " + inspectionIds.length + " inspeksi.", "success");
+        if (reports.length === 1 && reports[0].filePath) {
+            window.location.href = reports[0].filePath;
+        } else {
+            throw new Error("Format hasil report dari server tidak sesuai.");
+        }
     } catch (error) {
         showToast(error.message || "Gagal membuat preview report.", "warning");
     } finally {
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         delete button.dataset.processing;
-        button.disabled = false;
         button.innerHTML = originalHtml || '<i class="bi bi-file-earmark-excel me-1"></i>Preview';
+        updateStaffSubmittedPreviewControls();
     }
 }
 
@@ -6705,10 +6728,11 @@ function renderInspectionRecordTable(records, host, submitted) {
             String(record.Status || "").toUpperCase() === "DONE" && isSubmittedOnServer &&
             (!previewSyncStatus || previewSyncStatus === "SYNCED") &&
             !isReturnedServerDraft && !isLightningRecord;
-        const staffReportPreviewButton = canPreviewStaffReport
-            ? '<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-preview-staff-inspection="' +
-                escInspection(serverId) + '" title="Generate and preview your Inspection Report">' +
-                '<i class="bi bi-file-earmark-excel me-1"></i>Preview</button>'
+        const staffPreviewCheckbox = canPreviewStaffReport
+            ? '<input type="checkbox" class="form-check-input me-1" data-staff-preview-select value="' +
+                escInspection(serverId) + '" ' +
+                (selectedStaffSubmittedInspectionIds.has(String(serverId)) ? 'checked ' : '') +
+                'aria-label="Select inspection ' + escInspection(number) + ' for report preview">'
             : "";
         const numberHtml = isReturnedServerDraft
             ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-returned-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
@@ -6718,7 +6742,7 @@ function renderInspectionRecordTable(records, host, submitted) {
                     ? '<button type="button" class="btn btn-link btn-sm p-0 text-nowrap" data-open-server-inspection="' + escInspection(serverId) + '">' + escInspection(number) + '</button>'
                     : escInspection(number)));
         const numberCellHtml = '<div class="d-flex flex-wrap align-items-center gap-2">' +
-            numberHtml + staffReportPreviewButton + '</div>';
+            staffPreviewCheckbox + numberHtml + '</div>';
         const conflictHtml = record.SyncStatus === "CONFLICT"
             ? '<div class="text-danger small mt-1"><strong>Konflik data:</strong> ' + escInspection(getInspectionConflictDisplayReason(record)) +
               (record.SyncFailureAction ? '<div class="text-muted mt-1"><strong>Tindakan:</strong> ' + escInspection(record.SyncFailureAction) + '</div>' : '') +
@@ -6796,7 +6820,8 @@ function renderInspectionRecordTable(records, host, submitted) {
             '<div class="inspection-record-mobile-card-fields">' + mobileFields + '</div>' +
             (messageHtml ? '<div class="inspection-record-mobile-message">' + messageHtml + '</div>' : '') +
             '</article>';
-        return { desktop: mainRow + messageRow, mobile: mobileCard };
+        return { desktop: mainRow + messageRow, mobile: mobileCard,
+            previewId: canPreviewStaffReport ? String(serverId) : "" };
     });
     const rows = renderedRecords.length
         ? renderedRecords.map(item => item.desktop).join("")
@@ -6806,6 +6831,12 @@ function renderInspectionRecordTable(records, host, submitted) {
         ? renderedRecords.map(item => item.mobile).join("")
         : '<div class="inspection-record-empty-state text-muted small text-center py-3">' +
             escInspection(emptyMessage) + '</div>';
+    if (submitted) {
+        const visiblePreviewIds = new Set(renderedRecords.map(item => item.previewId).filter(Boolean));
+        Array.from(selectedStaffSubmittedInspectionIds).forEach(id => {
+            if (!visiblePreviewIds.has(String(id))) selectedStaffSubmittedInspectionIds.delete(id);
+        });
+    }
     host.innerHTML =
         '<div class="table-responsive inspection-record-table-wrap inspection-record-desktop-grid">' +
             '<table class="table table-sm table-hover align-middle mb-0 inspection-record-table inspection-approval-grid">' +
@@ -6815,6 +6846,7 @@ function renderInspectionRecordTable(records, host, submitted) {
         '<div class="inspection-record-mobile-cards" aria-label="Daftar inspeksi">' +
             mobileCards +
         '</div>';
+    updateStaffSubmittedPreviewControls();
     if (!host.dataset.sortWired) {
         host.dataset.sortWired = "1";
         const sortFromEvent = event => {
@@ -10887,7 +10919,8 @@ async function previewSelectedInspections() {
                 employeeId: inspectionLogin.employeeid,
                 companyId: inspectionCompanyID,
                 locationId: inspectionLocationID,
-                profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL"
+                profitCenterNo: (document.getElementById("selInspectionPreviewProfitCenter") || {}).value || "ALL",
+                staffSubmittedPreview: false
             })
         });
         const payload = await response.json();
