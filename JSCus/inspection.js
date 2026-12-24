@@ -7427,6 +7427,10 @@ async function resetInspectionSelection() {
 }
 
 async function closeInspectionForm() {
+    // Back to List exits the Motor checklist; remove its fixed mobile controls
+    // before hiding the editor so they cannot remain over the inspection list.
+    if (typeof window.hideInspectionMotorMobileActions === "function")
+        window.hideInspectionMotorMobileActions();
     if (typeof window.closeInspectionMapPointChecklistSheet === "function")
         window.closeInspectionMapPointChecklistSheet(true);
     if (inspectionAutoSaveTimer) {
@@ -8727,6 +8731,10 @@ function showInspectionInputScreen() {
 }
 
 function showInspectionRecordsScreen() {
+    // Keep the list screen free of Motor checklist overlays, regardless of
+    // which navigation path returned here.
+    if (typeof window.hideInspectionMotorMobileActions === "function")
+        window.hideInspectionMotorMobileActions();
     document.body.classList.remove("inspection-map-mobile-active");
     document.getElementById("inspectionInputPanel").classList.add("d-none");
     document.getElementById("inspectionRecordsPanel").classList.remove("d-none");
