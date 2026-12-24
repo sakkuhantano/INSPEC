@@ -3476,6 +3476,22 @@
 
 
 
+/* Align the fixed Staff Motor action bar with Site1's desktop content
+   column. #content.expanded means the sidebar is collapsed; otherwise the
+   280px sidebar remains beside the content. Mobile sidebar is an overlay and
+   must not reserve horizontal space. */
+@media (min-width: 992px) {
+  body:has(#content:not(.expanded)) > #inspectionMotorMobileActions {
+    left: var(--sidebar-width, 280px) !important;
+    right: 0 !important;
+    width: calc(100% - var(--sidebar-width, 280px)) !important;
+    box-sizing: border-box !important;
+  }
+  body > #inspectionMotorMobileActions {
+    transition: left .3s ease, width .3s ease !important;
+  }
+}
+
 /* Mobile Staff Motor entry: keep the checklist focused and move navigation
    into a searchable bottom sheet with persistent actions. */
 @media (max-width: 767.98px) {
