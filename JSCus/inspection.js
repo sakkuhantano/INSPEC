@@ -6070,6 +6070,13 @@ async function refreshSavedInspectionList() {
     refreshInspectionScheduleOptions();
 
     serverSubmittedInspectionRecords = [];
+    const isSaSubmittedLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
+    // Show SA filters from the authenticated login identity. Do not make their
+    // visibility depend on the server response flag.
+    ["submittedSaProfitCenterWrap", "submittedSaSectionWrap"].forEach(id => {
+        const wrapper = document.getElementById(id);
+        if (wrapper) wrapper.classList.toggle("d-none", !isSaSubmittedLogin);
+    });
     if (navigator.onLine) {
         try {
             const response = await fetch("inspection.aspx/GetInspectionEntryList", {
@@ -6094,12 +6101,7 @@ async function refreshSavedInspectionList() {
                     if (!record.TechnicianName || record.TechnicianName === record.OwnerEmployeeID) record.TechnicianName = inspectionTechnicianName;
                 });
             }
-            const isSaLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
-            ["submittedSaProfitCenterWrap", "submittedSaSectionWrap"].forEach(id => {
-                const wrapper = document.getElementById(id);
-                if (wrapper) wrapper.classList.toggle("d-none", !(isSaLogin && result.isSa === true));
-            });
-            if (isSaLogin && result.isSa === true) {
+            if (isSaSubmittedLogin) {
                 const populateSaSelect = (id, placeholder, values, valueOf, labelOf) => {
                     const select = document.getElementById(id);
                     if (!select) return;
