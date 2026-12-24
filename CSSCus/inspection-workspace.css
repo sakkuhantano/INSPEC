@@ -3513,6 +3513,11 @@
 /* Mobile Staff Motor entry: keep the checklist focused and move navigation
    into a searchable bottom sheet with persistent actions. */
 @media (max-width: 767.98px) {
+  /* Keep the floating scroll chevrons clear of the fixed Motor action bar. */
+  body.inspection-motor-mobile-active #inspectionScrollTools {
+    bottom: calc(76px + env(safe-area-inset-bottom) + 12px) !important;
+    z-index: 2050 !important;
+  }
   body.inspection-motor-mobile-active #inspectionMotorPointList {
     padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
