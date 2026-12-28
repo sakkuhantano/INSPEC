@@ -3437,19 +3437,19 @@
         letter-spacing: -.02em !important;
     }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(1),
-    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(1) { width: 16% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(1) { width: 12% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(2),
-    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(2) { width: 14% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(2) { width: 11% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(3),
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(3) { width: 11% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(4),
-    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(4) { width: 18% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(4) { width: 16% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(5),
-    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(5) { width: 17% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(5) { width: 22% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(6),
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(6) { width: 16% !important; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid th:nth-child(7),
-    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(7) { width: 8% !important; }
+    .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid td:nth-child(7) { width: 12% !important; text-align: center; }
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th::before,
     .inspection-modern-shell #inspectionRecordsPanel .inspection-approval-grid thead th::after {
         content: none !important;
