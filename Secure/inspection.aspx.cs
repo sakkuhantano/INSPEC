@@ -9088,6 +9088,64 @@ WHERE ApprovalBatchID=@BatchID",
             }
         }
 
+        // Resolve SectionID from the active template master assignment, not from the
+        // ApprovalBatch header. Scheduled batches intentionally have an empty header SectionID
+        // because a ProfitCenter batch can contain multiple Sections.
+        private static string ResolveScheduledChiefFailureTemplateSections(
+            string templateNos, string inspectionTypeCode, string companyId, string locationId)
+        {
+            if (String.IsNullOrWhiteSpace(templateNos) ||
+                String.IsNullOrWhiteSpace(inspectionTypeCode))
+                return "";
+
+            DataTable rows;
+            using (var br = new WAL.BR.CF())
+            {
+                rows = br.EQueryP(@"
+SELECT DISTINCT LTRIM(RTRIM(T.SectionID)) AS SectionID
+FROM dbo.PIP_M_CheckListWOPM T
+WHERE T.TemplateType='I'
+  AND UPPER(LTRIM(RTRIM(ISNULL(T.InspectionTypeCode,''))))=
+      UPPER(LTRIM(RTRIM(@InspectionTypeCode)))
+  AND EXISTS
+  (
+      SELECT 1
+      FROM dbo.SplitStringConvertToTable(@TemplateNos,',') X
+      WHERE UPPER(LTRIM(RTRIM(X.val)))=
+            UPPER(LTRIM(RTRIM(ISNULL(T.TemplateNo,''))))
+  )
+  AND
+  (
+      ISNULL(T.CompanyScope,'S')='A'
+      OR
+      (
+          ';' + ISNULL(T.CompanyLocationList,'') + ';'
+          LIKE '%;' + @CompanyID + @LocationID + ';%'
+      )
+  )
+  AND ISNULL(LTRIM(RTRIM(T.SectionID)),'')<>''
+ORDER BY SectionID",
+                    new SqlParameter[] {
+                        new SqlParameter("@TemplateNos", SqlDbType.VarChar, -1) {
+                            Value = templateNos
+                        },
+                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode ?? ""),
+                        new SqlParameter("@CompanyID", companyId ?? ""),
+                        new SqlParameter("@LocationID", locationId ?? "")
+                    });
+            }
+
+            if (rows == null || rows.Rows.Count == 0)
+                return "";
+
+            return String.Join(", ", rows.AsEnumerable()
+                .Select(row => Convert.ToString(row["SectionID"]).Trim())
+                .Where(section => section.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(section => section, StringComparer.OrdinalIgnoreCase)
+                .ToArray());
+        }
+
         private static void SendScheduledChiefFailureNotification(
             Guid runId, DateTime inspectionDate, IList<ScheduledChiefFailure> failures)
         {
@@ -9227,9 +9285,31 @@ WHERE AppID='pip' AND CommonGroup='AutoEmail' AND IsDelete=0
                     }
 
                     int rowNo = 2;
+                    var sectionMappingCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     foreach (ScheduledChiefFailure failure in failures)
                     {
-                        string[] sections = (failure.SectionIDs ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                        string sectionSource = failure.SectionIDs ?? "";
+                        if (!String.IsNullOrWhiteSpace(failure.TemplateNo) &&
+                            !String.IsNullOrWhiteSpace(failure.InspectionTypeCode))
+                        {
+                            // One report row can represent several TemplateNo values.
+                            // Resolve them against the master for this exact Company/Location/InspectionType.
+                            string mappingKey = String.Join("|", new[] {
+                                failure.CompanyID ?? "",
+                                failure.LocationID ?? "",
+                                failure.InspectionTypeCode ?? "",
+                                failure.TemplateNo ?? ""
+                            });
+                            if (!sectionMappingCache.TryGetValue(mappingKey, out sectionSource))
+                            {
+                                sectionSource = ResolveScheduledChiefFailureTemplateSections(
+                                    failure.TemplateNo, failure.InspectionTypeCode,
+                                    failure.CompanyID, failure.LocationID);
+                                sectionMappingCache[mappingKey] = sectionSource;
+                            }
+                        }
+
+                        string[] sections = (sectionSource ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
                             .Select(section => section.Trim())
                             .Where(section => section.Length > 0)
                             .Distinct(StringComparer.OrdinalIgnoreCase)
