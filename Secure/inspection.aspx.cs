@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
@@ -4863,6 +4863,11 @@ DROP TABLE #LightningApprovalQueue", createParameters(true));
 
         private static object GetInspectionDetail(long inspectionId, string employeeId, bool technicianView)
         {
+            // The SA account is explicitly allowed to browse all technicians' submitted
+            // inspections by GetInspectionEntryList. Preserve that same rule when opening
+            // a server-only submission; all company/location and template checks remain.
+            bool isSaTechnicianView = technicianView &&
+                String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase);
             using (var br = new WAL.BR.CF())
             {
                 DataTable header = br.EQueryP(@"
@@ -4935,7 +4940,7 @@ WHERE I.InspectionID=@InspectionID
   )
   AND (
       (@TechnicianView=1
-       AND I.OwnerEmployeeID=@EmployeeID
+       AND (@IsSaTechnicianView=1 OR I.OwnerEmployeeID=@EmployeeID)
        AND I.Status='DONE'
        AND ISNULL(I.IsSubmitted,0)=1
        AND EXISTS (
@@ -5028,6 +5033,7 @@ WHERE I.InspectionID=@InspectionID
                         new SqlParameter("@InspectionID", inspectionId),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@TechnicianView", technicianView ? 1 : 0),
+                        new SqlParameter("@IsSaTechnicianView", isSaTechnicianView ? 1 : 0),
                         new SqlParameter("@IsAdministrator", !technicianView && IsInspectionAdministrator(employeeId) ? 1 : 0)
                     });
                 if (header.Rows.Count == 0)
