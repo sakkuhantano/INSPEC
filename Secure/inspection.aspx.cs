@@ -9088,7 +9088,7 @@ WHERE ApprovalBatchID=@BatchID",
             }
         }
 
-        // Resolve SectionID from the active template master assignment, not from the
+        // Resolve SectionID from the template master assignment, not from the
         // ApprovalBatch header. Scheduled batches intentionally have an empty header SectionID
         // because a ProfitCenter batch can contain multiple Sections.
         private static string ResolveScheduledChiefFailureTemplateSections(
