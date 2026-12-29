@@ -8729,10 +8729,12 @@ async function updateInspectionChecklistGate() {
     const beforeRequired = !exceptionMode && (requirement === "BEFORE" || requirement === "BOTH");
     const afterRequired = !exceptionMode && (requirement === "AFTER" || requirement === "BOTH");
     const before = photos.some(photo => String(photo.Type || "").toUpperCase() === "BEFORE");
+    const after = photos.some(photo => String(photo.Type || "").toUpperCase() === "AFTER");
     // BEFORE is a real prerequisite only when the Template Version explicitly
     // requires BEFORE/BOTH. For AFTER-only templates, the technician must be
     // able to start the checklist immediately; AFTER remains the final photo gate.
     const checklistLocked = beforeRequired && !before;
+    const afterMissing = afterRequired && !after;
     document.querySelectorAll("#inspectionChecklistHost input, #inspectionChecklistHost select, #inspectionChecklistHost textarea")
         .forEach(element => { element.disabled = currentInspectionReadOnly || checklistLocked; });
     document.querySelectorAll("#inspectionPointConditionPanel input, #inspectionPointConditionPanel textarea")
@@ -8750,13 +8752,18 @@ async function updateInspectionChecklistGate() {
     const afterEnabled = exceptionMode || (afterRequired && (!beforeRequired || before));
     afterInput.disabled = currentInspectionReadOnly || !afterEnabled;
     document.getElementById("btnAddInspectionAfterPhoto").disabled = afterInput.disabled;
-    document.getElementById("inspectionChecklistGateMessage").textContent = checklistLocked
+    const gateMessage = document.getElementById("inspectionChecklistGateMessage");
+    gateMessage.textContent = checklistLocked
         ? "Ambil minimal satu foto BEFORE untuk membuka checklist."
         : exceptionMode
             ? "Mode Exception: item checklist dapat dilewati. Isi Final Inspection Summary sebagai keterangan exception sebelum Complete."
-            : afterRequired
-                ? "Foto yang diwajibkan Template Version harus tersedia sebelum point dapat diselesaikan."
-                : "Lengkapi item checklist sesuai konfigurasi Template Version.";
+            : afterMissing
+                ? "Foto AFTER wajib tersedia sebelum point dapat diselesaikan."
+                : "";
+    // A submitted/read-only inspection has no action for the technician to take.
+    // Keep the banner only while an editable inspection has an outstanding gate.
+    gateMessage.classList.toggle("d-none",
+        currentInspectionReadOnly || (!checklistLocked && !exceptionMode && !afterMissing));
 }
 
 function showInspectionInputScreen() {
