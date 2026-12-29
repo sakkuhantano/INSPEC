@@ -480,6 +480,47 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
                          AND UG.UserGroupID='administrator'",
                      "@EmployeeID=" + V_EmpID).Rows.Count > 0;
 
+                // Resolve active INSPEC approval-role assignments per company/location.
+                // Keep menu 20022 only for workspaces where this employee is configured
+                // in at least one active SPV or Chief EmailApproval COMVAL.
+                var approvalCompanyLocationKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                try
+                {
+                    DataTable dtApprovalRoleLocations = oUser.EQueryP(@"
+SELECT DISTINCT LEFT(C.ID, CHARINDEX(';', C.ID + ';') - 1) AS CompanyLocationKey
+FROM dbo.SysWebCommonValue C
+WHERE C.AppID='INSPEC'
+  AND C.CommonGroup='EmailApproval'
+  AND C.IsDelete=0
+  AND (
+       C.ID LIKE '%;SPV;%'
+       OR C.ID LIKE '%;CHIEF_ENG'
+       OR C.ID LIKE '%;CHIEF_SEC'
+       OR C.ID LIKE '%;CHIEF_HK'
+  )
+  AND EXISTS
+  (
+      SELECT 1
+      FROM dbo.SplitStringConvertToTable(C.Description, ';') X
+      WHERE LTRIM(RTRIM(X.val))=@EmployeeID
+  )",
+                        new SqlParameter[] { new SqlParameter("@EmployeeID", V_EmpID) });
+
+                    foreach (DataRow approvalRow in dtApprovalRoleLocations.Rows)
+                    {
+                        string key = Convert.ToString(approvalRow["CompanyLocationKey"]).Trim();
+                        if (!String.IsNullOrWhiteSpace(key))
+                            approvalCompanyLocationKeys.Add(key);
+                    }
+                }
+                catch (Exception approvalRoleError)
+                {
+                    // Fail closed for menu visibility, but do not prevent ordinary login.
+                    System.Diagnostics.Trace.TraceError(
+                        "Unable to read INSPEC approval-role COMVAL for {0}: {1}",
+                        V_EmpID, approvalRoleError);
+                }
+
                 // Load the authorized INSPEC front-end menu from SysWeb2.
                 // EmployeeID is the NIK used by SysWebUserUserGroup and the authorization function.
                 DataTable dtMenus = oUser.EQuery(
@@ -526,9 +567,18 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
                     "@userid=" + V_EmpID).Rows)
                 {
                     Dictionary<string, object> dict = new Dictionary<string, object>();
+                    string companyLocationValue = Convert.ToString(row["companylocation"]).Trim();
+                    string[] companyLocationParts = companyLocationValue.Split(';');
+                    string companyLocationKey = companyLocationParts.Length >= 2
+                        ? companyLocationParts[0].Trim() + companyLocationParts[1].Trim()
+                        : String.Empty;
+
                     dict["companylocation"] = row["companylocation"];
                     dict["companyname"] = row["companyname"];
                     dict["companyfullname"] = row["companyfullname"];
+                    dict["hasInspectionApprovalRole"] = v_isInspectionAdministrator ||
+                        (!String.IsNullOrWhiteSpace(companyLocationKey) &&
+                         approvalCompanyLocationKeys.Contains(companyLocationKey));
                     if (_arrList.Count == 0)
                     {
                         v_currcompany = row["companylocation"] + "";
