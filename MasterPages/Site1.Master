@@ -366,6 +366,7 @@ class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-
                 companylist: d.companylist || [],
                 curcompanyname: d.curcompanyname || "",
                 employeeid: d.employeeid || "",
+                isInspectionAdministrator: d.isInspectionAdministrator === true,
                 menus: d.menus || [],
                 role: d.role,
                 jobtitle: d.jobtitle || "",
