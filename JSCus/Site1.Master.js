@@ -56,22 +56,45 @@ window.addEventListener("inspectionConflict", function () {
 });
 
 
+function hasInspectionApprovalRoleForCurrentCompany(loginData) {
+    loginData = loginData || {};
+    if (loginData.isInspectionAdministrator === true) return true;
+
+    var currentCompany = String(loginData.curcompany || "").trim();
+    if (!currentCompany) return false;
+
+    var companies = getMasterCompanyList(loginData);
+    var selected = companies.find(function (company) {
+        return String(company.companylocation || "").trim() === currentCompany;
+    });
+    return !!(selected && (
+        selected.hasInspectionApprovalRole === true ||
+        selected.hasInspectionApprovalRole === 1 ||
+        String(selected.hasInspectionApprovalRole || "").toLowerCase() === "true"
+    ));
+}
+
 function getAuthorizedAppFeatures() {
     var loginData = getLoginData() || {};
     var menus = loginData.menus || [], ids = {};
     menus.forEach(function (m) { var id = String(m.MenuID || "").trim(); if (id) ids[id] = true; });
+
+    var isInspectionAdministrator = loginData.isInspectionAdministrator === true;
+    var canApproveInspection = !!ids["20022"] &&
+        (isInspectionAdministrator || hasInspectionApprovalRoleForCurrentCompany(loginData));
+
     return {
         canMyWorkOrder: !!ids["20011"],
         canApproveWorkOrder: !!ids["20012"],
         canInputInspection: !!ids["20021"],
-        canApproveInspection: !!ids["20022"],
-        canViewInspectionApprovalDashboard: !!ids["20022"] || loginData.isInspectionAdministrator === true,
+        canApproveInspection: canApproveInspection,
+        canViewInspectionApprovalDashboard: canApproveInspection || isInspectionAdministrator,
         canDailyLogEmployee: !!ids["20031"],
         ELC: !!ids["20041"],
         WTR: !!ids["20042"],
         GAS: !!ids["20043"],
         technician: !!(ids["20011"] || ids["20021"]),
-        supervisor: !!(ids["20012"] || ids["20022"])
+        supervisor: !!(ids["20012"] || canApproveInspection)
     };
 }
 window.hasAuthorizedMenu = function (menuId) { var menus=(getLoginData()||{}).menus||[]; return menus.some(function(m){return String(m.MenuID)===String(menuId);}); };
@@ -256,7 +279,10 @@ function loadSidebarMenu() {
             var id = String(item.MenuID || "").trim();
             var label = String(item.Caption || item.DESCRIPTION || item.Description || "")
                 .toLowerCase().replace(/[^a-z]/g, "");
-            return !hiddenMenuIds[id] && label !== "logout";
+            // Menu 20022 requires both the base SysWeb2 menu grant and
+            // at least one active SPV/Chief COMVAL role for the selected workspace.
+            return !hiddenMenuIds[id] && label !== "logout" &&
+                !(id === "20022" && !(window.appFeatures && window.appFeatures.canApproveInspection));
         });
 
         nav.textContent = "";
