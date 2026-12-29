@@ -8753,6 +8753,9 @@ async function updateInspectionChecklistGate() {
     afterInput.disabled = currentInspectionReadOnly || !afterEnabled;
     document.getElementById("btnAddInspectionAfterPhoto").disabled = afterInput.disabled;
     const gateMessage = document.getElementById("inspectionChecklistGateMessage");
+    const submittedRecord = !isVoidedServerInspectionRecord(currentInspectionRecord) &&
+        (String(currentInspectionRecord.Status || "").trim().toUpperCase() === "DONE" ||
+         isInspectionFlagEnabled(currentInspectionRecord.IsSubmitted, false));
     gateMessage.textContent = checklistLocked
         ? "Ambil minimal satu foto BEFORE untuk membuka checklist."
         : exceptionMode
@@ -8760,10 +8763,11 @@ async function updateInspectionChecklistGate() {
             : afterMissing
                 ? "Foto AFTER wajib tersedia sebelum point dapat diselesaikan."
                 : "";
-    // A submitted/read-only inspection has no action for the technician to take.
-    // Keep the banner only while an editable inspection has an outstanding gate.
-    gateMessage.classList.toggle("d-none",
-        currentInspectionReadOnly || (!checklistLocked && !exceptionMode && !afterMissing));
+    // Submitted inspections do not need an instructional gate banner,
+    // including DONE records that are still waiting for offline sync.
+    const showGateMessage = !currentInspectionReadOnly && !submittedRecord &&
+        (checklistLocked || exceptionMode || afterMissing);
+    gateMessage.classList.toggle("d-none", !showGateMessage);
 }
 
 function showInspectionInputScreen() {
