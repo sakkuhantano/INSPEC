@@ -7262,55 +7262,42 @@ WHERE I.ApprovalBatchID=@BatchID
 
                     if (missingApprovedInspectionTypeCount > 0)
                     {
-                        var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
-                            .GroupBy(row => new
-                            {
-                                Code = Convert.ToString(row["InspectionTypeCode"]).Trim(),
-                                Status = Convert.ToString(row["MonitoringStatus"]).Trim()
-                            })
-                            .Where(group => !String.IsNullOrWhiteSpace(group.Key.Code))
-                            .OrderBy(group => group.Key.Code, StringComparer.OrdinalIgnoreCase)
-                            .ThenBy(group => group.Key.Status, StringComparer.OrdinalIgnoreCase);
+                        // One detail row per active Inspection template. The summary above is also
+                        // counted per template, so the table row count must equal:
+                        // Belum ada inspeksi + Ada inspeksi, menunggu approval SPV.
+                        var monitoringTemplateRows = scheduledTemplateMonitoring.AsEnumerable()
+                            .OrderBy(row => Convert.ToString(row["SectionID"]), StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(row => Convert.ToString(row["InspectionTypeCode"]), StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(row => Convert.ToString(row["TemplateNo"]), StringComparer.OrdinalIgnoreCase)
+                            .ThenBy(row => Convert.ToString(row["TemplateName"]), StringComparer.OrdinalIgnoreCase);
 
                         body.Append("<table border=\"1\" cellpadding=\"5\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">")
-                            .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Status</th></tr>");
+                            .Append("<tr><th>No.</th><th>Section</th><th>Type Code</th><th>Inspection Type Name</th><th>Template No.</th><th>Template Name</th><th>Status</th><th>Pending SPV</th></tr>");
 
-                        int inspectionTypeRowNo = 0;
-                        foreach (var typeGroup in missingInspectionTypeGroups)
+                        int templateRowNo = 0;
+                        foreach (DataRow templateRow in monitoringTemplateRows)
                         {
-                            inspectionTypeRowNo++;
-                            string sections = String.Join(", ", typeGroup
-                                .Select(row => Convert.ToString(row["SectionID"]).Trim())
-                                .Where(value => !String.IsNullOrWhiteSpace(value))
-                                .Distinct(StringComparer.OrdinalIgnoreCase)
-                                .OrderBy(value => value, StringComparer.OrdinalIgnoreCase)
-                                .ToArray());
-                            string typeName = typeGroup
-                                .Select(row => Convert.ToString(row["InspectionTypeName"]).Trim())
-                                .FirstOrDefault(value => !String.IsNullOrWhiteSpace(value)) ?? "";
-                            string statusText = typeGroup.Key.Status == "PENDING_SPV"
+                            templateRowNo++;
+                            string sectionId = Convert.ToString(templateRow["SectionID"]).Trim();
+                            string typeCode = Convert.ToString(templateRow["InspectionTypeCode"]).Trim();
+                            string typeName = Convert.ToString(templateRow["InspectionTypeName"]).Trim();
+                            string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
+                            string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
+                            int pendingCount = Convert.ToInt32(templateRow["PendingSPVInspectionCount"]);
+                            string statusText = pendingCount > 0
                                 ? "PENDING SPV" : "BELUM ADA INSPEKSI";
 
                             body.Append("<tr><td>")
-                                .Append(inspectionTypeRowNo.ToString(CultureInfo.InvariantCulture))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(sections))
-                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeGroup.Key.Code))
+                                .Append(templateRowNo.ToString(CultureInfo.InvariantCulture))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(sectionId))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeCode))
                                 .Append("</td><td>").Append(HttpUtility.HtmlEncode(typeName))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(templateNo))
+                                .Append("</td><td>").Append(HttpUtility.HtmlEncode(templateName))
                                 .Append("</td><td><b>").Append(HttpUtility.HtmlEncode(statusText))
-                                .Append("</b></td></tr>");
-
-                            body.Append("<tr><td colspan=\"5\" style=\"padding-left:28px\"><ul style=\"margin:4px 0;padding-left:20px\">");
-                            foreach (DataRow templateRow in typeGroup)
-                            {
-                                string templateNo = Convert.ToString(templateRow["TemplateNo"]).Trim();
-                                string templateName = Convert.ToString(templateRow["TemplateName"]).Trim();
-                                string templateLabel = (templateNo + " " + templateName).Trim();
-                                int pendingCount = Convert.ToInt32(templateRow["PendingSPVInspectionCount"]);
-                                if (pendingCount > 0)
-                                    templateLabel += " — PENDING SPV: " + pendingCount.ToString(CultureInfo.InvariantCulture);
-                                body.Append("<li>").Append(HttpUtility.HtmlEncode(templateLabel)).Append("</li>");
-                            }
-                            body.Append("</ul></td></tr>");
+                                .Append("</b></td><td>")
+                                .Append(pendingCount.ToString(CultureInfo.InvariantCulture))
+                                .Append("</td></tr>");
                         }
 
                         body.Append("</table>");
