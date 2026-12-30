@@ -2284,7 +2284,7 @@ WHERE T.IDTemplate=@IDTemplate
              (SELECT 1 FROM dbo.M_HRD_Employee E
               WHERE E.EmployeeID=@EmployeeID
                 AND ISNULL(E.TerminationDate,'')=''
-                AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
+                AND (E.SectionID=@SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=@SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))))
                 AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
       )",
                     new SqlParameter[] {
@@ -2423,7 +2423,7 @@ WHERE S.SectionID=@SectionID
                     (SELECT 1 FROM dbo.M_HRD_Employee E
                      WHERE E.EmployeeID=@EmployeeID
                        AND ISNULL(E.TerminationDate,'')=''
-                       AND (E.SectionID=S.SectionID OR E.ProfitCenterNo=S.SectionID)
+                       AND (E.SectionID=S.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=S.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))))
                        AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
           )
       )",
@@ -2627,7 +2627,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
               AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
               AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
                           WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
-                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND (HE.SectionID=I.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(HE.ProfitCenterNo,'')))))
                             AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
                                         WHERE HT.IDTemplate=I.IDTemplate
                                           AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
@@ -2727,7 +2727,7 @@ WHERE T.IDTemplate=@IDTemplate
              (SELECT 1 FROM dbo.M_HRD_Employee E
               WHERE E.EmployeeID=@EmployeeID
                 AND ISNULL(E.TerminationDate,'')=''
-                AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
+                AND (E.SectionID=@SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=@SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))))
                 AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
       )",
                 new SqlParameter[] {
@@ -3174,7 +3174,7 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
               AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
               AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
                           WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
-                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND (HE.SectionID=I.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(HE.ProfitCenterNo,'')))))
                             AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
                                         WHERE HT.IDTemplate=I.IDTemplate
                                           AND HT.SectionID=I.SectionID
@@ -4677,7 +4677,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND EXISTS (SELECT 1 FROM dbo.
                 AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
                 AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
                             WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
-                              AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                              AND (HE.SectionID=I.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(HE.ProfitCenterNo,'')))))
                               AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
                                           WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
                                             AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
@@ -5698,7 +5698,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND EXISTS (SELECT 1 FROM dbo.
                       AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
                       AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
                                   WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
-                                    AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                                    AND (HE.SectionID=I.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(HE.ProfitCenterNo,'')))))
                                     AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
                                                 WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
                                                   AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
@@ -10631,7 +10631,7 @@ WHERE I.InspectionID=@InspectionID
               AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
               AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
                           WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
-                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND (HE.SectionID=I.SectionID OR EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS WHERE PS.SectionID=I.SectionID AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(HE.ProfitCenterNo,'')))))
                             AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
                                         WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
                                           AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
