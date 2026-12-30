@@ -727,7 +727,7 @@ WHERE ClientInspectionID=@ClientInspectionID",
                     string companyId = Limit(TokenString(record, "CompanyID"), 10);
                     string locationId = Limit(TokenString(record, "LocationID"), 3);
                     string sectionId = Limit(TokenString(record, "SectionID"), 10);
-                    var employeeSections = GetInspectionEmployeeSectionList(userId)
+                    var employeeSections = (inspectionMode == "STANDARD" ? GetInspectionEmployeeSectionList(userId) : GFC.GetEmployeeSection(userId))
                         .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                         .Select(x => x.Trim());
                     if (!employeeSections.Contains(sectionId, StringComparer.OrdinalIgnoreCase))
@@ -2207,6 +2207,21 @@ FROM
 
             using (var br = new WAL.BR.CF())
             {
+                DataTable modeRow = br.EQueryP(@"
+SELECT ISNULL(NULLIF(InspectionMode,''),'STANDARD') InspectionMode
+FROM dbo.PIP_M_InspectionType
+WHERE InspectionTypeCode=@InspectionTypeCode AND SectionID=@SectionID AND IsActive=1",
+                    new SqlParameter[] {
+                        new SqlParameter("@InspectionTypeCode", inspectionTypeCode),
+                        new SqlParameter("@SectionID", sectionId)
+                    });
+                string inspectionMode = modeRow != null && modeRow.Rows.Count > 0
+                    ? Convert.ToString(modeRow.Rows[0]["InspectionMode"]).Trim().ToUpperInvariant()
+                    : "STANDARD";
+                bool isStandardInspection = inspectionMode != "BATCH";
+                string sectionList = isStandardInspection
+                    ? GetInspectionEmployeeSectionList(employeeId)
+                    : GFC.GetEmployeeSection(employeeId);
                 DataTable auth = br.EQueryP(@"
 SELECT @SectionList Section, CASE WHEN EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') AM WHERE AM.MenuID='20021') THEN 1 ELSE 0 END IsWO
 FROM dbo.SysWebUser SU
@@ -2221,7 +2236,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
   )",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                        new SqlParameter("@SectionList", sectionList),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -2245,18 +2260,23 @@ WHERE T.IDTemplate=@IDTemplate
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
   AND (ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
-  AND EXISTS
-      (SELECT 1 FROM dbo.M_HRD_Employee E
-       WHERE E.EmployeeID=@EmployeeID
-         AND ISNULL(E.TerminationDate,'')=''
-         AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
-         AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))",
+  AND
+      (
+          @IsStandardInspection=0
+          OR EXISTS
+             (SELECT 1 FROM dbo.M_HRD_Employee E
+              WHERE E.EmployeeID=@EmployeeID
+                AND ISNULL(E.TerminationDate,'')=''
+                AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
+                AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
+      )",
                     new SqlParameter[] {
 new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@SectionID", sectionId),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
-                        new SqlParameter("@EmployeeID", employeeId)
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@IsStandardInspection", isStandardInspection ? 1 : 0)
                     });
                 if (templateAccess.Rows.Count == 0)
                     throw new HttpException(403, "This employee is not assigned to the selected Inspection template and company/location.");
