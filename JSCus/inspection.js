@@ -959,7 +959,8 @@ async function loadInspectionStandardSectionScope() {
     const employeeId = String(inspectionLogin && inspectionLogin.employeeid || "").trim();
     if (!employeeId) return;
 
-    const cacheKey = "INSPEC_STANDARD_SECTION_SCOPE:" + employeeId;
+    const cacheKey = "INSPEC_STANDARD_SECTION_SCOPE:" + employeeId + ":" +
+        String(inspectionCompanyID || "") + ":" + String(inspectionLocationID || "");
     const applyScope = value => {
         inspectionLogin.standardSection = String(value || "");
     };
