@@ -454,6 +454,15 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
             employeeId = GFC.RequireAnyMenuEmployee("20021", "20022");
             using (var br = new WAL.BR.CF())
             {
+                DataTable admin = br.EQueryP(@"SELECT TOP 1 1
+FROM dbo.SysWebUser SU
+JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+WHERE SU.EmployeeID=@EmployeeID
+  AND SU.IsActive=1
+  AND UG.UserGroupID='administrator'",
+                    new SqlParameter[] { new SqlParameter("@EmployeeID", employeeId) });
+                bool isInspectionAdministrator = admin != null && admin.Rows.Count > 0;
+
                 if (String.IsNullOrWhiteSpace(employeeId))
                     throw new HttpException(403, "Employee identity is required for inspection master download.");
 
@@ -522,9 +531,9 @@ WHERE T.IsActive=1
         AND ISNULL(C.TemplateType,'W')='I'
         AND (ISNULL(C.CompanyScope,'S')='A'
              OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-        AND (ISNULL(C.EmployeeList,'')=''
+        AND (@IsAdministrator=1 OR ISNULL(C.EmployeeList,'')=''
              OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
-        AND EXISTS
+        AND (@IsAdministrator=1 OR EXISTS
             (SELECT 1 FROM dbo.M_HRD_Employee E
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
@@ -535,7 +544,7 @@ WHERE T.IsActive=1
                      AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
                                  WHERE PS.SectionID=T.SectionID
                                    AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
-               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
+               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID)))
         AND EXISTS (
             SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
             WHERE V.IDTemplate=C.IDTemplate AND V.Status='Active'
@@ -545,7 +554,8 @@ ORDER BY T.SectionID, T.InspectionTypeName",
                     "@SectionList=" + section + GF.Str2 +
                     "@CompanyID=" + companyId + GF.Str2 +
                     "@LocationID=" + locationId + GF.Str2 +
-                    "@EmployeeID=" + employeeId);
+                    "@EmployeeID=" + employeeId + GF.Str2 +
+                    "@IsAdministrator=" + (isInspectionAdministrator ? "1" : "0"));
 
                 DataTable details = br.EQuery(@"
 SELECT D.InspectionTypeCode, D.InspectionTypeDetailCode,
@@ -566,9 +576,9 @@ WHERE T.IsActive=1 AND D.IsActive=1
         AND V.Status='Active'
         AND (ISNULL(C.CompanyScope,'S')='A'
              OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
-        AND (ISNULL(C.EmployeeList,'')=''
+        AND (@IsAdministrator=1 OR ISNULL(C.EmployeeList,'')=''
              OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
-        AND EXISTS
+        AND (@IsAdministrator=1 OR EXISTS
             (SELECT 1 FROM dbo.M_HRD_Employee E
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
@@ -579,13 +589,14 @@ WHERE T.IsActive=1 AND D.IsActive=1
                      AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
                                  WHERE PS.SectionID=T.SectionID
                                    AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
-               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
+               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID)))
   )
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     "@SectionList=" + section + GF.Str2 +
                     "@CompanyID=" + companyId + GF.Str2 +
                     "@LocationID=" + locationId + GF.Str2 +
-                    "@EmployeeID=" + employeeId);
+                    "@EmployeeID=" + employeeId + GF.Str2 +
+                    "@IsAdministrator=" + (isInspectionAdministrator ? "1" : "0"));
 
                 var typeRows = types.AsEnumerable().Select(row => new
                 {
