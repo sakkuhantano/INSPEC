@@ -46,7 +46,15 @@ namespace INSPEC.Secure
                 using (var br = new WAL.BR.CF())
                 {
                     DataTable employee = br.EQueryP(@"
-SELECT TOP 1 E.SectionID, E.ProfitCenterNo
+SELECT TOP 1 E.SectionID, E.ProfitCenterNo,
+       STUFF((
+           SELECT ';' + LTRIM(RTRIM(S.SectionID))
+           FROM dbo.PIP_M_Section S
+           WHERE LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))
+             AND LTRIM(RTRIM(ISNULL(S.SectionID,'')))<>''
+           ORDER BY S.SectionID
+           FOR XML PATH(''), TYPE
+       ).value('.','VARCHAR(MAX)'),1,1,'') AS ProfitCenterSections
 FROM dbo.M_HRD_Employee E
 WHERE E.EmployeeID=@EmployeeID
   AND ISNULL(E.TerminationDate,'')=''",
@@ -57,6 +65,15 @@ WHERE E.EmployeeID=@EmployeeID
                         string profitCenterNo = Convert.ToString(employee.Rows[0]["ProfitCenterNo"]).Trim();
                         if (sectionId.Length > 0) sections.Add(sectionId);
                         if (profitCenterNo.Length > 0) sections.Add(profitCenterNo);
+
+                        // ProfitCenterNo is a grouping key, not necessarily a SectionID.
+                        // Include every concrete SectionID mapped to this ProfitCenter.
+                        string profitCenterSections = Convert.ToString(employee.Rows[0]["ProfitCenterSections"]);
+                        foreach (string mappedSection in (profitCenterSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            string value = mappedSection.Trim();
+                            if (value.Length > 0) sections.Add(value);
+                        }
                     }
                 }
             }
