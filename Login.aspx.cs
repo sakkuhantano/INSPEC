@@ -262,6 +262,72 @@ WHERE AppID='INSPEC' AND CommonGroup='Scheduler'
         #region Private Functions
 
         [WebMethod]
+        public static object GetInspectionApprovalMenuAccess(string companyId, string locationId)
+        {
+            string employeeId = GFC.CurrentEmployeeID();
+            companyId = (companyId ?? String.Empty).Trim();
+            locationId = (locationId ?? String.Empty).Trim();
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+
+            string companyLocationKey = companyId + locationId;
+            using (var br = new WAL.BR.CF())
+            {
+                DataTable access = br.EQueryP(@"
+SELECT
+    CASE WHEN EXISTS
+    (
+        SELECT 1
+        FROM dbo.SysWebUser SU
+        INNER JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+        WHERE SU.EmployeeID=@EmployeeID
+          AND SU.IsActive=1
+          AND UG.UserGroupID='administrator'
+    ) THEN 1 ELSE 0 END AS IsAdministrator,
+    CASE WHEN EXISTS
+    (
+        SELECT 1
+        FROM dbo.SysWebCommonValue C
+        WHERE C.AppID='INSPEC'
+          AND C.CommonGroup='EmailApproval'
+          AND C.IsDelete=0
+          AND
+          (
+              C.ID LIKE @CompanyLocationKey + ';SPV;%'
+              OR C.ID IN
+              (
+                  @CompanyLocationKey + ';CHIEF_ENG',
+                  @CompanyLocationKey + ';CHIEF_SEC',
+                  @CompanyLocationKey + ';CHIEF_HK'
+              )
+          )
+          AND EXISTS
+          (
+              SELECT 1
+              FROM dbo.SplitStringConvertToTable(C.Description, ';') X
+              WHERE LTRIM(RTRIM(X.val))=@EmployeeID
+          )
+    ) THEN 1 ELSE 0 END AS HasApprovalRole",
+                    new SqlParameter[] {
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@CompanyLocationKey", companyLocationKey)
+                    });
+
+                bool isAdministrator = access != null && access.Rows.Count > 0 &&
+                    Convert.ToInt32(access.Rows[0]["IsAdministrator"]) == 1;
+                bool hasApprovalRole = access != null && access.Rows.Count > 0 &&
+                    Convert.ToInt32(access.Rows[0]["HasApprovalRole"]) == 1;
+
+                return new
+                {
+                    success = true,
+                    isAdministrator = isAdministrator,
+                    hasApprovalRole = hasApprovalRole,
+                    canApproveInspection = isAdministrator || hasApprovalRole
+                };
+            }
+        }
+
+        [WebMethod]
         public static bool ValidateSession(
             string browserGuid,
             string serverGuid,
