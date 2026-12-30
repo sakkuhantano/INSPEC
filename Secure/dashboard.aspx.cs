@@ -166,13 +166,17 @@ AND (
         WHERE E.EmployeeID=@EmployeeID
           AND ISNULL(E.TerminationDate,'')=''
           AND (E.SectionID=B.SectionID OR
-               (((ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
-                  OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
-                      AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
-                AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
-                            WHERE PS.SectionID=B.SectionID
-                              AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=
-                                  LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
+               EXISTS (SELECT 1
+                       FROM dbo.PIP_M_InspectionType IT
+                       WHERE IT.InspectionTypeCode=B.InspectionTypeCode
+                         AND IT.SectionID=B.SectionID
+                         AND ((ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+                              OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                                  AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM'))
+                         AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
+                                     WHERE PS.SectionID=B.SectionID
+                                       AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=
+                                           LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
           AND (ISNULL(B.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
 )
 AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@sectionlist,';') c WHERE c.val=b.sectionid)
