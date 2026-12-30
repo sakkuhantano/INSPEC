@@ -2386,18 +2386,36 @@ WHERE S.SectionID=@SectionID
           EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') A
                   WHERE UPPER(LTRIM(RTRIM(A.val)))=UPPER(S.SectionID))
           OR
+          EXISTS
           (
-              EXISTS (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-                      WHERE IT.SectionID=S.SectionID AND IT.IsActive=1
-                        AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
-              AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee E
-                          WHERE E.EmployeeID=@EmployeeID AND ISNULL(E.TerminationDate,'')=''
-                            AND (E.SectionID=S.SectionID OR E.ProfitCenterNo=S.SectionID))
+              SELECT 1
+              FROM dbo.PIP_M_InspectionType IT
+              JOIN dbo.PIP_M_CheckListWOPM C
+                ON C.InspectionTypeCode=IT.InspectionTypeCode
+               AND C.SectionID=IT.SectionID
+              WHERE IT.SectionID=S.SectionID
+                AND IT.IsActive=1
+                AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                AND C.IsActive=1
+                AND ISNULL(C.TemplateType,'W')='I'
+                AND (ISNULL(C.CompanyScope,'S')='A'
+                     OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
+                AND (ISNULL(C.EmployeeList,'')=''
+                     OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+                AND EXISTS
+                    (SELECT 1 FROM dbo.M_HRD_Employee E
+                     WHERE E.EmployeeID=@EmployeeID
+                       AND ISNULL(E.TerminationDate,'')=''
+                       AND (E.SectionID=S.SectionID OR E.ProfitCenterNo=S.SectionID)
+                       AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
           )
       )",
                     new SqlParameter[] {
                         new SqlParameter("@SectionID", sectionId),
-                        new SqlParameter("@SectionList", sectionList)
+                        new SqlParameter("@SectionList", sectionList),
+                        new SqlParameter("@EmployeeID", employeeId),
+                        new SqlParameter("@CompanyID", companyId),
+                        new SqlParameter("@LocationID", locationId)
                     });
                 if (rows == null || rows.Rows.Count == 0)
                     throw new HttpException(403, "Inspection Section is not assigned to this employee.");
@@ -2634,8 +2652,20 @@ ORDER BY I.InspectionDate, I.ScheduledTime, I.InspectionID",
             string employeeId, string companyId, string locationId)
         {
             string sectionId = TokenString(record, "SectionID");
-            string inspectionMode = TokenString(record, "InspectionMode").Trim().ToUpperInvariant();
-            if (inspectionMode.Length == 0) inspectionMode = "STANDARD";
+            // Resolve mode from the current server master; never trust an offline snapshot
+            // to decide whether ProfitCenter-based STANDARD access applies.
+            DataTable modeRow = br.EQueryP(@"
+SELECT ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD') InspectionMode
+FROM dbo.PIP_M_InspectionType IT
+WHERE IT.InspectionTypeCode=@InspectionTypeCode
+  AND IT.SectionID=@SectionID",
+                new SqlParameter[] {
+                    new SqlParameter("@InspectionTypeCode", TokenString(record, "InspectionTypeCode")),
+                    new SqlParameter("@SectionID", sectionId)
+                });
+            string inspectionMode = modeRow != null && modeRow.Rows.Count > 0
+                ? Convert.ToString(modeRow.Rows[0]["InspectionMode"]).Trim().ToUpperInvariant()
+                : "BATCH";
             string sectionList = inspectionMode == "STANDARD"
                 ? GetInspectionEmployeeSectionList(employeeId)
                 : GFC.GetEmployeeSection(employeeId);
