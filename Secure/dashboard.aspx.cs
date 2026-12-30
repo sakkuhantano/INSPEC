@@ -507,7 +507,10 @@ WHERE T.IsActive=1
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
                AND (E.SectionID=T.SectionID OR
-                    (E.ProfitCenterNo=T.SectionID AND ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'))
+                    (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                     AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
+                                 WHERE PS.SectionID=T.SectionID
+                                   AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
                AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
         AND EXISTS (
             SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
@@ -546,7 +549,10 @@ WHERE T.IsActive=1 AND D.IsActive=1
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
                AND (E.SectionID=T.SectionID OR
-                    (E.ProfitCenterNo=T.SectionID AND ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'))
+                    (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                     AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
+                                 WHERE PS.SectionID=T.SectionID
+                                   AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
                AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
   )
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
