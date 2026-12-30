@@ -430,6 +430,8 @@ document.addEventListener("DOMContentLoaded", async function () {
             return;
         }
 
+        await loadInspectionStandardSectionScope();
+
         if (typeof db === "undefined" || !db) {
             await initIndexedDB();
         }
@@ -953,6 +955,48 @@ function wireInspectionEvents() {
     document.getElementById("txtInspectionFollowUpRemark").addEventListener("input", scheduleInspectionAutosave);
 }
 
+async function loadInspectionStandardSectionScope() {
+    const employeeId = String(inspectionLogin && inspectionLogin.employeeid || "").trim();
+    if (!employeeId) return;
+
+    const cacheKey = "INSPEC_STANDARD_SECTION_SCOPE:" + employeeId;
+    const applyScope = value => {
+        inspectionLogin.standardSection = String(value || "");
+    };
+
+    try {
+        const cached = localStorage.getItem(cacheKey) || "";
+        if (!navigator.onLine) {
+            applyScope(cached);
+            return;
+        }
+
+        const response = await fetch("inspection.aspx/GetInspectionEntrySections", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({
+                employeeId: employeeId,
+                companyId: inspectionCompanyID,
+                locationId: inspectionLocationID
+            })
+        });
+        const payload = await response.json();
+        if (!response.ok)
+            throw new Error((payload && (payload.Message || payload.ExceptionMessage)) ||
+                "Gagal memuat section Inspection Standard.");
+        const result = payload && Object.prototype.hasOwnProperty.call(payload, "d") ? payload.d : payload;
+        if (!result || result.success !== true)
+            throw new Error("Server tidak mengembalikan section Inspection Standard.");
+
+        const standardSection = String(result.standardSection || result.section || "");
+        applyScope(standardSection);
+        localStorage.setItem(cacheKey, standardSection);
+    } catch (error) {
+        applyScope(localStorage.getItem(cacheKey) || "");
+        console.warn("Load Inspection Standard section scope failed:", error);
+    }
+}
+
 async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
     inspectionTypes = await readInspectionStore(
         db.objectStoreNames.contains("inspection_types_scoped") ? "inspection_types_scoped" : "inspection_types"
@@ -1004,16 +1048,27 @@ async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
     });
 
     const sections = (inspectionLogin.section || "").split(";").filter(Boolean);
+    const standardSections = new Set(
+        sections.concat(String(inspectionLogin.standardSection || "").split(";"))
+            .map(section => String(section || "").trim())
+            .filter(Boolean)
+    );
     inspectionTypes = inspectionTypes.filter(x =>
-        sections.includes(String(x.SectionID || "")) &&
+        (sections.includes(String(x.SectionID || "")) ||
+            (!isInspectionMapMode(x.InspectionMode) && standardSections.has(String(x.SectionID || "")))) &&
         (!x.CompanyID || x.CompanyID === inspectionCompanyID) &&
         (!x.LocationID || x.LocationID === inspectionLocationID)
     );
+    const standardTypeCodes = new Set(inspectionTypes
+        .filter(type => !isInspectionMapMode(type.InspectionMode))
+        .map(type => String(type.InspectionTypeCode || "").trim()));
     inspectionDetails = inspectionDetails.filter(x =>
         x.CompanyID === inspectionCompanyID && x.LocationID === inspectionLocationID
     );
     inspectionTemplates = inspectionTemplates.filter(x =>
-        (includeAllTemplates || sections.includes(x.SectionID)) &&
+        (includeAllTemplates || sections.includes(String(x.SectionID || "")) ||
+            (standardTypeCodes.has(String(x.InspectionTypeCode || "").trim()) &&
+                standardSections.has(String(x.SectionID || "")))) &&
         x.TemplateType === "I" &&
         !!x.InspectionTypeCode
     );
@@ -6227,6 +6282,17 @@ async function refreshSavedInspectionList() {
             .map(section => section.trim().toUpperCase())
             .filter(Boolean)
     );
+    const allowedStandardSectionIds = new Set(
+        String(inspectionLogin.standardSection || "").split(";")
+            .map(section => section.trim().toUpperCase())
+            .filter(Boolean)
+    );
+    const canViewSubmittedSection = record => {
+        const section = String(record && record.SectionID || "").trim().toUpperCase();
+        if (allowedSectionIds.has(section)) return true;
+        const mode = String(record && record.InspectionMode || "STANDARD").trim().toUpperCase();
+        return mode !== "BATCH" && allowedStandardSectionIds.has(section);
+    };
     const isSaLogin = String(inspectionLogin.employeeid || "").trim().toLowerCase() === "sa";
     const selectedSubmittedSection = String((document.getElementById("selSubmittedSection") || {}).value || "").trim().toUpperCase();
     const selectedSubmittedProfitCenter = String((document.getElementById("selSubmittedProfitCenter") || {}).value || "").trim().toUpperCase();
@@ -6248,7 +6314,7 @@ async function refreshSavedInspectionList() {
     // range, including pending-sync and already-synced local records. Draft and
     // unresolved conflict/delete queues remain in the Draft workflow.
     const submittedCandidates = inspectionRecords.filter(record =>
-        (isSaLogin || allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) &&
+        (isSaLogin || canViewSubmittedSection(record)) &&
         matchesSaSubmittedFilters(record) &&
         String(record.Status || "").toUpperCase() !== "DRAFT" &&
         (record.IsSubmitted === true || Number(record.IsSubmitted) === 1) &&
@@ -6257,7 +6323,7 @@ async function refreshSavedInspectionList() {
         isInspectionWithinSubmittedRange(record, fromDate, thruDate));
 
     serverSubmittedInspectionRecords.forEach(record => {
-        if (!isSaLogin && !allowedSectionIds.has(String(record.SectionID || "").trim().toUpperCase())) return;
+        if (!isSaLogin && !canViewSubmittedSection(record)) return;
         if (!matchesSaSubmittedFilters(record)) return;
 
         // Server and local rows use the same InspectionDate filter.
@@ -7216,7 +7282,7 @@ async function refreshInspectionDraftTemplateSnapshot(record) {
         method: "POST",
         headers: { "Content-Type": "application/json; charset=utf-8" },
         body: JSON.stringify({
-            section: inspectionLogin.section || "",
+            section: isInspectionMapMode(record.InspectionMode) ? (inspectionLogin.section || "") : (inspectionLogin.standardSection || inspectionLogin.section || ""),
             templateNo: templateNo,
             // Blank version asks the server for the currently Active master version.
             version: "",
