@@ -80,7 +80,7 @@ namespace INSPEC.Secure
                             )",
                         new SqlParameter[] {
                             new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", inspection.GetInspectionEmployeeSectionList(employeeId)),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId)
                         });
@@ -158,6 +158,15 @@ AND (
 AND (
     @TemplateType <> 'I'
     OR ISNULL(B.EmployeeList,'')='' OR (';' + ISNULL(B.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%')
+)
+AND (
+    @TemplateType <> 'I'
+    OR EXISTS
+       (SELECT 1 FROM dbo.M_HRD_Employee E
+        WHERE E.EmployeeID=@EmployeeID
+          AND ISNULL(E.TerminationDate,'')=''
+          AND (E.SectionID=B.SectionID OR E.ProfitCenterNo=B.SectionID)
+          AND (ISNULL(B.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
 )
 AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@sectionlist,';') c WHERE c.val=b.sectionid)
 AND (ISNULL(b.CompanyScope,'S')='A' OR (';' + ISNULL(b.CompanyLocationList, '') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
@@ -427,7 +436,7 @@ ORDER BY F.IDItem,F.DisplayOrder,F.IDRepeat",
                       
                       WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1",
                     new SqlParameter[] {
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)), new SqlParameter("@EmployeeID", employeeId) });
+                        new SqlParameter("@SectionList", inspection.GetInspectionEmployeeSectionList(employeeId)), new SqlParameter("@EmployeeID", employeeId) });
 
                 if (auth.Rows.Count == 0 || !Convert.ToBoolean(auth.Rows[0]["IsWO"]))
                     throw new HttpException(403, "This account is not authorized for inspection entry.");
@@ -488,6 +497,12 @@ WHERE T.IsActive=1
              OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
         AND (ISNULL(C.EmployeeList,'')=''
              OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+        AND EXISTS
+            (SELECT 1 FROM dbo.M_HRD_Employee E
+             WHERE E.EmployeeID=@EmployeeID
+               AND ISNULL(E.TerminationDate,'')=''
+               AND (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
+               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
         AND EXISTS (
             SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
             WHERE V.IDTemplate=C.IDTemplate AND V.Status='Active'
@@ -520,6 +535,12 @@ WHERE T.IsActive=1 AND D.IsActive=1
              OR (';' + ISNULL(C.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
         AND (ISNULL(C.EmployeeList,'')=''
              OR (';' + ISNULL(C.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+        AND EXISTS
+            (SELECT 1 FROM dbo.M_HRD_Employee E
+             WHERE E.EmployeeID=@EmployeeID
+               AND ISNULL(E.TerminationDate,'')=''
+               AND (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
+               AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
   )
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
                     "@SectionList=" + section + GF.Str2 +
