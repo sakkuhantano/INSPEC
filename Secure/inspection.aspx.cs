@@ -2374,15 +2374,27 @@ new SqlParameter("@CompanyID", companyId),
             if (String.IsNullOrWhiteSpace(sectionId))
                 throw new HttpException(400, "Inspection Section is required.");
 
-            string sectionList = GetInspectionEmployeeSectionList(employeeId);
+            string sectionList = GFC.GetEmployeeSection(employeeId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
 SELECT TOP 1 S.SectionID, ISNULL(S.ProfitCenterNo,'') AS ProfitCenterNo
 FROM dbo.PIP_M_Section S
 WHERE S.SectionID=@SectionID
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') A
-              WHERE UPPER(LTRIM(RTRIM(A.val)))=UPPER(S.SectionID))",
+  AND
+      (
+          EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') A
+                  WHERE UPPER(LTRIM(RTRIM(A.val)))=UPPER(S.SectionID))
+          OR
+          (
+              EXISTS (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+                      WHERE IT.SectionID=S.SectionID AND IT.IsActive=1
+                        AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')
+              AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee E
+                          WHERE E.EmployeeID=@EmployeeID AND ISNULL(E.TerminationDate,'')=''
+                            AND (E.SectionID=S.SectionID OR E.ProfitCenterNo=S.SectionID))
+          )
+      )",
                     new SqlParameter[] {
                         new SqlParameter("@SectionID", sectionId),
                         new SqlParameter("@SectionList", sectionList)
@@ -2571,7 +2583,22 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   AND ISNULL(I.IsActive,1)=1
   AND I.InspectionDate >= CONVERT(DATETIME, CONVERT(VARCHAR(10), GETDATE(), 120), 120)
   AND I.InspectionDate < DATEADD(DAY, 1, CONVERT(DATETIME, CONVERT(VARCHAR(10), GETDATE(), 120), 120))
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+  AND
+      (
+          EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@LegacySectionList,';') S WHERE S.val=I.SectionID)
+          OR
+          (
+              ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
+              AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+              AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
+                          WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
+                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
+                                        WHERE HT.IDTemplate=I.IDTemplate
+                                          AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
+                         )
+          )
+      )
   AND EXISTS (
       SELECT 1
       FROM dbo.PIP_M_CheckListWOPM T
@@ -2588,7 +2615,8 @@ ORDER BY I.InspectionDate, I.ScheduledTime, I.InspectionID",
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId),
-                        new SqlParameter("@SectionList", String.Join(";", sections))
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                         new SqlParameter("@LegacySectionList", GFC.GetEmployeeSection(employeeId))
                     });
                 var result = new List<Dictionary<string, object>>();
                 foreach (DataRow row in rows.Rows)
