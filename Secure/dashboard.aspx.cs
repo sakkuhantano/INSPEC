@@ -165,7 +165,12 @@ AND (
        (SELECT 1 FROM dbo.M_HRD_Employee E
         WHERE E.EmployeeID=@EmployeeID
           AND ISNULL(E.TerminationDate,'')=''
-          AND (E.SectionID=B.SectionID OR E.ProfitCenterNo=B.SectionID)
+          AND (E.SectionID=B.SectionID OR
+               (E.ProfitCenterNo=B.SectionID AND EXISTS
+                  (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+                   WHERE IT.InspectionTypeCode=B.InspectionTypeCode
+                     AND IT.SectionID=B.SectionID
+                     AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
           AND (ISNULL(B.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
 )
 AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@sectionlist,';') c WHERE c.val=b.sectionid)
@@ -501,7 +506,8 @@ WHERE T.IsActive=1
             (SELECT 1 FROM dbo.M_HRD_Employee E
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
-               AND (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
+               AND (E.SectionID=T.SectionID OR
+                    (E.ProfitCenterNo=T.SectionID AND ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'))
                AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
         AND EXISTS (
             SELECT 1 FROM dbo.PIP_M_CheckListWOPM_Version V
@@ -539,7 +545,8 @@ WHERE T.IsActive=1 AND D.IsActive=1
             (SELECT 1 FROM dbo.M_HRD_Employee E
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
-               AND (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
+               AND (E.SectionID=T.SectionID OR
+                    (E.ProfitCenterNo=T.SectionID AND ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'))
                AND (ISNULL(C.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
   )
 ORDER BY D.InspectionTypeCode, D.ScheduleTime, D.InspectionTypeDetailCode",
