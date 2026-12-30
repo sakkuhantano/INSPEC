@@ -724,6 +724,33 @@ async function getInspectionData() {
         const login = getLoginData();
         if (!login) return;
         const companyLocation = (login.curcompany || "").split(";");
+        let inspectionSection = login.section || "";
+
+        // The Standard Inspection scope includes the active HRD ProfitCenterNo.
+        // Keep this separate from login.section so BATCH and other modules retain
+        // their existing section scope.
+        try {
+            const scopeResponse = await fetch("inspection.aspx/GetInspectionEntrySections", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    employeeId: login.employeeid || "",
+                    companyId: companyLocation[0] || "",
+                    locationId: companyLocation[1] || ""
+                })
+            });
+            const scopePayload = await scopeResponse.json();
+            if (scopeResponse.ok) {
+                const scope = scopePayload && Object.prototype.hasOwnProperty.call(scopePayload, "d")
+                    ? scopePayload.d : scopePayload;
+                if (scope && scope.success)
+                    inspectionSection = String(scope.standardSection || scope.section || inspectionSection);
+            } else {
+                console.warn("Inspection Standard section scope was not refreshed; using legacy section scope.");
+            }
+        } catch (scopeError) {
+            console.warn("Inspection Standard section scope request failed; using legacy section scope:", scopeError);
+        }
 
         // These two independent master requests do not need to block each other.
         const [masterResponse, templateResponse] = await Promise.all([
@@ -731,7 +758,7 @@ async function getInspectionData() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    section: login.section || "",
+                    section: inspectionSection,
                     employeeId: login.employeeid || "",
                     companyId: companyLocation[0] || "",
                     locationId: companyLocation[1] || ""
@@ -741,7 +768,7 @@ async function getInspectionData() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    section: login.section || "",
+                    section: inspectionSection,
                     templateNo: "",
                     version: "",
                     modelcode: "",
