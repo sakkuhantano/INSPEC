@@ -745,6 +745,13 @@ async function getInspectionData() {
                     ? scopePayload.d : scopePayload;
                 if (scope && scope.success)
                     inspectionSection = String(scope.standardSection || scope.section || inspectionSection);
+                if (scope && scope.success) {
+                    localStorage.setItem(
+                        "INSPEC_STANDARD_SECTION_SCOPE:" + String(login.employeeid || "") + ":" +
+                        String(companyLocation[0] || "") + ":" + String(companyLocation[1] || ""),
+                        inspectionSection
+                    );
+                }
             } else {
                 console.warn("Inspection Standard section scope was not refreshed; using legacy section scope.");
             }
