@@ -113,6 +113,19 @@ namespace INSPEC.Secure
                         throw new HttpException(403, "Requested Work Order section is not assigned to this employee.");
                     section = String.Join(";", requestedSections);
                 }
+                bool isInspectionAdministrator = false;
+                if (String.Equals(templateType, "I", StringComparison.OrdinalIgnoreCase))
+                {
+                    DataTable admin = br.EQueryP(@"SELECT TOP 1 1
+FROM dbo.SysWebUser SU
+JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+WHERE SU.EmployeeID=@EmployeeID
+  AND SU.IsActive=1
+  AND UG.UserGroupID='administrator'",
+                        new SqlParameter[] { new SqlParameter("@EmployeeID", employeeId) });
+                    isInspectionAdministrator = admin != null && admin.Rows.Count > 0;
+                }
+
                 DataTable dt = br.EQuery(
 @"SELECT B.IDTemplate, B.TemplateNo, B.TemplateName, B.SectionID, ISNULL(B.TemplateType,'W') TemplateType, ISNULL(B.InspectionTypeCode,'') InspectionTypeCode, ISNULL(B.InspectionTypeDetailCode,'') InspectionTypeDetailCode, ISNULL(B.CompanyScope,'S') CompanyScope, ISNULL(B.CompanyLocationList,'') CompanyLocationList, ISNULL(B.EmployeeList,'') EmployeeList, a.IDVersion, a.Version, a.StatusOption, ISNULL(a.RemarkRequiredOptions,'') VersionRemarkRequiredOptions, ISNULL(a.SummarySampleText,'') SummarySampleText, ISNULL(a.IsSummaryRequired,1) VersionIsSummaryRequired, ISNULL(a.IsFollowUpRequired,1) VersionIsFollowUpRequired, a.IsRemark1Required VersionIsRemark1Required, a.Remark1Text VersionRemark1Text, a.IsRemark2Required VersionIsRemark2Required, a.Remark2Text VersionRemark2Text, ISNULL(a.PhotoRequirement,'NONE') PhotoRequirement, a.EffectiveDate FROM PIP_M_CheckListWOPM_Version a 
 JOIN PIP_M_CheckListWOPM b on A.IDTemplate=B.IDTemplate 
@@ -157,10 +170,12 @@ AND (
 )
 AND (
     @TemplateType <> 'I'
+    OR @IsAdministrator=1
     OR ISNULL(B.EmployeeList,'')='' OR (';' + ISNULL(B.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%')
 )
 AND (
     @TemplateType <> 'I'
+    OR @IsAdministrator=1
     OR EXISTS
        (SELECT 1 FROM dbo.M_HRD_Employee E
         WHERE E.EmployeeID=@EmployeeID
@@ -201,7 +216,8 @@ ORDER BY CASE WHEN ISNULL(b.CompanyScope,'S')='S' THEN 0 ELSE 1 END, B.IDTemplat
 "@CompanyID=" + companyId + GF.Str2 +
 "@LocationID=" + locationId + GF.Str2 +
 "@TemplateType=" + templateType + GF.Str2 +
-"@EmployeeID=" + employeeId);
+"@EmployeeID=" + employeeId + GF.Str2 +
+"@IsAdministrator=" + (isInspectionAdministrator ? "1" : "0"));
                 foreach (DataRow row in dt.Rows)
                 {
                     var dict = new Dictionary<string, object>();
