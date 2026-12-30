@@ -20,6 +20,62 @@ namespace INSPEC.Secure
 {
     public partial class inspection : System.Web.UI.Page
     {
+        // Inspection-specific section scope: keep the established INSPEC resolver,
+        // then include the active employee's HRD home section and profit center.
+        // Do not change GFC.GetEmployeeSection globally; other modules use it.
+        public static string GetInspectionEmployeeSectionList(string employeeId)
+        {
+            employeeId = (employeeId ?? "").Trim();
+            if (employeeId.Length == 0) return "";
+
+            HttpContext context = HttpContext.Current;
+            string cacheKey = "INSPEC.InspectionSectionList." + employeeId;
+            if (context != null && context.Items.Contains(cacheKey))
+                return Convert.ToString(context.Items[cacheKey]);
+
+            HashSet<string> sections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string configuredSections = GFC.GetEmployeeSection(employeeId);
+            foreach (string section in (configuredSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                string value = section.Trim();
+                if (value.Length > 0) sections.Add(value);
+            }
+
+            if (!String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase))
+            {
+                using (var br = new WAL.BR.CF())
+                {
+                    DataTable employee = br.EQueryP(@"
+SELECT TOP 1 E.SectionID, E.ProfitCenterNo
+FROM dbo.M_HRD_Employee E
+WHERE E.EmployeeID=@EmployeeID
+  AND ISNULL(E.TerminationDate,'')=''",
+                        new SqlParameter[] { new SqlParameter("@EmployeeID", employeeId) });
+                    if (employee != null && employee.Rows.Count > 0)
+                    {
+                        string sectionId = Convert.ToString(employee.Rows[0]["SectionID"]).Trim();
+                        string profitCenterNo = Convert.ToString(employee.Rows[0]["ProfitCenterNo"]).Trim();
+                        if (sectionId.Length > 0) sections.Add(sectionId);
+                        if (profitCenterNo.Length > 0) sections.Add(profitCenterNo);
+                    }
+                }
+            }
+
+            string result = String.Join(";", sections.ToArray());
+            if (context != null) context.Items[cacheKey] = result;
+            return result;
+        }
+
+        [WebMethod]
+        public static object GetInspectionEntrySections(string employeeId, string companyId, string locationId)
+        {
+            employeeId = GFC.RequireMenuEmployee("20021");
+            if (String.IsNullOrWhiteSpace(employeeId))
+                throw new HttpException(403, "Inspection identity is required.");
+            GFC.RequireCompanyLocation(employeeId, companyId, locationId);
+            return new { success = true, section = GetInspectionEmployeeSectionList(employeeId) };
+        }
+
         private static bool IsInspectionAdministrator(string employeeId)
         {
             if (String.IsNullOrWhiteSpace(employeeId)) return false;
@@ -671,7 +727,7 @@ WHERE ClientInspectionID=@ClientInspectionID",
                     string companyId = Limit(TokenString(record, "CompanyID"), 10);
                     string locationId = Limit(TokenString(record, "LocationID"), 3);
                     string sectionId = Limit(TokenString(record, "SectionID"), 10);
-                    var employeeSections = GFC.GetEmployeeSection(userId)
+                    var employeeSections = GetInspectionEmployeeSectionList(userId)
                         .Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)
                         .Select(x => x.Trim());
                     if (!employeeSections.Contains(sectionId, StringComparer.OrdinalIgnoreCase))
@@ -2165,7 +2221,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
   )",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -2188,7 +2244,13 @@ WHERE T.IDTemplate=@IDTemplate
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
   AND (ISNULL(T.EmployeeList,'')=''
-       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))",
+       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+  AND EXISTS
+      (SELECT 1 FROM dbo.M_HRD_Employee E
+       WHERE E.EmployeeID=@EmployeeID
+         AND ISNULL(E.TerminationDate,'')=''
+         AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
+         AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))",
                     new SqlParameter[] {
 new SqlParameter("@IDTemplate", templateId),
                         new SqlParameter("@SectionID", sectionId),
@@ -2292,7 +2354,7 @@ new SqlParameter("@CompanyID", companyId),
             if (String.IsNullOrWhiteSpace(sectionId))
                 throw new HttpException(400, "Inspection Section is required.");
 
-            string sectionList = GFC.GetEmployeeSection(employeeId);
+            string sectionList = GetInspectionEmployeeSectionList(employeeId);
             using (var br = new WAL.BR.CF())
             {
                 DataTable rows = br.EQueryP(@"
@@ -2461,7 +2523,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
                   WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID))",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -2536,7 +2598,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
                   WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID))",
                 new SqlParameter[] {
                     new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId)
                 });
@@ -2934,7 +2996,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
   )",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -4491,7 +4553,7 @@ ORDER BY P.SeqNo",
                     new SqlParameter[] {
                         new SqlParameter("@ClientInspectionID", clientInspectionId),
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -5494,7 +5556,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND EXISTS (SELECT 1 FROM dbo.
 ORDER BY I.UpdateDate DESC",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)),
+                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -10414,7 +10476,7 @@ WHERE I.InspectionID=@InspectionID
                             new SqlParameter("@InspectionID", inspectionId),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId),
-                            new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId))
+                            new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId))
                         });
                 }
 
@@ -10811,12 +10873,18 @@ WHERE I.InspectionID=@InspectionID
         // Existing callers (batch approval and legacy report page) retain one-type validation.
         public static DataTable GetAuthorizedInspectionSelection(long[] inspectionIds, string companyId, string locationId)
         {
-            return GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId, true);
+            return GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId, true, false);
         }
 
         // Preview may contain multiple types; every requested transaction is still authorized individually.
         public static DataTable GetAuthorizedInspectionSelection(long[] inspectionIds, string companyId,
             string locationId, bool requireSingleInspectionType)
+        {
+            return GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId, requireSingleInspectionType, false);
+        }
+
+        private static DataTable GetAuthorizedInspectionSelection(long[] inspectionIds, string companyId,
+            string locationId, bool requireSingleInspectionType, bool allowExactSpvComval)
         {
             string employeeId = GFC.CurrentEmployeeID();
             bool isAdministrator = IsInspectionAdministrator(employeeId);
@@ -10831,6 +10899,7 @@ WHERE I.InspectionID=@InspectionID
             List<SqlParameter> parameters = new List<SqlParameter>();
             parameters.Add(new SqlParameter("@EmployeeID", employeeId));
             parameters.Add(new SqlParameter("@IsAdministrator", isAdministrator ? 1 : 0));
+            parameters.Add(new SqlParameter("@AllowExactSpvComval", allowExactSpvComval ? 1 : 0));
             parameters.Add(new SqlParameter("@SectionList", GFC.GetEmployeeSection(employeeId)));
             parameters.Add(new SqlParameter("@CompanyID", companyId));
             parameters.Add(new SqlParameter("@LocationID", locationId));
@@ -10860,7 +10929,19 @@ WHERE I.InspectionID IN (" + String.Join(",", idParameters.ToArray()) + @")
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
   AND (ISNULL(T.EmployeeList,'')=''
        OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%'))
-  AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+  AND
+      (
+          @IsAdministrator=1
+          OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+          OR (@AllowExactSpvComval=1 AND EXISTS
+              (
+                  SELECT 1 FROM dbo.SysWebCommonValue C
+                  WHERE C.AppID='INSPEC' AND C.CommonGroup='EmailApproval' AND C.IsDelete=0
+                    AND C.ID=CONVERT(VARCHAR(30),I.CompanyID)+CONVERT(VARCHAR(30),I.LocationID)+';SPV;'+I.SectionID
+                    AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(C.Description,';') X
+                                WHERE LTRIM(RTRIM(X.val))=@EmployeeID)
+              ))
+      )
   AND (@IsAdministrator=1 OR EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') M WHERE M.MenuID='20022'))
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
@@ -10905,7 +10986,7 @@ ORDER BY I.InspectionID";
                 String.IsNullOrWhiteSpace(remark))
                 throw new HttpException(400, "Reason for void is required.");
 
-            DataTable selected = GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId);
+            DataTable selected = GetAuthorizedInspectionSelection(inspectionIds, companyId, locationId, true, true);
             List<object> results = new List<object>();
             foreach (DataRow row in selected.Rows)
                 results.Add(ProcessInspectionApproval(Convert.ToInt64(row["InspectionID"]),
