@@ -73,7 +73,7 @@ WHERE E.EmployeeID=@EmployeeID
             if (String.IsNullOrWhiteSpace(employeeId))
                 throw new HttpException(403, "Inspection identity is required.");
             GFC.RequireCompanyLocation(employeeId, companyId, locationId);
-            return new { success = true, section = GetInspectionEmployeeSectionList(employeeId) };
+            return new { success = true, section = GFC.GetEmployeeSection(employeeId), standardSection = GetInspectionEmployeeSectionList(employeeId) };
         }
 
         private static bool IsInspectionAdministrator(string employeeId)
@@ -2634,6 +2634,11 @@ ORDER BY I.InspectionDate, I.ScheduledTime, I.InspectionID",
             string employeeId, string companyId, string locationId)
         {
             string sectionId = TokenString(record, "SectionID");
+            string inspectionMode = TokenString(record, "InspectionMode").Trim().ToUpperInvariant();
+            if (inspectionMode.Length == 0) inspectionMode = "STANDARD";
+            string sectionList = inspectionMode == "STANDARD"
+                ? GetInspectionEmployeeSectionList(employeeId)
+                : GFC.GetEmployeeSection(employeeId);
             DataTable auth = br.EQueryP(@"
 SELECT @SectionList Section, CASE WHEN EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') AM WHERE AM.MenuID='20021') THEN 1 ELSE 0 END IsWO
 FROM dbo.SysWebUser SU
@@ -2646,7 +2651,7 @@ WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1
                   WHERE L.CompanyID=@CompanyID AND L.LocationID=@LocationID))",
                 new SqlParameter[] {
                     new SqlParameter("@EmployeeID", employeeId),
-                        new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                        new SqlParameter("@SectionList", sectionList),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId)
                 });
@@ -2667,13 +2672,24 @@ WHERE T.IDTemplate=@IDTemplate
   AND (ISNULL(T.CompanyScope,'S')='A'
        OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CompanyID + @LocationID + ';%'))
   AND (ISNULL(T.EmployeeList,'')=''
-       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))",
+       OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @EmployeeID + ';%'))
+  AND
+      (
+          @InspectionMode<>'STANDARD'
+          OR EXISTS
+             (SELECT 1 FROM dbo.M_HRD_Employee E
+              WHERE E.EmployeeID=@EmployeeID
+                AND ISNULL(E.TerminationDate,'')=''
+                AND (E.SectionID=@SectionID OR E.ProfitCenterNo=@SectionID)
+                AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CompanyID))
+      )",
                 new SqlParameter[] {
 new SqlParameter("@IDTemplate", TokenInt(record, "IDTemplate")),
                     new SqlParameter("@SectionID", sectionId),
                     new SqlParameter("@CompanyID", companyId),
                     new SqlParameter("@LocationID", locationId),
-                    new SqlParameter("@EmployeeID", employeeId)
+                    new SqlParameter("@EmployeeID", employeeId),
+                    new SqlParameter("@InspectionMode", inspectionMode)
                 });
             if (templateAccess.Rows.Count == 0)
                 throw new HttpException(403, "This employee is not assigned to the Inspection template and company/location.");
@@ -3101,7 +3117,24 @@ WHERE I.CompanyID=@CompanyID AND I.LocationID=@LocationID
   -- Submitted includes every workflow/approval status, but never unsent drafts.
   AND ISNULL(I.IsSubmitted,0)=1
   AND ISNULL(I.Status,'')<>'DRAFT'
-  AND (@IsSa=1 OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID))
+  AND
+      (
+          @IsSa=1
+          OR EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@LegacySectionList,';') L WHERE L.val=I.SectionID)
+          OR
+          (
+              ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
+              AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+              AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
+                          WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
+                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
+                                        WHERE HT.IDTemplate=I.IDTemplate
+                                          AND HT.SectionID=I.SectionID
+                                          AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
+                         )
+          )
+      )
   AND (@SectionFilter='' OR I.SectionID=@SectionFilter)
   AND (@ProfitCenterFilter='' OR LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=@ProfitCenterFilter)
 ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.InspectionID DESC",
@@ -3112,6 +3145,7 @@ ORDER BY I.ApprovedDate DESC, I.EndDateTime DESC, I.StartDateTime DESC, I.Inspec
                         new SqlParameter("@FromDate", submittedFrom),
                         new SqlParameter("@ThruDate", submittedThru),
                         new SqlParameter("@SectionList", String.Join(";", sections)),
+                        new SqlParameter("@LegacySectionList", GFC.GetEmployeeSection(employeeId)),
                         new SqlParameter("@IsSa", isSa ? 1 : 0),
                         new SqlParameter("@SectionFilter", isSa ? sectionId : ""),
                         new SqlParameter("@ProfitCenterFilter", isSa ? profitCenterNo : "")
@@ -4577,6 +4611,7 @@ SELECT P.PhotoType, P.FileName, P.FileType, P.SeqNo, TP.ClientPointID,
        I.InspectionID, I.InspectionNo, I.CompanyID, I.LocationID, I.InspectionDate
 FROM dbo.PIP_T_InspectionPhoto P
 JOIN dbo.PIP_T_Inspection I ON I.InspectionID=P.InspectionID
+LEFT JOIN dbo.PIP_M_InspectionType IT ON IT.InspectionTypeCode=I.InspectionTypeCode
 LEFT JOIN dbo.PIP_T_InspectionPoint TP ON TP.InspectionID=P.InspectionID AND TP.SeqNo=P.InspectionPointSeqNo
 WHERE I.ClientInspectionID=@ClientInspectionID
   AND I.OwnerEmployeeID=@EmployeeID AND I.CompanyID=@CompanyID AND I.LocationID=@LocationID
@@ -4585,10 +4620,23 @@ WHERE I.ClientInspectionID=@ClientInspectionID
       SELECT 1 FROM dbo.SysWebUser SU
 
 WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') AM WHERE AM.MenuID='20021')
-        AND EXISTS (
-      SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S
-      WHERE S.val=I.SectionID
-  )
+        AND
+        (
+            EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@LegacySectionList,';') L
+                    WHERE L.val=I.SectionID)
+            OR
+            (
+                ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
+                AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+                AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
+                            WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
+                              AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                              AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
+                                          WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
+                                            AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
+                           )
+            )
+        )
         AND (
             EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
                     WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
@@ -4602,6 +4650,7 @@ ORDER BY P.SeqNo",
                         new SqlParameter("@ClientInspectionID", clientInspectionId),
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                         new SqlParameter("@LegacySectionList", GFC.GetEmployeeSection(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -5593,7 +5642,22 @@ WHERE I.OwnerEmployeeID=@EmployeeID AND I.CompanyID=@CompanyID AND I.LocationID=
   AND EXISTS (SELECT 1 FROM dbo.SysWebUser SU
 
 WHERE SU.EmployeeID=@EmployeeID AND SU.IsActive=1 AND EXISTS (SELECT 1 FROM dbo.F_SelectALLMenuAuthorization('inspecfo', @EmployeeID, '') AM WHERE AM.MenuID='20021')
-              AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+              AND
+              (
+                  EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@LegacySectionList,';') L WHERE L.val=I.SectionID)
+                  OR
+                  (
+                      ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
+                      AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+                      AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
+                                  WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
+                                    AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                                    AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
+                                                WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
+                                                  AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
+                                 )
+                  )
+              )
               AND (
                   EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
                           WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
@@ -5605,6 +5669,7 @@ ORDER BY I.UpdateDate DESC",
                     new SqlParameter[] {
                         new SqlParameter("@EmployeeID", employeeId),
                         new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                        new SqlParameter("@LegacySectionList", GFC.GetEmployeeSection(employeeId)),
                         new SqlParameter("@CompanyID", companyId),
                         new SqlParameter("@LocationID", locationId)
                     });
@@ -10509,9 +10574,23 @@ WHERE I.InspectionID=@InspectionID
               OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + I.CompanyID + I.LocationID + ';%'))
          AND (ISNULL(T.EmployeeList,'')=''
               OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + I.OwnerEmployeeID + ';%')))
-  AND EXISTS
-      (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S
-       WHERE S.val=I.SectionID)
+  AND
+      (
+          EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@LegacySectionList,';') L
+                  WHERE L.val=I.SectionID)
+          OR
+          (
+              ISNULL(NULLIF(I.InspectionMode,''),ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD'))='STANDARD'
+              AND EXISTS (SELECT 1 FROM dbo.SplitStringConvertToTable(@SectionList,';') S WHERE S.val=I.SectionID)
+              AND EXISTS (SELECT 1 FROM dbo.M_HRD_Employee HE
+                          WHERE HE.EmployeeID=@EmployeeID AND ISNULL(HE.TerminationDate,'')=''
+                            AND (HE.SectionID=I.SectionID OR HE.ProfitCenterNo=I.SectionID)
+                            AND EXISTS (SELECT 1 FROM dbo.PIP_M_CheckListWOPM HT
+                                        WHERE HT.IDTemplate=I.IDTemplate AND HT.SectionID=I.SectionID
+                                          AND (ISNULL(HT.CompanyScope,'S')='A' OR HE.CompanyID=I.CompanyID))
+                         )
+          )
+      )
   AND (
        EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation C
                WHERE C.UserID=SU.EmployeeID AND C.AppID='pip'
@@ -10524,7 +10603,8 @@ WHERE I.InspectionID=@InspectionID
                             new SqlParameter("@InspectionID", inspectionId),
                             new SqlParameter("@CompanyID", companyId),
                             new SqlParameter("@LocationID", locationId),
-                            new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId))
+                            new SqlParameter("@SectionList", GetInspectionEmployeeSectionList(employeeId)),
+                            new SqlParameter("@LegacySectionList", GFC.GetEmployeeSection(employeeId))
                         });
                 }
 
