@@ -557,11 +557,26 @@ BEGIN
               FROM dbo.F_SelectALLMenuAuthorization('inspecfo',SU.EmployeeID,'') AM
               WHERE AM.MenuID='20021'
           )
-          AND EXISTS
+          AND
           (
-              SELECT 1
-              FROM dbo.SplitStringConvertToTable(@V_SectionList,';') S
-              WHERE S.val=@p_SectionID
+              EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.SplitStringConvertToTable(@V_SectionList,';') S
+                  WHERE S.val=@p_SectionID
+              )
+              OR
+              (
+                  @p_InspectionMode='STANDARD'
+                  AND EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.M_HRD_Employee E
+                      WHERE E.EmployeeID=@p_UpdateUser
+                        AND ISNULL(E.TerminationDate,'')=''
+                        AND (E.SectionID=@p_SectionID OR E.ProfitCenterNo=@p_SectionID)
+                  )
+              )
           )
     )
     BEGIN
@@ -688,6 +703,19 @@ BEGIN
           AND
           (
               ISNULL(T.EmployeeList,'')='' OR (';' + ISNULL(T.EmployeeList,'') + ';' LIKE '%;' + @p_UpdateUser + ';%')
+          )
+          AND
+          (
+              @p_InspectionMode<>'STANDARD'
+              OR EXISTS
+                 (
+                     SELECT 1
+                     FROM dbo.M_HRD_Employee E
+                     WHERE E.EmployeeID=@p_UpdateUser
+                       AND ISNULL(E.TerminationDate,'')=''
+                       AND (E.SectionID=@p_SectionID OR E.ProfitCenterNo=@p_SectionID)
+                       AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@p_CompanyID)
+                 )
           )
           AND
           (
