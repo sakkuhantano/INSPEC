@@ -7118,8 +7118,8 @@ ORDER BY
 
                 if (scheduledTemplateMonitoring != null)
                 {
-                    // Count the same Inspection Type + Status groups that are rendered
-                    // as the main rows in the monitoring detail table.
+                    // Keep the summary aligned with the main detail-table rows:
+                    // one count per Inspection Type + Monitoring Status group.
                     var monitoringSummaryGroups = scheduledTemplateMonitoring.AsEnumerable()
                         .Where(row => !String.IsNullOrWhiteSpace(
                             Convert.ToString(row["InspectionTypeCode"]).Trim()))
@@ -7127,9 +7127,10 @@ ORDER BY
                         {
                             Code = Convert.ToString(row["InspectionTypeCode"]).Trim(),
                             Status = Convert.ToString(row["MonitoringStatus"]).Trim()
-                        });
+                        })
+                        .ToList();
 
-                    missingApprovedInspectionTypeCount = monitoringSummaryGroups.Count();
+                    missingApprovedInspectionTypeCount = monitoringSummaryGroups.Count;
                     pendingSpvTemplateCount = monitoringSummaryGroups
                         .Count(group => String.Equals(group.Key.Status, "PENDING_SPV",
                             StringComparison.OrdinalIgnoreCase));
@@ -7259,7 +7260,20 @@ WHERE I.ApprovalBatchID=@BatchID
                     .Append("<br/><b>SPV Approved Date:</b> ").Append(HttpUtility.HtmlEncode(approvedDateText))
                     .Append("<br/><b>Batch Sent Date:</b> ").Append(HttpUtility.HtmlEncode(batchSentDateText))
                     .Append("<br/><b>Total inspections:</b> ").Append(totalInspectionTypeCount.ToString("N0", CultureInfo.InvariantCulture))
-                    .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureIif (missingApprovedInspectionTypeCount > 0)
+                    .Append("<br/><b>XLSX report files:</b> ").Append(scheduledReportTypeCount.ToString(CultureInfo.InvariantCulture)).Append("</p>");
+
+                if (isScheduled)
+                {
+                    body.Append("<h3>Monitoring Template Inspeksi</h3>")
+                        .Append("<p><b>Tanggal monitoring:</b> ")
+                        .Append(HttpUtility.HtmlEncode(dateText))
+                        .Append("<br/><b>Belum ada inspeksi:</b> ")
+                        .Append(noInspectionTemplateCount.ToString(CultureInfo.InvariantCulture))
+                        .Append("<br/><b>Ada inspeksi, menunggu approval SPV:</b> ")
+                        .Append(pendingSpvTemplateCount.ToString(CultureInfo.InvariantCulture))
+                        .Append("</p>");
+
+                    if (missingApprovedInspectionTypeCount > 0)
                     {
                         var missingInspectionTypeGroups = scheduledTemplateMonitoring.AsEnumerable()
                             .GroupBy(row => new
