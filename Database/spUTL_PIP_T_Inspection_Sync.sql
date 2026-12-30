@@ -574,7 +574,10 @@ BEGIN
                       FROM dbo.M_HRD_Employee E
                       WHERE E.EmployeeID=@p_UpdateUser
                         AND ISNULL(E.TerminationDate,'')=''
-                        AND (E.SectionID=@p_SectionID OR E.ProfitCenterNo=@p_SectionID)
+                        AND (E.SectionID=@p_SectionID OR EXISTS
+                             (SELECT 1 FROM dbo.PIP_M_Section PS
+                              WHERE PS.SectionID=@p_SectionID
+                                AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))))
                   )
               )
           )
@@ -713,7 +716,10 @@ BEGIN
                      FROM dbo.M_HRD_Employee E
                      WHERE E.EmployeeID=@p_UpdateUser
                        AND ISNULL(E.TerminationDate,'')=''
-                       AND (E.SectionID=@p_SectionID OR E.ProfitCenterNo=@p_SectionID)
+                       AND (E.SectionID=@p_SectionID OR EXISTS
+                             (SELECT 1 FROM dbo.PIP_M_Section PS
+                              WHERE PS.SectionID=@p_SectionID
+                                AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))))
                        AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@p_CompanyID)
                  )
           )
