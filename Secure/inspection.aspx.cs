@@ -7319,20 +7319,6 @@ WHERE I.ApprovalBatchID=@BatchID
                         body.Append("<p>Tidak ditemukan template aktif yang memerlukan tindak lanjut pada tanggal tersebut.</p>");
                     }
 
-                                    .Append("</td><td>").Append(HttpUtility.HtmlEncode(templateName))
-                                .Append("</td><td><b>").Append(HttpUtility.HtmlEncode(statusText))
-                                .Append("</b></td><td>")
-                                .Append(pendingCount.ToString(CultureInfo.InvariantCulture))
-                                .Append("</td></tr>");
-                        }
-
-                        body.Append("</table>");
-                    }
-                    else
-                    {
-                        body.Append("<p>Tidak ditemukan template aktif yang memerlukan tindak lanjut pada tanggal tersebut.</p>");
-                    }
-
                     if (!String.IsNullOrWhiteSpace(downloadUrl))
                         body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(downloadUrl))
                             .Append("\"><b>Download Reports</b></a></p>");
