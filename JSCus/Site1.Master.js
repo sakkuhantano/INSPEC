@@ -100,6 +100,63 @@ function getAuthorizedAppFeatures() {
 window.hasAuthorizedMenu = function (menuId) { var menus=(getLoginData()||{}).menus||[]; return menus.some(function(m){return String(m.MenuID)===String(menuId);}); };
 window.appFeatures = getAuthorizedAppFeatures();
 
+async function refreshInspectionApprovalMenuAccess() {
+    var loginData = getLoginData() || {};
+    var companyLocation = String(loginData.curcompany || "").split(";");
+    var companyId = String(companyLocation[0] || "").trim();
+    var locationId = String(companyLocation[1] || "").trim();
+
+    function hideApprovalMenuUntilVerified() {
+        var menus = loginData.menus || [];
+        var hasApprovalMenu = menus.some(function (item) {
+            return String(item.MenuID || "").trim() === "20022";
+        });
+        var isAdministrator = loginData.isInspectionAdministrator === true;
+        var features = getAuthorizedAppFeatures();
+        features.canApproveInspection = !!(hasApprovalMenu && isAdministrator);
+        features.canViewInspectionApprovalDashboard = features.canApproveInspection || isAdministrator;
+        features.supervisor = !!(features.canApproveWorkOrder || features.canApproveInspection);
+        window.appFeatures = features;
+    }
+
+    if (!loginData.employeeid || !companyId || !locationId) {
+        hideApprovalMenuUntilVerified();
+        return;
+    }
+
+    try {
+        var currentPath = window.location.pathname || "";
+        var secureIndex = currentPath.toLowerCase().lastIndexOf("/secure/");
+        var appRoot = secureIndex >= 0 ? currentPath.substring(0, secureIndex + 1) : "../";
+        var response = await fetch(appRoot + "Login.aspx/GetInspectionApprovalMenuAccess", {
+            method: "POST",
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+            body: JSON.stringify({ companyId: companyId, locationId: locationId })
+        });
+        var payload = await response.json();
+        var result = payload && Object.prototype.hasOwnProperty.call(payload, "d")
+            ? payload.d : payload;
+        if (!response.ok || !result || result.success !== true)
+            throw new Error((result && result.message) || "Unable to verify inspection approval role.");
+
+        loginData.isInspectionAdministrator = result.isAdministrator === true;
+        var companies = getMasterCompanyList(loginData);
+        var selected = companies.find(function (company) {
+            return String(company.companylocation || "").trim() === String(loginData.curcompany || "").trim();
+        });
+        if (selected)
+            selected.hasInspectionApprovalRole = result.hasApprovalRole === true;
+        loginData.companylist = companies;
+        if (typeof setLoginData === "function")
+            setLoginData(loginData);
+
+        window.appFeatures = getAuthorizedAppFeatures();
+    } catch (error) {
+        console.warn("Unable to verify active INSPEC approval role; hiding the approval menu:", error);
+        hideApprovalMenuUntilVerified();
+    }
+}
+
 function toggleSidebar() {
     if (window.innerWidth >= 992) {
         sidebar.classList.toggle('collapsed');
@@ -149,6 +206,8 @@ document.addEventListener(
         // Site1.Master.cs validates the HttpOnly session for this request.
         // Keep client validation only as a fallback when local login data is absent.
         if (!getLoginData() && !await checkLogin()) return;
+        // Refresh this permission from the live COMVAL before building the sidebar.
+        await refreshInspectionApprovalMenuAccess();
         // Personal photo is optional; load it without blocking the workspace.
         loadPersonalPhoto();
         // Show browser connectivity immediately; server ping will refine the status.
