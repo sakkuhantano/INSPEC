@@ -7012,6 +7012,8 @@ WHERE I.ApprovalBatchID=@BatchID
             string batchNo = Convert.ToString(batch["BatchNo"]);
             if (String.IsNullOrWhiteSpace(batchNo))
                 batchNo = approvalBatchId.ToString(CultureInfo.InvariantCulture);
+            string chiefReviewUrl = origin + appRoot + "/Secure/inspection.aspx?type=approval&view=chiefbatch&batchId=" +
+                approvalBatchId.ToString(CultureInfo.InvariantCulture);
             int totalInspectionTypeCount = reportTypeCount;
 
             // Scheduled template coverage: active inspection templates which have
@@ -7338,6 +7340,8 @@ WHERE I.ApprovalBatchID=@BatchID
                             .Append("\"><b>Download Reports</b></a></p>");
                     body.Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                         .Append("\"><b>Approve All Inspection</b></a></p>")
+                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(chiefReviewUrl))
+                        .Append("\"><b>Menu for Review Approve/Void</b></a></p>")
                         .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
                         .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
                         .Append("<p>Best Regards,<br/>IT Software</p>");
@@ -7350,6 +7354,8 @@ WHERE I.ApprovalBatchID=@BatchID
                     body.Append("<p>Silakan gunakan link berikut untuk melakukan approval seluruh inspection pada batch ini:</p>")
                         .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(individualApprovalUrl))
                         .Append("\"><b>Approve All Inspection</b></a></p>")
+                        .Append("<p><a href=\"").Append(HttpUtility.HtmlAttributeEncode(chiefReviewUrl))
+                        .Append("\"><b>Menu for Review Approve/Void</b></a></p>")
                         .Append("<p>Link approval ini khusus untuk NIK ").Append(HttpUtility.HtmlEncode(recipientEmployeeId))
                         .Append(" dan hanya dapat digunakan sekali. Jika Chief lain sudah melakukan approval, link ini otomatis tidak berlaku.</p>")
                         .Append("<p>Best Regards,<br/>").Append(HttpUtility.HtmlEncode(spvEmployeeName)).Append("</p>");
