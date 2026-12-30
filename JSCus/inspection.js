@@ -1054,21 +1054,27 @@ async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
             .map(section => String(section || "").trim())
             .filter(Boolean)
     );
-    inspectionTypes = inspectionTypes.filter(x =>
-        (sections.includes(String(x.SectionID || "")) ||
-            (!isInspectionMapMode(x.InspectionMode) && standardSections.has(String(x.SectionID || "")))) &&
-        (!x.CompanyID || x.CompanyID === inspectionCompanyID) &&
-        (!x.LocationID || x.LocationID === inspectionLocationID)
-    );
-    const standardTypeCodes = new Set(inspectionTypes
-        .filter(type => !isInspectionMapMode(type.InspectionMode))
+    // STANDARD and BATCH/PARAM may use the employee's ProfitCenter-mapped sections.
+    // BATCH/INSPECT (Lightning) remains restricted to the legacy assigned sections.
+    inspectionTypes = inspectionTypes.filter(x => {
+        const isBatch = isInspectionMapMode(x.InspectionMode);
+        const scheduleMode = String(x.ScheduleSelectionMode || "PARAM").trim().toUpperCase();
+        const sectionAllowed = sections.includes(String(x.SectionID || "")) ||
+            (standardSections.has(String(x.SectionID || "")) && (!isBatch || scheduleMode === "PARAM"));
+        return sectionAllowed &&
+            (!x.CompanyID || x.CompanyID === inspectionCompanyID) &&
+            (!x.LocationID || x.LocationID === inspectionLocationID);
+    });
+    const mappedSectionTypeCodes = new Set(inspectionTypes
+        .filter(type => !isInspectionMapMode(type.InspectionMode) ||
+            String(type.ScheduleSelectionMode || "PARAM").trim().toUpperCase() === "PARAM")
         .map(type => String(type.InspectionTypeCode || "").trim()));
     inspectionDetails = inspectionDetails.filter(x =>
         x.CompanyID === inspectionCompanyID && x.LocationID === inspectionLocationID
     );
     inspectionTemplates = inspectionTemplates.filter(x =>
         (includeAllTemplates || sections.includes(String(x.SectionID || "")) ||
-            (standardTypeCodes.has(String(x.InspectionTypeCode || "").trim()) &&
+            (mappedSectionTypeCodes.has(String(x.InspectionTypeCode || "").trim()) &&
                 standardSections.has(String(x.SectionID || "")))) &&
         x.TemplateType === "I" &&
         !!x.InspectionTypeCode

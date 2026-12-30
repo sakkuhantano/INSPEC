@@ -2280,7 +2280,9 @@ WHERE (E.SectionID=T.SectionID OR
        (SELECT 1 FROM dbo.PIP_M_InspectionType IT
         WHERE IT.InspectionTypeCode=T.InspectionTypeCode
           AND IT.SectionID=T.SectionID
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+          AND (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                        OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                            AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')))))
   AND T.SectionID=@SectionID
   AND T.TemplateType='I'
   AND ISNULL(E.TerminationDate,'')=''
@@ -2337,7 +2339,9 @@ WHERE T.IDTemplate=@IDTemplate
        (SELECT 1 FROM dbo.PIP_M_InspectionType IT
         WHERE IT.InspectionTypeCode=T.InspectionTypeCode
           AND IT.SectionID=T.SectionID
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+          AND (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                        OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                            AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')))))
   AND ISNULL(E.TerminationDate,'')=''
   AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
   AND (ISNULL(T.CompanyScope,'S')='A' OR (';' + ISNULL(T.CompanyLocationList, '') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))",
@@ -2399,7 +2403,9 @@ BEGIN
        (SELECT 1 FROM dbo.PIP_M_InspectionType IT
         WHERE IT.InspectionTypeCode=T.InspectionTypeCode
           AND IT.SectionID=T.SectionID
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+          AND (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                        OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                            AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')))))
               AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
@@ -2418,7 +2424,9 @@ BEGIN
        (SELECT 1 FROM dbo.PIP_M_InspectionType IT
         WHERE IT.InspectionTypeCode=T.InspectionTypeCode
           AND IT.SectionID=T.SectionID
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+          AND (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                        OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                            AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')))))
               AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
@@ -2482,7 +2490,9 @@ BEGIN
        (SELECT 1 FROM dbo.PIP_M_InspectionType IT
         WHERE IT.InspectionTypeCode=T.InspectionTypeCode
           AND IT.SectionID=T.SectionID
-          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+          AND (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD'
+                        OR (ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='BATCH'
+                            AND ISNULL(IT.ScheduleSelectionMode,'PARAM')='PARAM')))))
                 AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
                 AND (ISNULL(T.CompanyScope,'S')='A'

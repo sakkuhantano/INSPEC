@@ -507,7 +507,9 @@ WHERE T.IsActive=1
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
                AND (E.SectionID=T.SectionID OR
-                    (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                    ((ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                      OR (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='BATCH'
+                          AND ISNULL(T.ScheduleSelectionMode,'PARAM')='PARAM'))
                      AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
                                  WHERE PS.SectionID=T.SectionID
                                    AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
@@ -549,7 +551,9 @@ WHERE T.IsActive=1 AND D.IsActive=1
              WHERE E.EmployeeID=@EmployeeID
                AND ISNULL(E.TerminationDate,'')=''
                AND (E.SectionID=T.SectionID OR
-                    (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                    ((ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='STANDARD'
+                      OR (ISNULL(NULLIF(T.InspectionMode,''),'STANDARD')='BATCH'
+                          AND ISNULL(T.ScheduleSelectionMode,'PARAM')='PARAM'))
                      AND EXISTS (SELECT 1 FROM dbo.PIP_M_Section PS
                                  WHERE PS.SectionID=T.SectionID
                                    AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))))
