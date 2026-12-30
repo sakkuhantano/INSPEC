@@ -2272,11 +2272,15 @@ FROM dbo.M_HRD_Employee E JOIN SysWebCompany swc ON swc.CompanyID=E.CompanyID
 JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=@IDTemplate
 
 WHERE (E.SectionID=T.SectionID OR
-   (E.ProfitCenterNo=T.SectionID AND EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-       WHERE IT.InspectionTypeCode=T.InspectionTypeCode
-         AND IT.SectionID=T.SectionID
-         AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+   (EXISTS
+       (SELECT 1 FROM dbo.PIP_M_Section PS
+        WHERE PS.SectionID=T.SectionID
+          AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))
+     AND EXISTS
+       (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=T.InspectionTypeCode
+          AND IT.SectionID=T.SectionID
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
   AND T.SectionID=@SectionID
   AND T.TemplateType='I'
   AND ISNULL(E.TerminationDate,'')=''
@@ -2325,11 +2329,15 @@ FROM dbo.PIP_M_CheckListWOPM T
 JOIN dbo.M_HRD_Employee E ON E.EmployeeID=@EmployeeID
 WHERE T.IDTemplate=@IDTemplate
   AND (E.SectionID=T.SectionID OR
-   (E.ProfitCenterNo=T.SectionID AND EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-       WHERE IT.InspectionTypeCode=T.InspectionTypeCode
-         AND IT.SectionID=T.SectionID
-         AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+   (EXISTS
+       (SELECT 1 FROM dbo.PIP_M_Section PS
+        WHERE PS.SectionID=T.SectionID
+          AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))
+     AND EXISTS
+       (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=T.InspectionTypeCode
+          AND IT.SectionID=T.SectionID
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
   AND ISNULL(E.TerminationDate,'')=''
   AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
   AND (ISNULL(T.CompanyScope,'S')='A' OR (';' + ISNULL(T.CompanyLocationList, '') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))",
@@ -2383,11 +2391,15 @@ BEGIN
             SELECT ';'+E.EmployeeID
             FROM dbo.M_HRD_Employee E
             WHERE (E.SectionID=T.SectionID OR
-   (E.ProfitCenterNo=T.SectionID AND EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-       WHERE IT.InspectionTypeCode=T.InspectionTypeCode
-         AND IT.SectionID=T.SectionID
-         AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+   (EXISTS
+       (SELECT 1 FROM dbo.PIP_M_Section PS
+        WHERE PS.SectionID=T.SectionID
+          AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))
+     AND EXISTS
+       (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=T.InspectionTypeCode
+          AND IT.SectionID=T.SectionID
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
               AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
@@ -2398,11 +2410,15 @@ BEGIN
             SELECT ';'+E.EmployeeID
             FROM dbo.M_HRD_Employee E
             WHERE (E.SectionID=T.SectionID OR
-   (E.ProfitCenterNo=T.SectionID AND EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-       WHERE IT.InspectionTypeCode=T.InspectionTypeCode
-         AND IT.SectionID=T.SectionID
-         AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+   (EXISTS
+       (SELECT 1 FROM dbo.PIP_M_Section PS
+        WHERE PS.SectionID=T.SectionID
+          AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))
+     AND EXISTS
+       (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=T.InspectionTypeCode
+          AND IT.SectionID=T.SectionID
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
               AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
@@ -2458,11 +2474,15 @@ BEGIN
               SELECT 1
               FROM dbo.M_HRD_Employee E
               WHERE (E.SectionID=T.SectionID OR
-   (E.ProfitCenterNo=T.SectionID AND EXISTS
-      (SELECT 1 FROM dbo.PIP_M_InspectionType IT
-       WHERE IT.InspectionTypeCode=T.InspectionTypeCode
-         AND IT.SectionID=T.SectionID
-         AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
+   (EXISTS
+       (SELECT 1 FROM dbo.PIP_M_Section PS
+        WHERE PS.SectionID=T.SectionID
+          AND LTRIM(RTRIM(ISNULL(PS.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,''))))
+     AND EXISTS
+       (SELECT 1 FROM dbo.PIP_M_InspectionType IT
+        WHERE IT.InspectionTypeCode=T.InspectionTypeCode
+          AND IT.SectionID=T.SectionID
+          AND ISNULL(NULLIF(IT.InspectionMode,''),'STANDARD')='STANDARD')))
                 AND ISNULL(E.TerminationDate,'')=''
               AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
                 AND (ISNULL(T.CompanyScope,'S')='A'
