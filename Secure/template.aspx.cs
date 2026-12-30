@@ -2271,20 +2271,11 @@ SELECT E.EmployeeID, E.Name, E.CompanyID, E.LocationID,
 FROM dbo.M_HRD_Employee E JOIN SysWebCompany swc ON swc.CompanyID=E.CompanyID
 JOIN dbo.PIP_M_CheckListWOPM T ON T.IDTemplate=@IDTemplate
 
-WHERE E.SectionID=T.SectionID
-  AND E.SectionID=@SectionID
+WHERE (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
+  AND T.SectionID=@SectionID
   AND T.TemplateType='I'
   AND ISNULL(E.TerminationDate,'')=''
-  AND (
-       EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-               WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=e.EmployeeID)
-                 AND CurrentPermission.CompanyID=@CurrentCompanyID
-                 AND CurrentPermission.LocationID=@CurrentLocationID)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', e.EmployeeID, '') LoginCompany
-                  WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                    AND LoginCompany.LocationID=@CurrentLocationID)
-  )
-
+  AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
   AND (ISNULL(T.CompanyScope,'S')='A' OR (';' + ISNULL(T.CompanyLocationList, '') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
 ORDER BY E.CompanyID, E.LocationID, E.EmployeeID",
                     "@IDTemplate=" + id + GF.Str2 +
@@ -2323,21 +2314,14 @@ ORDER BY E.CompanyID, E.LocationID, E.EmployeeID",
             {
                 DataTable dt = br.EQuery(@"
 SELECT T.TemplateType, T.CompanyScope, T.SectionID,
-       E.EmployeeID, E.SectionID EmployeeSectionID, E.CompanyID, E.LocationID EmployeeLocationID
+       E.EmployeeID, E.SectionID EmployeeSectionID, E.ProfitCenterNo EmployeeProfitCenterNo,
+       E.CompanyID, E.LocationID EmployeeLocationID
 FROM dbo.PIP_M_CheckListWOPM T
 JOIN dbo.M_HRD_Employee E ON E.EmployeeID=@EmployeeID
 WHERE T.IDTemplate=@IDTemplate
-  AND E.SectionID=T.SectionID
+  AND (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
   AND ISNULL(E.TerminationDate,'')=''
-  AND (
-       EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-               WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
-                 AND CurrentPermission.CompanyID=@CurrentCompanyID
-                 AND CurrentPermission.LocationID=@CurrentLocationID)
-       OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
-                  WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                    AND LoginCompany.LocationID=@CurrentLocationID)
-  )
+  AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
   AND (ISNULL(T.CompanyScope,'S')='A' OR (';' + ISNULL(T.CompanyLocationList, '') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))",
                     "@IDTemplate=" + id + GF.Str2 +
                     "@EmployeeID=" + employeeId + GF.Str2 +
@@ -2350,8 +2334,9 @@ WHERE T.IDTemplate=@IDTemplate
                 DataRow row = dt.Rows[0];
                 if (GF.GetString(row["TemplateType"]) != "I")
                     return new { success = false, message = "Employee assignment is only available for Inspection templates." };
-                if (!String.Equals(GF.GetString(row["SectionID"]), GF.GetString(row["EmployeeSectionID"]), StringComparison.OrdinalIgnoreCase))
-                    return new { success = false, message = "Employee SectionID does not match the template." };
+                if (!String.Equals(GF.GetString(row["SectionID"]), GF.GetString(row["EmployeeSectionID"]), StringComparison.OrdinalIgnoreCase) &&
+                    !String.Equals(GF.GetString(row["SectionID"]), GF.GetString(row["EmployeeProfitCenterNo"]), StringComparison.OrdinalIgnoreCase))
+                    return new { success = false, message = "Employee SectionID / ProfitCenterNo does not match the template." };
                 // Eligibility is based on the selected company/location context and employee access,
                 // not necessarily the employee's home company/location. The query above already validates
                 // that the selected context is within this template's scope.
@@ -2387,17 +2372,9 @@ BEGIN
         SET EmployeeList=CASE WHEN ISNULL(STUFF((
             SELECT ';'+E.EmployeeID
             FROM dbo.M_HRD_Employee E
-            WHERE E.SectionID=T.SectionID
+            WHERE (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
               AND ISNULL(E.TerminationDate,'')=''
-                          AND (
-               EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-                       WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
-                         AND CurrentPermission.CompanyID=@CurrentCompanyID
-                         AND CurrentPermission.LocationID=@CurrentLocationID)
-               OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
-                          WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                            AND LoginCompany.LocationID=@CurrentLocationID)
-           )
+              AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
                    OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
               AND E.EmployeeID<>@EmployeeID
@@ -2405,17 +2382,9 @@ BEGIN
             FOR XML PATH(''),TYPE).value('.','varchar(8000)'),1,1,''),'')='' THEN ';' ELSE STUFF((
             SELECT ';'+E.EmployeeID
             FROM dbo.M_HRD_Employee E
-            WHERE E.SectionID=T.SectionID
+            WHERE (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
               AND ISNULL(E.TerminationDate,'')=''
-                          AND (
-               EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-                       WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
-                         AND CurrentPermission.CompanyID=@CurrentCompanyID
-                         AND CurrentPermission.LocationID=@CurrentLocationID)
-               OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
-                          WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                            AND LoginCompany.LocationID=@CurrentLocationID)
-           )
+              AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
               AND (ISNULL(T.CompanyScope,'S')='A'
                    OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
               AND E.EmployeeID<>@EmployeeID
@@ -2468,17 +2437,9 @@ BEGIN
           AND NOT EXISTS (
               SELECT 1
               FROM dbo.M_HRD_Employee E
-              WHERE E.SectionID=T.SectionID
+              WHERE (E.SectionID=T.SectionID OR E.ProfitCenterNo=T.SectionID)
                 AND ISNULL(E.TerminationDate,'')=''
-                              AND (
-               EXISTS (SELECT 1 FROM dbo.SysWebUserCompanyLocation CurrentPermission
-                       WHERE CurrentPermission.AppID='INSPEC' AND CurrentPermission.UserID=(SELECT TOP 1 SU.UserID FROM dbo.SysWebUser SU WHERE SU.employeeid=E.EmployeeID)
-                         AND CurrentPermission.CompanyID=@CurrentCompanyID
-                         AND CurrentPermission.LocationID=@CurrentLocationID)
-               OR EXISTS (SELECT 1 FROM dbo.F_SelectOneLogin('INSPEC', E.EmployeeID, '') LoginCompany
-                          WHERE LoginCompany.CompanyID=@CurrentCompanyID
-                            AND LoginCompany.LocationID=@CurrentLocationID)
-           )
+              AND (ISNULL(T.CompanyScope,'S')='A' OR E.CompanyID=@CurrentCompanyID)
                 AND (ISNULL(T.CompanyScope,'S')='A'
                      OR (';' + ISNULL(T.CompanyLocationList,'') + ';' LIKE '%;' + @CurrentCompanyID + @CurrentLocationID + ';%'))
                 AND (';' + ISNULL(T.EmployeeList,'') + ';' NOT LIKE '%;' + E.EmployeeID + ';%')
