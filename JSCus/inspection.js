@@ -8017,6 +8017,10 @@ async function applyInspectionParameters() {
         r.InspectionTypeDetailCode === detailCode &&
         String(r.ScheduledTime || "") === scheduledTime &&
         Number(r.IDTemplate) === Number(template.IDTemplate) &&
+        // Tenant inspections are distinct by TenantID + SuiteNo; keep non-tenant
+        // inspections distinct from tenant inspections as well.
+        String(r.TenantID || "").trim() === String(currentInspectionRecord.TenantID || "").trim() &&
+        String(r.SuiteNo || "").trim() === String(currentInspectionRecord.SuiteNo || "").trim() &&
         r.SyncStatus !== "DELETE_PENDING"
     );
     if (duplicate) {
