@@ -959,7 +959,7 @@ async function loadInspectionStandardSectionScope() {
     const employeeId = String(inspectionLogin && inspectionLogin.employeeid || "").trim();
     if (!employeeId) return;
 
-    const cacheKey = "INSPEC_STANDARD_SECTION_SCOPE:" + employeeId + ":" +
+    const cacheKey = "INSPEC_STANDARD_SECTION_SCOPE_V2:" + employeeId + ":" +
         String(inspectionCompanyID || "") + ":" + String(inspectionLocationID || "");
     const applyScope = value => {
         inspectionLogin.standardSection = String(value || "");
@@ -1048,34 +1048,27 @@ async function loadInspectionCache(includeAllTemplates, skipMapSetupRefresh) {
         });
     });
 
-    const sections = (inspectionLogin.section || "").split(";").filter(Boolean);
+    // New Inspection must use the server-resolved HRD/explicit section scope only.
+    // inspectionLogin.section may contain ProfitCenter-expanded legacy sections.
     const standardSections = new Set(
-        sections.concat(String(inspectionLogin.standardSection || "").split(";"))
+        String(inspectionLogin.standardSection || "").split(";")
             .map(section => String(section || "").trim())
             .filter(Boolean)
     );
-    // STANDARD and BATCH/PARAM may use the employee's ProfitCenter-mapped sections.
-    // BATCH/INSPECT (Lightning) remains restricted to the legacy assigned sections.
-    inspectionTypes = inspectionTypes.filter(x => {
-        const isBatch = isInspectionMapMode(x.InspectionMode);
-        const scheduleMode = String(x.ScheduleSelectionMode || "PARAM").trim().toUpperCase();
-        const sectionAllowed = sections.includes(String(x.SectionID || "")) ||
-            (standardSections.has(String(x.SectionID || "")) && (!isBatch || scheduleMode === "PARAM"));
-        return sectionAllowed &&
-            (!x.CompanyID || x.CompanyID === inspectionCompanyID) &&
-            (!x.LocationID || x.LocationID === inspectionLocationID);
-    });
+    inspectionTypes = inspectionTypes.filter(type =>
+        standardSections.has(String(type.SectionID || "").trim()) &&
+        (!type.CompanyID || type.CompanyID === inspectionCompanyID) &&
+        (!type.LocationID || type.LocationID === inspectionLocationID)
+    );
     const mappedSectionTypeCodes = new Set(inspectionTypes
-        .filter(type => !isInspectionMapMode(type.InspectionMode) ||
-            String(type.ScheduleSelectionMode || "PARAM").trim().toUpperCase() === "PARAM")
         .map(type => String(type.InspectionTypeCode || "").trim()));
     inspectionDetails = inspectionDetails.filter(x =>
         x.CompanyID === inspectionCompanyID && x.LocationID === inspectionLocationID
     );
     inspectionTemplates = inspectionTemplates.filter(x =>
-        (includeAllTemplates || sections.includes(String(x.SectionID || "")) ||
-            (mappedSectionTypeCodes.has(String(x.InspectionTypeCode || "").trim()) &&
-                standardSections.has(String(x.SectionID || "")))) &&
+        (includeAllTemplates ||
+            (standardSections.has(String(x.SectionID || "").trim()) &&
+             mappedSectionTypeCodes.has(String(x.InspectionTypeCode || "").trim()))) &&
         x.TemplateType === "I" &&
         !!x.InspectionTypeCode
     );
