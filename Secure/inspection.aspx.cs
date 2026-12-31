@@ -60,6 +60,7 @@ WHERE SU.EmployeeID=@EmployeeID
                     DataTable employee = br.EQueryP(@"
 SELECT TOP 1
        ISNULL(E.SectionID,'') SectionID,
+       ISNULL(E.ProfitCenterNo,'') ProfitCenterNo,
        ISNULL(I.SectionList,'') ExplicitSectionList
 FROM dbo.M_HRD_Employee E
 LEFT JOIN dbo.INSPEC_User I
@@ -74,8 +75,12 @@ WHERE E.EmployeeID=@EmployeeID
                         string sectionId = Convert.ToString(employee.Rows[0]["SectionID"]).Trim();
                         if (sectionId.Length > 0) sections.Add(sectionId);
 
-                        // Only an explicit INSPEC_User.SectionList may add extra sections.
-                        // Do not expand SysWebUserProfit/ProfitCenterNo into every sibling section.
+                        // Add only the exact ProfitCenterNo as an additional SectionID master scope.
+                        // This is a direct UNION, not an expansion to sibling PIP_M_Section rows.
+                        string profitCenterNo = Convert.ToString(employee.Rows[0]["ProfitCenterNo"]).Trim();
+                        if (profitCenterNo.Length > 0) sections.Add(profitCenterNo);
+
+                        // Only an explicit INSPEC_User.SectionList may add other assigned sections.
                         string explicitSections = Convert.ToString(employee.Rows[0]["ExplicitSectionList"]);
                         foreach (string assignedSection in (explicitSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
                         {
