@@ -726,9 +726,8 @@ async function getInspectionData() {
         const companyLocation = (login.curcompany || "").split(";");
         let inspectionSection = login.section || "";
 
-        // The Standard Inspection scope includes the active HRD ProfitCenterNo.
-        // Keep this separate from login.section so BATCH and other modules retain
-        // their existing section scope.
+        // Inspection entry scope is resolved server-side from HRD SectionID and explicit
+        // INSPEC section assignments. Do not use ProfitCenterNo to expand sibling sections.
         try {
             const scopeResponse = await fetch("inspection.aspx/GetInspectionEntrySections", {
                 method: "POST",
@@ -747,7 +746,7 @@ async function getInspectionData() {
                     inspectionSection = String(scope.standardSection || scope.section || inspectionSection);
                 if (scope && scope.success) {
                     localStorage.setItem(
-                        "INSPEC_STANDARD_SECTION_SCOPE:" + String(login.employeeid || "") + ":" +
+                        "INSPEC_STANDARD_SECTION_SCOPE_V2:" + String(login.employeeid || "") + ":" +
                         String(companyLocation[0] || "") + ":" + String(companyLocation[1] || ""),
                         inspectionSection
                     );
