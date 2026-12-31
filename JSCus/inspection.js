@@ -8054,8 +8054,6 @@ async function applyInspectionParameters() {
     const inspectionPointMode = getEffectiveInspectionPointMode(type, detail.InspectionTypeDetailCode);
     const inspectionLayoutCode = inspectionMode === "STANDARD" ? "STANDARD" :
         (inspectionPointMode === "DYNAMIC" ? "DYNAMIC_LIST" : "MAP");
-const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantID() : "";
-    const suiteNo = isInspectionTenantDetail(detail) ? getSelectedInspectionSuiteNo() : "";
     const selectedTenant = inspectionTenants.find(row =>
         String(row.TenantID || "").trim() === tenantId);
     const tenantName = selectedTenant ? String(selectedTenant.TenantName || "").trim() : "";
