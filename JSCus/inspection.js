@@ -2061,8 +2061,7 @@ async function startNewInspection() {
 const scheduledTime = isLightning
         ? (configuredScheduleTimes[0] || "")
         : (document.getElementById("selInspectionScheduleTime").value || "");
-    const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantID() : "";
-    const suiteNo = isInspectionTenantDetail(detail) ? getSelectedInspectionSuiteNo() : "";
+
     const selectedTenant = inspectionTenants.find(row =>
         String(row.TenantID || "").trim() === tenantId);
     const tenantName = selectedTenant ? String(selectedTenant.TenantName || "").trim() : "";
@@ -8007,6 +8006,12 @@ async function applyInspectionParameters() {
         return false;
     }
 
+    // Read the currently selected tenant/suite BEFORE duplicate validation.
+    // currentInspectionRecord may still hold the previous values while the form
+    // contains the user's new selection.
+    const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantID() : "";
+    const suiteNo = isInspectionTenantDetail(detail) ? getSelectedInspectionSuiteNo() : "";
+
     const duplicate = inspectionRecords.find(r =>
         r.LocalInspectionID !== currentInspectionRecord.LocalInspectionID &&
         r.CompanyID === inspectionCompanyID &&
@@ -8017,10 +8022,9 @@ async function applyInspectionParameters() {
         r.InspectionTypeDetailCode === detailCode &&
         String(r.ScheduledTime || "") === scheduledTime &&
         Number(r.IDTemplate) === Number(template.IDTemplate) &&
-        // Tenant inspections are distinct by TenantID + SuiteNo; keep non-tenant
-        // inspections distinct from tenant inspections as well.
-        String(r.TenantID || "").trim() === String(currentInspectionRecord.TenantID || "").trim() &&
-        String(r.SuiteNo || "").trim() === String(currentInspectionRecord.SuiteNo || "").trim() &&
+        // Tenant inspections are distinct by the currently selected TenantID + SuiteNo.
+        String(r.TenantID || "").trim() === String(tenantId || "").trim() &&
+        String(r.SuiteNo || "").trim() === String(suiteNo || "").trim() &&
         r.SyncStatus !== "DELETE_PENDING"
     );
     if (duplicate) {
