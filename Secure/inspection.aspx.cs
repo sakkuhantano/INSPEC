@@ -20,9 +20,8 @@ namespace INSPEC.Secure
 {
     public partial class inspection : System.Web.UI.Page
     {
-        // Inspection-specific section scope: keep the established INSPEC resolver,
-        // then include the active employee's HRD home section and profit center.
-        // Do not change GFC.GetEmployeeSection globally; other modules use it.
+        // Inspection entry scope is based on explicit section assignment and the employee's HRD home section.
+        // ProfitCenterNo is a grouping key only; it must never expand an employee into sibling sections.
         public static string GetInspectionEmployeeSectionList(string employeeId)
         {
             employeeId = (employeeId ?? "").Trim();
@@ -34,44 +33,53 @@ namespace INSPEC.Secure
                 return Convert.ToString(context.Items[cacheKey]);
 
             HashSet<string> sections = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string configuredSections = GFC.GetEmployeeSection(employeeId);
-            foreach (string section in (configuredSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            using (var br = new WAL.BR.CF())
             {
-                string value = section.Trim();
-                if (value.Length > 0) sections.Add(value);
-            }
+                DataTable admin = br.EQueryP(@"
+SELECT TOP 1 1
+FROM dbo.SysWebUser SU
+JOIN dbo.SysWebUserUserGroup UG ON UG.UserID=SU.UserID
+WHERE SU.EmployeeID=@EmployeeID
+  AND SU.IsActive=1
+  AND UG.UserGroupID='administrator'",
+                    new SqlParameter[] { new SqlParameter("@EmployeeID", employeeId) });
+                bool isAdministrator = admin != null && admin.Rows.Count > 0;
 
-            if (!String.Equals(employeeId, "sa", StringComparison.OrdinalIgnoreCase))
-            {
-                using (var br = new WAL.BR.CF())
+                if (isAdministrator)
+                {
+                    // Preserve the established broad scope for INSPEC administrators.
+                    string administratorSections = GFC.GetEmployeeSection(employeeId);
+                    foreach (string section in (administratorSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string value = section.Trim();
+                        if (value.Length > 0) sections.Add(value);
+                    }
+                }
+                else
                 {
                     DataTable employee = br.EQueryP(@"
-SELECT TOP 1 E.SectionID, E.ProfitCenterNo,
-       STUFF((
-           SELECT ';' + LTRIM(RTRIM(S.SectionID))
-           FROM dbo.PIP_M_Section S
-           WHERE LTRIM(RTRIM(ISNULL(S.ProfitCenterNo,'')))=LTRIM(RTRIM(ISNULL(E.ProfitCenterNo,'')))
-             AND LTRIM(RTRIM(ISNULL(S.SectionID,'')))<>''
-           ORDER BY S.SectionID
-           FOR XML PATH(''), TYPE
-       ).value('.','VARCHAR(MAX)'),1,1,'') AS ProfitCenterSections
+SELECT TOP 1
+       ISNULL(E.SectionID,'') SectionID,
+       ISNULL(I.SectionList,'') ExplicitSectionList
 FROM dbo.M_HRD_Employee E
+LEFT JOIN dbo.INSPEC_User I
+       ON I.UserID=E.EmployeeID
+      AND ISNULL(I.IsActive,0)=1
 WHERE E.EmployeeID=@EmployeeID
   AND ISNULL(E.TerminationDate,'')=''",
                         new SqlParameter[] { new SqlParameter("@EmployeeID", employeeId) });
+
                     if (employee != null && employee.Rows.Count > 0)
                     {
                         string sectionId = Convert.ToString(employee.Rows[0]["SectionID"]).Trim();
-                        string profitCenterNo = Convert.ToString(employee.Rows[0]["ProfitCenterNo"]).Trim();
                         if (sectionId.Length > 0) sections.Add(sectionId);
-                        if (profitCenterNo.Length > 0) sections.Add(profitCenterNo);
 
-                        // ProfitCenterNo is a grouping key, not necessarily a SectionID.
-                        // Include every concrete SectionID mapped to this ProfitCenter.
-                        string profitCenterSections = Convert.ToString(employee.Rows[0]["ProfitCenterSections"]);
-                        foreach (string mappedSection in (profitCenterSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                        // Only an explicit INSPEC_User.SectionList may add extra sections.
+                        // Do not expand SysWebUserProfit/ProfitCenterNo into every sibling section.
+                        string explicitSections = Convert.ToString(employee.Rows[0]["ExplicitSectionList"]);
+                        foreach (string assignedSection in (explicitSections ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
                         {
-                            string value = mappedSection.Trim();
+                            string value = assignedSection.Trim();
                             if (value.Length > 0) sections.Add(value);
                         }
                     }
