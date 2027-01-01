@@ -2058,7 +2058,10 @@ async function startNewInspection() {
     const isDynamicPoints = isDynamicInspectionType(type, detail && detail.InspectionTypeDetailCode);
     const inspectionLayoutCode = inspectionMode === "STANDARD" ? "STANDARD" :
         (inspectionPointMode === "DYNAMIC" ? "DYNAMIC_LIST" : "MAP");
-const scheduledTime = isLightning
+    // Resolve tenant context from the current form before schedule/duplicate checks.
+    const tenantId = isInspectionTenantDetail(detail) ? getSelectedInspectionTenantID() : "";
+    const suiteNo = isInspectionTenantDetail(detail) ? getSelectedInspectionSuiteNo() : "";
+    const scheduledTime = isLightning
         ? (configuredScheduleTimes[0] || "")
         : (document.getElementById("selInspectionScheduleTime").value || "");
 
